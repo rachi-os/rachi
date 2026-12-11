@@ -3,8 +3,8 @@
 //!
 //! Needs a test image, QEMU, OVMF and the programs built from the working
 //! copy, so the scenarios are ignored by default; `scripts/vmtest-boot.sh`
-//! runs them. The installer does not set the counter up yet: the scenario
-//! does what it will do.
+//! runs them. An image older than the `rachi` package installs a system
+//! without the counter: the scenario then does what the installer does now.
 
 mod common;
 
@@ -73,8 +73,8 @@ fn flag(agent: &mut Agent) -> Option<Value> {
     (code == Some(0)).then(|| serde_json::from_str(&text).expect("the flag is JSON"))
 }
 
-/// The numbers of the snapshots with the mark of a good system.
-fn good_snapshots(agent: &mut Agent) -> Vec<u64> {
+/// The number of the newest snapshot with the mark of a good system.
+fn last_good(agent: &mut Agent) -> u64 {
     let listed = ask(agent, "snapper --jsonout --config root list");
     let listed: Value = serde_json::from_str(&listed).expect("the list is JSON");
     listed["root"]
@@ -83,22 +83,25 @@ fn good_snapshots(agent: &mut Agent) -> Vec<u64> {
         .iter()
         .filter(|snapshot| snapshot["userdata"]["rachi-good"] == json!("true"))
         .filter_map(|snapshot| snapshot["number"].as_u64())
-        .collect()
+        .max()
+        .expect("a good snapshot")
 }
 
 fn root_kind(agent: &mut Agent) -> String {
     ask(agent, "findmnt --noheadings --output FSTYPE /")
 }
 
-/// The installed system with the counter in it, started once more since.
+/// The installed system with the programs of the working copy in it, started
+/// once more since.
 fn counted_machine() -> (Scenario, Agent) {
     let mut scenario = installed_machine("boot", |spec| spec.qemu.watchdog = true, |_, _| {});
     let mut agent = boot(&mut scenario);
     place(&mut agent, &PROGRAMS);
     let (code, printed) = shell(
         &mut agent,
-        "set -e; \
-         sed -i 's/sd-encrypt/sd-encrypt rachi-snapboot/' /etc/mkinitcpio.conf.d/rachios.conf; \
+        "timeout 200 systemctl is-system-running --wait; set -e; \
+         grep -q rachi-snapboot /etc/mkinitcpio.conf.d/rachios.conf || \
+            sed -i 's/sd-encrypt/sd-encrypt rachi-snapboot/' /etc/mkinitcpio.conf.d/rachios.conf; \
          systemctl daemon-reload; \
          systemctl enable rachi-boot-check rachi-boot-bless rachi-boot-disarm; \
          mkinitcpio -P",
@@ -145,13 +148,12 @@ fn bootcount_fallback() {
     assert_eq!(settled(&mut agent), "active", "a sound start is confirmed");
     assert_eq!(counter(&mut agent), current(TRIES));
     assert_eq!(flag(&mut agent), None);
-    let good = good_snapshots(&mut agent);
-    assert_eq!(good.len(), 1, "{good:?}");
+    let good = last_good(&mut agent);
 
     agent = fall_back(&mut scenario, agent);
     assert_eq!(
         flag(&mut agent),
-        Some(json!({"snapshot": good[0], "reason": "bootcount"}))
+        Some(json!({"snapshot": good, "reason": "bootcount"}))
     );
     assert_eq!(root_kind(&mut agent), "overlay");
     ask(
@@ -278,9 +280,9 @@ fn bootcount_resume_not_counted() {
 fn snapshot_confirm_rollback() {
     let (mut scenario, mut agent) = counted_machine();
     assert_eq!(settled(&mut agent), "active");
-    let good = good_snapshots(&mut agent);
+    let good = last_good(&mut agent);
     agent = fall_back(&mut scenario, agent);
-    let id = format!("root/{}", good[0]);
+    let id = format!("root/{good}");
     let listed = run(&mut agent, &["/usr/bin/rachi", "snap", "list", "--json"]).data();
     assert_eq!(listed["started_from"]["reason"], "bootcount", "{listed}");
 
@@ -328,7 +330,7 @@ fn on_partition(file: &str) -> String {
     format!("{}/{file}", boot_partition())
 }
 
-/// Gives the menu its second entry, as the installer will.
+/// Gives the menu its second entry where the installer did not.
 fn add_last_good_entry(agent: &mut Agent) {
     let layout = layout();
     let main = on_partition(&layout.loader_config);
@@ -338,7 +340,11 @@ fn add_last_good_entry(agent: &mut Agent) {
         EntryBoot::Linux { cmdline, .. } => cmdline.clone(),
         EntryBoot::Efi { .. } => String::new(),
     };
-    config.entries.push(layout.last_good_entry(&command_line));
+    let entry = layout.last_good_entry(&command_line);
+    if config.entries.iter().any(|known| known.name == entry.name) {
+        return;
+    }
+    config.entries.push(entry);
     let text = limine::render(&config);
     for file in [
         Some(main),
@@ -371,7 +377,7 @@ fn boot_last_good_entry() {
     agent = restart(&mut scenario, agent);
     assert_eq!(settled(&mut agent), "active");
     assert_eq!(last_good_image(&mut agent), image, "made again for nothing");
-    let good = good_snapshots(&mut agent);
+    let good = last_good(&mut agent);
 
     let usual = layout().image;
     let spoil: Vec<String> = usual
@@ -392,7 +398,7 @@ fn boot_last_good_entry() {
     settled(&mut agent);
     assert_eq!(
         flag(&mut agent),
-        Some(json!({"snapshot": good.last().expect("a good one"), "reason": "chosen"}))
+        Some(json!({"snapshot": good, "reason": "chosen"}))
     );
     assert_eq!(root_kind(&mut agent), "overlay");
     ask(&mut agent, "systemctl is-active greetd.service");
