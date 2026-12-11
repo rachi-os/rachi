@@ -52,6 +52,14 @@ run = "scripts/dev-shell.sh"
 description = "VM scenarios on QEMU inside the development container (KVM from the host)"
 run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest.sh"
 
+[tasks.pkg-fixtures]
+description = "The disk with packages of every source, for the package scenarios"
+run = "scripts/pkg-fixtures.sh"
+
+[tasks.vmtest-pkg]
+description = "Packages on an installed system, without a network: mise run vmtest-pkg out/<image>.iso out/pkg-fixtures.img"
+run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest-pkg.sh"
+
 [tasks.vm]
 description = "rachi-vm with QEMU in the development container: RACHI_VM_DIR=<dir> mise run vm -- start --image out/<image>.iso --window"
 run = "scripts/vm.sh"
