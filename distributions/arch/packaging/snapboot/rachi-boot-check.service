@@ -1,0 +1,21 @@
+[Unit]
+Description=Looks whether people can log in
+Documentation=https://github.com/Reckeck/Rachi
+# Not part of the order a target gives to what it wants: this waits for the
+# login that the same target starts.
+DefaultDependencies=no
+After=sysinit.target systemd-user-sessions.service display-manager.service
+Before=boot-complete.target shutdown.target
+Conflicts=shutdown.target
+# A system without a login screen has no screen to look at.
+ConditionPathExists=/etc/systemd/system/display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# A login that cannot run is started again and again: it has to last a while.
+ExecStartPre=/usr/bin/sleep 10
+ExecStart=/usr/bin/systemctl --quiet is-active display-manager.service
+
+[Install]
+RequiredBy=boot-complete.target

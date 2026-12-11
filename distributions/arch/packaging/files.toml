@@ -56,3 +56,28 @@ mode = "644"
 from = "hooks/pacman-guard"
 to = "/usr/share/rachi/hooks/pacman-guard"
 mode = "755"
+
+[[file]]
+from = "packaging/snapboot/initcpio-install"
+to = "/usr/lib/initcpio/install/rachi-snapboot"
+mode = "644"
+
+[[file]]
+from = "packaging/snapboot/rachi-snapboot.service"
+to = "/usr/lib/systemd/system/rachi-snapboot.service"
+mode = "644"
+
+[[file]]
+from = "packaging/snapboot/rachi-boot-check.service"
+to = "/usr/lib/systemd/system/rachi-boot-check.service"
+mode = "644"
+
+[[file]]
+from = "packaging/snapboot/rachi-boot-bless.service"
+to = "/usr/lib/systemd/system/rachi-boot-bless.service"
+mode = "644"
+
+[[file]]
+from = "packaging/snapboot/rachi-boot-disarm.service"
+to = "/usr/lib/systemd/system/rachi-boot-disarm.service"
+mode = "644"

@@ -137,6 +137,33 @@ impl SystemPaths {
         self.root.join("proc/sys/kernel/osrelease")
     }
 
+    /// The command line the kernel was started with.
+    pub fn kernel_command_line(&self) -> PathBuf {
+        self.root.join("proc/cmdline")
+    }
+
+    /// In the initramfs: which partition holds the boot files, as a device
+    /// path. Written when the initramfs is built.
+    pub fn boot_partition_record(&self) -> PathBuf {
+        self.data_dir().join("boot-partition")
+    }
+
+    /// The first hardware watchdog.
+    pub fn watchdog(&self) -> PathBuf {
+        self.root.join("dev/watchdog0")
+    }
+
+    /// The seconds the first hardware watchdog waits before it resets.
+    pub fn watchdog_timeout(&self) -> PathBuf {
+        self.root.join("sys/class/watchdog/watchdog0/timeout")
+    }
+
+    /// Where a service manager that runs already takes changes of its units
+    /// for this start only.
+    pub fn runtime_units_dir(&self) -> PathBuf {
+        self.root.join("run/systemd/system")
+    }
+
     /// The kernel's table of processors.
     pub fn cpu_table(&self) -> PathBuf {
         self.root.join("proc/cpuinfo")

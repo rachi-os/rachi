@@ -1,0 +1,8 @@
+---
+source: tools/rachi-snapboot/tests/initrd.rs
+expression: "machine.host.transcript().join(\"\\n\")"
+---
+mkdir: /machine/run/rachi/boot-partition
+run: mount -t vfat /dev/disk/by-uuid/B001 /machine/run/rachi/boot-partition
+rename: /machine/run/rachi/boot-partition/EFI/rachi/bootcount/current+3 -> /machine/run/rachi/boot-partition/EFI/rachi/bootcount/current+2
+run: umount /machine/run/rachi/boot-partition

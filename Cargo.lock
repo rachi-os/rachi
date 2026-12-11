@@ -993,6 +993,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-snapboot"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "insta",
+ "rachi-agent",
+ "rachi-boot",
+ "rachi-doctor",
+ "rachi-host",
+ "rachi-paths",
+ "rachi-snap",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "rachi-state"
 version = "0.0.0"
 dependencies = [

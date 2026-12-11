@@ -1,0 +1,9 @@
+---
+source: tools/rachi-snapboot/tests/initrd.rs
+expression: dropin
+---
+[Mount]
+What=overlay
+Type=overlay
+Options=
+Options=lowerdir=/machine/run/rachi/snapshot-root/lower,upperdir=/machine/run/rachi/snapshot-root/memory/upper,workdir=/machine/run/rachi/snapshot-root/memory/work

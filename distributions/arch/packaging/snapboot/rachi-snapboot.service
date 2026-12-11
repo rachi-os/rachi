@@ -1,0 +1,17 @@
+[Unit]
+Description=Counts this start and chooses the root
+Documentation=https://github.com/Reckeck/Rachi
+DefaultDependencies=no
+AssertPathExists=/etc/initrd-release
+# After the disk is open: a machine left at the passphrase is no failed start.
+# After the attempt to resume: a resumed system never gets here, so a
+# hibernation is not counted and does not write to a mounted partition.
+After=initrd-root-device.target cryptsetup.target systemd-hibernate-resume.service
+Before=sysroot.mount systemd-fsck-root.service initrd-root-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/rachi-snapboot initrd
+# The root does not wait for it for ever.
+TimeoutStartSec=60

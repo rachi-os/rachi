@@ -1,0 +1,19 @@
+---
+source: tools/rachi-snapboot/tests/initrd.rs
+expression: "machine.host.transcript().join(\"\\n\")"
+---
+mkdir: /machine/run/rachi/boot-partition
+run: mount -t vfat /dev/disk/by-uuid/B001 /machine/run/rachi/boot-partition
+run: umount /machine/run/rachi/boot-partition
+mkdir: /machine/run/rachi/top-level
+run: mount -t btrfs -o ro,subvolid=5 /dev/mapper/root /machine/run/rachi/top-level
+run: umount /machine/run/rachi/top-level
+mkdir: /machine/run/rachi/snapshot-root/lower
+mkdir: /machine/run/rachi/snapshot-root/memory
+run: mount -t btrfs -o ro,subvol=@snapshots/11/snapshot /dev/mapper/root /machine/run/rachi/snapshot-root/lower
+run: mount -t tmpfs -o mode=755 tmpfs /machine/run/rachi/snapshot-root/memory
+mkdir: /machine/run/rachi/snapshot-root/memory/upper
+mkdir: /machine/run/rachi/snapshot-root/memory/work
+write: /machine/run/systemd/system/sysroot.mount.d/10-rachi-snapshot.conf mode 644, 207 bytes
+write: /machine/run/rachi/snapboot mode 644, 36 bytes
+run: systemctl daemon-reload

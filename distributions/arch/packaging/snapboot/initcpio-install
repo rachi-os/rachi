@@ -1,0 +1,44 @@
+#!/bin/bash
+# The mkinitcpio hook `rachi-snapboot`: the boot counter and the start from a
+# snapshot. It belongs after `sd-encrypt` and before `filesystems`.
+
+build() {
+    local boot_partition unit
+
+    # The counter lies on the boot partition. Its device is taken from the
+    # system's own table: in the initramfs there is nobody to ask.
+    boot_partition="$(awk '$1 !~ /^#/ && ($2 == "/efi" || $2 == "/boot") { print $1; exit }' /etc/fstab)"
+    case "$boot_partition" in
+        UUID=*) boot_partition="/dev/disk/by-uuid/${boot_partition#UUID=}" ;;
+        PARTUUID=*) boot_partition="/dev/disk/by-partuuid/${boot_partition#PARTUUID=}" ;;
+        LABEL=*) boot_partition="/dev/disk/by-label/${boot_partition#LABEL=}" ;;
+        /dev/*) ;;
+        *)
+            error "rachi-snapboot: /etc/fstab names no boot partition"
+            return 1
+            ;;
+    esac
+    add_dir /usr/share/rachi
+    printf '%s\n' "$boot_partition" >"$BUILDROOT/usr/share/rachi/boot-partition"
+
+    add_module vfat
+    add_module nls_cp437
+    add_module nls_ascii
+    add_module nls_iso8859-1
+    add_module overlay
+    add_checked_modules /drivers/watchdog/
+
+    add_binary /usr/bin/rachi-snapboot
+    add_binary wdctl
+    unit=rachi-snapboot.service
+    add_systemd_unit "$unit"
+    add_symlink "/usr/lib/systemd/system/initrd.target.wants/$unit" "../$unit"
+}
+
+help() {
+    cat <<'HELP'
+Counts the starts of the system on the boot partition. When three in a row were
+not confirmed, or when the menu entry asks for it, the last good snapshot is
+started instead of the root: read only, with changes kept in memory.
+HELP
+}

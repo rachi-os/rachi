@@ -1,0 +1,13 @@
+[Unit]
+Description=Stops the deadline of this start
+Documentation=https://github.com/Reckeck/Rachi
+# People can log in from here on; what is wrong now, a person can see.
+After=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/rachi-snapboot disarm
+
+[Install]
+WantedBy=multi-user.target

@@ -1,6 +1,7 @@
 //! Snapshots on btrfs, kept by snapper.
 
 pub mod boot;
+pub mod good;
 pub mod model;
 mod rollback;
 mod signature;
