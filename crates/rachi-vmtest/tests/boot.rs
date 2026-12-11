@@ -10,6 +10,8 @@ mod common;
 
 use std::time::Duration;
 
+use rachi_boot::limine::{self, EntryBoot};
+use rachi_boot::{BootLayout, BootScheme};
 use rachi_vmtest::Agent;
 use serde_json::{Value, json};
 
@@ -311,5 +313,153 @@ fn snapshot_confirm_rollback() {
              test -z \"$(systemctl --failed --no-legend --plain)\""
         ),
     );
+    power_off(&mut scenario, agent);
+}
+
+fn layout() -> BootLayout {
+    BootLayout::of(if firmware().is_uefi() {
+        BootScheme::Uefi
+    } else {
+        BootScheme::Bios
+    })
+}
+
+fn on_partition(file: &str) -> String {
+    format!("{}/{file}", boot_partition())
+}
+
+/// Gives the menu its second entry, as the installer will.
+fn add_last_good_entry(agent: &mut Agent) {
+    let layout = layout();
+    let main = on_partition(&layout.loader_config);
+    let text = agent.read_file(&main).expect("the configuration is there");
+    let mut config = limine::parse(&String::from_utf8_lossy(&text)).expect("it can be read");
+    let command_line = match &config.entries[0].boot {
+        EntryBoot::Linux { cmdline, .. } => cmdline.clone(),
+        EntryBoot::Efi { .. } => String::new(),
+    };
+    config.entries.push(layout.last_good_entry(&command_line));
+    let text = limine::render(&config);
+    for file in [
+        Some(main),
+        layout.fallback_config.as_deref().map(on_partition),
+    ] {
+        let Some(file) = file else { continue };
+        agent
+            .write_file(&file, text.as_bytes(), 0o644)
+            .expect("the configuration is written");
+    }
+}
+
+/// The sums of the files of the last good image.
+fn last_good_image(agent: &mut Agent) -> String {
+    let kept = layout().last_good().image;
+    let files: Vec<String> = kept.files().into_iter().map(on_partition).collect();
+    ask(agent, &format!("b2sum {}", files.join(" ")))
+}
+
+/// An update leaves a kernel that does not start. The second entry of the
+/// menu starts the system as it was, and confirming it heals the first.
+#[test]
+#[ignore = "installs a system in a VM"]
+fn boot_last_good_entry() {
+    let (mut scenario, mut agent) = counted_machine();
+    add_last_good_entry(&mut agent);
+    assert_eq!(settled(&mut agent), "active");
+    let image = last_good_image(&mut agent);
+
+    agent = restart(&mut scenario, agent);
+    assert_eq!(settled(&mut agent), "active");
+    assert_eq!(last_good_image(&mut agent), image, "made again for nothing");
+    let good = good_snapshots(&mut agent);
+
+    let usual = layout().image;
+    let spoil: Vec<String> = usual
+        .files()
+        .into_iter()
+        .map(|file| format!("head -c 1000000 /dev/urandom > {}", on_partition(file)))
+        .collect();
+    let config = on_partition(&layout().loader_config);
+    ask(
+        &mut agent,
+        &format!(
+            "set -e; mv /usr/lib/modules/$(uname -r) /usr/lib/modules/0-of-the-update; {}; \
+             sed -i '1i default_entry: 2' {config}; sync",
+            spoil.join("; ")
+        ),
+    );
+    agent = restart(&mut scenario, agent);
+    settled(&mut agent);
+    assert_eq!(
+        flag(&mut agent),
+        Some(json!({"snapshot": good.last().expect("a good one"), "reason": "chosen"}))
+    );
+    assert_eq!(root_kind(&mut agent), "overlay");
+    ask(&mut agent, "systemctl is-active greetd.service");
+    assert_eq!(
+        ask(&mut agent, "systemctl --failed --no-legend --plain"),
+        ""
+    );
+
+    ask(&mut agent, &format!("sed -i 1d {config}"));
+    let (code, printed) = shell(
+        &mut agent,
+        "/usr/bin/rachi snap confirm --json",
+        Duration::from_secs(300),
+    );
+    println!("{printed}");
+    assert_eq!(code, Some(0), "the snapshot was not confirmed");
+    agent = restart(&mut scenario, agent);
+    assert_eq!(
+        settled(&mut agent),
+        "active",
+        "the first entry starts again"
+    );
+    assert_eq!(flag(&mut agent), None);
+    assert_eq!(root_kind(&mut agent), "btrfs");
+    power_off(&mut scenario, agent);
+}
+
+/// The power goes while the last good image is written: the usual system
+/// starts, and its confirmation makes the image whole.
+#[test]
+#[ignore = "installs a system in a VM"]
+fn esp_power_loss() {
+    let (mut scenario, mut agent) = counted_machine();
+    add_last_good_entry(&mut agent);
+    assert_eq!(settled(&mut agent), "active");
+    for wait in [300, 1200, 3000] {
+        ask(
+            &mut agent,
+            &format!(
+                "set -e; echo other > {}; sync; \
+                 systemctl --no-block restart rachi-boot-bless.service",
+                on_partition("EFI/rachi/last-good")
+            ),
+        );
+        std::thread::sleep(Duration::from_millis(wait));
+        drop(agent);
+        scenario.vm.cut_power().expect("the power goes");
+        agent = boot(&mut scenario);
+        assert_eq!(settled(&mut agent), "active", "cut after {wait} ms");
+        assert_eq!(flag(&mut agent), None);
+        let left_over = format!(
+            "ls {} | grep -c '\\.new$' || true",
+            on_partition("EFI/Linux")
+        );
+        if firmware().is_uefi() {
+            assert_eq!(ask(&mut agent, &left_over), "0");
+        }
+        let record = format!("cat {}", on_partition("EFI/rachi/last-good"));
+        assert!(ask(&mut agent, &record).contains("kernel "));
+    }
+    let config = on_partition(&layout().loader_config);
+    ask(
+        &mut agent,
+        &format!("sed -i '1i default_entry: 2' {config}; sync"),
+    );
+    agent = restart(&mut scenario, agent);
+    settled(&mut agent);
+    assert_eq!(root_kind(&mut agent), "overlay", "the image starts");
     power_off(&mut scenario, agent);
 }

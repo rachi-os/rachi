@@ -7,7 +7,7 @@ use rachi_host::FakeHost;
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::good::GOOD_MARK;
 use rachi_snap::{ConfigId, MemSnapshotFs, Meta, SnapKind, SnapshotFs, SnapshotId};
-use rachi_snapboot_core::bless::{PIN_MARK, confirm, faults, mark_good};
+use rachi_snapboot_core::bless::{PIN_MARK, confirm, faults, let_go_of_older, mark_good};
 use rachi_snapboot_core::watchdog::{self, Armed};
 
 fn system(preset: &str, counter: &str) -> (FakeHost, SystemPaths) {
@@ -68,10 +68,10 @@ fn two_good_snapshots_are_kept_and_those_of_others_too() {
     let pinned = snapshots.create(&root, SnapKind::Single, &pinned).unwrap();
     let first = mark_good(&snapshots).unwrap();
     let second = mark_good(&snapshots).unwrap();
-    assert_eq!(second.removed, []);
+    assert_eq!(let_go_of_older(&snapshots).unwrap(), []);
     let third = mark_good(&snapshots).unwrap();
-    assert_eq!(third.removed, [first.made]);
-    assert_eq!(ids(&snapshots), [other, pinned, second.made, third.made]);
+    assert_eq!(let_go_of_older(&snapshots).unwrap(), [first]);
+    assert_eq!(ids(&snapshots), [other, pinned, second, third]);
 }
 
 #[test]

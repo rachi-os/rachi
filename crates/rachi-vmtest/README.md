@@ -98,6 +98,8 @@ for that. The installer does not set the counter up yet, the scenario does.
 | `bootcount_hung_boot` | a start that hangs is reset by the watchdog and was counted; a system that is up has no deadline |
 | `bootcount_resume_not_counted` | more hibernations than tries, and the counter is untouched |
 | `snapshot_confirm_rollback` | `rachi snap confirm` in the snapshot makes it the usual system; the broken root is kept as a backup |
+| `boot_last_good_entry` | with the kernel of the usual entry spoiled, the second menu entry starts the last good system with a kernel of its own; `rachi snap confirm` heals the first entry |
+| `esp_power_loss` | the power goes while the last good image is written: the usual system starts and makes the image whole |
 
 ## Power cuts
 

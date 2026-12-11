@@ -61,19 +61,19 @@ pub fn all_faults(
     faults(host, paths, snapshots, &checks::all())
 }
 
-/// What [`mark_good`] did.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Marked {
-    pub made: SnapshotId,
-    pub removed: Vec<SnapshotId>,
+/// Keeps the running system as the last good one.
+pub fn mark_good(snapshots: &dyn SnapshotFs) -> std::result::Result<SnapshotId, AgentError> {
+    let meta = Meta::from([(GOOD_MARK.to_owned(), YES.to_owned())]);
+    snapshots.create(&ConfigId::root(), SnapKind::Single, &meta)
 }
 
-/// Keeps the running system as the last good one and lets go of the older
-/// good ones. The new one is there before an old one goes.
-pub fn mark_good(snapshots: &dyn SnapshotFs) -> std::result::Result<Marked, AgentError> {
+/// Lets go of the older good snapshots and names them. Only after the last
+/// good image was renewed: until then that image holds the kernel of an
+/// older one.
+pub fn let_go_of_older(
+    snapshots: &dyn SnapshotFs,
+) -> std::result::Result<Vec<SnapshotId>, AgentError> {
     let config = ConfigId::root();
-    let meta = Meta::from([(GOOD_MARK.to_owned(), YES.to_owned())]);
-    let made = snapshots.create(&config, SnapKind::Single, &meta)?;
     let good: Vec<Snapshot> = snapshots
         .list(&config)?
         .into_iter()
@@ -84,5 +84,5 @@ pub fn mark_good(snapshots: &dyn SnapshotFs) -> std::result::Result<Marked, Agen
         snapshots.delete(&old.id)?;
         removed.push(old.id.clone());
     }
-    Ok(Marked { made, removed })
+    Ok(removed)
 }

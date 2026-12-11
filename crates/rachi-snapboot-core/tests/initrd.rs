@@ -146,7 +146,7 @@ fn an_exhausted_system_without_a_good_snapshot_starts_as_it_is() {
 
 #[test]
 fn a_chosen_snapshot_is_not_counted() {
-    let chosen = format!("root=UUID=f00d {} rw", initrd::LAST_GOOD);
+    let chosen = format!("root=UUID=f00d {} rw", rachi_boot::LAST_GOOD);
     let machine = Machine::new(&chosen, &["current+3"], &[7]);
     let flag = Flag {
         snapshot: 7,

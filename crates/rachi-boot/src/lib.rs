@@ -26,6 +26,13 @@ const INITRAMFS_FILE: &str = "initramfs-linux.img";
 const ROOT_CONFIG: &str = "limine.conf";
 const OWN_DIRECTORY_CONFIG: &str = "limine/limine.conf";
 const SIDE_INFIX: &str = ".rollback-";
+const LAST_GOOD_UKI: &str = "EFI/Linux/rachios-last-good.efi";
+const LAST_GOOD_SUFFIX: &str = ".last-good";
+
+/// On the command line of the menu entry that starts the last good snapshot.
+pub const LAST_GOOD: &str = "rachi.boot=last-good";
+/// How the boot loader's menu calls that entry.
+pub const LAST_GOOD_ENTRY: &str = "RachiOS, last good system";
 const PRESET_UKI: &str = "default_uki";
 const PRESET_IMAGE: &str = "default_image";
 
@@ -182,6 +189,20 @@ impl BootLayout {
         }
     }
 
+    /// The image of the menu entry "last good system": a kernel of its own,
+    /// which an update that breaks the usual one does not touch. The entry
+    /// is under the same configuration.
+    pub fn last_good(&self) -> Self {
+        let image = match &self.image {
+            BootImage::Uki(_) => BootImage::Uki(LAST_GOOD_UKI.to_owned()),
+            pair @ BootImage::Pair { .. } => pair.map(|file| format!("{file}{LAST_GOOD_SUFFIX}")),
+        };
+        Self {
+            image,
+            ..self.clone()
+        }
+    }
+
     /// The image as paths inside the installed system.
     pub fn image_in_system(&self) -> BootImage {
         self.image.map(|file| format!("/{}/{file}", self.mount))
@@ -201,6 +222,17 @@ impl BootLayout {
                 initramfs: limine::FileRef::new(on_volume(initramfs)),
                 cmdline: command_line.to_owned(),
             },
+        }
+    }
+
+    /// The menu entry of the last good system. `command_line` is the one of
+    /// the usual entry.
+    pub fn last_good_entry(&self, command_line: &str) -> limine::Entry {
+        limine::Entry {
+            name: LAST_GOOD_ENTRY.to_owned(),
+            boot: self
+                .last_good()
+                .entry(format!("{command_line} {LAST_GOOD}").trim_start()),
         }
     }
 }
@@ -267,6 +299,29 @@ mod tests {
             None,
             "a shell assignment has no spaces around ="
         );
+    }
+
+    #[test]
+    fn the_last_good_system_has_files_of_its_own_under_the_same_configuration() {
+        for (scheme, expected) in [
+            (BootScheme::Uefi, vec!["EFI/Linux/rachios-last-good.efi"]),
+            (
+                BootScheme::Bios,
+                vec!["vmlinuz-linux.last-good", "initramfs-linux.img.last-good"],
+            ),
+        ] {
+            let usual = BootLayout::of(scheme);
+            let kept = usual.last_good();
+            assert_eq!(kept.image.files(), expected);
+            assert_eq!(kept.loader_config, usual.loader_config);
+            assert_eq!(kept.fallback_config, usual.fallback_config);
+            let command_line = match usual.last_good_entry("root=x rw").boot {
+                limine::EntryBoot::Linux { cmdline, .. } => Some(cmdline),
+                limine::EntryBoot::Efi { .. } => None,
+            };
+            let expected = (!scheme.is_uefi()).then(|| "root=x rw rachi.boot=last-good".to_owned());
+            assert_eq!(command_line, expected);
+        }
     }
 
     #[test]

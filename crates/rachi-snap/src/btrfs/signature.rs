@@ -8,7 +8,7 @@
 //! signature names; whether the firmware accepts it is known only at boot.
 
 /// The certificate in a PEM file as the bytes a signature carries of it.
-pub(super) fn certificate_bytes(pem: &[u8]) -> Option<Vec<u8>> {
+pub fn certificate_bytes(pem: &[u8]) -> Option<Vec<u8>> {
     let text = String::from_utf8_lossy(pem);
     let body: String = text
         .lines()
@@ -95,7 +95,7 @@ pub(super) fn is_signed(program: &[u8]) -> bool {
 }
 
 /// Whether the program carries a signature that names `certificate`.
-pub(super) fn signed_with(program: &[u8], certificate: &[u8]) -> bool {
+pub fn signed_with(program: &[u8], certificate: &[u8]) -> bool {
     signature_table(program).is_some_and(|table| contains(table, certificate))
 }
 

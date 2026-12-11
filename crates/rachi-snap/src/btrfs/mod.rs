@@ -4,7 +4,7 @@ pub mod boot;
 pub mod good;
 pub mod model;
 mod rollback;
-mod signature;
+pub mod signature;
 mod snapper;
 
 use std::cell::RefCell;

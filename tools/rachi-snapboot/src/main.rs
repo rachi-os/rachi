@@ -8,6 +8,7 @@ use rachi_host::{Host, RealHost};
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::Btrfs;
 use rachi_snapboot_core::initrd::{self, Outcome};
+use rachi_snapboot_core::last_image::{self, Renewed};
 use rachi_snapboot_core::watchdog::{self, Armed};
 use rachi_snapboot_core::{bless, replace};
 
@@ -104,12 +105,31 @@ fn keep(host: &mut RealHost, paths: &SystemPaths) -> bool {
         return true;
     }
     match bless::mark_good(&snapshots) {
-        Ok(marked) => {
-            say(format!("the last good snapshot is {}", marked.made));
-            true
-        }
+        Ok(made) => say(format!("the last good snapshot is {made}")),
         Err(error) => {
             say(format!("no good snapshot was made: {}", error.message()));
+            return false;
+        }
+    }
+    match last_image::renew(host, paths) {
+        Ok(Renewed::Yes) => say("the last good image has the kernel of this start"),
+        Ok(Renewed::NotNeeded) => say("the last good image has this kernel already"),
+        Ok(Renewed::KernelReplaced) => {
+            say("the kernel was replaced since the start: the last good image stays");
+            return true;
+        }
+        Err(cause) => {
+            say(format!("the last good image was not renewed: {cause}"));
+            return false;
+        }
+    }
+    match bless::let_go_of_older(&snapshots) {
+        Ok(_) => true,
+        Err(error) => {
+            say(format!(
+                "older good snapshots were not removed: {}",
+                error.message()
+            ));
             false
         }
     }

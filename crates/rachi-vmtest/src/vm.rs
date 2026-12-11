@@ -231,7 +231,8 @@ mod tests {
         let pid_file = directory.path().join("pid");
         let body = format!("echo $$ > '{}'\nexec sleep 30", pid_file.display());
         let result = Vm::start(config(&directory, &body));
-        assert!(matches!(result, Err(VmError::Timeout { .. })));
+        let error = result.err();
+        assert!(matches!(error, Some(VmError::Timeout { .. })), "{error:?}");
         let pid = fs::read_to_string(&pid_file).unwrap();
         assert!(!process_alive(pid.trim()));
     }

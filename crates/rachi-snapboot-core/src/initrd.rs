@@ -3,6 +3,7 @@
 //! Nothing here may keep a system from starting: whatever fails, the usual
 //! root is mounted as if this program were not there.
 
+use rachi_boot::LAST_GOOD;
 use rachi_boot::counter::Start;
 use rachi_host::{Host, HostError, Result};
 use rachi_paths::SystemPaths;
@@ -11,8 +12,6 @@ use rachi_snap::btrfs::good;
 use crate::counting;
 use crate::replace::{self, Flag, Reason};
 
-/// On the command line of the menu entry that starts the last good snapshot.
-pub const LAST_GOOD: &str = "rachi.boot=last-good";
 /// The boot partition may appear later than the one with the root.
 const DEVICE_WAIT: &str = "--timeout=5";
 

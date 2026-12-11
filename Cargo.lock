@@ -1080,6 +1080,7 @@ name = "rachi-vmtest"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "rachi-boot",
  "serde",
  "serde_json",
  "tempfile",

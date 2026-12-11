@@ -22,10 +22,12 @@ its place. Units run it, people do not; what it did is in the journal.
 4. The watchdog gets 180 seconds and nobody feeds it: a start that hangs ends in a reset and has
    been counted. A machine without one, or with one that waits less than 60 seconds, is counted
    too, but a person has to reset it.
-5. A confirmed start makes a snapshot with the mark and removes the good ones before the last two,
-   except those with the mark `rachi-pin`.
+5. A confirmed start makes a snapshot with the mark, renews the image of the menu entry "last good
+   system" when the kernel or the initramfs is another, and then removes the good snapshots before
+   the last two, except those with the mark `rachi-pin`.
 
-What it cannot mend: a broken kernel or initramfs, for this program is in there.
+The counter cannot mend a broken kernel or initramfs, for this program is in there. A person can: the
+entry "last good system" has a kernel of its own.
 
 The steps are in `crates/rachi-snapboot-core`; here are the command line and the words for the
 journal. The initramfs hook and the units are in `distributions/arch/packaging/snapboot`. The hook

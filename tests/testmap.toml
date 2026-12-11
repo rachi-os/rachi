@@ -21,7 +21,7 @@ tests = ["vm:doctor_clean", "vm:doctor_fix_stray_image", "vm:tx_rollback_root", 
 
 [[map]]
 paths = ["scripts/vmtest-boot.sh", "distributions/arch/packaging/snapboot/**"]
-tests = ["vm:bootcount_fallback", "vm:bootcount_hung_boot", "vm:bootcount_resume_not_counted", "vm:snapshot_confirm_rollback"]
+tests = ["vm:bootcount_fallback", "vm:bootcount_hung_boot", "vm:bootcount_resume_not_counted", "vm:snapshot_confirm_rollback", "vm:boot_last_good_entry", "vm:esp_power_loss"]
 
 [[map]]
 paths = ["scripts/vmtest-pkg.sh", "scripts/pkg-fixtures.sh", "distributions/arch/packaging/**", "distributions/arch/hooks/**"]

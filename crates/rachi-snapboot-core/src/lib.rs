@@ -7,5 +7,6 @@
 pub mod bless;
 pub mod counting;
 pub mod initrd;
+pub mod last_image;
 pub mod replace;
 pub mod watchdog;
