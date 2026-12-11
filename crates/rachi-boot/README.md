@@ -19,6 +19,7 @@ are names and the text of the boot loader's configuration.
 | `BootLayout::image_in_system` | the image as paths inside the installed system |
 | `BootLayout::entry` | the menu entry that starts the image; the command line goes into it only where the image carries none |
 | `limine` | the Limine configuration file: `Config`, `Entry`, `EntryBoot`, `FileRef` (a path with an optional BLAKE2B checksum), `render` and `parse` |
+| `counter` | the boot counter: its file names (`current+<left>` in `EFI/rachi/bootcount`), which of several counts, what a start and a confirmation make of it |
 
 ## The two layouts
 

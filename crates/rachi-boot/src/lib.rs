@@ -8,6 +8,7 @@
 //! Nothing here touches the system: these are names, and the text of the
 //! boot loader's configuration.
 
+pub mod counter;
 pub mod limine;
 
 use std::fmt;
