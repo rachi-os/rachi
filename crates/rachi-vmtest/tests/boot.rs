@@ -1,0 +1,262 @@
+//! The boot counter on an installed system: starts that are confirmed, a
+//! system that does not come up, and the snapshot that takes its place.
+//!
+//! Needs a test image, QEMU, OVMF and the programs built from the working
+//! copy, so the scenarios are ignored by default; `scripts/vmtest-boot.sh`
+//! runs them. The installer does not set the counter up yet: the scenario
+//! does what it will do.
+
+mod common;
+
+use std::time::Duration;
+
+use rachi_vmtest::Agent;
+use serde_json::{Value, json};
+
+use common::files::place;
+use common::{
+    QUESTIONS, Scenario, agent_of, ask, boot, firmware, installed_machine, power_off, shell,
+    start_to_prompt, unlock,
+};
+
+const PROGRAMS: [&str; 2] = ["rachi", "rachi-snapboot"];
+const TRIES: u32 = 3;
+/// A login that ends at once, whatever starts it; below the root.
+const BROKEN_LOGIN: &str = "etc/systemd/system/greetd.service.d/broken.conf";
+
+fn boot_partition() -> &'static str {
+    if firmware().is_uefi() {
+        "/efi"
+    } else {
+        "/boot"
+    }
+}
+
+/// The names in the directory of the counter.
+fn counter(agent: &mut Agent) -> String {
+    ask(
+        agent,
+        &format!("ls {}/EFI/rachi/bootcount", boot_partition()),
+    )
+}
+
+fn current(left: u32) -> String {
+    format!("current+{left}")
+}
+
+/// What the units of this start said.
+fn told(agent: &mut Agent) -> String {
+    ask(
+        agent,
+        "journalctl -b --no-pager --output=cat -u rachi-snapboot -u rachi-boot-check \
+            -u rachi-boot-bless -u rachi-boot-disarm",
+    )
+}
+
+/// Waits until the start is confirmed or the confirmation has failed.
+fn settled(agent: &mut Agent) -> String {
+    let (_, state) = shell(
+        agent,
+        "timeout 200 systemctl is-system-running --wait; \
+         systemctl is-active rachi-boot-bless.service",
+        Duration::from_secs(240),
+    );
+    println!("{state}\n{}", told(agent));
+    state.lines().last().unwrap_or_default().to_owned()
+}
+
+fn flag(agent: &mut Agent) -> Option<Value> {
+    let (code, text) = shell(agent, "cat /run/rachi/snapboot", Duration::from_secs(60));
+    (code == Some(0)).then(|| serde_json::from_str(&text).expect("the flag is JSON"))
+}
+
+/// The numbers of the snapshots with the mark of a good system.
+fn good_snapshots(agent: &mut Agent) -> Vec<u64> {
+    let listed = ask(agent, "snapper --jsonout --config root list");
+    let listed: Value = serde_json::from_str(&listed).expect("the list is JSON");
+    listed["root"]
+        .as_array()
+        .expect("the snapshots of the root")
+        .iter()
+        .filter(|snapshot| snapshot["userdata"]["rachi-good"] == json!("true"))
+        .filter_map(|snapshot| snapshot["number"].as_u64())
+        .collect()
+}
+
+fn root_kind(agent: &mut Agent) -> String {
+    ask(agent, "findmnt --noheadings --output FSTYPE /")
+}
+
+/// The installed system with the counter in it, started once more since.
+fn counted_machine() -> (Scenario, Agent) {
+    let mut scenario = installed_machine("boot", |spec| spec.qemu.watchdog = true, |_, _| {});
+    let mut agent = boot(&mut scenario);
+    place(&mut agent, &PROGRAMS);
+    let (code, printed) = shell(
+        &mut agent,
+        "set -e; \
+         sed -i 's/sd-encrypt/sd-encrypt rachi-snapboot/' /etc/mkinitcpio.conf.d/rachios.conf; \
+         systemctl daemon-reload; \
+         systemctl enable rachi-boot-check rachi-boot-bless rachi-boot-disarm; \
+         mkinitcpio -P",
+        Duration::from_secs(300),
+    );
+    println!("{printed}");
+    assert_eq!(code, Some(0), "the initramfs was not built");
+    let agent = restart(&mut scenario, agent);
+    (scenario, agent)
+}
+
+fn restart(scenario: &mut Scenario, agent: Agent) -> Agent {
+    power_off(scenario, agent);
+    boot(scenario)
+}
+
+#[test]
+#[ignore = "installs a system in a VM"]
+fn bootcount_fallback() {
+    let (mut scenario, mut agent) = counted_machine();
+    assert_eq!(settled(&mut agent), "active", "a sound start is confirmed");
+    assert_eq!(counter(&mut agent), current(TRIES));
+    assert_eq!(flag(&mut agent), None);
+    let good = good_snapshots(&mut agent);
+    assert_eq!(good.len(), 1, "{good:?}");
+
+    ask(
+        &mut agent,
+        &format!(
+            "mkdir -p $(dirname /{BROKEN_LOGIN}); \
+             printf '[Service]\\nExecStart=\\nExecStart=/usr/bin/false\\n' > /{BROKEN_LOGIN}; \
+             echo left-in-the-broken-system > /etc/only-in-the-root"
+        ),
+    );
+    for left in (0..TRIES).rev() {
+        agent = restart(&mut scenario, agent);
+        assert_ne!(settled(&mut agent), "active", "nobody can log in");
+        assert_eq!(counter(&mut agent), current(left));
+        assert_eq!(flag(&mut agent), None, "still the usual root");
+    }
+
+    agent = restart(&mut scenario, agent);
+    settled(&mut agent);
+    assert_eq!(
+        flag(&mut agent),
+        Some(json!({"snapshot": good[0], "reason": "bootcount"}))
+    );
+    assert_eq!(root_kind(&mut agent), "overlay");
+    ask(
+        &mut agent,
+        &format!("test ! -e /{BROKEN_LOGIN}; test ! -e /etc/only-in-the-root"),
+    );
+    ask(&mut agent, "systemctl is-active greetd.service");
+    assert_eq!(
+        ask(&mut agent, "systemctl --failed --no-legend --plain"),
+        "",
+        "the system in the snapshot is whole"
+    );
+    assert_eq!(counter(&mut agent), current(0), "nothing is confirmed");
+    ask(&mut agent, "echo gone-after-the-restart > /etc/in-memory");
+
+    // A person mends the root and puts the counter back.
+    ask(
+        &mut agent,
+        &format!(
+            "set -e; mkdir -p /run/top; \
+             mount -o subvolid=5 $(findmnt --noheadings --nofsroot --output SOURCE /home) /run/top; \
+             test ! -e /run/top/@/etc/in-memory; rm /run/top/@/{BROKEN_LOGIN}; umount /run/top; \
+             mv {0}/EFI/rachi/bootcount/current+0 {0}/EFI/rachi/bootcount/current+3",
+            boot_partition()
+        ),
+    );
+    agent = restart(&mut scenario, agent);
+    assert_eq!(settled(&mut agent), "active");
+    assert_eq!(flag(&mut agent), None);
+    assert_eq!(root_kind(&mut agent), "btrfs");
+    assert_eq!(
+        ask(&mut agent, "cat /etc/only-in-the-root"),
+        "left-in-the-broken-system"
+    );
+    assert_eq!(counter(&mut agent), current(TRIES));
+    power_off(&mut scenario, agent);
+}
+
+/// A start that hangs before anybody can log in ends in a reset, and it was
+/// counted.
+#[test]
+#[ignore = "installs a system in a VM"]
+fn bootcount_hung_boot() {
+    let (mut scenario, mut agent) = counted_machine();
+    assert_eq!(settled(&mut agent), "active");
+    assert!(told(&mut agent).contains("180 seconds before a reset"));
+    assert_eq!(
+        ask(&mut agent, "cat /sys/class/watchdog/watchdog0/state"),
+        "inactive",
+        "the deadline is gone once people can log in"
+    );
+    ask(
+        &mut agent,
+        "set -e; touch /etc/hang-once; \
+         printf '%s\\n' '[Unit]' 'DefaultDependencies=no' 'ConditionPathExists=/etc/hang-once' \
+            'After=systemd-remount-fs.service' 'Before=sysinit.target' \
+            '[Service]' 'Type=oneshot' 'TimeoutStartSec=infinity' \
+            'ExecStart=/usr/bin/sh -c \"rm /etc/hang-once; sync; exec sleep infinity\"' \
+            '[Install]' 'WantedBy=sysinit.target' > /etc/systemd/system/hang-once.service; \
+         systemctl daemon-reload; systemctl enable hang-once.service",
+    );
+    power_off(&mut scenario, agent);
+    start_to_prompt(&mut scenario);
+    unlock(scenario.vm.as_mut(), QUESTIONS);
+    scenario
+        .vm
+        .wait_off(Duration::from_secs(240))
+        .expect("the watchdog resets a start that hangs");
+
+    let mut agent = boot(&mut scenario);
+    assert_eq!(settled(&mut agent), "active");
+    let told = told(&mut agent);
+    assert!(
+        told.contains("unconfirmed starts left after this one: 1"),
+        "the start that hung was not counted:\n{told}"
+    );
+    assert_eq!(counter(&mut agent), current(TRIES));
+    power_off(&mut scenario, agent);
+}
+
+/// A system that comes back from the disk was not started anew.
+#[test]
+#[ignore = "installs a system in a VM"]
+fn bootcount_resume_not_counted() {
+    let (mut scenario, mut agent) = counted_machine();
+    assert_eq!(settled(&mut agent), "active");
+    let boot_id = "cat /proc/sys/kernel/random/boot_id";
+    let before = ask(&mut agent, boot_id);
+    for _ in 0..TRIES + 1 {
+        ask(
+            &mut agent,
+            "systemd-run --quiet --on-active=3 systemctl hibernate",
+        );
+        drop(agent);
+        scenario
+            .vm
+            .wait_off(Duration::from_secs(180))
+            .expect("the machine powers off once the memory is on the disk");
+        start_to_prompt(&mut scenario);
+        unlock(scenario.vm.as_mut(), QUESTIONS);
+        agent = agent_of(scenario.vm.as_mut(), "the resumed system");
+        assert_eq!(ask(&mut agent, boot_id), before, "started anew");
+        // What the running system remembers of the partition is not asked.
+        let partition = boot_partition();
+        ask(
+            &mut agent,
+            &format!(
+                "umount {partition}; systemctl start $(systemd-escape --path --suffix=mount {partition})"
+            ),
+        );
+        assert_eq!(counter(&mut agent), current(TRIES));
+        assert_eq!(flag(&mut agent), None);
+    }
+    agent = restart(&mut scenario, agent);
+    assert_eq!(settled(&mut agent), "active");
+    assert_eq!(counter(&mut agent), current(TRIES));
+    power_off(&mut scenario, agent);
+}

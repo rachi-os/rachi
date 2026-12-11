@@ -116,6 +116,7 @@ impl QemuMachine {
         config.disk = Some(self.disk());
         config.read_only_disk = self.read_only_image();
         config.volatile_disk = self.spec.qemu.volatile_disk;
+        config.watchdog = self.spec.qemu.watchdog;
         config.window = self.spec.window;
         config.keep_uefi_vars = true;
         config.secure_boot = self.spec.firmware == FirmwareKind::UefiSecureBoot;

@@ -114,6 +114,9 @@ pub struct QemuHost {
     /// busy host otherwise waits minutes for one flush. Killing QEMU loses
     /// nothing the guest flushed; a crash of the host may ruin the disk.
     pub volatile_disk: bool,
+    /// Give the guest a watchdog (`i6300esb`) that resets the machine. A
+    /// machine that is reset goes off, as after every reboot.
+    pub watchdog: bool,
 }
 
 /// A machine, described the same way for every hypervisor: its firmware, one

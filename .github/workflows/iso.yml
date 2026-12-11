@@ -76,6 +76,10 @@ jobs:
           - name: packages on an installed system
             prepare: scripts/pkg-fixtures.sh
             script: scripts/vmtest-pkg.sh out/*.iso out/pkg-fixtures.img
+          - name: the boot counter
+            script: scripts/vmtest-boot.sh out/*.iso
+          - name: the boot counter on a system that BIOS starts
+            script: env VMTEST_FIRMWARE=bios scripts/vmtest-boot.sh out/*.iso
     steps:
       - name: Checkout
         run: |

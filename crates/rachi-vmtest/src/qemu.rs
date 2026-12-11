@@ -63,6 +63,8 @@ pub struct MachineConfig {
     pub read_only_disk: Option<PathBuf>,
     /// Flushes of the guest stop at the host's page cache (`cache=unsafe`).
     pub volatile_disk: bool,
+    /// A watchdog the guest can start, which then resets the machine.
+    pub watchdog: bool,
     /// Show the machine in a window instead of rendering off-screen.
     pub window: bool,
     /// Keep the UEFI variable store between starts instead of resetting it.
@@ -98,6 +100,7 @@ impl MachineConfig {
             disk: None,
             read_only_disk: None,
             volatile_disk: false,
+            watchdog: false,
             window: false,
             keep_uefi_vars: false,
             secure_boot: false,
@@ -141,6 +144,9 @@ impl MachineConfig {
         // started and feeds it, and a kernel restored from hibernation feeds
         // it too late: the machine was reset right after every resume.
         push(&["-global", "ICH9-LPC.noreboot=on"]);
+        if self.watchdog {
+            push(&["-device", "i6300esb", "-action", "watchdog=reset"]);
+        }
         match (self.graphics, self.window) {
             (Graphics::Framebuffer, false) => push(&["-display", "none", "-device", "virtio-vga"]),
             (Graphics::Framebuffer, true) => push(&["-display", "gtk", "-device", "virtio-vga"]),
@@ -408,6 +414,16 @@ mod tests {
         assert!(text(&config).contains(&drive.to_owned()));
         config.volatile_disk = true;
         assert!(text(&config).contains(&format!("{drive},cache=unsafe")));
+    }
+
+    #[test]
+    fn a_watchdog_is_there_when_asked_for_and_resets() {
+        let mut config = cdrom_config();
+        assert!(!text(&config).contains(&"i6300esb".to_owned()));
+        config.watchdog = true;
+        let arguments = text(&config);
+        assert!(arguments.contains(&"i6300esb".to_owned()));
+        assert!(arguments.contains(&"watchdog=reset".to_owned()));
     }
 
     #[test]

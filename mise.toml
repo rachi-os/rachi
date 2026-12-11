@@ -60,6 +60,10 @@ run = "scripts/pkg-fixtures.sh"
 description = "Packages on an installed system, without a network: mise run vmtest-pkg out/<image>.iso out/pkg-fixtures.img"
 run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest-pkg.sh"
 
+[tasks.vmtest-boot]
+description = "The boot counter on an installed system: mise run vmtest-boot out/<image>.iso"
+run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest-boot.sh"
+
 [tasks.vm]
 description = "rachi-vm with QEMU in the development container: RACHI_VM_DIR=<dir> mise run vm -- start --image out/<image>.iso --window"
 run = "scripts/vm.sh"

@@ -88,6 +88,16 @@ is kept as those of `tests/core.rs` are.
 | `module_enable_tx` | the user's module without root; the system's only as root, taken back by a rollback |
 | `pkg_all_backends` | `pacman`, `flatpak`, `mise` and `oci` each install and remove a package that works |
 
+`scripts/vmtest-boot.sh <image.iso>` runs the scenarios of `tests/boot.rs`: the boot counter. The machine is called
+`boot` and has a watchdog (`spec.qemu.watchdog`) that resets it; a machine that is reset goes off, so a scenario waits
+for that. The installer does not set the counter up yet, the scenario does.
+
+| Scenario | Shows |
+|---|---|
+| `bootcount_fallback` | a sound start is confirmed and leaves a good snapshot; three starts nobody can log in after, and the fourth comes up from that snapshot, in memory, without failed units; a mended root starts again |
+| `bootcount_hung_boot` | a start that hangs is reset by the watchdog and was counted; a system that is up has no deadline |
+| `bootcount_resume_not_counted` | more hibernations than tries, and the counter is untouched |
+
 ## Power cuts
 
 `tx_rollback_power_cut` stops `rachi tx rollback` between two steps from outside; the product
