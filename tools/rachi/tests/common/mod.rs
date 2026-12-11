@@ -156,6 +156,7 @@ pub fn catalog() -> ErrorCatalog {
     ErrorCatalog::core()
         .with(rachi_config::ERRORS)
         .with(rachi_snap::errors::ALL)
+        .with(rachi_snap::started::errors::ALL)
         .with(rachi_tx::errors::ALL)
         .with(rachi_module::errors::ALL)
         .with(rachi_pkg_core::errors::ALL)

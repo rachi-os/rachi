@@ -6,35 +6,7 @@ use std::path::PathBuf;
 use rachi_host::{Host, HostError, Result};
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::good;
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-
-/// Why a snapshot was started.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum Reason {
-    /// The usual system was started the full number of times in vain.
-    Bootcount,
-    /// A person chose it in the menu.
-    Chosen,
-}
-
-/// The file that tells everybody the system runs from a snapshot.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct Flag {
-    pub snapshot: u32,
-    pub reason: Reason,
-}
-
-/// The snapshot the running system was started from, if it was. A flag that
-/// cannot be read is an error: the caller must not take the system for the
-/// usual one.
-pub fn started_from<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths) -> Result<Option<Flag>> {
-    host.read(&paths.snapboot_flag())?
-        .map(|json| serde_json::from_slice(&json))
-        .transpose()
-        .map_err(|cause| HostError::new("read which snapshot was started", cause))
-}
+pub use rachi_snap::started::{Flag, Reason, started_from};
 
 struct Places {
     lower: PathBuf,

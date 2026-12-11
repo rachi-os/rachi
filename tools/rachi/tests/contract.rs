@@ -218,6 +218,15 @@ fn a_system_that_counts_its_starts(sandbox: &Sandbox) {
     sandbox.put("efi/EFI/rachi/bootcount/current+0", "");
 }
 
+fn a_system_that_fell_back(sandbox: &Sandbox) {
+    open_transaction(sandbox);
+    a_system_that_counts_its_starts(sandbox);
+    sandbox.put(
+        "run/rachi/snapboot",
+        "{\"snapshot\":1,\"reason\":\"bootcount\"}",
+    );
+}
+
 const HOME_KEY: &str = "snapshots.snapboot.home";
 
 const TABLE: &[Row] = &[
@@ -250,6 +259,10 @@ const TABLE: &[Row] = &[
     refuses("snap cancel", 1, "internal.error"),
     refuses("snap cancel", 2, "input.invalid").with(&["now"]),
     refuses("snap cancel", 3, "auth.required").as_user(),
+    gives("snap confirm", 0).on(a_system_that_fell_back),
+    refuses("snap confirm", 1, "snapshot.not_started"),
+    refuses("snap confirm", 2, "input.invalid").with(&["now"]),
+    refuses("snap confirm", 3, "auth.required").as_user(),
     gives("tx begin", 0),
     refuses("tx begin", 1, "tx.busy").on(open_transaction),
     refuses("tx begin", 1, "system.reboot_pending").on(rolled_back_and_not_restarted),

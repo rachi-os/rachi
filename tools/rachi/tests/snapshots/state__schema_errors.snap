@@ -467,6 +467,12 @@ expression: schema
       "summary": "The root cannot be rolled back to this snapshot now; nothing was changed"
     },
     {
+      "code": 1,
+      "details": [],
+      "id": "snapshot.not_started",
+      "summary": "The system was not started from a snapshot: there is none to confirm"
+    },
+    {
       "code": 2,
       "details": [
         {

@@ -88,6 +88,13 @@ The key of a `SnapshotId` here is snapper's number.
 which file is which, and which one is written by hand. Not checked on a real system yet:
 the paths `status` prints for a configuration other than `root`.
 
+## A system started from a snapshot
+
+`started::started_from` reads `/run/rachi/snapboot`, which the initramfs leaves. Such a system has an
+overlay in memory for its root. `rollback` then works for the snapshot that runs and for no other: the
+root it replaces is `@`, which did not come up and is read at the top level of the disk; what it has
+lost (its kernel preset, its keys) is taken from the running system. The steps are those below.
+
 ## Rolling the root back
 
 `rollback` works for the configuration `root` only and answers `NeedsReboot`. `T` is the top
@@ -96,7 +103,7 @@ rollback (the time in hexadecimal). The caller holds the lock; none is taken her
 
 | # | Step | A power cut after it leaves | `settle` then |
 |---|---|---|---|
-| 0 | root only; the snapshot exists; not booted from a snapshot; `settle`; no reboot pending; the running root is `@`; the checks below. Only reads | nothing | — |
+| 0 | root only; the snapshot exists; not booted from another snapshot; `settle`; no reboot pending; the running root is `@`, or the snapshot itself; the checks below. Only reads | nothing | — |
 | 1 | mount `T` | nothing | — |
 | 2 | `btrfs subvolume snapshot /.snapshots/N/snapshot T/@.next` | a copy without a record | renames it to `@backup-unknown-<time>`; never deletes it |
 | 3 | write `var/lib/rachi/rollback.json` into the copy; remove the open transaction's file from it | a copy with its record | deletes the copy (`btrfs subvolume delete --recursive`) |

@@ -7,6 +7,7 @@ pub mod btrfs;
 pub mod contract;
 mod lineage;
 mod mem;
+pub mod started;
 mod types;
 
 pub use mem::MemSnapshotFs;

@@ -96,6 +96,18 @@ pub mod errors {
 
 pub type Result<T> = std::result::Result<T, AgentError>;
 
+/// Takes the lock of the system, for a change that is no transaction. It is
+/// held until the answer is dropped.
+pub fn lock_system<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths) -> Result<FileLock> {
+    let lock = host.lock(&paths.lock_file()).map_err(internal)?;
+    lock.ok_or_else(|| {
+        AgentError::new(
+            errors::SYSTEM_BUSY,
+            "another rachi is changing the system: repeat the command when it has finished",
+        )
+    })
+}
+
 /// What a commit asks before it takes the post snapshots. A refusal is
 /// passed on as it is and leaves the transaction open.
 pub trait Validate {
@@ -262,17 +274,7 @@ impl<'a, H: Host> Transactions<'a, H> {
         if self.host.borrow().effective_uid() != 0 {
             return Err(Self::needs_root());
         }
-        let lock = self
-            .host
-            .borrow_mut()
-            .lock(&self.paths.lock_file())
-            .map_err(internal)?;
-        lock.ok_or_else(|| {
-            AgentError::new(
-                errors::SYSTEM_BUSY,
-                "another rachi is changing the system: repeat the command when it has finished",
-            )
-        })
+        lock_system(&mut *self.host.borrow_mut(), &self.paths)
     }
 
     fn reboot_pending() -> AgentError {

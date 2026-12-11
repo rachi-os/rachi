@@ -1015,8 +1015,6 @@ dependencies = [
  "rachi-host",
  "rachi-paths",
  "rachi-snap",
- "schemars",
- "serde",
  "serde_json",
  "tempfile",
 ]

@@ -104,3 +104,33 @@ fn cancelling_gives_the_usual_system_its_tries_back() {
     assert!(!sandbox.root().join(format!("{COUNTER}/current+0")).exists());
     assert_eq!(ok(&sandbox, &["snap", "cancel"])["changed"], false);
 }
+
+#[test]
+fn confirming_makes_the_snapshot_the_usual_system() {
+    let sandbox = Sandbox::new();
+    ok(&sandbox, &["tx", "begin"]);
+    sandbox.put(
+        "etc/mkinitcpio.d/linux.preset",
+        "default_uki=\"/efi/EFI/Linux/rachios.efi\"\n",
+    );
+    sandbox.put(&format!("{COUNTER}/current+0"), "");
+    sandbox.put(
+        "run/rachi/snapboot",
+        "{\"snapshot\":1,\"reason\":\"chosen\"}",
+    );
+    let before = sandbox.files();
+    let asked = ok(&sandbox, &["snap", "confirm", "--dry-run"]);
+    assert_eq!(
+        asked,
+        json!({"dry_run": true, "snapshot": "root/1", "changed": true, "rebooting": false})
+    );
+    assert_eq!(sandbox.files(), before);
+
+    assert_eq!(ok(&sandbox, &["snap", "confirm"])["changed"], true);
+    let full = sandbox.root().join(format!("{COUNTER}/current+3"));
+    assert!(full.exists());
+
+    // The rollback has asked for the restart; asking again changes no root.
+    sandbox.put("run/rachi/reboot-pending", "{}");
+    assert_eq!(ok(&sandbox, &["snap", "confirm"])["changed"], false);
+}

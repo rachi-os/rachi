@@ -13,6 +13,7 @@ only; the logic lives in the `rachi-*` crates so that other front ends share it.
 | `rachi snap pin <id> [--dry-run]` | keeps a snapshot (`root/12`) until it is unpinned; `changed` is false when it was pinned already | 0, 2, 3 | yes | a mark of the snapshot |
 | `rachi snap unpin <id> [--dry-run]` | takes the mark away | 0, 2, 3 | yes | the same |
 | `rachi snap cancel [--reboot] [--dry-run]` | leaves the snapshot the system was started from: gives the usual system its tries back, so that the next start is one of it; without this a system that fell back would start from the snapshot for ever | 0, 1, 2, 3 | yes | the counter on the boot partition; `--reboot` restarts |
+| `rachi snap confirm [--reboot] [--dry-run]` | makes the snapshot the system was started from the usual system, as a rollback does (`rachi-snap`, "Rolling the root back"): the replaced root is kept as a backup, the kernel image is built from the snapshot, the counter is put back. `changed` is false when that was done and only the restart is missing | 0, 1, 2, 3 | yes | the root of the next start, the boot partition; `--reboot` restarts |
 | `rachi tx begin [--who user\|agent\|app] [--description <text>] [--home] [--dry-run]` | opens a transaction (`rachi-tx`) | 0, 1, 2, 3, 5, 6 | yes | a pre snapshot of the root (and of the home directories), then the state file |
 | `rachi tx commit [--dry-run]` | checks the configuration as `rachi config validate` does, then keeps the open transaction | 0, 1, 2, 3, 4, 5 | yes | the post snapshots; removes the state file |
 | `rachi tx rollback [<id>] [--dry-run]` | takes back the open transaction, or a closed one by its id; prints `outcome`: `applied` or `needs_reboot` | 0, 1, 2, 3, 5 | yes | the root (and the home directories) return to the pre snapshot; removes the state file |
@@ -65,10 +66,11 @@ What stands behind a code:
 | 2 | any | `input.invalid`: an unknown flag, a missing argument, a value outside the list, `--root` without `--fs mem` |
 | 2 | `config get`, `config set`, `config reset` | `config.unknown_key` |
 | 2 | `module info`, `module enable`, `module disable` | `module.not_installed`: no installed manifest declares it; `input.invalid`: not a `<kind>.<id>`; for `enable` and `disable` also root changing a user module (below) |
+| 1 | `snap confirm` | `snapshot.not_started`: the system was not started from a snapshot; `rollback.refused`, `system.busy` |
 | 1 | `snap cancel` | `internal.error`: the system does not say where its boot partition is |
 | 2 | `snap pin`, `snap unpin` | `snapshot.unknown`: no such snapshot; `input.invalid`: not a `<config>/<key>` |
 | 2 | `tx rollback` | `tx.unknown`: no transaction with this id; `input.invalid`: not an id at all |
-| 3 | `tx begin`, `tx commit`, `tx rollback`, `doctor --fix`, `snap pin`, `snap unpin`, `snap cancel` | `auth.required`: not root |
+| 3 | `tx begin`, `tx commit`, `tx rollback`, `doctor --fix`, `snap pin`, `snap unpin`, `snap cancel`, `snap confirm` | `auth.required`: not root |
 | 3 | `module enable`, `module disable` | `auth.required` with `details.action` `org.rachi.module.manage`: the plan changes the system's list and the caller is not root (the polkit way comes with the helper) |
 | 4 | `doctor` | no error: the report, with a finding that is a warning or worse |
 | 4 | `config validate`, `config diff` | no error: the issues, the differences |

@@ -99,6 +99,9 @@ struct State {
     layout: BootLayout,
     /// The commands come from a normal user: snapper reads no configuration.
     normal_user: bool,
+    /// The snapshot that runs, under an overlay: nothing it writes reaches
+    /// the disk.
+    from_snapshot: bool,
 }
 
 fn copy_tree(tree: &mut FakeTree, from: &Path, to: &Path, skip: &dyn Fn(&Path) -> bool) {
@@ -236,6 +239,9 @@ impl State {
 
     /// What the running system wrote reaches the disk.
     fn flush(&mut self, tree: &mut FakeTree) {
+        if self.from_snapshot {
+            return;
+        }
         let Some(subvolume) = self.path_of(tree, self.running) else {
             return;
         };
@@ -656,6 +662,11 @@ impl State {
 
     fn subvolume(&mut self, tree: &mut FakeTree, argv: &[&str]) -> Option<Output> {
         match argv {
+            [_, _, "list", path]
+                if self.from_snapshot && Path::new(path) != self.live(".snapshots") =>
+            {
+                refused(1, "ERROR: not a btrfs filesystem")
+            }
             [_, _, "list", _] => {
                 let lines: String = self
                     .subvolumes(tree)
@@ -715,6 +726,14 @@ impl State {
                 "{}\n",
                 self.live(self.layout.mount).display()
             ))),
+            [_, "-n", "-v", "-o", "SOURCE,FSROOT,FSTYPE", target] if self.from_snapshot => {
+                let snapshots = self.live(".snapshots");
+                Some(Output::ok(if Path::new(target) == snapshots {
+                    format!("{DEVICE} /@snapshots btrfs\n")
+                } else {
+                    "overlay / overlay\n".to_owned()
+                }))
+            }
             [_, "-n", "-v", "-o", "SOURCE,FSROOT,FSTYPE", _] => Some(Output::ok(format!(
                 "{DEVICE} /{} btrfs\n",
                 self.name_of_running(tree)
@@ -868,6 +887,7 @@ impl Machine {
             boots: 1,
             layout: layout.clone(),
             normal_user: false,
+            from_snapshot: false,
         }));
         // The boot partition is mounted for root alone.
         host.set_root_only(root.join(boot));
@@ -1148,6 +1168,36 @@ impl Machine {
     /// # Errors
     /// With the reason when the machine would not come up.
     pub fn reboot(&self) -> Result<(), String> {
+        self.start(None, false)
+    }
+
+    /// The same, with a snapshot in place of the root, as the boot counter
+    /// starts it.
+    ///
+    /// # Errors
+    /// With the reason when the machine would not come up.
+    pub fn reboot_into(&self, snapshot: u32) -> Result<(), String> {
+        self.start_snapshot(snapshot, false)
+    }
+
+    /// The same by the menu entry that has a kernel of its own, the one the
+    /// snapshot holds the modules of.
+    ///
+    /// # Errors
+    /// With the reason when the machine would not come up.
+    pub fn reboot_into_with_its_kernel(&self, snapshot: u32) -> Result<(), String> {
+        self.start_snapshot(snapshot, true)
+    }
+
+    fn start_snapshot(&self, snapshot: u32, its_kernel: bool) -> Result<(), String> {
+        self.start(Some(snapshot), its_kernel)?;
+        let flag = format!("{{\"snapshot\":{snapshot},\"reason\":\"bootcount\"}}");
+        self.host
+            .tree_mut(|tree| tree.put_file(self.paths.snapboot_flag(), flag, 0o644));
+        Ok(())
+    }
+
+    fn start(&self, snapshot: Option<u32>, its_kernel: bool) -> Result<(), String> {
         let mut state = self.state.borrow_mut();
         let (root, top) = (state.root.clone(), state.top.clone());
         let boot = state.layout.mount;
@@ -1157,7 +1207,19 @@ impl Machine {
         let identity = text(&tree, &next_root.join(IDENTITY))
             .and_then(|number| number.parse::<u64>().ok())
             .ok_or("there is no subvolume @: the root cannot be mounted")?;
-        let version = state.started_kernel(&tree)?;
+        let next_root = match snapshot {
+            Some(number) => state.snapshot_tree(u64::from(number)),
+            None => next_root,
+        };
+        let version = if its_kernel {
+            let modules = tree.names_in(&next_root.join("usr/lib/modules"));
+            modules
+                .into_iter()
+                .next()
+                .ok_or("the snapshot has no kernel")?
+        } else {
+            state.started_kernel(&tree)?
+        };
         if !tree.exists(&next_root.join("usr/lib/modules").join(&version)) {
             return Err(format!(
                 "emergency mode: the root has no modules of the kernel {version}"
@@ -1186,6 +1248,7 @@ impl Machine {
             tree.put_dir(root.join("run"));
         });
         state.running = identity;
+        state.from_snapshot = snapshot.is_some();
         state.kernel = version;
         state.mounts.clear();
         Ok(())

@@ -18,8 +18,9 @@ use super::boot::{
     pair_room,
 };
 use super::snapper::number_of;
-use super::{Btrfs, NEXT_SUBVOLUME, ROOT_SUBVOLUME, internal, signature};
+use super::{Btrfs, NEXT_SUBVOLUME, ROOT_SUBVOLUME, good, internal, signature};
 use crate::lineage::{self, History, Step};
+use crate::started::{Flag, started_from};
 use crate::types::{
     ConfigId, Descent, Result, RollbackOutcome, Settled, Snapshot, SnapshotFs, SnapshotId,
     Timestamp,
@@ -255,12 +256,17 @@ struct RunningRoot {
     file_system: String,
 }
 
+/// The root a rollback replaces, where it can be read.
+struct LeftRoot {
+    device: String,
+    directory: PathBuf,
+}
+
 /// Everything a rollback decides before it changes anything.
 struct Plan {
     snapshot: SnapshotId,
     source: PathBuf,
     device: String,
-    running: String,
     scheme: BootScheme,
     image_inside: String,
     /// What the image builder is told to build for.
@@ -369,9 +375,42 @@ impl<H: Host> Btrfs<H> {
         host.write_atomic(&path, &content, 0o600).map_err(internal)
     }
 
+    /// The snapshot the system was started from; `None` as well when the
+    /// flag cannot be read, which every change refuses for itself.
+    fn started_from(&self) -> Option<Flag> {
+        started_from(&mut *self.host.borrow_mut(), &self.paths)
+            .ok()
+            .flatten()
+    }
+
+    /// Somewhere on the file system of the root. In a system started from a
+    /// snapshot the root is an overlay, and the snapshots are mounted as in
+    /// any other.
+    fn on_disk(&self) -> PathBuf {
+        match self.started_from() {
+            Some(_) => self.paths.snapshots_dir(),
+            None => self.paths.root().to_path_buf(),
+        }
+    }
+
     fn running_root(&self) -> Result<RunningRoot> {
-        let root = self.paths.root().to_string_lossy().into_owned();
-        let argv = ["findmnt", "-n", "-v", "-o", "SOURCE,FSROOT,FSTYPE", &root];
+        let mut running = self.mounted_at(&self.on_disk())?;
+        if let Some(flag) = self.started_from() {
+            running.subvolume = good::subvolume_of(flag.snapshot);
+        }
+        Ok(running)
+    }
+
+    fn mounted_at(&self, directory: &Path) -> Result<RunningRoot> {
+        let directory = directory.to_string_lossy().into_owned();
+        let argv = [
+            "findmnt",
+            "-n",
+            "-v",
+            "-o",
+            "SOURCE,FSROOT,FSTYPE",
+            &directory,
+        ];
         let printed = self.ask_host(&argv)?;
         match printed.split_whitespace().collect::<Vec<_>>()[..] {
             [device, subvolume, file_system] => Ok(RunningRoot {
@@ -503,12 +542,21 @@ impl<H: Host> Btrfs<H> {
     }
 
     fn top_level(&self) -> Result<TopLevel> {
-        let root = self.paths.root().to_string_lossy().into_owned();
-        let printed = self.ask_host(&["btrfs", "subvolume", "list", &root])?;
+        let directory = self.on_disk().to_string_lossy().into_owned();
+        let printed = self.ask_host(&["btrfs", "subvolume", "list", &directory])?;
         Ok(TopLevel::parse(&printed))
     }
 
-    fn plan(&self, id: &SnapshotId, running: RunningRoot) -> Result<Plan> {
+    /// A file of the root that is being left, or of the running system when
+    /// that root has lost it: a root may be left because it is damaged.
+    fn read_left(&self, left: &LeftRoot, inside: &str) -> Result<Option<Vec<u8>>> {
+        match self.read(&left.directory.join(inside))? {
+            Some(content) => Ok(Some(content)),
+            None => self.read(&self.in_root(inside)),
+        }
+    }
+
+    fn plan(&self, id: &SnapshotId, left: LeftRoot) -> Result<Plan> {
         let source = self.mount_ro(id)?.path().to_path_buf();
         let unknown_image = |what: &str| refused("image_unknown", what.to_owned());
         let elsewhere = || {
@@ -517,7 +565,7 @@ impl<H: Host> Btrfs<H> {
                  the boot loader would not start it",
             )
         };
-        let preset = self.read(&self.in_root(PRESET))?.unwrap_or_default();
+        let preset = self.read_left(&left, PRESET)?.unwrap_or_default();
         let kept_preset = self.read(&source.join(PRESET))?.unwrap_or_default();
         let layout =
             BootLayout::from_preset(&String::from_utf8_lossy(&preset)).ok_or_else(|| {
@@ -554,7 +602,7 @@ impl<H: Host> Btrfs<H> {
             })?);
         }
 
-        let bridge_modules = self.bridge_modules(&source, &started[0], &present)?;
+        let bridge_modules = self.bridge_modules(&source, &left, &started[0], &present)?;
 
         let image = self.in_root(&started[0]);
         let image_text = image.to_string_lossy().into_owned();
@@ -609,12 +657,12 @@ impl<H: Host> Btrfs<H> {
 
         let caps = layout.caps();
         let certificate = if caps.has(boot_caps::SECUREBOOT) {
-            self.signing_certificate(&source, &present[0])?
+            self.signing_certificate(&source, &left, &present[0])?
         } else {
             None
         };
         let measured = match caps.has(boot_caps::TPM) {
-            true => self.read(&self.in_root(MEASUREMENT_KEY))?,
+            true => self.read_left(&left, MEASUREMENT_KEY)?,
             false => None,
         };
         if measured.is_some() && self.read(&source.join(MEASUREMENT_KEY))? != measured {
@@ -624,7 +672,7 @@ impl<H: Host> Btrfs<H> {
                  than this machine uses; a disk key bound to them would stop unlocking",
             ));
         }
-        let replaced = self.mark_of(self.paths.root())?;
+        let replaced = self.mark_of(&left.directory)?;
         let earlier = match &replaced {
             Mark::Absent => Some(Vec::new()),
             Mark::Known(record) => record.chain(),
@@ -640,8 +688,7 @@ impl<H: Host> Btrfs<H> {
         Ok(Plan {
             snapshot: id.clone(),
             source,
-            device: running.device,
-            running: running.subvolume,
+            device: left.device,
             boot_inside: format!("/{}", self.below_root(&boot_mount).display()),
             scheme: layout.scheme,
             image_inside: started[0].clone(),
@@ -659,8 +706,13 @@ impl<H: Host> Btrfs<H> {
     /// The certificate the new image must be signed with; `None` on a
     /// machine that is not set up for Secure Boot. The snapshot must hold
     /// the same key: it signs every image the new root builds later.
-    fn signing_certificate(&self, source: &Path, current_image: &[u8]) -> Result<Option<Vec<u8>>> {
-        let own = self.read(&self.in_root(SIGNING_CERTIFICATE))?;
+    fn signing_certificate(
+        &self,
+        source: &Path,
+        left: &LeftRoot,
+        current_image: &[u8],
+    ) -> Result<Option<Vec<u8>>> {
+        let own = self.read_left(left, SIGNING_CERTIFICATE)?;
         let own = own.as_deref().and_then(signature::certificate_bytes);
         let variable = self.read(&self.in_root(SECURE_BOOT_VARIABLE))?;
         let enforced =
@@ -745,6 +797,7 @@ impl<H: Host> Btrfs<H> {
     fn bridge_modules(
         &self,
         source: &Path,
+        left: &LeftRoot,
         started: &str,
         present: &[Vec<u8>],
     ) -> Result<Option<String>> {
@@ -766,7 +819,7 @@ impl<H: Host> Btrfs<H> {
         if self.exists(&source.join(&modules))? {
             return Ok(None);
         }
-        if self.exists(&self.in_root(&modules))? {
+        if self.exists(&left.directory.join(&modules))? {
             return Ok(Some(modules));
         }
         Err(refused(
@@ -852,7 +905,7 @@ impl<H: Host> Btrfs<H> {
             kernel: plan.build_kernel.clone(),
         })?;
         if let Some(modules) = &carried {
-            let (from, to) = (top.join(&plan.running).join(modules), next.join(modules));
+            let (from, to) = (current.join(modules), next.join(modules));
             let (from, to) = (
                 from.to_string_lossy().into_owned(),
                 to.to_string_lossy().into_owned(),
@@ -918,6 +971,16 @@ impl<H: Host> Btrfs<H> {
         self.mount_top(&running.device)
     }
 
+    /// The plan of a system that runs from the snapshot: the root that is
+    /// replaced does not run and is read at the top level of the disk.
+    fn plan_from_snapshot(&self, id: &SnapshotId, device: String) -> Result<Plan> {
+        self.mount_top(&device)?;
+        let directory = self.top().join(ROOT_SUBVOLUME);
+        let plan = self.plan(id, LeftRoot { device, directory });
+        self.unmount_leftovers()?;
+        plan
+    }
+
     pub(super) fn roll_back(&self, id: &SnapshotId) -> Result<RollbackOutcome> {
         self.require_root("rolling the root back")?;
         if id.config() != &ConfigId::root() {
@@ -926,10 +989,12 @@ impl<H: Host> Btrfs<H> {
             )));
         }
         self.mount_ro(id)?;
-        if self.exists(&self.paths.snapboot_flag())? {
+        let started_from = self.started_from();
+        let runs = |flag: &Flag| number_of(id) == Some(u64::from(flag.snapshot));
+        if self.exists(&self.paths.snapboot_flag())? && !started_from.as_ref().is_some_and(runs) {
             return Err(refused(
                 "snapshot_boot",
-                "the system is booted from a snapshot",
+                "the system is booted from another snapshot",
             ));
         }
         self.settle_rollback()?;
@@ -940,7 +1005,8 @@ impl<H: Host> Btrfs<H> {
             ));
         }
         let running = self.running_root()?;
-        if running.file_system != "btrfs" || running.subvolume != ROOT_SUBVOLUME {
+        let replaceable = started_from.is_some() || running.subvolume == ROOT_SUBVOLUME;
+        if running.file_system != "btrfs" || !replaceable {
             return Err(refused(
                 "snapshot_boot",
                 format!(
@@ -949,7 +1015,16 @@ impl<H: Host> Btrfs<H> {
                 ),
             ));
         }
-        let plan = self.plan(id, running)?;
+        let plan = match started_from {
+            None => self.plan(
+                id,
+                LeftRoot {
+                    device: running.device,
+                    directory: self.paths.root().to_path_buf(),
+                },
+            )?,
+            Some(_) => self.plan_from_snapshot(id, running.device)?,
+        };
         let mut progress = Progress::default();
         match self.carry_out(&plan, &mut progress) {
             Ok(()) => Ok(RollbackOutcome::NeedsReboot),
