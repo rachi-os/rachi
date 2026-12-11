@@ -1,7 +1,6 @@
 //! The daemon's side of the helper over a real bus, and a backend process
 //! that is started on demand.
 
-use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
@@ -175,8 +174,12 @@ fn a_backend_process_is_started_by_the_first_call() {
     let directory = tempfile::tempdir().unwrap();
     let started = directory.path().join("started");
     let program = directory.path().join("rachi-pkg-backend-tiny");
+    // Written by a process of its own: a test beside this one that starts a
+    // program would inherit the file while it is open for writing here, and
+    // a program somebody writes to cannot be started.
+    let text = program.with_extension("text");
     std::fs::write(
-        &program,
+        &text,
         format!(
             "#!/bin/sh\ntouch {}\n\
              echo '{{\"protocol\":1,\"backend\":\"tiny\",\"caps\":[]}}'\n\
@@ -185,7 +188,11 @@ fn a_backend_process_is_started_by_the_first_call() {
         ),
     )
     .unwrap();
-    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let installed = std::process::Command::new("install")
+        .args(["-m", "755"])
+        .args([&text, &program])
+        .status();
+    assert!(installed.unwrap().success());
     let mut backend = OnDemand::new(BackendId::new("tiny").unwrap(), &program);
     assert!(!started.exists());
     assert_eq!(backend.list_installed().unwrap(), []);

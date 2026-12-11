@@ -177,7 +177,6 @@ fn terminate(child: &mut Child) {
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
-    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
     use std::process::Command;
 
@@ -188,8 +187,16 @@ mod tests {
 
     fn fake_qemu(directory: &Path, body: &str) -> PathBuf {
         let path = directory.join("fake-qemu.sh");
-        fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        // Written by a process of its own: a test beside this one that starts a
+        // program would inherit the file while it is open for writing here, and
+        // a program somebody writes to cannot be started.
+        let text = path.with_extension("text");
+        fs::write(&text, format!("#!/bin/sh\n{body}\n")).unwrap();
+        let installed = std::process::Command::new("install")
+            .args(["-m", "755"])
+            .args([&text, &path])
+            .status();
+        assert!(installed.unwrap().success());
         path
     }
 

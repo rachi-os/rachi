@@ -3,7 +3,6 @@
 
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -169,8 +168,16 @@ fn without_a_daemon_one_is_started_and_its_silence_is_an_error() {
     );
 
     let daemon = directory.path().join("rachi-pkgd");
-    std::fs::write(&daemon, "#!/bin/sh\necho \"$@\" > \"$HOME/asked\"\n").unwrap();
-    std::fs::set_permissions(&daemon, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Written by a process of its own: a test beside this one that starts a
+    // program would inherit the file while it is open for writing here, and
+    // a program somebody writes to cannot be started.
+    let text = daemon.with_extension("text");
+    std::fs::write(&text, "#!/bin/sh\necho \"$@\" > \"$HOME/asked\"\n").unwrap();
+    let installed = std::process::Command::new("install")
+        .args(["-m", "755"])
+        .args([&text, &daemon])
+        .status();
+    assert!(installed.unwrap().success());
     assert_json_error(&ask(), &catalog(), "internal.error");
     assert_eq!(
         std::fs::read_to_string(directory.path().join("asked")).unwrap(),
