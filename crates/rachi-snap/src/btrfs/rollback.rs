@@ -260,6 +260,10 @@ struct RunningRoot {
 struct LeftRoot {
     device: String,
     directory: PathBuf,
+    /// It is the running system. One that is not has failed to come up, and
+    /// its kernel image may be the reason: what cannot be learned from that
+    /// image is no reason to keep it.
+    runs: bool,
 }
 
 /// Everything a rollback decides before it changes anything.
@@ -597,9 +601,13 @@ impl<H: Host> Btrfs<H> {
         };
         let mut present = Vec::new();
         for file in &started {
-            present.push(self.read(&self.in_root(file))?.ok_or_else(|| {
-                unknown_image("the kernel image the running system was started from is not there")
-            })?);
+            let content = self.read(&self.in_root(file))?;
+            if content.is_none() && left.runs {
+                return Err(unknown_image(
+                    "the kernel image the running system was started from is not there",
+                ));
+            }
+            present.push(content.unwrap_or_default());
         }
 
         let bridge_modules = self.bridge_modules(&source, &left, &started[0], &present)?;
@@ -614,8 +622,17 @@ impl<H: Host> Btrfs<H> {
                 "the kernel image does not lie on a boot partition of its own",
             ));
         }
+        // A spoiled image says nothing of the size of a whole one.
+        let mut largest = present.last().map_or(0, Vec::len);
+        if !left.runs {
+            for file in layout.last_good().image.files() {
+                let kept = self.read(&boot_mount.join(file))?;
+                largest = largest.max(kept.map_or(0, |kept| kept.len()));
+            }
+        }
+        let largest = largest as u64;
         let (needed, what) = match present.as_slice() {
-            [_, initramfs] => {
+            [_, _] => {
                 if let Some(why) = PairSwitch::config_refusal(&self.host, self.paths.root()) {
                     return Err(refused(
                         "loader_config",
@@ -629,17 +646,10 @@ impl<H: Host> Btrfs<H> {
                 let new_kernel = self.read(&new_kernel.join(KERNEL_IN_MODULES))?;
                 let config = self.read(&boot_mount.join(&layout.loader_config))?;
                 let size = |content: Option<Vec<u8>>| content.map_or(0, |content| content.len());
-                let room = pair_room(
-                    size(new_kernel) as u64,
-                    initramfs.len() as u64,
-                    size(config) as u64,
-                );
+                let room = pair_room(size(new_kernel) as u64, largest, size(config) as u64);
                 (room, "a second kernel and initramfs need")
             }
-            _ => (
-                present[0].len() as u64 / 4 * 5,
-                "a second kernel image needs",
-            ),
+            _ => (largest / 4 * 5, "a second kernel image needs"),
         };
         let boot_text = boot_mount.to_string_lossy().into_owned();
         let printed = self.ask_host(&["df", "-B1", "--output=avail", &boot_text])?;
@@ -808,6 +818,9 @@ impl<H: Host> Btrfs<H> {
         };
         let modules = version.map(|version| format!("{MODULES}/{version}"));
         let Some(modules) = modules.filter(|modules| modules_version(modules).is_some()) else {
+            if !left.runs {
+                return Ok(None);
+            }
             return Err(refused(
                 "kernel_unreadable",
                 format!(
@@ -821,6 +834,9 @@ impl<H: Host> Btrfs<H> {
         }
         if self.exists(&left.directory.join(&modules))? {
             return Ok(Some(modules));
+        }
+        if !left.runs {
+            return Ok(None);
         }
         Err(refused(
             "modules_missing",
@@ -976,7 +992,14 @@ impl<H: Host> Btrfs<H> {
     fn plan_from_snapshot(&self, id: &SnapshotId, device: String) -> Result<Plan> {
         self.mount_top(&device)?;
         let directory = self.top().join(ROOT_SUBVOLUME);
-        let plan = self.plan(id, LeftRoot { device, directory });
+        let plan = self.plan(
+            id,
+            LeftRoot {
+                device,
+                directory,
+                runs: false,
+            },
+        );
         self.unmount_leftovers()?;
         plan
     }
@@ -1021,6 +1044,7 @@ impl<H: Host> Btrfs<H> {
                 LeftRoot {
                     device: running.device,
                     directory: self.paths.root().to_path_buf(),
+                    runs: true,
                 },
             )?,
             Some(_) => self.plan_from_snapshot(id, running.device)?,

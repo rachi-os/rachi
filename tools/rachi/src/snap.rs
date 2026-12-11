@@ -6,7 +6,7 @@ use rachi_agent::{AgentError, DryRunFlag, Report, ids, output_schema};
 use rachi_host::Host;
 use rachi_snap::btrfs::good::GOOD_MARK;
 use rachi_snap::started::errors::NOT_IN_A_SNAPSHOT;
-use rachi_snap::{ConfigId, Snapshot, SnapshotId};
+use rachi_snap::{ConfigId, Settled, Snapshot, SnapshotId};
 use rachi_snapboot_core::bless::{PIN_MARK, YES, marked};
 use rachi_snapboot_core::counting;
 use rachi_snapboot_core::replace::{Flag, started_from};
@@ -234,7 +234,12 @@ fn confirm(
     if !dry_run {
         let _lock = rachi_tx::lock_system(&mut *host, &environment.system)?;
         if !waits {
-            environment.snapshots()?.rollback(&snapshot)?;
+            let snapshots = environment.snapshots()?;
+            // One that was cut after the roots changed places is completed
+            // by settling; only the restart is missing then.
+            if snapshots.settle()? != Settled::Finished {
+                snapshots.rollback(&snapshot)?;
+            }
         }
         counting::confirm(&mut *host, &boot).map_err(AgentError::internal)?;
     }

@@ -160,3 +160,62 @@ fn a_power_cut_at_any_step_can_be_gone_on_from() {
         }
     });
 }
+
+/// The kernel image itself is spoiled, and the machine was started by the
+/// entry with another one. Cut at any step, that entry is there to go on.
+#[test]
+fn a_spoiled_kernel_image_is_replaced_and_a_cut_can_be_gone_on_from() {
+    both(|scheme| {
+        let files: &[&str] = match scheme {
+            BootScheme::Uefi => &["/efi/EFI/Linux/rachios.efi"],
+            BootScheme::Bios => &["/boot/vmlinuz-linux", "/boot/initramfs-linux.img"],
+        };
+        for lost in [true, false] {
+            let spoiled = || {
+                let (machine, id) = fallen_back(scheme, |_| {});
+                for file in files {
+                    if lost {
+                        machine.remove(Path::new(file));
+                    } else {
+                        machine.write(Path::new(file), b"noise");
+                    }
+                }
+                (machine, id)
+            };
+            let (whole, id) = spoiled();
+            assert!(whole.reboot().is_err());
+            whole.reboot_into_with_its_kernel(2).unwrap();
+            let first = whole.host().transcript().len();
+            whole.btrfs().rollback(&id).unwrap();
+            whole.reboot().unwrap();
+            let transcript = whole.host().transcript();
+
+            for (step, call) in transcript.iter().enumerate().skip(first) {
+                let (machine, id) = spoiled();
+                machine.reboot_into_with_its_kernel(2).unwrap();
+                machine.host().fail_at(step);
+                let _ = machine.btrfs().rollback(&id);
+                if machine.reboot().is_ok() {
+                    continue;
+                }
+                machine.reboot_into_with_its_kernel(2).unwrap();
+                // After the exchange of the roots settling completes it, and
+                // there is nothing left to roll back.
+                let settled = machine.btrfs().settle().unwrap();
+                if settled != Settled::Finished {
+                    machine
+                        .btrfs()
+                        .rollback(&id)
+                        .unwrap_or_else(|error| panic!("{scheme:?}, cut at `{call}`: {error:?}"));
+                }
+                machine
+                    .reboot()
+                    .unwrap_or_else(|why| panic!("{scheme:?}, cut at `{call}`: {why}"));
+                assert_eq!(
+                    machine.read(Path::new(CONFIGURATION)).as_deref(),
+                    Some(&b"good"[..])
+                );
+            }
+        }
+    });
+}

@@ -93,7 +93,9 @@ the paths `status` prints for a configuration other than `root`.
 `started::started_from` reads `/run/rachi/snapboot`, which the initramfs leaves. Such a system has an
 overlay in memory for its root. `rollback` then works for the snapshot that runs and for no other: the
 root it replaces is `@`, which did not come up and is read at the top level of the disk; what it has
-lost (its kernel preset, its keys) is taken from the running system. The steps are those below.
+lost (its kernel preset, its keys) is taken from the running system. Its kernel image may be what is
+broken: one that is missing or cannot be read (`kernel_unreadable`, `modules_missing` below) is then no
+reason to refuse. The steps are those below.
 
 ## Rolling the root back
 
