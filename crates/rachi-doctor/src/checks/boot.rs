@@ -10,6 +10,7 @@ use crate::{CHECK_FAILED, Check, CheckError, Context, Finding, Fix, Severity};
 
 pub const LOADER_CONFIG: &str = "boot.loader_config";
 pub const FALLBACK_CONFIG: &str = "boot.fallback_config";
+pub const SPARE_ENTRY: &str = "boot.spare_entry";
 pub const RESUME_OFFSET: &str = "boot.resume_offset";
 
 const CHECK: &str = "boot";
@@ -56,6 +57,26 @@ fn critical(evidence: String) -> Finding {
             hint: "The machine may not start again. Before a restart, write the configuration of \
                    the boot loader again or put the missing file back, from the installer's \
                    medium if need be"
+                .to_owned(),
+            command: None,
+            auto: false,
+        }),
+    }
+}
+
+/// What is wrong with the files of one entry. The machine starts the first
+/// one by itself; the others are for a person at the menu.
+fn about_entry(position: usize, evidence: String) -> Finding {
+    if position == 0 {
+        return critical(evidence);
+    }
+    Finding {
+        id: SPARE_ENTRY,
+        severity: Severity::Warning,
+        evidence,
+        fix: Some(Fix {
+            hint: "The machine starts without it. The image of the last good system is made \
+                   again after the next start that is found good"
                 .to_owned(),
             command: None,
             auto: false,
@@ -162,16 +183,17 @@ impl Looked<'_, '_> {
             )));
             return Ok(None);
         }
-        for entry in &config.entries {
+        for (position, entry) in config.entries.iter().enumerate() {
             for named in files_of(&entry.boot) {
                 let file = self.mount.join(&named.below);
                 if !closed(self.context.host.exists(&file))? {
-                    self.findings.push(critical(format!(
+                    let evidence = format!(
                         "the entry `{}` of {} names {}, which is not there",
                         entry.name,
                         path.display(),
                         file.display()
-                    )));
+                    );
+                    self.findings.push(about_entry(position, evidence));
                     continue;
                 }
                 let Some(expected) = named.checksum else {
@@ -179,13 +201,14 @@ impl Looked<'_, '_> {
                 };
                 let found = self.checksum_of(&file)?;
                 if found != expected {
-                    self.findings.push(critical(format!(
+                    let evidence = format!(
                         "the entry `{}` of {} names {} with a checksum that is not the file's: \
                          the boot loader refuses it",
                         entry.name,
                         path.display(),
                         file.display()
-                    )));
+                    );
+                    self.findings.push(about_entry(position, evidence));
                 }
             }
         }
@@ -253,7 +276,8 @@ impl Looked<'_, '_> {
 
     fn resume_offset(&mut self, config: Option<&limine::Config>) -> Result<(), CheckError> {
         let lines = self.command_lines(config)?;
-        let asked: Vec<&str> = lines.iter().filter_map(|line| offset_in(line)).collect();
+        let mut asked: Vec<&str> = lines.iter().filter_map(|line| offset_in(line)).collect();
+        asked.dedup();
         if asked.is_empty() {
             return Ok(());
         }

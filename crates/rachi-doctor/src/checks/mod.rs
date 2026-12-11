@@ -9,7 +9,7 @@ mod space;
 mod tx;
 mod units;
 
-pub use boot::{BootPartition, FALLBACK_CONFIG, LOADER_CONFIG, RESUME_OFFSET};
+pub use boot::{BootPartition, FALLBACK_CONFIG, LOADER_CONFIG, RESUME_OFFSET, SPARE_ENTRY};
 pub use journal::{JOURNAL_ERRORS, Journal};
 pub use pkg::{BACKEND_INCOMPATIBLE, MANIFEST_INVALID, MODULE_DISABLED_SECTION, PackageManifest};
 pub use pkg_system::{DB_DAMAGED, DB_LOCKED, GUARD_HOOK_MISSING, GuardHook, PackageDatabase};

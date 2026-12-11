@@ -185,6 +185,33 @@ fn an_entry_that_names_a_file_that_is_not_there_is_critical() {
     }
 }
 
+/// The machine starts the first entry by itself, and a critical finding
+/// would keep the missing image from being made again.
+#[test]
+fn a_missing_file_of_another_entry_than_the_first_is_a_warning() {
+    for scheme in BOTH {
+        let host = machine(scheme);
+        let layout = BootLayout::of(scheme);
+        let menu = host.file(main_config(scheme)).unwrap();
+        let mut menu = limine::parse(&String::from_utf8_lossy(&menu)).unwrap();
+        menu.entries
+            .push(layout.last_good_entry(&command_line(OFFSET)));
+        let text = limine::render(&menu);
+        host.tree_mut(|tree| {
+            tree.put_file(main_config(scheme), text.clone(), 0o644);
+            if let Some(spare) = &layout.fallback_config {
+                tree.put_file(root().join(layout.mount).join(spare), text.clone(), 0o644);
+            }
+        });
+        let findings = findings_of(&host);
+        assert_eq!(findings.len(), layout.last_good().image.files().len());
+        for finding in findings {
+            assert_eq!(finding.id, "boot.spare_entry");
+            assert_eq!(finding.severity, Severity::Warning);
+        }
+    }
+}
+
 fn with_checksum(host: FakeHost, named: &str, printed: &str) -> FakeHost {
     let pair = config(BootScheme::Bios, &command_line(OFFSET)).replace(
         "boot():/vmlinuz-linux\n",
