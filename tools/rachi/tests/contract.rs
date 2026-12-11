@@ -244,6 +244,9 @@ const TABLE: &[Row] = &[
     refuses("snap list", 2, "input.invalid").with(&["--all"]),
     gives("snap pin", 0).with(&["root/1"]).on(open_transaction),
     refuses("snap pin", 2, "snapshot.unknown").with(&["root/1"]),
+    refuses("snap pin", 5, "system.snapshot_boot")
+        .with(&["root/1"])
+        .on(booted_from_a_snapshot),
     refuses("snap pin", 2, "input.invalid").with(&["the last one"]),
     refuses("snap pin", 3, "auth.required")
         .with(&["root/1"])
@@ -252,6 +255,9 @@ const TABLE: &[Row] = &[
         .with(&["root/1"])
         .on(open_transaction),
     refuses("snap unpin", 2, "snapshot.unknown").with(&["root/1"]),
+    refuses("snap unpin", 5, "system.snapshot_boot")
+        .with(&["root/1"])
+        .on(booted_from_a_snapshot),
     refuses("snap unpin", 3, "auth.required")
         .with(&["root/1"])
         .as_user(),

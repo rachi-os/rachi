@@ -87,6 +87,71 @@ pub(super) fn parse_list(stdout: &[u8], config: &ConfigId) -> Result<Vec<Snapsho
     let raw = by_config
         .remove(config.as_str())
         .ok_or_else(|| unexpected("a list of snapshots", format!("no key {config}")))?;
+    snapshots_of(&raw, config)
+}
+
+/// The text between the tags `name`, from the first pair of them.
+fn element<'text>(text: &'text str, name: &str) -> Option<&'text str> {
+    let (_, rest) = text.split_once(&format!("<{name}>"))?;
+    let (inside, _) = rest.split_once(&format!("</{name}>"))?;
+    Some(inside)
+}
+
+fn unescaped(text: &str) -> String {
+    let mut plain = text.to_owned();
+    // The last one last: what it gives may look like another of them.
+    for (escaped, sign) in [
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&quot;", "\""),
+        ("&apos;", "'"),
+        ("&amp;", "&"),
+    ] {
+        plain = plain.replace(escaped, sign);
+    }
+    plain
+}
+
+/// The files snapper leaves beside the snapshots, read as it would list
+/// them: it refuses to work where the root is no subvolume of btrfs.
+pub(super) fn parse_descriptions(
+    descriptions: &[Vec<u8>],
+    config: &ConfigId,
+) -> Result<Vec<Snapshot>> {
+    let mut raw = Vec::new();
+    for description in descriptions {
+        let text = String::from_utf8_lossy(description);
+        let needed = |name: &str| {
+            element(&text, name).ok_or_else(|| {
+                AgentError::internal(format!("the description of a snapshot has no `{name}`"))
+            })
+        };
+        let number = |found: &str| {
+            found.trim().parse::<u64>().map_err(|cause| {
+                AgentError::internal(format!("the description of a snapshot: {cause}"))
+            })
+        };
+        let marks: Meta = text
+            .split("<userdata>")
+            .skip(1)
+            .filter_map(|mark| {
+                let key = unescaped(element(mark, "key")?);
+                Some((key, unescaped(element(mark, "value")?)))
+            })
+            .collect();
+        raw.push(RawSnapshot {
+            number: number(needed("num")?)?,
+            kind: needed("type")?.to_owned(),
+            pre_number: element(&text, "pre_num").map(number).transpose()?,
+            date: needed("date")?.to_owned(),
+            used_space: None,
+            userdata: Some(marks),
+        });
+    }
+    snapshots_of(&raw, config)
+}
+
+fn snapshots_of(raw: &[RawSnapshot], config: &ConfigId) -> Result<Vec<Snapshot>> {
     let id_of = |number: u64| SnapshotId::new(config.clone(), number.to_string());
     let mut snapshots = Vec::new();
     for listed in raw.iter().filter(|listed| listed.number != 0) {
@@ -287,6 +352,25 @@ mod tests {
         assert_eq!(pre.meta, tags);
         assert_eq!(post.meta, tags);
         assert_eq!(snapshots[3].meta["key"], "value with space");
+    }
+
+    #[test]
+    fn the_description_on_the_disk_says_what_the_list_says() {
+        let listed = parse_list(fixture!("list-json.stdout"), &ConfigId::root()).unwrap();
+        let read = parse_descriptions(&[fixture!("info.xml").to_vec()], &ConfigId::root()).unwrap();
+        // Alone, it has nothing to pair with.
+        let alone = Snapshot {
+            pair: None,
+            ..listed[2].clone()
+        };
+        assert_eq!(read, [alone]);
+
+        let odd = b"<type>single</type><num>7</num><date>2026-12-10 04:32:30</date>\
+            <userdata><key>why</key><value>a &lt; b &amp;gt; c</value></userdata>";
+        let read = parse_descriptions(&[odd.to_vec()], &ConfigId::root()).unwrap();
+        assert_eq!(read[0].meta["why"], "a < b &gt; c");
+        let error = parse_descriptions(&[b"<num>7</num>".to_vec()], &ConfigId::root()).unwrap_err();
+        assert_eq!(error.id(), "internal.error");
     }
 
     #[test]

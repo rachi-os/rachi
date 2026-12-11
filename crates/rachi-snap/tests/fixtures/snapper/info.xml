@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<snapshot>
+  <type>post</type>
+  <num>3</num>
+  <date>2026-12-10 04:32:30</date>
+  <pre_num>2</pre_num>
+  <description>rachi tx t2-0001</description>
+  <cleanup>number</cleanup>
+  <userdata>
+    <key>rachi-tx</key>
+    <value>t2-0001</value>
+  </userdata>
+  <userdata>
+    <key>who</key>
+    <value>agent</value>
+  </userdata>
+</snapshot>

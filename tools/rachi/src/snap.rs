@@ -10,6 +10,7 @@ use rachi_snap::{ConfigId, Settled, Snapshot, SnapshotId};
 use rachi_snapboot_core::bless::{PIN_MARK, YES, marked};
 use rachi_snapboot_core::counting;
 use rachi_snapboot_core::replace::{Flag, started_from};
+use rachi_tx::errors::SYSTEM_SNAPSHOT_BOOT;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -170,6 +171,17 @@ fn pin(
             "unpin a snapshot"
         },
     )?;
+    // The snapshot service does not work there.
+    if environment
+        .host()?
+        .exists(&environment.system.snapboot_flag())
+        .map_err(AgentError::internal)?
+    {
+        return Err(AgentError::new(
+            SYSTEM_SNAPSHOT_BOOT,
+            "the system is booted from a snapshot: confirm or leave it first",
+        ));
+    }
     let store = environment.snapshots()?;
     let found = store
         .list(id.config())?

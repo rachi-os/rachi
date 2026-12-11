@@ -163,6 +163,21 @@ impl<H: Host> Btrfs<H> {
         Ok(self.paths.root().join(below_root).join(SNAPSHOTS_DIRECTORY))
     }
 
+    /// The list without snapper, for a system that runs from a snapshot.
+    fn listed_on_disk(&self, config: &ConfigId) -> Result<Vec<Snapshot>> {
+        if !self.is_root() {
+            return Err(Self::needs_root());
+        }
+        let directory = self.snapshots_directory(config)?;
+        let mut host = self.host.borrow_mut();
+        let mut descriptions = Vec::new();
+        for name in host.list(&directory).map_err(internal)?.unwrap_or_default() {
+            let file = directory.join(name).join("info.xml");
+            descriptions.extend(host.read(&file).map_err(internal)?);
+        }
+        snapper::parse_descriptions(&descriptions, config)
+    }
+
     fn number(id: &SnapshotId) -> Result<String> {
         number_of(id)
             .map(|number| number.to_string())
@@ -220,6 +235,9 @@ impl<H: Host> SnapshotFs for Btrfs<H> {
     }
 
     fn list(&self, config: &ConfigId) -> Result<Vec<Snapshot>> {
+        if self.started_from().is_some() {
+            return self.listed_on_disk(config);
+        }
         let stdout = self.ask(config, None, true, &["list"])?;
         snapper::parse_list(&stdout, config)
     }

@@ -52,6 +52,32 @@ const USER_CONFIG_NOT_FOUND: &str =
 const SNAPPER_CONFIG: &str = "etc/snapper/configs/root";
 const GIBIBYTE: u64 = 1 << 30;
 
+impl Listed {
+    /// What snapper leaves beside the snapshot.
+    fn description_file(&self) -> String {
+        let (year, month, day, hour, minute, second) = self.date.civil();
+        let pre = self
+            .pre_number
+            .map_or(String::new(), |pre| format!("  <pre_num>{pre}</pre_num>\n"));
+        let marks: String = self
+            .userdata
+            .iter()
+            .flatten()
+            .map(|(key, value)| {
+                format!(
+                    "  <userdata>\n    <key>{key}</key>\n    <value>{value}</value>\n  </userdata>\n"
+                )
+            })
+            .collect();
+        format!(
+            "<?xml version=\"1.0\"?>\n<snapshot>\n  <type>{}</type>\n  <num>{}</num>\n  \
+             <date>{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}</date>\n{pre}  \
+             <description>{}</description>\n{marks}</snapshot>\n",
+            self.kind, self.number, self.description
+        )
+    }
+}
+
 struct Listed {
     number: u64,
     kind: &'static str,
@@ -433,6 +459,12 @@ impl State {
             return Some(Output::ok(
                 "{\n  \"configs\": [\n    {\n      \"config\": \"root\",\n      \"subvolume\": \"/\"\n    }\n  ]\n}\n",
             ));
+        }
+        if self.from_snapshot {
+            return refused(
+                1,
+                "IO error (query default id failed, subvolume is not a btrfs subvolume).",
+            );
         }
         let config = config.unwrap_or("root");
         if config != "root" {
@@ -1246,6 +1278,10 @@ impl Machine {
             }
             copy_tree(tree, &next_root, &root, &is_identity);
             tree.put_dir(root.join("run"));
+            for listed in &state.snapshots {
+                let directory = root.join(".snapshots").join(listed.number.to_string());
+                tree.put_file(directory.join("info.xml"), listed.description_file(), 0o600);
+            }
         });
         state.running = identity;
         state.from_snapshot = snapshot.is_some();

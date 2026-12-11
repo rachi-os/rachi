@@ -381,7 +381,7 @@ impl<H: Host> Btrfs<H> {
 
     /// The snapshot the system was started from; `None` as well when the
     /// flag cannot be read, which every change refuses for itself.
-    fn started_from(&self) -> Option<Flag> {
+    pub(super) fn started_from(&self) -> Option<Flag> {
         started_from(&mut *self.host.borrow_mut(), &self.paths)
             .ok()
             .flatten()

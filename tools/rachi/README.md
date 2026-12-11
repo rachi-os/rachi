@@ -10,8 +10,8 @@ only; the logic lives in the `rachi-*` crates so that other front ends share it.
 | `rachi state` | describes the system: versions, hardware, how it was installed, how it starts (`boot`: `uefi` or `bios` with the capabilities of that layout, `null` on a machine the installer did not set up), the root, failed units (`rachi-state`) | 0, 2 | no | nothing |
 | `rachi doctor [--fix] [--dry-run]` | runs the checks of `rachi-doctor` and prints the findings, the worst first; `--fix` also applies the repairs marked automatic and lists under `fixed` what is gone afterwards | 0, 2, 3, 4 | only `--fix` | nothing; `--fix` settles an interrupted rollback and completes a decided commit; `--fix --dry-run` repairs nothing |
 | `rachi snap list` | lists the snapshots of every configuration, oldest first, with `pinned` and `good` (taken of a system that had started and was found sound); `started_from` is the snapshot the running system was started from and why | 0, 1, 2 | no | nothing |
-| `rachi snap pin <id> [--dry-run]` | keeps a snapshot (`root/12`) until it is unpinned; `changed` is false when it was pinned already | 0, 2, 3 | yes | a mark of the snapshot |
-| `rachi snap unpin <id> [--dry-run]` | takes the mark away | 0, 2, 3 | yes | the same |
+| `rachi snap pin <id> [--dry-run]` | keeps a snapshot (`root/12`) until it is unpinned; `changed` is false when it was pinned already | 0, 2, 3, 5 | yes | a mark of the snapshot |
+| `rachi snap unpin <id> [--dry-run]` | takes the mark away | 0, 2, 3, 5 | yes | the same |
 | `rachi snap cancel [--reboot] [--dry-run]` | leaves the snapshot the system was started from: gives the usual system its tries back, so that the next start is one of it; without this a system that fell back would start from the snapshot for ever | 0, 1, 2, 3 | yes | the counter on the boot partition; `--reboot` restarts |
 | `rachi snap confirm [--reboot] [--dry-run]` | makes the snapshot the system was started from the usual system, as a rollback does (`rachi-snap`, "Rolling the root back"): the replaced root is kept as a backup, the kernel image is built from the snapshot, the counter is put back. `changed` is false when that was done and only the restart is missing | 0, 1, 2, 3 | yes | the root of the next start, the boot partition; `--reboot` restarts |
 | `rachi tx begin [--who user\|agent\|app] [--description <text>] [--home] [--dry-run]` | opens a transaction (`rachi-tx`) | 0, 1, 2, 3, 5, 6 | yes | a pre snapshot of the root (and of the home directories), then the state file |
@@ -76,7 +76,7 @@ What stands behind a code:
 | 4 | `config validate`, `config diff` | no error: the issues, the differences |
 | 4 | `module list`, `module info` | `module.config_invalid`: a `modules.toml` cannot be read; it is left as it is |
 | 4 | `config get`, `config diff`, `tx commit` | `config.invalid`: the user's file cannot be trusted; the transaction stays open |
-| 5 | `tx begin`, `tx commit`, `tx rollback` | `system.snapshot_boot`: the system is booted from a snapshot |
+| 5 | `tx begin`, `tx commit`, `tx rollback`, `snap pin`, `snap unpin` | `system.snapshot_boot`: the system is booted from a snapshot |
 | 6 | `tx begin --home` | `module.unsupported`: the home directories are not snapshotted on this system |
 | 6 | `pkg …` | `module.deferred`: the skeleton of milestone M5; the arguments are parsed and nothing else happens |
 
