@@ -30,7 +30,8 @@ pub mod errors {
     pub const ALL: &[ErrorSpec] = &[SNAPSHOT_UNKNOWN];
 }
 
-pub(crate) fn unknown_snapshot(id: &SnapshotId) -> AgentError {
+/// The refusal for an id that names nothing.
+pub fn unknown_snapshot(id: &SnapshotId) -> AgentError {
     AgentError::new(
         errors::SNAPSHOT_UNKNOWN,
         format!("there is no snapshot {id}"),
@@ -376,6 +377,12 @@ pub(crate) fn check_meta(meta: &Meta) -> Result<()> {
     Ok(())
 }
 
+/// As [`check_meta`]; a mark that is taken away needs a sound key only.
+pub(crate) fn check_mark(key: &str, value: Option<&str>) -> Result<()> {
+    let value = value.unwrap_or("none").to_owned();
+    check_meta(&Meta::from([(key.to_owned(), value)]))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Snapshot {
     pub id: SnapshotId,
@@ -501,6 +508,10 @@ pub trait SnapshotFs {
     fn diff(&self, from: &SnapshotId, to: &SnapshotId) -> Result<Vec<Change>>;
 
     fn delete(&self, id: &SnapshotId) -> Result<()>;
+
+    /// Gives a snapshot one more mark, or takes one away with `None`; its
+    /// other marks stay.
+    fn mark(&self, id: &SnapshotId, key: &str, value: Option<&str>) -> Result<()>;
 
     fn mount_ro(&self, id: &SnapshotId) -> Result<MountPoint>;
 

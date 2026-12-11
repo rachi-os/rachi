@@ -14,5 +14,5 @@ pub use mem::MemSnapshotFs;
 pub use rachi_caps as caps;
 pub use types::{
     Change, ConfigId, Descent, Meta, MountPoint, Result, RollbackOutcome, Settled, SnapKind,
-    Snapshot, SnapshotFs, SnapshotId, Timestamp, Usage, errors,
+    Snapshot, SnapshotFs, SnapshotId, Timestamp, Usage, errors, unknown_snapshot,
 };

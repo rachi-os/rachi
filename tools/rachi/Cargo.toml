@@ -16,6 +16,7 @@ rachi-caps = { workspace = true }
 rachi-host = { workspace = true }
 rachi-paths = { workspace = true }
 rachi-snap = { workspace = true }
+rachi-snapboot-core = { workspace = true }
 rachi-tx = { workspace = true }
 rachi-config = { workspace = true }
 rachi-state = { workspace = true }

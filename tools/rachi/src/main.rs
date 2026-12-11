@@ -7,6 +7,7 @@ mod module;
 mod pkg;
 #[cfg(debug_assertions)]
 mod sandbox;
+mod snap;
 mod state;
 mod tx;
 
@@ -138,6 +139,11 @@ enum Command {
     State,
     /// Check the system's health
     Doctor(doctor::Arguments),
+    /// List and pin snapshots; leave the one the system was started from
+    Snap {
+        #[command(subcommand)]
+        command: snap::Command,
+    },
     /// Open, keep or take back a transaction
     Tx {
         #[command(subcommand)]
@@ -170,6 +176,7 @@ enum SchemaName {
     Errors,
     State,
     Doctor,
+    Snap,
     Tx,
     Config,
     Modules,
@@ -181,6 +188,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Errors => errors::schema(),
         SchemaName::State => state::schema(),
         SchemaName::Doctor => doctor::schema(),
+        SchemaName::Snap => snap::schema(),
         SchemaName::Tx => tx::schema(),
         SchemaName::Config => config::schema(),
         SchemaName::Modules => module::schema(),
@@ -199,6 +207,7 @@ fn main() -> ExitCode {
     let code = match &cli.command {
         Command::State => emit(state::run(&environment), json),
         Command::Doctor(arguments) => emit(doctor::run(arguments, &environment), json),
+        Command::Snap { command } => emit(snap::run(command, &environment), json),
         Command::Tx { command } => emit(tx::run(command, &environment), json),
         Command::Config { command } => emit(config::run(command, &environment), json),
         Command::Pkg { command } => emit(pkg::run(command, &environment, json), json),

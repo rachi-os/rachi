@@ -9,6 +9,10 @@ only; the logic lives in the `rachi-*` crates so that other front ends share it.
 |---|---|---|---|---|
 | `rachi state` | describes the system: versions, hardware, how it was installed, how it starts (`boot`: `uefi` or `bios` with the capabilities of that layout, `null` on a machine the installer did not set up), the root, failed units (`rachi-state`) | 0, 2 | no | nothing |
 | `rachi doctor [--fix] [--dry-run]` | runs the checks of `rachi-doctor` and prints the findings, the worst first; `--fix` also applies the repairs marked automatic and lists under `fixed` what is gone afterwards | 0, 2, 3, 4 | only `--fix` | nothing; `--fix` settles an interrupted rollback and completes a decided commit; `--fix --dry-run` repairs nothing |
+| `rachi snap list` | lists the snapshots of every configuration, oldest first, with `pinned` and `good` (taken of a system that had started and was found sound); `started_from` is the snapshot the running system was started from and why | 0, 1, 2 | no | nothing |
+| `rachi snap pin <id> [--dry-run]` | keeps a snapshot (`root/12`) until it is unpinned; `changed` is false when it was pinned already | 0, 2, 3 | yes | a mark of the snapshot |
+| `rachi snap unpin <id> [--dry-run]` | takes the mark away | 0, 2, 3 | yes | the same |
+| `rachi snap cancel [--reboot] [--dry-run]` | leaves the snapshot the system was started from: gives the usual system its tries back, so that the next start is one of it; without this a system that fell back would start from the snapshot for ever | 0, 1, 2, 3 | yes | the counter on the boot partition; `--reboot` restarts |
 | `rachi tx begin [--who user\|agent\|app] [--description <text>] [--home] [--dry-run]` | opens a transaction (`rachi-tx`) | 0, 1, 2, 3, 5, 6 | yes | a pre snapshot of the root (and of the home directories), then the state file |
 | `rachi tx commit [--dry-run]` | checks the configuration as `rachi config validate` does, then keeps the open transaction | 0, 1, 2, 3, 4, 5 | yes | the post snapshots; removes the state file |
 | `rachi tx rollback [<id>] [--dry-run]` | takes back the open transaction, or a closed one by its id; prints `outcome`: `applied` or `needs_reboot` | 0, 1, 2, 3, 5 | yes | the root (and the home directories) return to the pre snapshot; removes the state file |
@@ -30,7 +34,7 @@ only; the logic lives in the `rachi-*` crates so that other front ends share it.
 | `rachi module info <kind>.<id>` | prints the manifest of one module, the lists that enable it, its findings (own and over the set), the installed modules that require it and the ones it conflicts with (declared on either side). An address that is not `<kind>.<id>` is `input.invalid`, one nobody installed is `module.not_installed` | 0, 2, 4 | no | nothing |
 | `rachi module enable <kind>.<id> [--dry-run]` | enables a module with the requirements that are not enabled yet (the plan of `rachi-module`: they come first, the module last) and prints the steps; a module that is enabled already gives no steps, so repeating it changes nothing. A `pkg` module goes into the user's list, every other kind into the system's. Nothing starts or stops a service | 0, 1, 2, 3 | the system's list only | the user's list (`~/.config/rachi/modules.toml`, no transaction) or the system's (`/etc/rachi/modules.toml`; guarded like `tx begin`, joins the open transaction) |
 | `rachi module disable <kind>.<id> [--dry-run]` | disables one module and prints the step; its data stays. It refuses a module that another enabled module requires (`module.required_by`) and a protected one (`module.protected`): it never takes dependants down with it | 0, 1, 2, 3 | the system's list only | the same lists |
-| `rachi schema errors\|state\|doctor\|tx\|config\|modules\|packages` | prints a JSON Schema: the exit codes and every error id with the fields of its `details`, or what the command prints (for `tx` the state file too, for `config` every configuration file, for `modules` the manifest, `list`, `info`, the findings over the set and the plan of `enable`/`disable`) | 0, 2 | no | nothing |
+| `rachi schema errors\|state\|doctor\|snap\|tx\|config\|modules\|packages` | prints a JSON Schema: the exit codes and every error id with the fields of its `details`, or what the command prints (for `tx` the state file too, for `config` every configuration file, for `modules` the manifest, `list`, `info`, the findings over the set and the plan of `enable`/`disable`) | 0, 2 | no | nothing |
 
 `rachi pkg` is a client of `rachi-pkgd`. It connects to the daemon of the session; where there is none (root, a system
 without a session) it starts `rachi-pkgd` from its own directory on a private socket for this one command. The steps of
@@ -61,8 +65,10 @@ What stands behind a code:
 | 2 | any | `input.invalid`: an unknown flag, a missing argument, a value outside the list, `--root` without `--fs mem` |
 | 2 | `config get`, `config set`, `config reset` | `config.unknown_key` |
 | 2 | `module info`, `module enable`, `module disable` | `module.not_installed`: no installed manifest declares it; `input.invalid`: not a `<kind>.<id>`; for `enable` and `disable` also root changing a user module (below) |
+| 1 | `snap cancel` | `internal.error`: the system does not say where its boot partition is |
+| 2 | `snap pin`, `snap unpin` | `snapshot.unknown`: no such snapshot; `input.invalid`: not a `<config>/<key>` |
 | 2 | `tx rollback` | `tx.unknown`: no transaction with this id; `input.invalid`: not an id at all |
-| 3 | `tx begin`, `tx commit`, `tx rollback`, `doctor --fix` | `auth.required`: not root |
+| 3 | `tx begin`, `tx commit`, `tx rollback`, `doctor --fix`, `snap pin`, `snap unpin`, `snap cancel` | `auth.required`: not root |
 | 3 | `module enable`, `module disable` | `auth.required` with `details.action` `org.rachi.module.manage`: the plan changes the system's list and the caller is not root (the polkit way comes with the helper) |
 | 4 | `doctor` | no error: the report, with a finding that is a warning or worse |
 | 4 | `config validate`, `config diff` | no error: the issues, the differences |

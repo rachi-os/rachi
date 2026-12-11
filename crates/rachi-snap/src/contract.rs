@@ -54,6 +54,7 @@ pub const CASES: &[(&str, Case)] = &[
         "meta_is_kept_or_refused_whole",
         meta_is_kept_or_refused_whole,
     ),
+    ("a_mark_is_set_and_taken_away", a_mark_is_set_and_taken_away),
     (
         "diff_tells_created_modified_deleted",
         diff_tells_created_modified_deleted,
@@ -236,6 +237,29 @@ fn meta_is_kept_or_refused_whole(fixture: &dyn Fixture) {
         before,
         "{case}: a refusal creates nothing"
     );
+}
+
+fn a_mark_is_set_and_taken_away(fixture: &dyn Fixture) {
+    let case = "a_mark_is_set_and_taken_away";
+    let id = take(fixture, SnapKind::Single, case);
+    let marks = || find(&listed(fixture, case), &id, case).meta;
+    let mark = |value| fixture.fs().mark(&id, "rachi-pin", value);
+    mark(Some("true")).expect("a mark is set");
+    let mut with_mark = tags(case);
+    with_mark.insert("rachi-pin".to_owned(), "true".to_owned());
+    assert_eq!(marks(), with_mark, "{case}: the other marks stay");
+    mark(Some("true")).expect("it is set again");
+    assert_eq!(marks(), with_mark, "{case}");
+    for value in ["", "a,b", "a=b"] {
+        let error = mark(Some(value)).expect_err("a mark that cannot be kept is refused");
+        assert_eq!(error.id(), "input.invalid", "{case}: `{value}`");
+    }
+    mark(None).expect("the mark is taken away");
+    assert_eq!(marks(), tags(case), "{case}: only that mark goes");
+    mark(None).expect("a mark that is not there is no error");
+    drop_all(fixture, &[&id], case);
+    let error = mark(Some("true")).expect_err("there is no such snapshot");
+    assert_eq!(error.id(), "snapshot.unknown", "{case}");
 }
 
 fn own_changes(fixture: &dyn Fixture, changes: Vec<Change>) -> Vec<Change> {

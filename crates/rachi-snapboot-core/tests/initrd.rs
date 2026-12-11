@@ -7,8 +7,8 @@ use std::rc::Rc;
 use rachi_boot::counter::{Counter, DIRECTORY, TRIES};
 use rachi_host::{FakeHost, FakeTree, Output};
 use rachi_paths::SystemPaths;
-use rachi_snapboot::initrd::{self, Asked, AskedRoot, Outcome};
-use rachi_snapboot::replace::{Flag, Reason};
+use rachi_snapboot_core::initrd::{self, Asked, AskedRoot, Outcome};
+use rachi_snapboot_core::replace::{Flag, Reason};
 
 const ROOT: &str = "/machine";
 const RELEASE: &str = "7.3.6-arch1-1";

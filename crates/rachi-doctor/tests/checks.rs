@@ -674,6 +674,10 @@ impl SnapshotFs for Bare {
         unreachable!("a check deletes no snapshot")
     }
 
+    fn mark(&self, _: &SnapshotId, _: &str, _: Option<&str>) -> rachi_snap::Result<()> {
+        unreachable!("a check marks no snapshot")
+    }
+
     fn mount_ro(&self, _: &SnapshotId) -> rachi_snap::Result<MountPoint> {
         unreachable!("a check mounts no snapshot")
     }

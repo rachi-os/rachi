@@ -27,21 +27,11 @@ its place. Units run it, people do not; what it did is in the journal.
 
 What it cannot mend: a broken kernel or initramfs, for this program is in there.
 
-## What is inside
-
-| Module | Holds |
-|---|---|
-| `counting` | the counter over `Host`: count, confirm |
-| `initrd` | what the command line asks for and the order of the steps |
-| `replace` | the last good snapshot and the overlay in place of the root |
-| `watchdog` | the deadline of a start |
-| `bless` | the confirmation, the mark of a good system |
-
-The initramfs hook and the units are in `distributions/arch/packaging/snapboot`. The hook writes
-the device of the boot partition into the image (`/usr/share/rachi/boot-partition`), taken from
-`/etc/fstab`.
+The steps are in `crates/rachi-snapboot-core`; here are the command line and the words for the
+journal. The initramfs hook and the units are in `distributions/arch/packaging/snapboot`. The hook
+writes the device of the boot partition into the image (`/usr/share/rachi/boot-partition`), taken
+from `/etc/fstab`.
 
 ## Tests
 
-`tests/initrd.rs` runs a start over a model of the machine, with a power cut before every change;
-`tests/bless.rs` covers the confirmation and the watchdog. On a real system: `scripts/vmtest-boot.sh`.
+On a real system: `scripts/vmtest-boot.sh` runs `crates/rachi-vmtest/tests/boot.rs`.

@@ -1,9 +1,8 @@
 //! The confirmation of a start: the system came up and was found sound.
 
 use rachi_agent::AgentError;
-use rachi_boot::BootLayout;
 use rachi_doctor::{Check, Context, Severity, checks};
-use rachi_host::{Host, HostError, Result};
+use rachi_host::{Host, Result};
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::good::GOOD_MARK;
 use rachi_snap::{ConfigId, Meta, SnapKind, Snapshot, SnapshotFs, SnapshotId};
@@ -16,7 +15,8 @@ pub const PIN_MARK: &str = "rachi-pin";
 /// whose fault shows only at the next start.
 const KEPT: usize = 2;
 
-const YES: &str = "true";
+/// The value of a mark that is there.
+pub const YES: &str = "true";
 
 /// Puts the counter back; `false` when there was nothing to do: the counter
 /// is full, or the system runs from a snapshot, where a start says nothing
@@ -25,17 +25,12 @@ pub fn confirm<H: Host>(host: &mut H, paths: &SystemPaths) -> Result<bool> {
     if host.exists(&paths.snapboot_flag())? {
         return Ok(false);
     }
-    let preset = host.read(&paths.kernel_preset())?.unwrap_or_default();
-    let layout = BootLayout::from_preset(&String::from_utf8_lossy(&preset)).ok_or_else(|| {
-        HostError::new(
-            "find the boot partition",
-            "the kernel preset does not tell how this system starts",
-        )
-    })?;
-    counting::confirm(host, &paths.root().join(layout.mount))
+    let boot = counting::boot_partition(host, paths)?;
+    counting::confirm(host, &boot)
 }
 
-fn marked(snapshot: &Snapshot, mark: &str) -> bool {
+/// Whether a snapshot carries the mark.
+pub fn marked(snapshot: &Snapshot, mark: &str) -> bool {
     snapshot.meta.get(mark).is_some_and(|value| value == YES)
 }
 

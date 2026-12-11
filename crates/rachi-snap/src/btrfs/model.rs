@@ -458,6 +458,29 @@ impl State {
                 );
                 Some(Output::ok(format!("{number}\n")))
             }
+            "modify" => {
+                let [_, pairs, number] = rest[..] else {
+                    return None;
+                };
+                let number = match self.known(number) {
+                    Ok(number) => number,
+                    Err(refusal) => return Some(refusal),
+                };
+                let listed = self
+                    .snapshots
+                    .iter_mut()
+                    .find(|listed| listed.number == number)?;
+                let mut marks = listed.userdata.take().unwrap_or_default();
+                for (key, value) in pairs.split(',').filter_map(|pair| pair.split_once('=')) {
+                    if value.is_empty() {
+                        marks.remove(key);
+                    } else {
+                        marks.insert(key.to_owned(), value.to_owned());
+                    }
+                }
+                listed.userdata = (!marks.is_empty()).then_some(marks);
+                done()
+            }
             "delete" => {
                 let number = match self.known(rest.first().copied().unwrap_or_default()) {
                     Ok(number) => number,

@@ -210,6 +210,14 @@ fn unreadable_snapshots(sandbox: &Sandbox) {
     sandbox.put("sandbox/snapshots.json", "not a store");
 }
 
+fn a_system_that_counts_its_starts(sandbox: &Sandbox) {
+    sandbox.put(
+        "etc/mkinitcpio.d/linux.preset",
+        "default_uki=\"/efi/EFI/Linux/rachios.efi\"\n",
+    );
+    sandbox.put("efi/EFI/rachi/bootcount/current+0", "");
+}
+
 const HOME_KEY: &str = "snapshots.snapboot.home";
 
 const TABLE: &[Row] = &[
@@ -221,6 +229,27 @@ const TABLE: &[Row] = &[
         .with(&["--fix"])
         .as_user(),
     gives("doctor", 4).on(booted_from_a_snapshot),
+    gives("snap list", 0),
+    gives("snap list", 0).as_user(),
+    refuses("snap list", 1, "internal.error").on(unreadable_snapshots),
+    refuses("snap list", 2, "input.invalid").with(&["--all"]),
+    gives("snap pin", 0).with(&["root/1"]).on(open_transaction),
+    refuses("snap pin", 2, "snapshot.unknown").with(&["root/1"]),
+    refuses("snap pin", 2, "input.invalid").with(&["the last one"]),
+    refuses("snap pin", 3, "auth.required")
+        .with(&["root/1"])
+        .as_user(),
+    gives("snap unpin", 0)
+        .with(&["root/1"])
+        .on(open_transaction),
+    refuses("snap unpin", 2, "snapshot.unknown").with(&["root/1"]),
+    refuses("snap unpin", 3, "auth.required")
+        .with(&["root/1"])
+        .as_user(),
+    gives("snap cancel", 0).on(a_system_that_counts_its_starts),
+    refuses("snap cancel", 1, "internal.error"),
+    refuses("snap cancel", 2, "input.invalid").with(&["now"]),
+    refuses("snap cancel", 3, "auth.required").as_user(),
     gives("tx begin", 0),
     refuses("tx begin", 1, "tx.busy").on(open_transaction),
     refuses("tx begin", 1, "system.reboot_pending").on(rolled_back_and_not_restarted),

@@ -19,7 +19,7 @@ pub use self::rollback::{EarlierRollback, RollbackRecord, errors};
 use self::snapper::{GLOBAL, Refusal, accepted, number_of};
 use crate::types::{
     Change, ConfigId, Descent, Meta, MountPoint, Result, RollbackOutcome, Settled, SnapKind,
-    Snapshot, SnapshotFs, SnapshotId, Timestamp, Usage, check_meta, unknown_config,
+    Snapshot, SnapshotFs, SnapshotId, Timestamp, Usage, check_mark, check_meta, unknown_config,
     unknown_snapshot,
 };
 
@@ -248,6 +248,20 @@ impl<H: Host> SnapshotFs for Btrfs<H> {
     fn delete(&self, id: &SnapshotId) -> Result<()> {
         let number = Self::number(id)?;
         self.change(id.config(), Some(id), &["delete", number.as_str()])?;
+        Ok(())
+    }
+
+    /// Snapper changes the marks it is given and keeps the others; an empty
+    /// value takes the mark away.
+    fn mark(&self, id: &SnapshotId, key: &str, value: Option<&str>) -> Result<()> {
+        check_mark(key, value)?;
+        let number = Self::number(id)?;
+        let pair = format!("{key}={}", value.unwrap_or_default());
+        self.change(
+            id.config(),
+            Some(id),
+            &["modify", "--userdata", pair.as_str(), number.as_str()],
+        )?;
         Ok(())
     }
 

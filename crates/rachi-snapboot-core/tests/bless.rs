@@ -7,8 +7,8 @@ use rachi_host::FakeHost;
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::good::GOOD_MARK;
 use rachi_snap::{ConfigId, MemSnapshotFs, Meta, SnapKind, SnapshotFs, SnapshotId};
-use rachi_snapboot::bless::{PIN_MARK, confirm, faults, mark_good};
-use rachi_snapboot::watchdog::{self, Armed};
+use rachi_snapboot_core::bless::{PIN_MARK, confirm, faults, mark_good};
+use rachi_snapboot_core::watchdog::{self, Armed};
 
 fn system(preset: &str, counter: &str) -> (FakeHost, SystemPaths) {
     let paths = SystemPaths::new("/machine");

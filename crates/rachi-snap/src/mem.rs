@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::lineage::{self, History, Step};
 use crate::types::{
     Change, ConfigId, Descent, Meta, MountPoint, Result, RollbackOutcome, Settled, SnapKind,
-    Snapshot, SnapshotFs, SnapshotId, Timestamp, Usage, check_meta, unknown_config,
+    Snapshot, SnapshotFs, SnapshotId, Timestamp, Usage, check_mark, check_meta, unknown_config,
     unknown_snapshot,
 };
 
@@ -326,6 +326,27 @@ impl SnapshotFs for MemSnapshotFs {
         let line = format!("delete {id}");
         state.interrupt(&line)?;
         state.snapshots.retain(|stored| &stored.snapshot.id != id);
+        state.transcript.push(line);
+        Ok(())
+    }
+
+    fn mark(&self, id: &SnapshotId, key: &str, value: Option<&str>) -> Result<()> {
+        check_mark(key, value)?;
+        let mut state = self.state.borrow_mut();
+        state.stored(id)?;
+        let line = format!("mark {id} {key}={}", value.unwrap_or_default());
+        state.interrupt(&line)?;
+        for stored in &mut state.snapshots {
+            if &stored.snapshot.id == id {
+                match value {
+                    Some(value) => stored
+                        .snapshot
+                        .meta
+                        .insert(key.to_owned(), value.to_owned()),
+                    None => stored.snapshot.meta.remove(key),
+                };
+            }
+        }
         state.transcript.push(line);
         Ok(())
     }

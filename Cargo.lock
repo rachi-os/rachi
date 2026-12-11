@@ -683,6 +683,7 @@ dependencies = [
  "rachi-paths",
  "rachi-pkg-core",
  "rachi-snap",
+ "rachi-snapboot-core",
  "rachi-state",
  "rachi-tx",
  "schemars",
@@ -997,6 +998,16 @@ name = "rachi-snapboot"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "rachi-host",
+ "rachi-paths",
+ "rachi-snap",
+ "rachi-snapboot-core",
+]
+
+[[package]]
+name = "rachi-snapboot-core"
+version = "0.0.0"
+dependencies = [
  "insta",
  "rachi-agent",
  "rachi-boot",
@@ -1004,6 +1015,7 @@ dependencies = [
  "rachi-host",
  "rachi-paths",
  "rachi-snap",
+ "schemars",
  "serde",
  "serde_json",
  "tempfile",

@@ -194,6 +194,10 @@ impl SnapshotFs for SandboxFs {
         self.change(|store| store.delete(id))
     }
 
+    fn mark(&self, id: &SnapshotId, key: &str, value: Option<&str>) -> rachi_snap::Result<()> {
+        self.change(|store| store.mark(id, key, value))
+    }
+
     fn mount_ro(&self, id: &SnapshotId) -> rachi_snap::Result<MountPoint> {
         self.load()?.mount_ro(id)
     }

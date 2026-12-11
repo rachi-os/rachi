@@ -6,10 +6,11 @@ use std::path::PathBuf;
 use rachi_host::{Host, HostError, Result};
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::good;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Why a snapshot was started.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub enum Reason {
     /// The usual system was started the full number of times in vain.
@@ -19,10 +20,20 @@ pub enum Reason {
 }
 
 /// The file that tells everybody the system runs from a snapshot.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Flag {
     pub snapshot: u32,
     pub reason: Reason,
+}
+
+/// The snapshot the running system was started from, if it was. A flag that
+/// cannot be read is an error: the caller must not take the system for the
+/// usual one.
+pub fn started_from<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths) -> Result<Option<Flag>> {
+    host.read(&paths.snapboot_flag())?
+        .map(|json| serde_json::from_slice(&json))
+        .transpose()
+        .map_err(|cause| HostError::new("read which snapshot was started", cause))
 }
 
 struct Places {
@@ -94,6 +105,14 @@ pub fn start_from<H: Host>(
     host.write_atomic(
         &units.join("sysroot.mount.d/10-rachi-snapshot.conf"),
         format!("[Mount]\nWhat=overlay\nType=overlay\nOptions=\nOptions={options}\n").as_bytes(),
+        0o644,
+    )?;
+    // The table of the snapshot describes the root it was taken of: with its
+    // options the overlay cannot be mounted again.
+    let flag_file = paths.snapboot_flag();
+    host.write_atomic(
+        &units.join("systemd-remount-fs.service.d/10-rachi-snapshot.conf"),
+        format!("[Unit]\nConditionPathExists=!{}\n", flag_file.display()).as_bytes(),
         0o644,
     )?;
     let json =

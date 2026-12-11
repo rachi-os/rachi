@@ -1,5 +1,5 @@
 ---
-source: tools/rachi-snapboot/tests/initrd.rs
+source: crates/rachi-snapboot-core/tests/initrd.rs
 expression: "machine.host.transcript().join(\"\\n\")"
 ---
 mkdir: /machine/run/rachi/boot-partition
@@ -15,5 +15,6 @@ run: mount -t tmpfs -o mode=755 tmpfs /machine/run/rachi/snapshot-root/memory
 mkdir: /machine/run/rachi/snapshot-root/memory/upper
 mkdir: /machine/run/rachi/snapshot-root/memory/work
 write: /machine/run/systemd/system/sysroot.mount.d/10-rachi-snapshot.conf mode 644, 207 bytes
+write: /machine/run/systemd/system/systemd-remount-fs.service.d/10-rachi-snapshot.conf mode 644, 56 bytes
 write: /machine/run/rachi/snapboot mode 644, 36 bytes
 run: systemctl daemon-reload

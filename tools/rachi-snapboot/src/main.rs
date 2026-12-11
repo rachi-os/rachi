@@ -7,9 +7,9 @@ use clap::{Parser, Subcommand};
 use rachi_host::{Host, RealHost};
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::Btrfs;
-use rachi_snapboot::initrd::{self, Outcome};
-use rachi_snapboot::watchdog::{self, Armed};
-use rachi_snapboot::{bless, replace};
+use rachi_snapboot_core::initrd::{self, Outcome};
+use rachi_snapboot_core::watchdog::{self, Armed};
+use rachi_snapboot_core::{bless, replace};
 
 #[derive(Parser)]
 #[command(

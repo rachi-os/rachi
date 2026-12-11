@@ -8,7 +8,7 @@ platform crate: system paths and tool names may appear here.
 
 | Part | For |
 |---|---|
-| `SnapshotFs` | the trait: `module` (`fs.<id>`), `caps`, `configs`, `create`, `list`, `diff`, `delete`, `mount_ro`, `rollback`, `restore_files`, `usage`, `descent`, `settle`, `unsettled` (whether an interrupted rollback waits for `settle`; reads only, `false` unless an implementation says otherwise), `litter` and `sweep` (files a rollback left that no rollback owns: named, reading only, and removed; empty unless an implementation says otherwise), `spare_modules` (a directory of kernel modules a rollback carried over that nothing needs any more; reads only, `settle` removes it; `None` unless an implementation says otherwise) |
+| `SnapshotFs` | the trait: `module` (`fs.<id>`), `caps`, `configs`, `create`, `list`, `diff`, `delete`, `mark` (gives a snapshot one more mark or takes one away, the others stay), `mount_ro`, `rollback`, `restore_files`, `usage`, `descent`, `settle`, `unsettled` (whether an interrupted rollback waits for `settle`; reads only, `false` unless an implementation says otherwise), `litter` and `sweep` (files a rollback left that no rollback owns: named, reading only, and removed; empty unless an implementation says otherwise), `spare_modules` (a directory of kernel modules a rollback carried over that nothing needs any more; reads only, `settle` removes it; `None` unless an implementation says otherwise) |
 | the lock | `rollback` and `settle` are called by `rachi-tx` while it holds the lock of the system (`SystemPaths::lock_file`); an implementation takes no lock of its own, a second one on the same file would be refused |
 | `ConfigId`, `SnapshotId` | what is snapshotted together (`root`, `home`) and one snapshot of it; an id is `<config>/<key>` in text and its key means something to the implementation only |
 | `SnapKind`, `Snapshot`, `Meta` | single, pre or post; a listed snapshot with the other half of its pair; the text pairs kept with it (keys and values without `,` and `=`, so any implementation can store them) |
@@ -44,7 +44,7 @@ caller was interrupted just before that call.
 ## The contract
 
 `contract::CASES` are the cases of the trait: listing, pairs of pre and post, `meta` kept or
-refused whole, `diff`, `delete`, unknown ids and configurations (`snapshot.unknown`), `mount_ro`,
+refused whole, a mark set and taken away, `diff`, `delete`, unknown ids and configurations (`snapshot.unknown`), `mount_ro`,
 `restore_files` in both branches of `caps`, `usage`, `settle` twice, the descent from a snapshot
 just taken, and the rollback last (the content comes back; it descends from the snapshot it
 went back to, not from one taken after it, before and after the restart; a snapshot taken
@@ -69,6 +69,7 @@ ones through `Host::run`, so they are in the transcript of a `FakeHost`.
 | `list` | `--jsonout -c <config> list`; number 0, the running system, is left out |
 | `create` | `-c <config> create --type single\|pre\|post [--pre-number N] --print-number --description … [--userdata k=v,…]`; no cleanup algorithm, so snapper deletes none of these on its own |
 | `delete` | `-c <config> delete N` |
+| `mark` | `-c <config> modify --userdata k=v N`: snapper keeps the marks that are not named, and an empty value removes one |
 | `diff` | `-c <config> status A..B`: `+` created, `-` deleted, anything else modified |
 | `restore_files` | `-c <config> undochange N..0 <files>`; with no file named nothing is run, snapper would undo every change |
 | `usage` | sizes from `list`, `SPACE_LIMIT` from `--jsonout -c <config> get-config`, size and free space from `df -B1 --output=size,used,avail` of the snapshots directory |
