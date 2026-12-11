@@ -247,7 +247,10 @@ fn menu_text(menu: &limine::Config, command_line: &str) -> String {
     let mut menu = menu.clone();
     for entry in &mut menu.entries {
         if let limine::EntryBoot::Linux { cmdline, .. } = &mut entry.boot {
-            *cmdline = command_line.trim_end().to_owned();
+            // What an entry carries already is what makes it differ.
+            *cmdline = format!("{} {cmdline}", command_line.trim_end())
+                .trim_end()
+                .to_owned();
         }
     }
     limine::render(&menu)
@@ -482,6 +485,9 @@ impl Job for StepJob {
                 firmware: FirmwareAccess::Absent,
                 ..
             } => NO_SECURE_BOOT.to_owned(),
+            Step::LastGoodImage => {
+                "make the image of the menu entry \"last good system\"".to_owned()
+            }
             Step::Persist | Step::Browser => "nothing to do in this version".to_owned(),
         }
     }
@@ -631,9 +637,10 @@ impl Job for StepJob {
                 let interrupted = context.system.read(&paths.package_lock())?.is_some();
                 Ok(!interrupted && self.marked(context)?)
             }
-            Step::Locale { .. } | Step::Users { .. } | Step::Services { .. } => {
-                self.marked(context)
-            }
+            Step::Locale { .. }
+            | Step::Users { .. }
+            | Step::LastGoodImage
+            | Step::Services { .. } => self.marked(context),
             Step::Hwdrivers { packages, .. } => Ok(packages.is_empty() || self.marked(context)?),
             Step::Persist | Step::Browser => Ok(true),
         }
@@ -919,6 +926,11 @@ impl Job for StepJob {
                         None,
                     )?;
                 }
+                self.mark(context)
+            }
+            Step::LastGoodImage => {
+                let argv = ["rachi-snapboot", "first-image"];
+                context.system.run_in(context.target, &argv, None)?;
                 self.mark(context)
             }
             Step::Hwdrivers { packages, .. } if packages.is_empty() => Ok(()),

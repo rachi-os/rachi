@@ -26,7 +26,8 @@ const ROOT_MOUNT: &str = "/";
 const MENU_TIMEOUT: u32 = 3;
 const MENU_ENTRY: &str = "RachiOS";
 /// The order matters: the container is opened by `sd-encrypt` after the
-/// block devices appear and before file systems are looked for.
+/// block devices appear and before file systems are looked for; between the
+/// two `rachi-snapboot` counts the start and chooses the root.
 const INITRAMFS_HOOKS: &[&str] = &[
     "base",
     "systemd",
@@ -35,6 +36,7 @@ const INITRAMFS_HOOKS: &[&str] = &[
     "sd-vconsole",
     "block",
     "sd-encrypt",
+    "rachi-snapboot",
     "filesystems",
     "fsck",
 ];
@@ -104,6 +106,7 @@ const BASE_PACKAGES: &[&str] = &[
     "sbctl",
     "systemd-ukify",
     "openssl",
+    "rachi",
 ];
 
 /// The packages of `BASE_PACKAGES` that serve one capability of the way the
@@ -305,10 +308,13 @@ pub fn plan(config: &InstallConfig, facts: &Facts) -> Result<InstallPlan, PlanEr
     let menu = limine::Config {
         timeout: MENU_TIMEOUT,
         serial: false,
-        entries: vec![limine::Entry {
-            name: MENU_ENTRY.to_owned(),
-            boot: boot_layout.entry(""),
-        }],
+        entries: vec![
+            limine::Entry {
+                name: MENU_ENTRY.to_owned(),
+                boot: boot_layout.entry(""),
+            },
+            boot_layout.last_good_entry(""),
+        ],
     };
     // A menu that names a unified image is whole now. One that carries the
     // command line waits for the step that knows where the swap file starts.
@@ -497,6 +503,7 @@ pub fn plan(config: &InstallConfig, facts: &Facts) -> Result<InstallPlan, PlanEr
             boot: boot_target.to_owned(),
             image,
         },
+        Step::LastGoodImage,
         Step::Snapper {
             config: ROOT_SNAPSHOTS.to_owned(),
             settings: ROOT_SNAPSHOT_SETTINGS.to_owned(),
@@ -506,7 +513,14 @@ pub fn plan(config: &InstallConfig, facts: &Facts) -> Result<InstallPlan, PlanEr
         Step::Persist,
         Step::Browser,
         Step::Services {
-            enable: owned(&["NetworkManager.service", "greetd.service", "fstrim.timer"]),
+            enable: owned(&[
+                "NetworkManager.service",
+                "greetd.service",
+                "fstrim.timer",
+                "rachi-boot-check.service",
+                "rachi-boot-bless.service",
+                "rachi-boot-disarm.service",
+            ]),
         },
         Step::Finish {
             record: record_of(config, scheme),
@@ -615,6 +629,7 @@ admin = true
                 "swapfile",
                 "initramfs",
                 "secureboot",
+                "last-good-image",
                 "snapper",
                 "persist",
                 "browser",
@@ -951,7 +966,10 @@ admin = true
         let mut filled = menu.clone();
         for entry in &mut filled.entries {
             if let limine::EntryBoot::Linux { cmdline, .. } = &mut entry.boot {
-                *cmdline = format!("rd.luks.name=0a1b=rachi-root {command_line} resume_offset=1");
+                let line = format!(
+                    "rd.luks.name=0a1b=rachi-root {command_line} resume_offset=1 {cmdline}"
+                );
+                *cmdline = line.trim_end().to_owned();
             }
         }
         insta::assert_snapshot!(limine::render(&filled), @r"
@@ -962,6 +980,12 @@ admin = true
             path: boot():/vmlinuz-linux
             module_path: boot():/initramfs-linux.img
             cmdline: rd.luks.name=0a1b=rachi-root root=/dev/mapper/rachi-root rootflags=subvol=@ rw resume_offset=1
+
+        /RachiOS, last good system
+            protocol: linux
+            path: boot():/vmlinuz-linux.last-good
+            module_path: boot():/initramfs-linux.img.last-good
+            cmdline: rd.luks.name=0a1b=rachi-root root=/dev/mapper/rachi-root rootflags=subvol=@ rw resume_offset=1 rachi.boot=last-good
         ");
     }
 
@@ -982,7 +1006,7 @@ admin = true
                     );
                     assert_eq!(
                         config,
-                        "timeout: 3\n\n/RachiOS\n    protocol: efi\n    path: boot():/EFI/Linux/rachios.efi\n"
+                        "timeout: 3\n\n/RachiOS\n    protocol: efi\n    path: boot():/EFI/Linux/rachios.efi\n\n/RachiOS, last good system\n    protocol: efi\n    path: boot():/EFI/Linux/rachios-last-good.efi\n"
                     );
                 }
                 Step::Initramfs {
@@ -1125,11 +1149,11 @@ admin = true
     #[test]
     fn the_state_of_an_installation_started_before_bios_reads_as_the_uefi_plan() {
         let before = r#"[
-            {"id": "bootloader", "params": {"boot": "efi", "config": "timeout: 3\n\n/RachiOS\n    protocol: efi\n    path: boot():/EFI/Linux/rachios.efi\n"}},
+            {"id": "bootloader", "params": {"boot": "efi", "config": "timeout: 3\n\n/RachiOS\n    protocol: efi\n    path: boot():/EFI/Linux/rachios.efi\n\n/RachiOS, last good system\n    protocol: efi\n    path: boot():/EFI/Linux/rachios-last-good.efi\n"}},
             {"id": "initramfs", "params": {
                 "disk": "/dev/disk/by-id/virtio-target", "root_partition": 2,
                 "luks": {"label": "RACHI_ROOT", "name": "rachi-root", "pbkdf": "argon2id", "allow_discards": true},
-                "hooks": ["base", "systemd", "modconf", "keyboard", "sd-vconsole", "block", "sd-encrypt", "filesystems", "fsck"],
+                "hooks": ["base", "systemd", "modconf", "keyboard", "sd-vconsole", "block", "sd-encrypt", "rachi-snapboot", "filesystems", "fsck"],
                 "command_line": "root=/dev/mapper/rachi-root rootflags=subvol=@ rw",
                 "image": "/efi/EFI/Linux/rachios.efi", "resume_from": "/swap/swapfile"}},
             {"id": "secureboot", "params": {"firmware": "setup-mode", "boot": "efi", "image": "/efi/EFI/Linux/rachios.efi"}}

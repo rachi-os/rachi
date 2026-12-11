@@ -225,6 +225,9 @@ pub enum Step {
         /// The description of the snapshot taken of the fresh system.
         first_snapshot: String,
     },
+    /// The image of the second menu entry, made of the kernel just installed
+    /// and signed as the usual one is, so it comes after the signing.
+    LastGoodImage,
     Persist,
     Browser,
     Services {
@@ -256,6 +259,7 @@ impl Step {
             Self::Initramfs { .. } => "initramfs",
             Self::Secureboot { .. } => "secureboot",
             Self::Snapper { .. } => "snapper",
+            Self::LastGoodImage => "last-good-image",
             Self::Persist => "persist",
             Self::Browser => "browser",
             Self::Services { .. } => "services",

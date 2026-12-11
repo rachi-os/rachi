@@ -1,0 +1,25 @@
+# The `rachi` package
+
+One package with every program and file of RachiOS an installed system needs. The live image carries
+it in its offline repository and the installer puts it on the disk.
+
+| File | What it is |
+|---|---|
+| `PKGBUILD` | puts the programs and files of [files.toml](../files.toml) in their places; builds nothing |
+
+`scripts/build-package.sh <programs-dir> <out-dir>` runs it: the programs are built before, so that the
+package and the VM scenarios use the same ones. A new program or file is a new table in `files.toml`.
+
+Units are not enabled by the package: the installer does that, for a machine that has the package and
+was not set up by it must not start counting its starts.
+
+## Check
+
+```
+cargo build --release -p rachi -p rachi-snapboot -p rachi-pkgd \
+    -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci
+scripts/build-package.sh "$CARGO_TARGET_DIR/release" /tmp/packages
+pacman -Qlp /tmp/packages/rachi-*.pkg.tar.zst
+```
+
+The package is not signed yet and is in no repository on the network.

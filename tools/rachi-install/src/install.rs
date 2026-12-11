@@ -543,7 +543,7 @@ admin = true
             fake.transcript()
         );
         assert!(log.is_empty());
-        assert_eq!(report.data.steps.len(), 20);
+        assert_eq!(report.data.steps.len(), 21);
         assert!(
             report
                 .data
@@ -582,7 +582,7 @@ admin = true
         let state: State =
             serde_json::from_slice(&fake.read(LivePaths::state_file()).unwrap().unwrap()).unwrap();
         assert_eq!(state.schema, STATE_SCHEMA);
-        assert_eq!(state.plan.jobs.len(), 20);
+        assert_eq!(state.plan.jobs.len(), 21);
         let events: Vec<serde_json::Value> = log
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
@@ -928,7 +928,7 @@ admin = true
     fn a_bios_machine_is_installed_on_and_its_records_name_the_firmware() {
         let mut fake = bios_machine();
         let report = go(&confirmed(), &mut fake).0.unwrap();
-        assert_eq!(report.data.steps.len(), 20);
+        assert_eq!(report.data.steps.len(), 21);
         assert!(report.data.notes.is_empty());
         assert!(report.text.contains("done  bootloader"));
         assert!(report.text.contains("skip  secureboot"));

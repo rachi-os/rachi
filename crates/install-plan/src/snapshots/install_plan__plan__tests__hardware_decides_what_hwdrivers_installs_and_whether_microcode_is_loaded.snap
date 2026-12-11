@@ -33,6 +33,7 @@ expression: touched
         "sd-vconsole",
         "block",
         "sd-encrypt",
+        "rachi-snapboot",
         "filesystems",
         "fsck"
       ],

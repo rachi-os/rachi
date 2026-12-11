@@ -109,6 +109,7 @@ expression: bios_plan(&bios_facts())
           "networkmanager",
           "limine",
           "openssl",
+          "rachi",
           "niri",
           "xwayland-satellite",
           "greetd",
@@ -294,6 +295,7 @@ expression: bios_plan(&bios_facts())
           "sd-vconsole",
           "block",
           "sd-encrypt",
+          "rachi-snapboot",
           "filesystems",
           "fsck"
         ],
@@ -317,6 +319,19 @@ expression: bios_plan(&bios_facts())
                   "path": "boot():/initramfs-linux.img"
                 }
               }
+            },
+            {
+              "name": "RachiOS, last good system",
+              "boot": {
+                "protocol": "linux",
+                "kernel": {
+                  "path": "boot():/vmlinuz-linux.last-good"
+                },
+                "initramfs": {
+                  "path": "boot():/initramfs-linux.img.last-good"
+                },
+                "cmdline": "rachi.boot=last-good"
+              }
             }
           ]
         }
@@ -332,6 +347,9 @@ expression: bios_plan(&bios_facts())
           "initramfs": "/boot/initramfs-linux.img"
         }
       }
+    },
+    {
+      "id": "last-good-image"
     },
     {
       "id": "snapper",
@@ -354,7 +372,10 @@ expression: bios_plan(&bios_facts())
         "enable": [
           "NetworkManager.service",
           "greetd.service",
-          "fstrim.timer"
+          "fstrim.timer",
+          "rachi-boot-check.service",
+          "rachi-boot-bless.service",
+          "rachi-boot-disarm.service"
         ]
       }
     },

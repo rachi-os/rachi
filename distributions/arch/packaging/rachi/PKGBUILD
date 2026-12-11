@@ -1,0 +1,39 @@
+# The programs and files of RachiOS as one package. Run by
+# scripts/build-package.sh, which says where the programs and the repository
+# are; it builds nothing itself.
+# shellcheck shell=bash disable=SC2034,SC2154
+pkgname=rachi
+pkgver="$RACHI_VERSION"
+pkgrel=1
+pkgdesc="The tools of RachiOS: transactions, snapshots, packages, the boot counter"
+arch=(x86_64)
+url="https://github.com/Reckeck/Rachi"
+license=(MIT Apache-2.0)
+depends=(btrfs-progs dbus glibc mkinitcpio polkit snapper systemd)
+# The release profile decides what stays in a program.
+options=(!strip !debug)
+
+# The values of `key` in the tables named `table` of files.toml.
+_listed() {
+    awk -v table="[[$1]]" -v key="$2" '
+        /^\[\[/ { inside = ($0 == table) }
+        inside && $1 == key { gsub(/"/, "", $3); print $3 }
+    ' "$RACHI_LAYER/packaging/files.toml"
+}
+
+package() {
+    local program from to mode index
+    local -a froms tos modes
+    while read -r program; do
+        install -D -m 755 "$RACHI_PROGRAMS/$program" "$pkgdir/usr/bin/$program"
+    done < <(_listed program name)
+
+    mapfile -t froms < <(_listed file from)
+    mapfile -t tos < <(_listed file to)
+    mapfile -t modes < <(_listed file mode)
+    [ "${#froms[@]}" -gt 0 ] && [ "${#froms[@]}" = "${#tos[@]}" ] && [ "${#tos[@]}" = "${#modes[@]}" ]
+    for index in "${!froms[@]}"; do
+        from="${froms[$index]}" to="${tos[$index]}" mode="${modes[$index]}"
+        install -D -m "$mode" "$RACHI_LAYER/$from" "$pkgdir$to"
+    done
+}

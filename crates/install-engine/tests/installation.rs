@@ -226,7 +226,7 @@ fn a_clean_installation_does_this_to_the_machine() {
     assert_eq!(
         walk(&mut fake),
         Ok(Summary {
-            ran: 18,
+            ran: 19,
             skipped: 2
         })
     );
@@ -246,7 +246,7 @@ fn firmware_that_is_not_in_setup_mode_gets_a_system_without_secure_boot() {
     assert_eq!(
         walk_plan(&mut fake, &closed),
         Ok(Summary {
-            ran: 17,
+            ran: 18,
             skipped: 3
         })
     );
@@ -294,7 +294,7 @@ fn the_firmware_gets_the_keys_after_everything_is_signed() {
     assert!(loader < enrolled && image < enrolled);
     assert_eq!(
         enrolled,
-        position("write /mnt/etc/snapper/configs/root ") - 1
+        position("chroot /mnt: rachi-snapboot first-image") - 1
     );
 }
 
@@ -400,7 +400,7 @@ fn walking_a_finished_installation_again_only_mounts_it() {
         walk(&mut fake),
         Ok(Summary {
             ran: 1,
-            skipped: 19
+            skipped: 20
         })
     );
     assert_eq!(count(&fake, "partition "), 0);
@@ -599,7 +599,7 @@ fn a_machine_without_known_hardware_installs_no_hardware_packages() {
     assert_eq!(
         summary,
         Ok(Summary {
-            ran: 17,
+            ran: 18,
             skipped: 3
         })
     );
@@ -665,7 +665,7 @@ fn an_installation_interrupted_at_any_call_can_be_resumed() {
             walk(&mut fake),
             Ok(Summary {
                 ran: 1,
-                skipped: 19
+                skipped: 20
             }),
             "after call {index} `{call}`"
         );
@@ -794,13 +794,21 @@ fn bios_start_of(fake: &mut Fake) -> BiosStart {
             .is_some(),
         menu: text_at(fake, MENU),
         spare_menu: text_at(fake, SPARE_MENU),
-        wanted_menu: format!(
-            "timeout: 3\n\n/RachiOS\n    protocol: linux\n    path: boot():/vmlinuz-linux\n    \
-             module_path: boot():/initramfs-linux.img\n    cmdline: \
-             rd.luks.name={container}=rachi-root rd.luks.options=discard \
-             root=/dev/mapper/rachi-root rootflags=subvol=@ rw resume=UUID={holder} \
-             resume_offset={offset}\n"
-        ),
+        wanted_menu: {
+            let line = format!(
+                "rd.luks.name={container}=rachi-root rd.luks.options=discard \
+                 root=/dev/mapper/rachi-root rootflags=subvol=@ rw resume=UUID={holder} \
+                 resume_offset={offset}"
+            );
+            format!(
+                "timeout: 3\n\n/RachiOS\n    protocol: linux\n    path: boot():/vmlinuz-linux\n    \
+                 module_path: boot():/initramfs-linux.img\n    cmdline: {line}\n\n\
+                 /RachiOS, last good system\n    protocol: linux\n    \
+                 path: boot():/vmlinuz-linux.last-good\n    \
+                 module_path: boot():/initramfs-linux.img.last-good\n    \
+                 cmdline: {line} rachi.boot=last-good\n"
+            )
+        },
         preset: text_at(fake, "/mnt/etc/mkinitcpio.d/linux.preset"),
     };
     fake.unmount_under(TARGET).unwrap();
@@ -827,7 +835,7 @@ fn a_clean_installation_on_bios_does_this_to_the_machine() {
     assert_eq!(
         walk_plan(&mut fake, &bios_plan()),
         Ok(Summary {
-            ran: 17,
+            ran: 18,
             skipped: 3
         })
     );
@@ -890,7 +898,7 @@ fn walking_a_finished_bios_installation_again_only_mounts_it() {
         walk_plan(&mut fake, &bios_plan()),
         Ok(Summary {
             ran: 1,
-            skipped: 19
+            skipped: 20
         })
     );
     for call in [
@@ -1015,7 +1023,7 @@ fn a_bios_installation_interrupted_at_any_call_ends_in_the_same_system() {
             walk_plan(&mut fake, &bios_plan()),
             Ok(Summary {
                 ran: 1,
-                skipped: 19
+                skipped: 20
             }),
             "after call {index} `{call}`"
         );

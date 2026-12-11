@@ -8,7 +8,7 @@ use rachi_host::{Host, RealHost};
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::Btrfs;
 use rachi_snapboot_core::initrd::{self, Outcome};
-use rachi_snapboot_core::last_image::{self, Renewed};
+use rachi_snapboot_core::last_image::{self, Kernel, Renewed};
 use rachi_snapboot_core::watchdog::{self, Armed};
 use rachi_snapboot_core::{bless, replace};
 
@@ -31,6 +31,8 @@ enum Command {
     Disarm,
     /// The start is confirmed: put the counter back, keep the system as good
     Bless,
+    /// While the system is installed: the image of the last good system, of the kernel on the disk
+    FirstImage,
 }
 
 fn say(text: impl std::fmt::Display) {
@@ -111,7 +113,7 @@ fn keep(host: &mut RealHost, paths: &SystemPaths) -> bool {
             return false;
         }
     }
-    match last_image::renew(host, paths) {
+    match last_image::renew(host, paths, Kernel::Running) {
         Ok(Renewed::Yes) => say("the last good image has the kernel of this start"),
         Ok(Renewed::NotNeeded) => say("the last good image has this kernel already"),
         Ok(Renewed::KernelReplaced) => {
@@ -142,6 +144,17 @@ fn main() -> ExitCode {
     match cli.command {
         Command::Initrd => initrd(&mut host, &paths),
         Command::Bless => bless(&mut host, &paths),
+        Command::FirstImage => match last_image::renew(&mut host, &paths, Kernel::Installed) {
+            Ok(Renewed::KernelReplaced) => {
+                say("the kernel, its modules and the initramfs on the disk do not belong together");
+                ExitCode::FAILURE
+            }
+            Ok(_) => ExitCode::SUCCESS,
+            Err(cause) => {
+                say(format!("the last good image was not made: {cause}"));
+                ExitCode::FAILURE
+            }
+        },
         Command::Disarm => match watchdog::stop(&paths) {
             Ok(()) => ExitCode::SUCCESS,
             Err(cause) => {

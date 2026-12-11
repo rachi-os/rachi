@@ -1,6 +1,29 @@
 # Where the files of this distribution layer go in an installed system. Paths
-# are relative to distributions/arch. There is no package of them yet: the VM
-# scenarios put them in their places by this list, and a package will.
+# are relative to distributions/arch. The `rachi` package is made by this list
+# (packaging/rachi), and the VM scenarios replace its files with those of the
+# working copy by it.
+
+# The programs, all in /usr/bin.
+[[program]]
+name = "rachi"
+
+[[program]]
+name = "rachi-snapboot"
+
+[[program]]
+name = "rachi-pkgd"
+
+[[program]]
+name = "rachi-pkg-helper"
+
+[[program]]
+name = "rachi-pkg-backend-flatpak"
+
+[[program]]
+name = "rachi-pkg-backend-mise"
+
+[[program]]
+name = "rachi-pkg-backend-oci"
 
 [[file]]
 from = "packaging/modules/pkg/flatpak.toml"

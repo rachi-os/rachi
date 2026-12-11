@@ -36,6 +36,15 @@ pub enum Renewed {
     KernelReplaced,
 }
 
+/// Which kernel the image is made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kernel {
+    /// The one that runs, when it is still the one on the disk.
+    Running,
+    /// The one on the disk: while the system is installed another one runs.
+    Installed,
+}
+
 struct Sources {
     release: String,
     kernel: PathBuf,
@@ -59,11 +68,20 @@ fn checksum<H: Host + ?Sized>(host: &mut H, path: &Path) -> Result<String> {
     Ok(digits.trim_start_matches('\\').to_owned())
 }
 
-/// The files of the running kernel, when they are still those on the disk.
-fn sources<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths) -> Result<Option<Sources>> {
-    let release = needed(host, &paths.kernel_release())?;
-    let release = String::from_utf8_lossy(&release).trim().to_owned();
-    let of_modules = paths.root().join(MODULES).join(&release).join("vmlinuz");
+/// The files of the kernel, when those on the disk belong together.
+fn sources<H: Host + ?Sized>(
+    host: &mut H,
+    paths: &SystemPaths,
+    of: Kernel,
+) -> Result<Option<Sources>> {
+    let modules = paths.root().join(MODULES);
+    let releases = match of {
+        Kernel::Running => {
+            let release = needed(host, &paths.kernel_release())?;
+            vec![String::from_utf8_lossy(&release).trim().to_owned()]
+        }
+        Kernel::Installed => host.list(&modules)?.unwrap_or_default(),
+    };
     let BootImage::Pair { kernel, initramfs } = BootLayout::of(rachi_boot::BootScheme::Bios).image
     else {
         unreachable!("BIOS starts two files")
@@ -72,17 +90,23 @@ fn sources<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths) -> Result<Option
     // unified image is made of them.
     let kernel = paths.boot_dir().join(kernel);
     let initramfs = paths.boot_dir().join(initramfs);
-    if !host.exists(&of_modules)?
-        || !host.exists(&initramfs)?
-        || host.read(&of_modules)? != host.read(&kernel)?
-    {
+    let Some(started) = host.read(&kernel)?.filter(|kernel| !kernel.is_empty()) else {
+        return Ok(None);
+    };
+    if !host.exists(&initramfs)? {
         return Ok(None);
     }
-    Ok(Some(Sources {
-        release,
-        kernel,
-        initramfs,
-    }))
+    for release in releases {
+        let of_modules = modules.join(&release).join("vmlinuz");
+        if host.read(&of_modules)?.as_ref() == Some(&started) {
+            return Ok(Some(Sources {
+                release,
+                kernel,
+                initramfs,
+            }));
+        }
+    }
+    Ok(None)
 }
 
 fn remove_if_there<H: Host + ?Sized>(host: &mut H, path: &Path) -> Result<()> {
@@ -92,10 +116,10 @@ fn remove_if_there<H: Host + ?Sized>(host: &mut H, path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Makes the image anew when the kernel or the initramfs of the running
-/// system is another than it was made of. To be called for a system that was
-/// found good.
-pub fn renew<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths) -> Result<Renewed> {
+/// Makes the image anew when the kernel or the initramfs is another than it
+/// was made of. With the running kernel it is to be called for a system that
+/// was found good.
+pub fn renew<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths, of: Kernel) -> Result<Renewed> {
     let preset = host.read(&paths.kernel_preset())?.unwrap_or_default();
     let layout = BootLayout::from_preset(&String::from_utf8_lossy(&preset)).ok_or_else(|| {
         HostError::new(
@@ -103,7 +127,7 @@ pub fn renew<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths) -> Result<Rene
             "the kernel preset does not tell how this system starts",
         )
     })?;
-    let Some(sources) = sources(host, paths)? else {
+    let Some(sources) = sources(host, paths, of)? else {
         return Ok(Renewed::KernelReplaced);
     };
     let partition = paths.root().join(layout.mount);

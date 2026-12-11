@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a live image from a profile under distributions/arch/iso/.
 #
-#   iso-build.sh <profile> <out-dir> [--installer <binary>] [--test-agent <binary>]
+#   iso-build.sh <profile> <out-dir> [--installer <binary> --packages <dir>] [--test-agent <binary>]
 #
 # Needs root and archiso, so it runs in CI or in a privileged Arch container,
 # never on a developer's host.
@@ -9,22 +9,26 @@
 # --installer puts rachi-install on the image together with a package
 # repository holding everything an installation needs, so installing works
 # without a network. The list of packages is asked of the installer itself.
+# --packages names a directory with those of them that are no package of the
+# distribution: the `rachi` package of scripts/build-package.sh.
 #
 # --test-agent makes the test image: it also carries the guest agent of the
 # VM harness, logs to the serial console, and has answers with known
 # passwords for trying the installer. None of that is in a release image.
 set -euo pipefail
 
-usage="usage: iso-build.sh <profile> <out-dir> [--installer <binary>] [--test-agent <binary>]"
+usage="usage: iso-build.sh <profile> <out-dir> [--installer <binary> --packages <dir>] [--test-agent <binary>]"
 profile_name="${1:?$usage}"
 out_dir="$(realpath -m "${2:?$usage}")"
 shift 2
 agent=""
 installer=""
+own_packages=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --test-agent) agent="$(realpath "${2:?--test-agent needs a binary}")"; shift 2 ;;
         --installer) installer="$(realpath "${2:?--installer needs a binary}")"; shift 2 ;;
+        --packages) own_packages="$(realpath "${2:?--packages needs a directory}")"; shift 2 ;;
         *) echo "$usage" >&2; exit 1 ;;
     esac
 done
@@ -49,7 +53,10 @@ if [ -n "$installer" ]; then
     # build machine happens to lack.
     repository="$root/usr/share/rachios/repo"
     mkdir -p "$repository" "$work/pacman-db"
-    mapfile -t packages < <("$installer" packages)
+    [ -n "$own_packages" ] || { echo "--installer needs --packages" >&2; exit 1; }
+    cp "$own_packages"/*.pkg.tar.zst "$repository/"
+    own_names="$(for file in "$own_packages"/*.pkg.tar.zst; do pacman -Qpq "$file"; done)"
+    mapfile -t packages < <("$installer" packages | grep -vxF "$own_names")
     pacman -Syw --noconfirm --dbpath "$work/pacman-db" --cachedir "$repository" "${packages[@]}"
     repo-add --quiet "$repository/rachi-offline.db.tar.zst" "$repository"/*.pkg.tar.zst
     echo "offline repository: $(find "$repository" -name '*.pkg.tar.zst' | wc -l) packages, $(du -sh "$repository" | cut -f1)"

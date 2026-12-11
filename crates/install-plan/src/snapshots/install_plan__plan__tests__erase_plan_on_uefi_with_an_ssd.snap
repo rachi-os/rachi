@@ -111,6 +111,7 @@ expression: "plan(&config(), &facts()).unwrap()"
           "sbctl",
           "systemd-ukify",
           "openssl",
+          "rachi",
           "niri",
           "xwayland-satellite",
           "greetd",
@@ -265,7 +266,7 @@ expression: "plan(&config(), &facts()).unwrap()"
       "id": "bootloader",
       "params": {
         "boot": "efi",
-        "config": "timeout: 3\n\n/RachiOS\n    protocol: efi\n    path: boot():/EFI/Linux/rachios.efi\n"
+        "config": "timeout: 3\n\n/RachiOS\n    protocol: efi\n    path: boot():/EFI/Linux/rachios.efi\n\n/RachiOS, last good system\n    protocol: efi\n    path: boot():/EFI/Linux/rachios-last-good.efi\n"
       }
     },
     {
@@ -294,6 +295,7 @@ expression: "plan(&config(), &facts()).unwrap()"
           "sd-vconsole",
           "block",
           "sd-encrypt",
+          "rachi-snapboot",
           "filesystems",
           "fsck"
         ],
@@ -309,6 +311,9 @@ expression: "plan(&config(), &facts()).unwrap()"
         "boot": "efi",
         "image": "/efi/EFI/Linux/rachios.efi"
       }
+    },
+    {
+      "id": "last-good-image"
     },
     {
       "id": "snapper",
@@ -331,7 +336,10 @@ expression: "plan(&config(), &facts()).unwrap()"
         "enable": [
           "NetworkManager.service",
           "greetd.service",
-          "fstrim.timer"
+          "fstrim.timer",
+          "rachi-boot-check.service",
+          "rachi-boot-bless.service",
+          "rachi-boot-disarm.service"
         ]
       }
     },

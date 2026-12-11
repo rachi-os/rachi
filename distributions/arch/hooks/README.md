@@ -10,9 +10,7 @@ the words of the package manager stay here and out of the code.
 | `00-rachi-guard.hook` | `/usr/share/libalpm/hooks/` | before any transaction that installs, upgrades or removes a package, runs `pacman-guard`; a failure cancels the transaction (`AbortOnFail`) |
 | `pacman-guard` | `/usr/share/rachi/hooks/`, executable | exits 1 with the reason on stderr while `/run/rachi/reboot-pending` or `/run/rachi/snapboot` exists, else 0 |
 
-**Nothing installs these files yet.** There is no `rachi` package; the VM scenarios of the
-package milestone will copy them into the guest. On an installed system the guard is absent
-until then.
+The `rachi` package ([packaging/rachi](../packaging/rachi/README.md)) installs them.
 
 ## Why
 

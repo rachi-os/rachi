@@ -3,7 +3,7 @@
 use rachi_boot::{BootLayout, BootScheme};
 use rachi_host::{FakeHost, Output};
 use rachi_paths::SystemPaths;
-use rachi_snapboot_core::last_image::{Renewed, renew};
+use rachi_snapboot_core::last_image::{Kernel, Renewed, renew};
 
 const ROOT: &str = "/machine";
 const COMMAND_LINE: &str = "root=UUID=f00d rootflags=subvol=@ rw\n";
@@ -100,15 +100,24 @@ fn expected(scheme: BootScheme, version: &str) -> Vec<Option<String>> {
 fn the_image_follows_the_kernel_that_was_found_good() {
     for scheme in SCHEMES {
         let (host, paths) = machine(scheme);
-        assert_eq!(renew(&mut host.clone(), &paths), Ok(Renewed::Yes));
+        assert_eq!(
+            renew(&mut host.clone(), &paths, Kernel::Running),
+            Ok(Renewed::Yes)
+        );
         assert_eq!(image(&host, scheme), expected(scheme, "first"));
 
         let written = host.transcript().len();
-        assert_eq!(renew(&mut host.clone(), &paths), Ok(Renewed::NotNeeded));
+        assert_eq!(
+            renew(&mut host.clone(), &paths, Kernel::Running),
+            Ok(Renewed::NotNeeded)
+        );
         assert_eq!(host.transcript().len(), written, "written twice");
 
         start_kernel(&host, &paths, "second");
-        assert_eq!(renew(&mut host.clone(), &paths), Ok(Renewed::Yes));
+        assert_eq!(
+            renew(&mut host.clone(), &paths, Kernel::Running),
+            Ok(Renewed::Yes)
+        );
         assert_eq!(image(&host, scheme), expected(scheme, "second"));
     }
 }
@@ -118,13 +127,31 @@ fn the_image_follows_the_kernel_that_was_found_good() {
 fn a_kernel_that_was_not_started_does_not_get_into_the_image() {
     for scheme in SCHEMES {
         let (host, paths) = machine(scheme);
-        renew(&mut host.clone(), &paths).unwrap();
+        renew(&mut host.clone(), &paths, Kernel::Running).unwrap();
         update_kernel(&host, "second");
         assert_eq!(
-            renew(&mut host.clone(), &paths),
+            renew(&mut host.clone(), &paths, Kernel::Running),
             Ok(Renewed::KernelReplaced)
         );
         assert_eq!(image(&host, scheme), expected(scheme, "first"));
+    }
+}
+
+/// The installer runs under the kernel of the live medium.
+#[test]
+fn the_first_image_is_made_of_the_kernel_on_the_disk() {
+    for scheme in SCHEMES {
+        let (host, paths) = machine(scheme);
+        host.tree_mut(|tree| tree.put_file(paths.kernel_release(), "of-the-medium\n", 0o444));
+        let asked = |of| renew(&mut host.clone(), &paths, of);
+        assert_eq!(asked(Kernel::Running), Ok(Renewed::KernelReplaced));
+        assert_eq!(asked(Kernel::Installed), Ok(Renewed::Yes));
+        assert_eq!(image(&host, scheme), expected(scheme, "first"));
+        start_kernel(&host, &paths, "first");
+        assert_eq!(
+            renew(&mut host.clone(), &paths, Kernel::Running),
+            Ok(Renewed::NotNeeded)
+        );
     }
 }
 
@@ -132,12 +159,15 @@ fn a_kernel_that_was_not_started_does_not_get_into_the_image() {
 fn an_image_that_was_lost_is_made_again() {
     for scheme in SCHEMES {
         let (host, paths) = machine(scheme);
-        renew(&mut host.clone(), &paths).unwrap();
+        renew(&mut host.clone(), &paths, Kernel::Running).unwrap();
         let layout = BootLayout::of(scheme);
         let kept = layout.last_good().image;
         let lost = format!("{ROOT}/{}/{}", layout.mount, kept.files()[0]);
         host.tree_mut(|tree| tree.remove(lost.as_ref()));
-        assert_eq!(renew(&mut host.clone(), &paths), Ok(Renewed::Yes));
+        assert_eq!(
+            renew(&mut host.clone(), &paths, Kernel::Running),
+            Ok(Renewed::Yes)
+        );
         assert_eq!(image(&host, scheme), expected(scheme, "first"));
     }
 }
@@ -149,19 +179,19 @@ fn a_power_cut_at_any_step_is_repaired_by_the_next_good_start() {
     for scheme in SCHEMES {
         let updated = || {
             let (host, paths) = machine(scheme);
-            renew(&mut host.clone(), &paths).unwrap();
+            renew(&mut host.clone(), &paths, Kernel::Running).unwrap();
             start_kernel(&host, &paths, "second");
             (host, paths)
         };
         let (whole, paths) = updated();
         let first = whole.transcript().len();
-        renew(&mut whole.clone(), &paths).unwrap();
+        renew(&mut whole.clone(), &paths, Kernel::Running).unwrap();
         let transcript = whole.transcript();
         assert!(transcript.len() - first >= 4, "{transcript:?}");
         for (step, call) in transcript.iter().enumerate().skip(first) {
             let (host, paths) = updated();
             host.fail_at(step);
-            let cut = renew(&mut host.clone(), &paths);
+            let cut = renew(&mut host.clone(), &paths, Kernel::Running);
             assert!(cut.is_err(), "{scheme:?}, `{call}`");
             if scheme.is_uefi() {
                 let there = image(&host, scheme);
@@ -170,7 +200,7 @@ fn a_power_cut_at_any_step_is_repaired_by_the_next_good_start() {
                     "cut at `{call}`: {there:?}"
                 );
             }
-            renew(&mut host.clone(), &paths).unwrap();
+            renew(&mut host.clone(), &paths, Kernel::Running).unwrap();
             assert_eq!(image(&host, scheme), expected(scheme, "second"), "`{call}`");
             let left_over = format!("{ROOT}/efi/EFI/Linux/rachios-last-good.efi.new");
             assert_eq!(host.file(left_over), None);
