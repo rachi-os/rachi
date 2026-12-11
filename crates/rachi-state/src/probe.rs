@@ -230,11 +230,17 @@ impl<'system> Probe<'system> {
         let read_only = mount.as_ref().map(|_| options.contains(&"ro"));
         let snapboot_flag = self.paths.snapboot_flag();
         let reboot_flag = self.paths.reboot_flag();
+        let started_from = rachi_snap::started::started_from(&mut *self.host, self.paths)
+            .unwrap_or_else(|cause| {
+                self.gap("root.started_from", cause.to_string());
+                None
+            });
         Root {
             fstype: mount.map(|mount| mount.fstype),
             subvolume,
             read_only,
             snapshot_boot: self.flag(&snapboot_flag),
+            started_from,
             reboot_pending: self.flag(&reboot_flag),
         }
     }

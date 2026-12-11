@@ -130,7 +130,10 @@ fn root_line(root: &Root) -> String {
             .map(|read_only| if read_only { "read-only" } else { "read-write" }.to_owned()),
     );
     if root.snapshot_boot {
-        parts.push("booted from a snapshot, changes are refused".to_owned());
+        let which = root.started_from.map_or("a snapshot".to_owned(), |flag| {
+            format!("snapshot {}", flag.snapshot)
+        });
+        parts.push(format!("booted from {which}, changes are refused"));
     }
     if root.reboot_pending {
         parts.push("rolled back, reboot pending".to_owned());

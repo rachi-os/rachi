@@ -2,13 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
-use rachi_boot::{BootLayout, BootScheme, limine};
+use rachi_boot::{BootLayout, BootScheme, counter, limine};
 use rachi_doctor::checks::BootPartition;
 use rachi_doctor::{Check, CheckError, Context, Finding, Severity, run};
 use rachi_host::{FakeHost, Output};
 use rachi_paths::SystemPaths;
-use rachi_snap::MemSnapshotFs;
 use rachi_snap::btrfs::boot::image_carrying;
+use rachi_snap::btrfs::good::GOOD_MARK;
+use rachi_snap::{ConfigId, MemSnapshotFs, Meta, SnapKind, SnapshotFs};
 
 const OFFSET: &str = "533760";
 const SWAPS: &str = "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n\
@@ -209,6 +210,36 @@ fn a_missing_file_of_another_entry_than_the_first_is_a_warning() {
             assert_eq!(finding.id, "boot.spare_entry");
             assert_eq!(finding.severity, Severity::Warning);
         }
+    }
+}
+
+#[test]
+fn a_counter_without_a_good_snapshot_or_a_watchdog_is_told() {
+    for scheme in BOTH {
+        let mount = root().join(BootLayout::of(scheme).mount);
+        let counted = machine(scheme).with_file(
+            mount.join(counter::DIRECTORY).join(counter::file_name(3)),
+            "",
+        );
+        let found = |fs: &MemSnapshotFs| -> Vec<(&'static str, Severity)> {
+            let findings = look(&counted, fs).unwrap();
+            findings
+                .into_iter()
+                .map(|finding| (finding.id, finding.severity))
+                .collect()
+        };
+        let fs = MemSnapshotFs::new();
+        let watchdog = ("boot.no_watchdog", Severity::Info);
+        assert_eq!(
+            found(&fs),
+            [("boot.no_good_snapshot", Severity::Warning), watchdog]
+        );
+        let good = Meta::from([(GOOD_MARK.to_owned(), "true".to_owned())]);
+        fs.create(&ConfigId::root(), SnapKind::Single, &good)
+            .unwrap();
+        assert_eq!(found(&fs), [watchdog]);
+        let whole = counted.with_file(paths().watchdog(), "");
+        assert_eq!(look(&whole, &fs).unwrap(), []);
     }
 }
 

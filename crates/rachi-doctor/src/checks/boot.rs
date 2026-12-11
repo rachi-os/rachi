@@ -1,9 +1,12 @@
 use std::path::{Path, PathBuf};
 
 use rachi_agent::{AgentError, ids};
+use rachi_boot::counter;
 use rachi_boot::{BootImage, BootLayout, limine};
 use rachi_host::HostError;
+use rachi_snap::ConfigId;
 use rachi_snap::btrfs::boot::embedded_command_line;
+use rachi_snap::btrfs::good::GOOD_MARK;
 use rachi_state::{InstalledBoot, installed_boot};
 
 use crate::{CHECK_FAILED, Check, CheckError, Context, Finding, Fix, Severity};
@@ -11,6 +14,8 @@ use crate::{CHECK_FAILED, Check, CheckError, Context, Finding, Fix, Severity};
 pub const LOADER_CONFIG: &str = "boot.loader_config";
 pub const FALLBACK_CONFIG: &str = "boot.fallback_config";
 pub const SPARE_ENTRY: &str = "boot.spare_entry";
+pub const NO_GOOD_SNAPSHOT: &str = "boot.no_good_snapshot";
+pub const NO_WATCHDOG: &str = "boot.no_watchdog";
 pub const RESUME_OFFSET: &str = "boot.resume_offset";
 
 const CHECK: &str = "boot";
@@ -260,6 +265,46 @@ impl Looked<'_, '_> {
         Ok(lines.collect())
     }
 
+    /// What the counter of starts needs to be of use, where there is one.
+    fn counter(&mut self) -> Result<(), CheckError> {
+        let directory = self.mount.join(counter::DIRECTORY);
+        let names = closed(self.context.host.list(&directory))?;
+        if names.is_none_or(|names| names.is_empty()) {
+            return Ok(());
+        }
+        let snapshots = self.context.fs.list(&ConfigId::root())?;
+        if !snapshots
+            .iter()
+            .any(|snapshot| snapshot.meta.contains_key(GOOD_MARK))
+        {
+            self.findings.push(Finding {
+                id: NO_GOOD_SNAPSHOT,
+                severity: Severity::Warning,
+                evidence: "no snapshot is marked as a good system: one that stops coming up \
+                           would not be replaced"
+                    .to_owned(),
+                fix: Some(Fix {
+                    hint: "The next start that is found good makes one; if it does not, the \
+                           journal of rachi-boot-bless.service says why"
+                        .to_owned(),
+                    command: None,
+                    auto: false,
+                }),
+            });
+        }
+        if !self.context.host.exists(&self.context.paths.watchdog())? {
+            self.findings.push(Finding {
+                id: NO_WATCHDOG,
+                severity: Severity::Info,
+                evidence: "this machine has no watchdog: a start that hangs is counted, but a \
+                           person has to reset the machine"
+                    .to_owned(),
+                fix: None,
+            });
+        }
+        Ok(())
+    }
+
     fn swap_files(&mut self) -> Result<Vec<String>, CheckError> {
         let table = self.context.paths.swap_table();
         let Some(content) = self.context.host.read(&table)? else {
@@ -355,6 +400,7 @@ impl Check for BootPartition {
         if !looked.context.fs.unsettled()? {
             looked.spare_config(text.as_deref())?;
         }
+        looked.counter()?;
         looked.resume_offset(config.as_ref())?;
         Ok(looked.findings)
     }

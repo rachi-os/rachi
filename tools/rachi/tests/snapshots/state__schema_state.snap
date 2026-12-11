@@ -131,6 +131,24 @@ expression: schema
       ],
       "type": "string"
     },
+    "Flag": {
+      "description": "The content of the file.",
+      "properties": {
+        "reason": {
+          "$ref": "#/$defs/Reason"
+        },
+        "snapshot": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "snapshot",
+        "reason"
+      ],
+      "type": "object"
+    },
     "GpuVendor": {
       "enum": [
         "intel",
@@ -321,6 +339,21 @@ expression: schema
       ],
       "type": "object"
     },
+    "Reason": {
+      "description": "Why a snapshot was started.",
+      "oneOf": [
+        {
+          "const": "bootcount",
+          "description": "The usual system was started the full number of times in vain.",
+          "type": "string"
+        },
+        {
+          "const": "chosen",
+          "description": "A person chose it in the menu.",
+          "type": "string"
+        }
+      ]
+    },
     "Root": {
       "description": "The file system mounted as the root, and what forbids changing it.",
       "properties": {
@@ -343,6 +376,17 @@ expression: schema
         "snapshot_boot": {
           "description": "The system is booted from a snapshot: changes are refused (exit code 5).",
           "type": "boolean"
+        },
+        "started_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Flag"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which snapshot and why; `null` when the system is not booted from one."
         },
         "subvolume": {
           "description": "The subvolume mounted as the root, without the leading slash: `@` on\nan installed system, the path of a snapshot when booted from one.",

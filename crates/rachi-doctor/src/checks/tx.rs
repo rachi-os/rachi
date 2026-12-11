@@ -154,7 +154,8 @@ impl Check for SystemFlags {
                     .to_owned(),
                 fix: Some(Fix {
                     hint:
-                        "Reboot into the installed system, or roll the root back to this snapshot"
+                        "Make this snapshot the installed system with `rachi snap confirm`, or go \
+                         back to the installed system with `rachi snap cancel`; both with --reboot"
                             .to_owned(),
                     command: None,
                     auto: false,

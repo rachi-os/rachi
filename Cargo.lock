@@ -1031,6 +1031,7 @@ dependencies = [
  "rachi-module",
  "rachi-paths",
  "rachi-pkg-core",
+ "rachi-snap",
  "schemars",
  "serde",
  "serde_json",

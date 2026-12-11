@@ -16,6 +16,8 @@ use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
+pub use rachi_snap::started::{Flag, Reason};
+
 pub use boot::{Boot, InstalledBoot, installed_boot};
 pub use install::Install;
 pub use packages::{BackendPackages, EnabledModule, Modules, Packages};
@@ -109,6 +111,8 @@ pub struct Root {
     pub read_only: Option<bool>,
     /// The system is booted from a snapshot: changes are refused (exit code 5).
     pub snapshot_boot: bool,
+    /// Which snapshot and why; `null` when the system is not booted from one.
+    pub started_from: Option<Flag>,
     /// The root was rolled back and the reboot that completes it is pending.
     pub reboot_pending: bool,
 }

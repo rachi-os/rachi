@@ -6,7 +6,8 @@ use rachi_boot::{BootImage, BootScheme};
 use rachi_host::{FakeHost, Output};
 use rachi_paths::{SystemPaths, UserPaths};
 use rachi_state::{
-    CpuVendor, Firmware, GpuVendor, InstalledBoot, SystemState, collect, installed_boot,
+    CpuVendor, Firmware, Flag, GpuVendor, InstalledBoot, Reason, SystemState, collect,
+    installed_boot,
 };
 
 macro_rules! fixture {
@@ -185,11 +186,25 @@ fn a_command_that_fails_is_a_gap_and_not_an_error() {
 #[test]
 fn the_flags_of_a_snapshot_boot_and_of_a_pending_reboot_are_told() {
     let host = installed_machine()
-        .with_file(paths().snapboot_flag(), "")
+        .with_file(
+            paths().snapboot_flag(),
+            r#"{"snapshot":12,"reason":"bootcount"}"#,
+        )
         .with_file(paths().reboot_flag(), "");
     let state = state_of(&host);
     assert!(state.root.snapshot_boot);
     assert!(state.root.reboot_pending);
+    let expected = Flag {
+        snapshot: 12,
+        reason: Reason::Bootcount,
+    };
+    assert_eq!(state.root.started_from, Some(expected));
+
+    let host = installed_machine().with_file(paths().snapboot_flag(), "");
+    let state = state_of(&host);
+    assert!(state.root.snapshot_boot);
+    assert_eq!(state.root.started_from, None);
+    assert_eq!(state.unavailable[0].part, "root.started_from");
 }
 
 #[test]
