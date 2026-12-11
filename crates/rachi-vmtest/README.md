@@ -94,9 +94,10 @@ for that. The installer does not set the counter up yet, the scenario does.
 
 | Scenario | Shows |
 |---|---|
-| `bootcount_fallback` | a sound start is confirmed and leaves a good snapshot; three starts nobody can log in after, and the fourth comes up from that snapshot, in memory, without failed units; a mended root starts again |
+| `bootcount_fallback` | a sound start is confirmed and leaves a good snapshot; three starts nobody can log in after, and the fourth comes up from that snapshot, in memory, without failed units; after `rachi snap cancel` the mended root starts again |
 | `bootcount_hung_boot` | a start that hangs is reset by the watchdog and was counted; a system that is up has no deadline |
 | `bootcount_resume_not_counted` | more hibernations than tries, and the counter is untouched |
+| `snapshot_confirm_rollback` | `rachi snap confirm` in the snapshot makes it the usual system; the broken root is kept as a backup |
 
 ## Power cuts
 

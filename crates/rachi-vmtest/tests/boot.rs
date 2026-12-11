@@ -14,6 +14,7 @@ use rachi_vmtest::Agent;
 use serde_json::{Value, json};
 
 use common::files::place;
+use common::reply::run;
 use common::{
     QUESTIONS, Scenario, agent_of, ask, boot, firmware, installed_machine, power_off, shell,
     start_to_prompt, unlock,
@@ -112,6 +113,29 @@ fn restart(scenario: &mut Scenario, agent: Agent) -> Agent {
     boot(scenario)
 }
 
+/// Breaks the login, starts the system in vain the full number of times and
+/// once more: it runs from the last good snapshot then.
+fn fall_back(scenario: &mut Scenario, mut agent: Agent) -> Agent {
+    ask(
+        &mut agent,
+        &format!(
+            "mkdir -p $(dirname /{BROKEN_LOGIN}); \
+             printf '[Service]\\nExecStart=\\nExecStart=/usr/bin/false\\n' > /{BROKEN_LOGIN}; \
+             echo left-in-the-broken-system > /etc/only-in-the-root"
+        ),
+    );
+    for left in (0..TRIES).rev() {
+        agent = restart(scenario, agent);
+        assert_ne!(settled(&mut agent), "active", "nobody can log in");
+        assert_eq!(counter(&mut agent), current(left));
+        assert_eq!(flag(&mut agent), None, "still the usual root");
+    }
+
+    agent = restart(scenario, agent);
+    settled(&mut agent);
+    agent
+}
+
 #[test]
 #[ignore = "installs a system in a VM"]
 fn bootcount_fallback() {
@@ -122,23 +146,7 @@ fn bootcount_fallback() {
     let good = good_snapshots(&mut agent);
     assert_eq!(good.len(), 1, "{good:?}");
 
-    ask(
-        &mut agent,
-        &format!(
-            "mkdir -p $(dirname /{BROKEN_LOGIN}); \
-             printf '[Service]\\nExecStart=\\nExecStart=/usr/bin/false\\n' > /{BROKEN_LOGIN}; \
-             echo left-in-the-broken-system > /etc/only-in-the-root"
-        ),
-    );
-    for left in (0..TRIES).rev() {
-        agent = restart(&mut scenario, agent);
-        assert_ne!(settled(&mut agent), "active", "nobody can log in");
-        assert_eq!(counter(&mut agent), current(left));
-        assert_eq!(flag(&mut agent), None, "still the usual root");
-    }
-
-    agent = restart(&mut scenario, agent);
-    settled(&mut agent);
+    agent = fall_back(&mut scenario, agent);
     assert_eq!(
         flag(&mut agent),
         Some(json!({"snapshot": good[0], "reason": "bootcount"}))
@@ -163,11 +171,11 @@ fn bootcount_fallback() {
         &format!(
             "set -e; mkdir -p /run/top; \
              mount -o subvolid=5 $(findmnt --noheadings --nofsroot --output SOURCE /home) /run/top; \
-             test ! -e /run/top/@/etc/in-memory; rm /run/top/@/{BROKEN_LOGIN}; umount /run/top; \
-             mv {0}/EFI/rachi/bootcount/current+0 {0}/EFI/rachi/bootcount/current+3",
-            boot_partition()
+             test ! -e /run/top/@/etc/in-memory; rm /run/top/@/{BROKEN_LOGIN}; umount /run/top"
         ),
     );
+    let cancelled = run(&mut agent, &["/usr/bin/rachi", "snap", "cancel", "--json"]).data();
+    assert_eq!(cancelled["changed"], true);
     agent = restart(&mut scenario, agent);
     assert_eq!(settled(&mut agent), "active");
     assert_eq!(flag(&mut agent), None);
@@ -258,5 +266,50 @@ fn bootcount_resume_not_counted() {
     agent = restart(&mut scenario, agent);
     assert_eq!(settled(&mut agent), "active");
     assert_eq!(counter(&mut agent), current(TRIES));
+    power_off(&mut scenario, agent);
+}
+
+/// The way forward from a snapshot: it becomes the usual system, and the one
+/// that did not come up is kept beside it.
+#[test]
+#[ignore = "installs a system in a VM"]
+fn snapshot_confirm_rollback() {
+    let (mut scenario, mut agent) = counted_machine();
+    assert_eq!(settled(&mut agent), "active");
+    let good = good_snapshots(&mut agent);
+    agent = fall_back(&mut scenario, agent);
+    let id = format!("root/{}", good[0]);
+    let listed = run(&mut agent, &["/usr/bin/rachi", "snap", "list", "--json"]).data();
+    assert_eq!(listed["started_from"]["reason"], "bootcount", "{listed}");
+
+    let (code, printed) = shell(
+        &mut agent,
+        "/usr/bin/rachi snap confirm --json",
+        Duration::from_secs(300),
+    );
+    println!("{printed}");
+    assert_eq!(code, Some(0), "the snapshot was not confirmed");
+    let confirmed: Value = serde_json::from_str(&printed).expect("one JSON document");
+    assert_eq!(confirmed["snapshot"], json!(id));
+    assert_eq!(counter(&mut agent), current(TRIES));
+
+    agent = restart(&mut scenario, agent);
+    assert_eq!(settled(&mut agent), "active");
+    assert_eq!(flag(&mut agent), None);
+    assert_eq!(
+        ask(
+            &mut agent,
+            "findmnt --noheadings --output FSTYPE,FSROOT / | xargs"
+        ),
+        "btrfs /@"
+    );
+    ask(
+        &mut agent,
+        &format!(
+            "set -e; test ! -e /{BROKEN_LOGIN}; test ! -e /etc/only-in-the-root; \
+             btrfs subvolume list / | grep -q ' path @backup-'; \
+             test -z \"$(systemctl --failed --no-legend --plain)\""
+        ),
+    );
     power_off(&mut scenario, agent);
 }
