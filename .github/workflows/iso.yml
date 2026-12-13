@@ -95,7 +95,14 @@ jobs:
         id: key
         run: |
           week="$(date -u +%G-%V)"
-          echo "key=rachios-iso-${week}-${{ hashFiles('distributions/arch/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**', 'tools/**', 'apps/**', '!crates/rachi-vmtest/tests/**', '!crates/rachi-vmtest/README.md', 'scripts/iso-build.sh', 'scripts/build-package.sh', 'scripts/ci-build-image.sh') }}" >> "$GITHUB_OUTPUT"
+          # The object ids git keeps for the tracked files, not hashFiles: the image
+          # tree has symlinks into the live system (etc/localtime) that point
+          # nowhere on the runner, and hashFiles gives up on them.
+          inputs="$(git ls-files --stage -- distributions/arch Cargo.toml Cargo.lock rust-toolchain.toml \
+              crates tools apps scripts/iso-build.sh scripts/build-package.sh scripts/ci-build-image.sh \
+              ':!crates/rachi-vmtest/tests' ':!crates/rachi-vmtest/README.md' \
+            | sha256sum | cut -c1-32)"
+          echo "key=rachios-iso-${week}-${inputs}" >> "$GITHUB_OUTPUT"
       - name: Image of an earlier run
         id: iso
         uses: actions/cache@v4
