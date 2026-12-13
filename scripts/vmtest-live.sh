@@ -39,13 +39,19 @@ if [ -n "${VMTEST_INSTALLER-}" ]; then
     vmtest_release -p rachi-install
     export VMTEST_INSTALLER="$VMTEST_RELEASE_DIR/rachi-install"
 fi
+# `rachi` is no package yet: the BIOS scenarios put this one into the system.
+# The two test-only programs of the window manager contract go into the guest
+# of wm_contract_niri.
+vmtest_release -p rachi -p rachi-wm-contract -p rachi-niri-bridge
+export VMTEST_RACHI="$VMTEST_RELEASE_DIR/rachi" VMTEST_PROGRAMS="$VMTEST_RELEASE_DIR"
 for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
     echo "== the live image on $firmware"
     VMTEST_FIRMWARE="$firmware" vmtest_run live --ignored --nocapture "${@:3}"
+    # The session of the live image has no firmware of its own: UEFI is enough.
+    if [ "$firmware" = uefi ]; then
+        VMTEST_FIRMWARE=uefi vmtest_run wm --ignored --nocapture "${@:3}"
+    fi
 done
-# `rachi` is no package yet: the BIOS scenarios put this one into the system.
-vmtest_release -p rachi
-export VMTEST_RACHI="$VMTEST_RELEASE_DIR/rachi"
 export VMTEST_FIRMWARE="${VMTEST_INSTALL_FIRMWARE:-uefi}"
 # Each installation has a machine of its own with 4 GiB: one at a time.
 vmtest_run install --ignored --nocapture --test-threads=1 "${@:3}"

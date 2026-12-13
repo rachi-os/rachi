@@ -10,7 +10,7 @@
 #
 #   <out-dir>/release/   rachi, rachi-snapboot, rachi-pkgd, its backends, ...
 #   <out-dir>/contract/  contract_btrfs
-#   <out-dir>/tests/     adopt, boot, core, install, live, pkg, agentctl, selfcheck
+#   <out-dir>/tests/     adopt, boot, core, install, live, pkg, agentctl, selfcheck, wm
 set -euo pipefail
 
 out_dir="$(realpath -m "${1:?usage: vmtest-prebuild.sh <out-dir>}")"
@@ -21,6 +21,7 @@ mkdir -p "$out_dir"
 # The release build: it has none of the hidden test switches.
 cargo build --release --message-format=json -p rachi -p rachi-snapboot -p rachi-pkgd \
     -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci -p rachi-pkg-backend-mem \
+    -p rachi-wm-contract -p rachi-niri-bridge \
     | python3 -I scripts/cargo-artifacts.py "$out_dir/release"
 cargo test --release --message-format=json -p rachi-snap --test contract_btrfs --no-run \
     | python3 -I scripts/cargo-artifacts.py "$out_dir/contract"
