@@ -2,13 +2,17 @@
 //! A case asks the fixture whether the capability is claimed and expects
 //! code 6 without it, the effect with it.
 
+use std::time::{Duration, Instant};
+
 use rachi_caps::Cap;
 use rachi_caps::wm;
 
 use super::Fixture;
 use super::watch::{Watch, assert_code_6, window_now, workspaces_now};
 use crate::compositor::{CONTRACT_VERSION, check_contract};
-use crate::model::{LayoutMode, LayoutOpts, TilingVariant, WindowAction, WmEvent, WorkspaceId};
+use crate::model::{
+    LayoutMode, LayoutOpts, Rect, TilingVariant, WindowAction, WindowId, WmEvent, WorkspaceId,
+};
 
 const APP: &str = "rachi.contract";
 const PRIVATE_TITLE: &str = "rachi-contract-private-title-4f9c1";
@@ -142,6 +146,100 @@ pub(super) fn move_floating_moves_a_floating_window(fixture: &dyn Fixture) {
         "{case}: the window is where it was sent"
     );
     fixture.close_window(id);
+}
+
+/// The window with `id` read until `wanted` holds of its place, for
+/// compositors that settle a layout change a moment after the answer.
+fn place_when(
+    fixture: &dyn Fixture,
+    id: WindowId,
+    case: &str,
+    wanted: impl Fn(&Rect) -> bool,
+) -> Rect {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let place = window_now(fixture, id, case).and_then(|window| window.geometry);
+        match place {
+            Some(rect) if wanted(&rect) => return rect,
+            _ if Instant::now() >= deadline => {
+                panic!(
+                    "{case}: window {} did not get the wanted place: {place:?}",
+                    id.0
+                )
+            }
+            _ => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}
+
+fn make_tiled(fixture: &dyn Fixture, id: WindowId, case: &str) {
+    if window_now(fixture, id, case).is_some_and(|window| window.state.floating) {
+        fixture
+            .compositor()
+            .window_action(id, WindowAction::Float)
+            .unwrap_or_else(|error| panic!("{case}: float toggles: {error:?}"));
+    }
+}
+
+/// The column actions of a tiled window. Without `wm.window_actions` they
+/// are code 6; with it: the second window joins the column of the first
+/// (same left edge, lower), a column is as wide and a window as high as the
+/// share asked (compared between two shares, not against pixels, since gaps
+/// and borders differ), and a second consume-or-expel puts it out again, in a column of its own on the left of the first. A
+/// floating window has no column: `input.invalid`.
+pub(super) fn column_actions_arrange_tiled_windows(fixture: &dyn Fixture) {
+    let case = "column_actions_arrange_tiled_windows";
+    let compositor = fixture.compositor();
+    let first = fixture.spawn_window(APP, "column one");
+    let second = fixture.spawn_window(APP, "column two");
+    if !fixture.has(wm::WINDOW_ACTIONS) {
+        for action in [
+            WindowAction::ConsumeOrExpelLeft,
+            WindowAction::SetColumnWidth { proportion: 0.5 },
+            WindowAction::SetWindowHeight { proportion: 0.5 },
+        ] {
+            assert_code_6(compositor.window_action(first, action), case);
+        }
+        fixture.close_window(first);
+        fixture.close_window(second);
+        return;
+    }
+    make_tiled(fixture, first, case);
+    make_tiled(fixture, second, case);
+    let act = |id: WindowId, action: WindowAction| {
+        compositor
+            .window_action(id, action.clone())
+            .unwrap_or_else(|error| panic!("{case}: {action:?} applies: {error:?}"));
+    };
+    let left_edge = place_when(fixture, first, case, |_| true).x;
+    act(second, WindowAction::ConsumeOrExpelLeft);
+    let joined = place_when(fixture, second, case, |rect| rect.x == left_edge);
+    let above = place_when(fixture, first, case, |rect| rect.y < joined.y);
+    assert_eq!(above.x, joined.x, "{case}: both are in one column");
+    act(first, WindowAction::SetColumnWidth { proportion: 0.3 });
+    let narrow = place_when(fixture, first, case, |_| true).width;
+    act(first, WindowAction::SetColumnWidth { proportion: 0.7 });
+    place_when(fixture, first, case, |rect| rect.width > narrow);
+    act(first, WindowAction::SetWindowHeight { proportion: 0.3 });
+    let low = place_when(fixture, first, case, |_| true).height;
+    act(first, WindowAction::SetWindowHeight { proportion: 0.6 });
+    place_when(fixture, first, case, |rect| rect.height > low);
+    act(second, WindowAction::ConsumeOrExpelLeft);
+    let expelled = place_when(fixture, second, case, |rect| rect.y == above.y);
+    place_when(fixture, first, case, |rect| rect.x > expelled.x);
+    for bad in [0.0, 1.5] {
+        let refused = compositor
+            .window_action(first, WindowAction::SetColumnWidth { proportion: bad })
+            .expect_err("a share outside (0, 1] is refused");
+        assert_eq!(refused.id(), "input.invalid", "{case}: {refused:?}");
+    }
+    act(second, WindowAction::Float);
+    let refused = compositor
+        .window_action(second, WindowAction::ConsumeOrExpelLeft)
+        .expect_err("a floating window has no column");
+    assert_eq!(refused.id(), "input.invalid", "{case}: {refused:?}");
+    fixture.close_window(first);
+    fixture.close_window(second);
 }
 
 pub(super) fn window_action_without_cap_is_code_6_or_applies(fixture: &dyn Fixture) {

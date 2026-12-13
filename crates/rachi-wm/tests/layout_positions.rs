@@ -32,7 +32,7 @@ fn place_of(state: &mut State, id: u64) -> Option<(i32, i32)> {
     );
     decisions.iter().find_map(|decision| match decision.action {
         rachi_wm::layout::Action::MoveFloating { x, y, .. } => Some((x, y)),
-        rachi_wm::layout::Action::SetFloating { .. } => None,
+        rachi_wm::layout::Action::SetFloating { .. } | rachi_wm::layout::Action::Tile(_) => None,
     })
 }
 

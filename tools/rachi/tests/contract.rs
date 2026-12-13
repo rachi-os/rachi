@@ -33,6 +33,7 @@ struct Row {
     system: fn(&Sandbox),
     home_known: bool,
     packages: fn(&World),
+    window_actions: bool,
 }
 
 impl Row {
@@ -49,6 +50,12 @@ impl Row {
     /// What the backends and the manifest of a `pkg` command are like.
     const fn with_packages(mut self, packages: fn(&World)) -> Self {
         self.packages = packages;
+        self
+    }
+
+    /// The layout daemon serves a compositor that claims no capability.
+    const fn on_a_bare_compositor(mut self) -> Self {
+        self.window_actions = false;
         self
     }
 
@@ -71,7 +78,12 @@ impl Row {
             return world.rachi(&arguments[1..]);
         }
         if arguments[0] == "layout" {
-            return LayoutWorld::new().rachi(&arguments[1..]);
+            let world = if self.window_actions {
+                LayoutWorld::new()
+            } else {
+                LayoutWorld::bare()
+            };
+            return world.rachi(&arguments[1..]);
         }
         let mut command = sandbox.command(self.uid, &arguments);
         if !self.home_known {
@@ -91,6 +103,7 @@ const fn row(command: &'static str, code: u8, answer: Answer) -> Row {
         system: untouched,
         home_known: true,
         packages: |_| {},
+        window_actions: true,
     }
 }
 
@@ -425,7 +438,10 @@ const TABLE: &[Row] = &[
     refuses("layout list", 2, "input.invalid").with(&["everything"]),
     gives("layout set", 0).with(&["floating"]),
     refuses("layout set", 2, "input.invalid").with(&["spiral"]),
-    refuses("layout set", 6, "module.unsupported").with(&["tiling"]),
+    gives("layout set", 0).with(&["tiling"]),
+    refuses("layout set", 6, "module.unsupported")
+        .with(&["tiling"])
+        .on_a_bare_compositor(),
     gives("layout next", 0),
     refuses("layout next", 2, "input.invalid").with(&["--workspace", "99"]),
     gives("module list", 0),

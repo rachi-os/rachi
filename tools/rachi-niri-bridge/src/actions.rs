@@ -8,8 +8,11 @@
 
 use niri_ipc::WorkspaceReferenceArg;
 use niri_ipc::{Action, ConfiguredMode, ConfiguredPosition, ModeToSet, OutputAction};
-use niri_ipc::{PositionChange, PositionToSet, Request, ScaleToSet, Transform as NiriTransform};
+use niri_ipc::{
+    PositionChange, PositionToSet, Request, ScaleToSet, SizeChange, Transform as NiriTransform,
+};
 use rachi_agent::{AgentError, ids};
+use rachi_wm::columns::check_proportion;
 use rachi_wm::{
     FocusTarget, Mode, OutputSetting, OutputsConfig, Transform, WindowAction, WindowId,
 };
@@ -46,10 +49,36 @@ pub fn window_action(window: WindowId, action: &WindowAction) -> Result<Request>
         WindowAction::Fullscreen => Action::FullscreenWindow { id },
         WindowAction::Float => Action::ToggleWindowFloating { id },
         WindowAction::MoveFloating { x, y } => return Ok(move_floating(window, None, (*x, *y))),
+        WindowAction::ConsumeOrExpelLeft => Action::ConsumeOrExpelWindowLeft { id },
+        WindowAction::SetColumnWidth { proportion } => {
+            check_proportion(*proportion)?;
+            Action::SetColumnWidth {
+                change: percent(*proportion),
+            }
+        }
+        WindowAction::SetWindowHeight { proportion } => {
+            check_proportion(*proportion)?;
+            Action::SetWindowHeight {
+                id,
+                change: percent(*proportion),
+            }
+        }
         WindowAction::AlwaysOnTop => return unsupported("always_on_top"),
         WindowAction::Pip => return unsupported("pip"),
         WindowAction::Scratchpad => return unsupported("scratchpad"),
     }))
+}
+
+/// niri-ipc 26.4.0 `SizeChange::SetProportion` is a percent (`10%` parses to
+/// `SetProportion(10.0)`), the model's proportion a share in `(0, 1]`.
+fn percent(proportion: f64) -> SizeChange {
+    SizeChange::SetProportion(proportion * 100.0)
+}
+
+/// Whether niri acts on the focused window only: `SetColumnWidth` has no id
+/// (niri-ipc 26.4.0), so the caller focuses the window first.
+pub fn acts_on_focus(action: &WindowAction) -> bool {
+    matches!(action, WindowAction::SetColumnWidth { .. })
 }
 
 /// niri's `SetFixed` counts from the output's working area (the output less

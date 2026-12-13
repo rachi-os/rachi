@@ -1,17 +1,19 @@
 //! The state of the fake niri and what its requests do to it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use niri_ipc::{
     Action, ConfiguredMode, Event, LogicalOutput, Mode, ModeToSet, Output, OutputAction,
     OutputConfigChanged, PositionChange, PositionToSet, Reply, Request, Response, ScaleToSet,
-    Transform, Window, WindowLayout, Workspace, WorkspaceReferenceArg,
+    SizeChange, Transform, Window, WindowLayout, Workspace, WorkspaceReferenceArg,
 };
+use rachi_wm::WindowId;
+use rachi_wm::columns::Columns;
 
 pub(super) const OUTPUT: &str = "FAKE-1";
 const VERSION: &str = "26.04 (fake niri)";
-const TILE: (f64, f64) = (800.0, 600.0);
+const FLOATING_SIZE: (f64, f64) = (800.0, 600.0);
 
 /// niri in memory: one output, two workspaces, the windows that came, the
 /// listeners of the event stream.
@@ -19,6 +21,7 @@ pub(super) struct Model {
     output: Output,
     workspaces: Vec<Workspace>,
     windows: Vec<Window>,
+    columns: BTreeMap<u64, Columns>,
     next_window: u64,
     listeners: Vec<Sender<Event>>,
 }
@@ -29,6 +32,7 @@ impl Model {
             output: Self::initial_output(),
             workspaces: vec![workspace(1, 1, true), workspace(2, 2, false)],
             windows: Vec::new(),
+            columns: BTreeMap::new(),
             next_window: 1,
             listeners: Vec::new(),
         }
@@ -80,7 +84,7 @@ impl Model {
         let id = self.next_window;
         self.next_window += 1;
         let workspace = self.active_workspace();
-        let mut window = Window {
+        let window = Window {
             id,
             title: Some(title.to_owned()),
             app_id: Some(app_id.to_owned()),
@@ -89,12 +93,13 @@ impl Model {
             is_focused: false,
             is_floating: false,
             is_urgent: false,
-            layout: tiled_layout(1),
+            layout: floating_layout(),
             focus_timestamp: None,
         };
-        window.layout = self.layout_on(&window, workspace);
         self.windows.push(window.clone());
-        self.broadcast(Event::WindowOpenedOrChanged { window });
+        self.arrange();
+        let opened = self.windows.last().cloned().unwrap_or(window);
+        self.broadcast(Event::WindowOpenedOrChanged { window: opened });
         self.focus_window(Some(id));
         id
     }
@@ -106,6 +111,7 @@ impl Model {
         };
         let closed = self.windows.remove(index);
         self.broadcast(Event::WindowClosed { id });
+        self.arrange_and_announce();
         if closed.is_focused {
             self.focus_window(None);
         }
@@ -145,6 +151,22 @@ impl Model {
             } => self.move_window(window_id, &reference, focus)?,
             Action::ToggleWindowFloating { id } => self.toggle_floating(id),
             Action::MoveFloatingWindow { id, x, y } => self.move_floating(id, &x, &y),
+            Action::ConsumeOrExpelWindowLeft { id } => self.edit_columns(id, |columns, window| {
+                columns.consume_or_expel_left(window);
+            }),
+            Action::SetColumnWidth { change } => {
+                let focused = self.focused();
+                self.edit_columns(focused, |columns, window| {
+                    if let SizeChange::SetProportion(percent) = change {
+                        columns.set_column_width(window, percent / 100.0);
+                    }
+                });
+            }
+            Action::SetWindowHeight { id, change } => self.edit_columns(id, |columns, window| {
+                if let SizeChange::SetProportion(percent) = change {
+                    columns.set_window_height(window, percent / 100.0);
+                }
+            }),
             Action::FullscreenWindow { .. } => {}
             Action::LoadConfigFile { .. } => self.broadcast(Event::ConfigLoaded { failed: false }),
             other => return Err(format!("the fake niri does not do {other:?}")),
@@ -174,9 +196,9 @@ impl Model {
         };
         let mut window = self.windows[index].clone();
         window.is_floating = !window.is_floating;
-        window.layout = self.layout_on(&window, window.workspace_id.unwrap_or_default());
-        self.windows[index] = window.clone();
-        self.broadcast(Event::WindowOpenedOrChanged { window });
+        window.layout = floating_layout();
+        self.windows[index] = window;
+        self.announce_first(index);
     }
 
     /// niri moves floating windows only; a tiled window stays as it is.
@@ -215,9 +237,9 @@ impl Model {
         };
         let mut window = self.windows[index].clone();
         window.workspace_id = Some(target);
-        window.layout = self.layout_on(&window, target);
-        self.windows[index] = window.clone();
-        self.broadcast(Event::WindowOpenedOrChanged { window });
+        window.layout = floating_layout();
+        self.windows[index] = window;
+        self.announce_first(index);
         if focus {
             self.activate(target);
         }
@@ -271,18 +293,87 @@ impl Model {
         self.broadcast(Event::WindowFocusChanged { id });
     }
 
-    /// Where a window sits on `workspace`: the next column when tiled.
-    fn layout_on(&self, window: &Window, workspace: u64) -> WindowLayout {
-        if window.is_floating {
-            return floating_layout();
+    /// The area the columns fill: the output's logical size.
+    fn area(&self) -> (u32, u32) {
+        self.output
+            .logical
+            .map_or((1280, 720), |logical| (logical.width, logical.height))
+    }
+
+    /// Fits the columns to the tiled windows and gives each its tile; every
+    /// window whose layout changed is announced.
+    fn arrange(&mut self) -> Vec<Window> {
+        let mut tiled: BTreeMap<u64, Vec<WindowId>> = BTreeMap::new();
+        for window in &self.windows {
+            if let (Some(workspace), false) = (window.workspace_id, window.is_floating) {
+                tiled
+                    .entry(workspace)
+                    .or_default()
+                    .push(WindowId(window.id));
+            }
         }
-        let columns = self
+        self.columns
+            .retain(|workspace, _| tiled.contains_key(workspace));
+        for (workspace, windows) in &tiled {
+            self.columns.entry(*workspace).or_default().sync(windows);
+        }
+        let area = self.area();
+        let mut changed = Vec::new();
+        for window in &mut self.windows {
+            let Some(columns) = window.workspace_id.and_then(|id| self.columns.get(&id)) else {
+                continue;
+            };
+            let found = columns.place(WindowId(window.id), area);
+            let position = columns.position(WindowId(window.id));
+            if let (Some(place), Some((column, tile)), false) =
+                (found, position, window.is_floating)
+            {
+                let layout = tiled_layout(place, column, tile);
+                if window.layout != layout {
+                    window.layout = layout;
+                    changed.push(window.clone());
+                }
+            }
+        }
+        changed
+    }
+
+    /// Announces the window at `index` (it changed by hand), then the
+    /// others whose tile moved because of it.
+    fn announce_first(&mut self, index: usize) {
+        let changed = self.arrange();
+        let first = self.windows[index].clone();
+        let id = first.id;
+        self.broadcast(Event::WindowOpenedOrChanged { window: first });
+        for window in changed.into_iter().filter(|window| window.id != id) {
+            self.broadcast(Event::WindowOpenedOrChanged { window });
+        }
+    }
+
+    fn arrange_and_announce(&mut self) {
+        for window in self.arrange() {
+            self.broadcast(Event::WindowOpenedOrChanged { window });
+        }
+    }
+
+    /// A column action on a tiled window (`None` is the focused one); niri
+    /// does nothing for a floating or an unknown window.
+    fn edit_columns(&mut self, id: Option<u64>, change: impl FnOnce(&mut Columns, WindowId)) {
+        let Some(id) = id.or_else(|| self.focused()) else {
+            return;
+        };
+        let Some(workspace) = self
             .windows
             .iter()
-            .filter(|other| other.id != window.id)
-            .filter(|other| other.workspace_id == Some(workspace) && !other.is_floating)
-            .count();
-        tiled_layout(columns + 1)
+            .find(|window| window.id == id && !window.is_floating)
+            .and_then(|window| window.workspace_id)
+        else {
+            return;
+        };
+        if let Some(columns) = self.columns.get_mut(&workspace) {
+            change(columns, WindowId(id));
+        }
+        self.arrange_and_announce();
     }
 
     fn change_output(&mut self, name: &str, action: OutputAction) -> Reply {
@@ -387,12 +478,14 @@ fn moved(change: &PositionChange, old: f64, working_area_start: f64) -> f64 {
     }
 }
 
-fn tiled_layout(column: usize) -> WindowLayout {
+/// A tile in the strip: 1-based column and tile as niri reports them.
+fn tiled_layout(place: rachi_wm::Rect, column: usize, tile: usize) -> WindowLayout {
+    let size = (f64::from(place.width), f64::from(place.height));
     WindowLayout {
-        pos_in_scrolling_layout: Some((column, 1)),
-        tile_size: TILE,
-        window_size: (TILE.0 as i32, TILE.1 as i32),
-        tile_pos_in_workspace_view: Some((TILE.0 * (column - 1) as f64, 0.0)),
+        pos_in_scrolling_layout: Some((column + 1, tile + 1)),
+        tile_size: size,
+        window_size: (place.width as i32, place.height as i32),
+        tile_pos_in_workspace_view: Some((f64::from(place.x), f64::from(place.y))),
         window_offset_in_tile: (0.0, 0.0),
     }
 }
@@ -400,8 +493,8 @@ fn tiled_layout(column: usize) -> WindowLayout {
 fn floating_layout() -> WindowLayout {
     WindowLayout {
         pos_in_scrolling_layout: None,
-        tile_size: TILE,
-        window_size: (TILE.0 as i32, TILE.1 as i32),
+        tile_size: FLOATING_SIZE,
+        window_size: (FLOATING_SIZE.0 as i32, FLOATING_SIZE.1 as i32),
         tile_pos_in_workspace_view: Some((100.0, 100.0)),
         window_offset_in_tile: (0.0, 0.0),
     }

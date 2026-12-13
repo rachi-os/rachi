@@ -6,6 +6,7 @@
 //! `layout.dwindle` and `wm.window_actions`, and nothing else; no scrolling,
 //! blur, always-on-top, pip or scratchpad.
 
+mod columns;
 mod layout;
 mod session;
 mod setup;
@@ -77,7 +78,10 @@ impl MemCompositor {
         &self,
         change: impl FnOnce(&mut State) -> Result<(Answer, Vec<WmEvent>)>,
     ) -> Result<Answer> {
-        let (answer, events) = change(&mut self.lock())?;
+        let mut state = self.lock();
+        let (answer, events) = change(&mut state)?;
+        state.arrange();
+        drop(state);
         self.send(events);
         Ok(answer)
     }

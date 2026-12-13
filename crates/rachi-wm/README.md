@@ -106,6 +106,21 @@ One master column of `master_ratio` (placeholder 0.6, owner question 3; a bad ra
 window in one stack column with equal heights; the master alone takes the full width (04.3 is silent, this is the
 choice); a new window joins the stack, closing the master promotes the first of the stack, closing a stack window
 only removes it. `TilingAction` is niri-level (`ConsumeOrExpelLeft`, `SetColumnWidth`, `SetWindowHeight`, proportions
-of the output); it is not a `WindowAction`, the contract has no such actions yet. The model assumes a new window
-opens in its own column at the right end; a column simulator with `proptest` checks the invariants (all windows on
-the strip, widths sum <= 1, one master, equal stack heights).
+of the output); the contract carries them as `WindowAction::ConsumeOrExpelLeft`, `SetColumnWidth { proportion }`,
+`SetWindowHeight { proportion }` (behind `wm.window_actions`, like `move_floating`; a floating window or a share
+outside `(0, 1]` is `input.invalid`). The model assumes a new window opens in its own column at the right end; a
+column simulator with `proptest` checks the invariants (all windows on the strip, widths sum <= 1, one master,
+equal stack heights).
+
+`State` now holds the modes per workspace: `with_rows` takes the `[[workspace]]` rows (selected by `name`, `index`
+and/or `output`, the first fit wins, `master_ratio` per row; `index` is the place among the workspaces of the same
+output by id, from 1, since the model has no index of its own), `learn_workspaces` tells it which exist, a mode set
+by `LayoutChanged` beats the row. A tiling workspace puts new windows through its `MasterStack` (`Action::Tile`, each
+decision with its reason in the journal). A switch (`switch.rs`) brings every window of the workspace to the new
+mode and loses none: to `floating` every tiled window floats (remembered place or cascade), to `scrolling` every
+floating window is un-floated and widths stay, to `tiling` every floating window is un-floated, windows that share
+a column are expelled (columns are inferred from the places of the tiled windows, one left edge = one column) and
+the stack tiles all of them. Not done: the viewport of niri is not guarded in tiling (03.3 candidate, only a note).
+
+`columns` is the pure strip of columns (`Columns`, `check_proportion`) that the in-memory compositor and the fake
+niri both use to model the three column actions.

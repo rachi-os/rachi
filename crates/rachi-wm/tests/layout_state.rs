@@ -57,7 +57,7 @@ fn moves(decisions: &[Decision]) -> Vec<(u64, i32, i32)> {
         .iter()
         .filter_map(|decision| match &decision.action {
             Action::MoveFloating { window, x, y } => Some((window.0, *x, *y)),
-            Action::SetFloating { .. } => None,
+            Action::SetFloating { .. } | Action::Tile(_) => None,
         })
         .collect()
 }

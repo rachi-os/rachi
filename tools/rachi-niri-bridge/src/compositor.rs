@@ -79,10 +79,19 @@ impl NiriCompositor {
 
     pub fn window_action(&self, window: WindowId, action: &WindowAction) -> Result<()> {
         let mut request = actions::window_action(window, action)?;
-        self.require_window(window)?;
-        if let WindowAction::MoveFloating { x, y } = action {
-            let from = self.require_floating(window)?;
-            request = actions::move_floating(window, from, (*x, *y));
+        let known = self.require_window(window)?;
+        match action {
+            WindowAction::MoveFloating { x, y } => {
+                let from = self.require_floating(window)?;
+                request = actions::move_floating(window, from, (*x, *y));
+            }
+            WindowAction::ConsumeOrExpelLeft
+            | WindowAction::SetColumnWidth { .. }
+            | WindowAction::SetWindowHeight { .. } => require_tiled(&known)?,
+            _ => {}
+        }
+        if actions::acts_on_focus(action) && !known.is_focused {
+            self.perform(actions::focus(&FocusTarget::Window(window)))?;
         }
         self.perform(request)
     }
@@ -146,19 +155,11 @@ impl NiriCompositor {
         }
     }
 
-    fn require_window(&self, window: WindowId) -> Result<()> {
-        if self
-            .niri_windows()?
-            .iter()
-            .any(|known| known.id == window.0)
-        {
-            Ok(())
-        } else {
-            Err(AgentError::invalid_input(format!(
-                "niri has no window {}",
-                window.0
-            )))
-        }
+    fn require_window(&self, window: WindowId) -> Result<niri_ipc::Window> {
+        self.niri_windows()?
+            .into_iter()
+            .find(|known| known.id == window.0)
+            .ok_or_else(|| AgentError::invalid_input(format!("niri has no window {}", window.0)))
     }
 
     fn niri_workspaces(&self) -> Result<Vec<niri_ipc::Workspace>> {
@@ -173,6 +174,19 @@ impl NiriCompositor {
             Response::Windows(windows) => Ok(windows),
             other => Err(unexpected("Windows", &other)),
         }
+    }
+}
+
+/// The column actions are for tiled windows; on a floating one niri would
+/// size the window itself, which is another action.
+fn require_tiled(window: &niri_ipc::Window) -> Result<()> {
+    if window.is_floating {
+        Err(AgentError::invalid_input(format!(
+            "window {} is floating: only a tiled window has a column",
+            window.id
+        )))
+    } else {
+        Ok(())
     }
 }
 

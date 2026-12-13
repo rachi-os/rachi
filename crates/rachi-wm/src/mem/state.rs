@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use rachi_agent::AgentError;
 use rachi_caps::{Cap, wm};
 
+use crate::columns::Columns;
 use crate::compositor::{Caps, Result};
 use crate::model::{
     FocusTarget, LayoutMode, LayoutOpts, Mode, Output, Point, Rect, Transform, Window,
@@ -26,6 +27,7 @@ pub(super) struct WorkspaceState {
 
 pub(super) struct State {
     pub caps: Caps,
+    pub columns: BTreeMap<WorkspaceId, Columns>,
     pub workspaces: Vec<WorkspaceState>,
     pub windows: Vec<Window>,
     pub outputs: Vec<Output>,
@@ -67,6 +69,7 @@ impl State {
         };
         Self {
             caps,
+            columns: BTreeMap::new(),
             workspaces: vec![workspace(1, "main"), workspace(2, "second")],
             windows: Vec::new(),
             outputs: vec![Output {
@@ -263,6 +266,9 @@ impl State {
                     height,
                 });
             }
+            WindowAction::ConsumeOrExpelLeft
+            | WindowAction::SetColumnWidth { .. }
+            | WindowAction::SetWindowHeight { .. } => return self.column_action(id, &action),
             WindowAction::AlwaysOnTop => return self.optional_action(wm::ALWAYS_ON_TOP),
             WindowAction::Pip => return self.optional_action(wm::PIP),
             WindowAction::Scratchpad => return self.optional_action(wm::SCRATCHPAD),

@@ -45,7 +45,7 @@ pub struct ValidateConfigParams {
 
 /// The params of [`Method::WindowAction`]: the window and the action flat
 /// beside it (`{"window":3,"action":"move_to_workspace","workspace":2}`).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct WindowActionParams {
     pub window: WindowId,
     #[serde(flatten)]

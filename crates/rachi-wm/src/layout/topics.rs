@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Action, JournalEntry};
+use super::{Action, JournalEntry, TilingAction};
 use crate::{LayoutMode, WindowId, WorkspaceId};
 
 /// The name of the service, as in its socket `layout.sock`.
@@ -54,11 +54,14 @@ pub struct JournalData {
 }
 
 /// An action of the model, as the journal shows it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ActionData {
     SetFloating { window: WindowId, floating: bool },
     MoveFloating { window: WindowId, x: i32, y: i32 },
+    ConsumeOrExpelLeft { window: WindowId },
+    SetColumnWidth { window: WindowId, proportion: f64 },
+    SetWindowHeight { window: WindowId, proportion: f64 },
 }
 
 impl From<&Action> for ActionData {
@@ -66,12 +69,21 @@ impl From<&Action> for ActionData {
         match *action {
             Action::SetFloating { window, floating } => Self::SetFloating { window, floating },
             Action::MoveFloating { window, x, y } => Self::MoveFloating { window, x, y },
+            Action::Tile(TilingAction::ConsumeOrExpelLeft { window }) => {
+                Self::ConsumeOrExpelLeft { window }
+            }
+            Action::Tile(TilingAction::SetColumnWidth { window, proportion }) => {
+                Self::SetColumnWidth { window, proportion }
+            }
+            Action::Tile(TilingAction::SetWindowHeight { window, proportion }) => {
+                Self::SetWindowHeight { window, proportion }
+            }
         }
     }
 }
 
 /// One line of `layout.journal`: what was decided, after which event, and why.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct JournalLine {
     pub sequence: u64,
     pub event: String,

@@ -63,24 +63,23 @@ fn an_unknown_mode_is_code_2() {
 }
 
 #[test]
-fn a_mode_the_daemon_cannot_do_is_code_6_and_changes_nothing() {
+fn tiling_is_set_because_the_compositor_has_window_actions() {
     let world = World::new();
-    let output = world.rachi(&["set", "tiling"]);
-    assert_eq!(output.status.code(), Some(6));
-    assert_json_error(&output, &catalog(), "module.unsupported");
-    assert_eq!(world.ok(&["get"])["mode"], "scrolling");
+    let set = world.ok(&["set", "tiling"]);
+    assert_eq!(set["mode"], "tiling");
+    assert_eq!(set["skipped"], json!([]));
+    assert_eq!(world.ok(&["get"])["mode"], "tiling");
 }
 
 #[test]
-fn next_goes_round_and_skips_tiling_while_it_is_refused() {
+fn next_goes_round_through_every_mode() {
     let world = World::new();
     let first = world.ok(&["next"]);
-    assert_eq!(first["mode"], "floating");
+    assert_eq!(first["mode"], "tiling");
     assert_eq!(first["previous"], "scrolling");
-    assert_eq!(first["skipped"], json!(["tiling"]));
-    let second = world.ok(&["next"]);
-    assert_eq!(second["mode"], "scrolling");
-    assert_eq!(second["skipped"], json!([]));
+    assert_eq!(first["skipped"], json!([]));
+    assert_eq!(world.ok(&["next"])["mode"], "floating");
+    assert_eq!(world.ok(&["next"])["mode"], "scrolling");
     assert_eq!(world.ok(&["next", "--workspace", "2"])["workspace"], 2);
 }
 
@@ -92,7 +91,7 @@ fn dry_run_changes_nothing() {
     assert_eq!(set["dry_run"], true);
     assert_eq!(set["changed"], true);
     let next = world.ok(&["next", "--dry-run"]);
-    assert_eq!(next["mode"], "floating");
+    assert_eq!(next["mode"], "tiling");
     assert_eq!(next["dry_run"], true);
     assert_eq!(world.ok(&["get"])["mode"], "scrolling");
 }

@@ -11,6 +11,7 @@ use std::thread;
 
 use crate::relay::{self, Timing};
 use rachi_agent::AgentError;
+use rachi_caps::wm;
 use rachi_ipc::server::{Publisher, Reply, Request, Service};
 use rachi_ipc::types::{Hello, PROTOCOL_VERSION};
 use rachi_wm::layout::{State, on_event};
@@ -47,6 +48,7 @@ impl Layoutd {
     pub fn run_through(&self, publisher: &Publisher, timing: Timing) -> Result<()> {
         let _ = self.publisher.set(publisher.clone());
         let stream = self.compositor.events()?;
+        self.adopt_what_is_there()?;
         let (daemon, compositor) = (self.clone(), Arc::clone(&self.compositor));
         thread::Builder::new()
             .name("layout-events".to_owned())
@@ -63,6 +65,17 @@ impl Layoutd {
             })
             .map(drop)
             .map_err(AgentError::internal)
+    }
+
+    /// The workspaces and windows that exist before the first event: the
+    /// workspaces are learned (their rows apply) and every window is met as
+    /// if it had just opened, so a tiling workspace tiles what is on it.
+    fn adopt_what_is_there(&self) -> Result<()> {
+        self.lock().learn_workspaces(&self.compositor.workspaces()?);
+        for window in self.compositor.windows()? {
+            self.handle(WmEvent::WindowOpened { window });
+        }
+        Ok(())
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -146,13 +159,12 @@ impl Layoutd {
             .collect())
     }
 
+    /// Tiling is made of window actions (`consume_or_expel_left`,
+    /// `set_column_width`, `set_window_height`); a compositor without
+    /// `wm.window_actions` cannot be tiled by this daemon (code 6).
     fn set(&self, data: SetData) -> Result<WorkspaceMode> {
         if data.mode == LayoutMode::Tiling {
-            return Err(AgentError::new(
-                rachi_agent::ids::MODULE_UNSUPPORTED,
-                "the tiling mode is not built yet in rachi-layoutd",
-            )
-            .detail("module", self.compositor.module()));
+            self.compositor.require(wm::WINDOW_ACTIONS)?;
         }
         let change = WorkspaceMode {
             workspace: self.resolve(data.workspace)?,
@@ -161,14 +173,10 @@ impl Layoutd {
         if data.dry_run {
             return Ok(change);
         }
-        on_event(
-            &mut self.lock(),
-            WmEvent::LayoutChanged {
-                workspace: change.workspace,
-                mode: change.mode,
-            },
-        );
-        self.announce(change);
+        self.handle(WmEvent::LayoutChanged {
+            workspace: change.workspace,
+            mode: change.mode,
+        });
         Ok(change)
     }
 

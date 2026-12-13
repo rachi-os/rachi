@@ -55,7 +55,7 @@ impl WmState {
 }
 
 /// The data of `wm.window_action`: `{"window": 3, "action": "close"}`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct WindowActionData {
     pub window: WindowId,
     #[serde(flatten)]

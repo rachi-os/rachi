@@ -138,7 +138,7 @@ pub enum FocusTarget {
 
 /// What is done to a window. `Fullscreen` and `Float` toggle; the actions that
 /// need a capability (`AlwaysOnTop`, `Pip`, `Scratchpad`) toggle too.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum WindowAction {
     Close,
@@ -152,6 +152,21 @@ pub enum WindowAction {
     MoveFloating {
         x: i32,
         y: i32,
+    },
+    /// Tiled windows only (a floating one is `input.invalid`): into the
+    /// column on the left, or, from a column with more windows, out of it
+    /// into a new column on the left. A lone window in the leftmost column
+    /// stays.
+    ConsumeOrExpelLeft,
+    /// The width of the column of a tiled window, a share of the output in
+    /// `(0, 1]`; anything else is `input.invalid`.
+    SetColumnWidth {
+        proportion: f64,
+    },
+    /// The height of a tiled window in its column, a share of the output in
+    /// `(0, 1]`; the others of the column share the rest.
+    SetWindowHeight {
+        proportion: f64,
     },
     AlwaysOnTop,
     Pip,

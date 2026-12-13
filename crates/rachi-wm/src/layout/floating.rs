@@ -1,12 +1,14 @@
 //! The pure state of the layout: `on_event` takes a compositor event and
-//! returns what must be done to the windows. Only `floating` acts here; the
-//! tiling model (T25) is another file, `scrolling` is niri's own and never
-//! acts.
+//! returns what must be done to the windows. `floating` places new windows
+//! here, `tiling` is in `tiled.rs`, a switch of mode in `switch.rs`;
+//! `scrolling` is niri's own and never acts.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
+use super::file::WorkspaceLayout;
 use super::journal::{Decision, Journal};
-use crate::model::{LayoutMode, Output, Point, Window, WindowId, WmEvent, WorkspaceId};
+use super::tiling::{DEFAULT_MASTER_RATIO, MasterStack, TilingAction};
+use crate::model::{LayoutMode, Output, Point, Window, WindowId, WmEvent, Workspace, WorkspaceId};
 
 /// Where the first cascaded window goes. Owner question 4 is open: the
 /// first placement and the step below are placeholders.
@@ -22,18 +24,22 @@ pub const DEFAULT_WINDOW_SIZE: (i32, i32) = (640, 480);
 pub const FALLBACK_AREA: (i32, i32) = (1920, 1080);
 
 /// What the runtime must do; the bridge or the compositor maps it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Action {
     SetFloating { window: WindowId, floating: bool },
     MoveFloating { window: WindowId, x: i32, y: i32 },
+    Tile(TilingAction),
 }
 
 /// What the model remembers between events.
 #[derive(Clone, Debug)]
 pub struct State {
-    default_mode: LayoutMode,
-    modes: BTreeMap<WorkspaceId, LayoutMode>,
-    known: BTreeSet<WindowId>,
+    pub(super) default_mode: LayoutMode,
+    pub(super) modes: BTreeMap<WorkspaceId, LayoutMode>,
+    pub(super) rows: Vec<WorkspaceLayout>,
+    pub(super) workspaces: BTreeMap<WorkspaceId, Workspace>,
+    pub(super) windows: BTreeMap<WindowId, Window>,
+    pub(super) stacks: BTreeMap<WorkspaceId, MasterStack>,
     areas: BTreeMap<String, (i32, i32)>,
     next_cascade: BTreeMap<WorkspaceId, Point>,
     remembered: BTreeMap<String, Point>,
@@ -46,13 +52,24 @@ impl State {
         Self {
             default_mode,
             modes: BTreeMap::new(),
-            known: BTreeSet::new(),
+            rows: Vec::new(),
+            workspaces: BTreeMap::new(),
+            windows: BTreeMap::new(),
+            stacks: BTreeMap::new(),
             areas: BTreeMap::new(),
             next_cascade: BTreeMap::new(),
             remembered: BTreeMap::new(),
             positions_changed: false,
             journal: Journal::default(),
         }
+    }
+
+    /// The `[[workspace]]` rows of `layouts.toml`; the first row that fits a
+    /// workspace gives its mode and its master ratio, until the mode is set
+    /// by hand.
+    pub fn with_rows(mut self, rows: Vec<WorkspaceLayout>) -> Self {
+        self.rows = rows;
+        self
     }
 
     /// The recent decisions with their reasons, oldest first.
@@ -81,10 +98,51 @@ impl State {
         self.mode_of(Some(workspace))
     }
 
-    fn mode_of(&self, workspace: Option<WorkspaceId>) -> LayoutMode {
-        workspace
-            .and_then(|id| self.modes.get(&id).copied())
+    pub(super) fn mode_of(&self, workspace: Option<WorkspaceId>) -> LayoutMode {
+        let Some(id) = workspace else {
+            return self.default_mode;
+        };
+        self.modes
+            .get(&id)
+            .copied()
+            .or_else(|| self.row_of(id).map(|row| row.mode))
             .unwrap_or(self.default_mode)
+    }
+
+    /// The first row whose every selector fits the workspace. The index is
+    /// the place among the workspaces of the same output, from 1, in the
+    /// order of their ids (the model has no index of its own).
+    pub(super) fn row_of(&self, id: WorkspaceId) -> Option<&WorkspaceLayout> {
+        let workspace = self.workspaces.get(&id)?;
+        let index = self
+            .workspaces
+            .values()
+            .filter(|other| other.output == workspace.output && other.id <= id)
+            .count() as u32;
+        self.rows.iter().find(|row| {
+            row.name
+                .as_ref()
+                .is_none_or(|name| workspace.name.as_ref() == Some(name))
+                && row
+                    .output
+                    .as_ref()
+                    .is_none_or(|output| workspace.output.as_ref() == Some(output))
+                && row.index.is_none_or(|wanted| wanted == index)
+        })
+    }
+
+    pub(super) fn master_ratio(&self, id: WorkspaceId) -> f64 {
+        self.row_of(id)
+            .and_then(|row| row.master_ratio)
+            .unwrap_or(DEFAULT_MASTER_RATIO)
+    }
+
+    /// Tells the state which workspaces exist (at start, and on every
+    /// `WorkspaceChanged`); a workspace must be known for its row to apply.
+    pub fn learn_workspaces(&mut self, workspaces: &[Workspace]) {
+        for workspace in workspaces {
+            self.workspaces.insert(workspace.id, workspace.clone());
+        }
     }
 
     fn area_of(&self, window: &Window) -> (i32, i32) {
@@ -103,9 +161,21 @@ impl State {
     }
 
     fn open(&mut self, window: &Window) -> Vec<Decision> {
-        if !self.known.insert(window.id) || self.mode_of(window.workspace) != LayoutMode::Floating {
+        let before = self.windows.insert(window.id, window.clone());
+        if before.is_some() {
             return Vec::new();
         }
+        match self.mode_of(window.workspace) {
+            LayoutMode::Floating => self.float_new(window, "opened"),
+            LayoutMode::Tiling => self.tile_new(window),
+            LayoutMode::Scrolling => Vec::new(),
+        }
+    }
+
+    /// Floats a window that is not floating yet and puts it where it was
+    /// last seen by its `app_id`, else on the cascade; a floating one is
+    /// only put.
+    pub(super) fn float_new(&mut self, window: &Window, event: &str) -> Vec<Decision> {
         let remembered = window
             .app_id
             .as_ref()
@@ -121,11 +191,12 @@ impl State {
             .workspace
             .map_or_else(|| "none".to_owned(), |id| id.0.to_string());
         let because = format!(
-            "window {} opened on workspace {workspace} in floating",
+            "window {} {event} on workspace {workspace} in floating",
             window.id.0
         );
         let mut decisions = Vec::new();
         if !window.state.floating {
+            self.set_tracked_floating(window.id, true);
             decisions.push(Decision {
                 action: Action::SetFloating {
                     window: window.id,
@@ -165,6 +236,12 @@ impl State {
         (place, (place.x - CASCADE_ORIGIN.x) / CASCADE_STEP.x)
     }
 
+    pub(super) fn set_tracked_floating(&mut self, window: WindowId, floating: bool) {
+        if let Some(tracked) = self.windows.get_mut(&window) {
+            tracked.state.floating = floating;
+        }
+    }
+
     fn remember(&mut self, window: &Window) {
         if let (Some(app_id), Some(geometry), true) =
             (&window.app_id, window.geometry, window.state.floating)
@@ -198,23 +275,19 @@ pub fn on_event(state: &mut State, event: WmEvent) -> Vec<Decision> {
         WmEvent::WindowOpened { window } => state.open(&window),
         WmEvent::WindowMoved { window } => {
             state.remember(&window);
-            Vec::new()
+            state.moved(window)
         }
-        WmEvent::WindowClosed { id } => {
-            state.known.remove(&id);
-            Vec::new()
-        }
-        WmEvent::LayoutChanged { workspace, mode } => {
-            state.modes.insert(workspace, mode);
-            Vec::new()
-        }
+        WmEvent::WindowClosed { id } => state.closed(id),
+        WmEvent::LayoutChanged { workspace, mode } => state.switch(workspace, mode),
         WmEvent::OutputsChanged { outputs } => {
             state.set_outputs(&outputs);
             Vec::new()
         }
-        WmEvent::WorkspaceChanged { .. }
-        | WmEvent::WindowFocused { .. }
-        | WmEvent::ConfigReloaded => Vec::new(),
+        WmEvent::WorkspaceChanged { workspace } => {
+            state.learn_workspaces(&[workspace]);
+            Vec::new()
+        }
+        WmEvent::WindowFocused { .. } | WmEvent::ConfigReloaded => Vec::new(),
     };
     for decision in &decisions {
         state.journal.record(name, decision.clone());

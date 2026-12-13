@@ -10,14 +10,14 @@ use super::floating::Action;
 pub const JOURNAL_CAPACITY: usize = 256;
 
 /// An action and the words that explain it: the event and the rule.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Decision {
     pub action: Action,
     pub reason: String,
 }
 
 /// One journal line: the decision, the event that caused it and its number.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct JournalEntry {
     pub sequence: u64,
     pub event: &'static str,

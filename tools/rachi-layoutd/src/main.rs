@@ -15,7 +15,7 @@ use rachi_layoutd::service::Layoutd;
 use rachi_layoutd::topics::SERVICE;
 use rachi_paths::{SystemPaths, UserPaths};
 use rachi_wm::Compositor;
-use rachi_wm::layout::{DEFAULT_MODE, State};
+use rachi_wm::layout::{LayoutsToml, State};
 use rachi_wm_runtime::choice::{DevCompositor, choose};
 use rachi_wm_runtime::relay::{self, Timing};
 use signal_hook::consts::{SIGINT, SIGTERM};
@@ -36,6 +36,9 @@ struct Cli {
     /// Keep the positions here instead of in the state directory of the user
     #[arg(long, value_name = "PATH")]
     positions: Option<PathBuf>,
+    /// Read the modes of the workspaces here instead of `layouts.toml` in the configuration directory of the user
+    #[arg(long, value_name = "PATH")]
+    layouts: Option<PathBuf>,
     /// Serve this compositor of tests and development
     #[arg(long, value_enum, value_name = "NAME")]
     dev_compositor: Option<DevCompositor>,
@@ -65,6 +68,25 @@ fn user_path(
     }
 }
 
+/// `layouts.toml`: a missing file is the defaults, a file that does not
+/// read is said on stderr and also the defaults (`rachi config validate`
+/// names the line); a daemon that dies over it would leave no layout at all.
+fn read_layouts(explicit: Option<&PathBuf>) -> LayoutsToml {
+    let path = explicit
+        .cloned()
+        .or_else(|| UserPaths::from_env().map(|user| user.config_dir().join("layouts.toml")));
+    let Some(text) = path.and_then(|path| std::fs::read_to_string(path).ok()) else {
+        return LayoutsToml::default();
+    };
+    LayoutsToml::parse_checked(&text).unwrap_or_else(|error| {
+        eprintln!(
+            "rachi-layoutd: layouts.toml is not used: {}",
+            error.message()
+        );
+        LayoutsToml::default()
+    })
+}
+
 fn run(cli: &Cli) -> Result<(), AgentError> {
     let system = cli
         .root
@@ -84,7 +106,9 @@ fn run(cli: &Cli) -> Result<(), AgentError> {
         "positions",
         "--positions",
     )?;
-    let state = persistence::load_into(State::new(DEFAULT_MODE), &positions, |warning| {
+    let layouts = read_layouts(cli.layouts.as_ref());
+    let base = State::new(layouts.default_mode()).with_rows(layouts.workspace);
+    let state = persistence::load_into(base, &positions, |warning| {
         eprintln!("rachi-layoutd: {warning}");
     });
     let state = Arc::new(Mutex::new(state));

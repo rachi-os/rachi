@@ -88,6 +88,10 @@ pub const CASES: &[(&str, Case)] = &[
         caps::move_floating_moves_a_floating_window,
     ),
     (
+        "column_actions_arrange_tiled_windows",
+        caps::column_actions_arrange_tiled_windows,
+    ),
+    (
         "session_save_restore_without_titles",
         caps::session_save_restore_without_titles,
     ),

@@ -8,6 +8,8 @@ mod file;
 mod floating;
 mod journal;
 mod positions;
+mod switch;
+mod tiled;
 mod tiling;
 
 pub mod topics;

@@ -525,3 +525,73 @@ fn setup_and_session_without_their_caps_are_code_6() {
     let full = MemCompositor::new();
     assert!(full.save_session().is_ok());
 }
+
+fn geometry_of(mem: &MemCompositor, id: WindowId) -> Rect {
+    mem.windows()
+        .unwrap()
+        .into_iter()
+        .find(|window| window.id == id)
+        .and_then(|window| window.geometry)
+        .expect("a tiled window has a place")
+}
+
+#[test]
+fn tiled_windows_open_in_columns_and_consume_or_expel_moves_them() {
+    let mem = MemCompositor::new();
+    let first = mem.spawn_window("app", "one");
+    let second = mem.spawn_window("app", "two");
+    assert_eq!(geometry_of(&mem, first).x, 0);
+    assert_eq!(geometry_of(&mem, second).x, 960);
+    mem.window_action(second, WindowAction::ConsumeOrExpelLeft)
+        .unwrap();
+    assert_eq!(geometry_of(&mem, second).x, 0);
+    assert_eq!(geometry_of(&mem, second).y, 540);
+    mem.window_action(second, WindowAction::ConsumeOrExpelLeft)
+        .unwrap();
+    assert_eq!(geometry_of(&mem, second).y, 0);
+    assert_eq!(geometry_of(&mem, first).x, 960);
+}
+
+#[test]
+fn column_width_and_window_height_are_shares_of_the_output() {
+    let mem = MemCompositor::new();
+    let first = mem.spawn_window("app", "one");
+    let second = mem.spawn_window("app", "two");
+    mem.window_action(second, WindowAction::ConsumeOrExpelLeft)
+        .unwrap();
+    mem.window_action(first, WindowAction::SetColumnWidth { proportion: 0.25 })
+        .unwrap();
+    mem.window_action(first, WindowAction::SetWindowHeight { proportion: 0.75 })
+        .unwrap();
+    let top = geometry_of(&mem, first);
+    assert_eq!((top.width, top.height), (480, 810));
+    assert_eq!(geometry_of(&mem, second).height, 270);
+}
+
+#[test]
+fn column_actions_refuse_a_floating_window_and_a_bad_proportion() {
+    let mem = MemCompositor::new();
+    let id = mem.spawn_window("app", "one");
+    for bad in [0.0, 1.5] {
+        let action = WindowAction::SetColumnWidth { proportion: bad };
+        assert_invalid(&mem.window_action(id, action).unwrap_err());
+    }
+    mem.window_action(id, WindowAction::Float).unwrap();
+    for action in [
+        WindowAction::ConsumeOrExpelLeft,
+        WindowAction::SetColumnWidth { proportion: 0.5 },
+        WindowAction::SetWindowHeight { proportion: 0.5 },
+    ] {
+        assert_invalid(&mem.window_action(id, action).unwrap_err());
+    }
+}
+
+#[test]
+fn column_actions_without_window_actions_are_code_6() {
+    let mem = MemCompositor::with_caps(Caps::of(&[]));
+    let id = mem.spawn_window("app", "one");
+    assert_code_6(
+        &mem.window_action(id, WindowAction::ConsumeOrExpelLeft)
+            .unwrap_err(),
+    );
+}

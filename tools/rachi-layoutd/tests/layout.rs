@@ -16,7 +16,8 @@ use rachi_layoutd::service::Layoutd;
 use rachi_layoutd::topics::{self, ActionData, JournalLine, WorkspaceMode};
 use rachi_wm::layout::{DEFAULT_MODE, State, on_event};
 use rachi_wm::{
-    Compositor, LayoutMode, MemCompositor, Point, Rect, Window, WindowId, WmEvent, WorkspaceId,
+    Caps, Compositor, LayoutMode, MemCompositor, Point, Rect, Window, WindowId, WmEvent,
+    WorkspaceId,
 };
 use rachi_wm_runtime::relay::Timing;
 use serde_json::json;
@@ -101,7 +102,9 @@ fn layout_set_floating_floats_a_new_window() {
     set(&mut client, MAIN, LayoutMode::Floating);
     let after = mem.spawn_window("alacritty", "after");
     waits_for("the new window floats", || floating(&mem, after));
-    assert!(!floating(&mem, before), "an old window is left as it is");
+    waits_for("the old window floats with the switch", || {
+        floating(&mem, before)
+    });
 }
 
 #[test]
@@ -152,12 +155,26 @@ fn get_and_list_answer_the_modes_and_refuse_an_unknown_workspace() {
         .request(topics::SET, json!({"workspace": 99, "mode": "floating"}))
         .unwrap_err();
     assert!(matches!(&refused, ClientError::Refused(error) if error.id == ids::INPUT_INVALID.id));
-    let tiling = client
+}
+
+#[test]
+fn tiling_is_code_6_only_without_window_actions() {
+    let bare = Arc::new(MemCompositor::with_caps(Caps::of(&[])));
+    let running = Running::start(&bare);
+    let mut client = running.client();
+    let refused = client
         .request(topics::SET, json!({"workspace": MAIN.0, "mode": "tiling"}))
         .unwrap_err();
     assert!(
-        matches!(&tiling, ClientError::Refused(error) if error.id == ids::MODULE_UNSUPPORTED.id)
+        matches!(&refused, ClientError::Refused(error) if error.id == ids::MODULE_UNSUPPORTED.id)
     );
+    let mem = Arc::new(MemCompositor::new());
+    let capable = Running::start(&mem);
+    let answer = capable
+        .client()
+        .request(topics::SET, json!({"workspace": MAIN.0, "mode": "tiling"}))
+        .unwrap();
+    assert_eq!(answer["mode"], "tiling");
 }
 
 #[test]

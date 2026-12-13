@@ -1129,6 +1129,55 @@ expression: "topics::schemas()"
         "type": "object"
       },
       {
+        "description": "Tiled windows only (a floating one is `input.invalid`): into the\ncolumn on the left, or, from a column with more windows, out of it\ninto a new column on the left. A lone window in the leftmost column\nstays.",
+        "properties": {
+          "action": {
+            "const": "consume_or_expel_left",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      {
+        "description": "The width of the column of a tiled window, a share of the output in\n`(0, 1]`; anything else is `input.invalid`.",
+        "properties": {
+          "action": {
+            "const": "set_column_width",
+            "type": "string"
+          },
+          "proportion": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "action",
+          "proportion"
+        ],
+        "type": "object"
+      },
+      {
+        "description": "The height of a tiled window in its column, a share of the output in\n`(0, 1]`; the others of the column share the rest.",
+        "properties": {
+          "action": {
+            "const": "set_window_height",
+            "type": "string"
+          },
+          "proportion": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "action",
+          "proportion"
+        ],
+        "type": "object"
+      },
+      {
         "properties": {
           "action": {
             "const": "always_on_top",

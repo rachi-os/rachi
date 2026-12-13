@@ -4,6 +4,7 @@
 //! it is the business of the module that implements it.
 
 pub mod bridge;
+pub mod columns;
 mod compositor;
 pub mod contract;
 pub mod layout;

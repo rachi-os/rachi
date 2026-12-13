@@ -14,10 +14,10 @@ The topics' types are `rachi_wm::layout::topics` and the service is `rachi_wm_ru
 | Topic | Kind | Data / payload |
 |---|---|---|
 | `layout.mode` | event, subscribable | state: `[{"workspace": 1, "mode": "floating"}, ...]` for every workspace; event: one `{"workspace", "mode"}` on each change |
-| `layout.set` | request | `{"workspace": 1, "mode": "floating", "dry_run": false}` (`workspace` absent: the active one; `dry_run`: check and answer, change nothing); answer: `{"workspace", "mode"}`. `input.invalid` for an unknown workspace, code 6 for `tiling` (T25) |
+| `layout.set` | request | `{"workspace": 1, "mode": "floating", "dry_run": false}` (`workspace` absent: the active one; `dry_run`: check and answer, change nothing); answer: `{"workspace", "mode"}`. `input.invalid` for an unknown workspace, code 6 for `tiling` only when the compositor lacks `wm.window_actions` (tiling is made of the column actions). A switch applies its decisions at once (windows float, un-float, tile) |
 | `layout.get` | request | `{"workspace": 1}` (absent: the active one); answer `{"workspace", "mode"}` |
 | `layout.list` | request | `{}`; answer: the list of `{"workspace", "mode"}` |
-| `layout.journal` | request | `{"last": 20}` (optional, default 50); answer: lines `{"sequence", "event", "action", "reason"}`, oldest first; `action` is `{"kind": "set_floating", "window", "floating"}` or `{"kind": "move_floating", "window", "x", "y"}` |
+| `layout.journal` | request | `{"last": 20}` (optional, default 50); answer: lines `{"sequence", "event", "action", "reason"}`, oldest first; `action` is `{"kind": "set_floating", "window", "floating"}` or `{"kind": "move_floating", "window", "x", "y"}`, `{"kind": "consume_or_expel_left", "window"}`, `{"kind": "set_column_width", "window", "proportion"}` or `{"kind": "set_window_height", "window", "proportion"}` |
 
 ## How an action reaches the compositor
 
@@ -25,12 +25,17 @@ The topics' types are `rachi_wm::layout::topics` and the service is `rachi_wm_ru
   already in the wanted state (the window is read first).
 - `MoveFloating`: `window_action(MoveFloating { x, y })`, an absolute position in logical pixels, so
   it is safe to repeat (niri: `MoveFloatingWindow` with `SetFixed`).
+- `Tile(..)`: `window_action(ConsumeOrExpelLeft | SetColumnWidth | SetWindowHeight)`, the proportions of the
+  output (niri: the bridge focuses the window first for the width, which has no id in niri-ipc 26.4.0).
 
 ## What is kept
 
 - Positions: `UserPaths::layout_positions()` (`--positions`), loaded at start, written at most once a
   second when the model says they changed, and once at a clean stop.
-- Modes are **not** written to disk: a restarted daemon starts from the default mode of the model
-  (the per-workspace rows of `layouts.toml` are T26). Test `layoutd_restart_starts_from_the_default_modes`.
+- Modes are **not** written to disk: a restarted daemon starts from `layouts.toml` (`--layouts PATH`, else
+  `layouts.toml` in the configuration directory; a missing or unreadable file is the defaults, said on stderr) and
+  meets the windows already there as if they had just opened. Test `layoutd_restart_starts_from_the_default_modes`.
+- Gaps: columns are inferred from window places, not read; a window un-floated by niri may not land at the right end
+  of the strip; the viewport of niri is not stopped from scrolling in tiling (03.3 candidate).
 
 The daemon stops when the compositor has not answered for `--gone-after` seconds (30).

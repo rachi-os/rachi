@@ -15,7 +15,7 @@ fn wire(request: &Request) -> Value {
 #[test]
 fn niri_actions_map_to_ipc() {
     let window = WindowId(7);
-    let table: [(&str, Request, Value); 10] = [
+    let table: [(&str, Request, Value); 13] = [
         (
             "focus window",
             actions::focus(&FocusTarget::Window(WindowId(3))),
@@ -65,6 +65,23 @@ fn niri_actions_map_to_ipc() {
             json!({"Action": {"MoveFloatingWindow": {
                 "id": 7, "x": {"SetFixed": 40.0}, "y": {"SetFixed": -5.0}
             }}}),
+        ),
+        (
+            "consume or expel takes the window id",
+            actions::window_action(window, &WindowAction::ConsumeOrExpelLeft).unwrap(),
+            json!({"Action": {"ConsumeOrExpelWindowLeft": {"id": 7}}}),
+        ),
+        (
+            "a column width is a percent (niri reads 30%), of the focused column",
+            actions::window_action(window, &WindowAction::SetColumnWidth { proportion: 0.3 })
+                .unwrap(),
+            json!({"Action": {"SetColumnWidth": {"change": {"SetProportion": 30.0}}}}),
+        ),
+        (
+            "a window height is a percent and takes the window id",
+            actions::window_action(window, &WindowAction::SetWindowHeight { proportion: 0.5 })
+                .unwrap(),
+            json!({"Action": {"SetWindowHeight": {"id": 7, "change": {"SetProportion": 50.0}}}}),
         ),
         (
             "a move from a known place is the difference",
@@ -162,4 +179,17 @@ fn a_mode_niri_cannot_hold_is_refused_before_anything_is_sent() {
     };
     let error = actions::outputs(&config).unwrap_err();
     assert_eq!(error.id(), "input.invalid");
+}
+
+#[test]
+fn a_proportion_outside_zero_to_one_never_reaches_niri() {
+    for bad in [0.0, -0.1, 1.01, f64::NAN] {
+        for action in [
+            WindowAction::SetColumnWidth { proportion: bad },
+            WindowAction::SetWindowHeight { proportion: bad },
+        ] {
+            let error = actions::window_action(WindowId(7), &action).unwrap_err();
+            assert_eq!(error.id(), "input.invalid");
+        }
+    }
 }

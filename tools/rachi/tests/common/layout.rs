@@ -10,7 +10,7 @@ use rachi_agent::ExitCode;
 use rachi_agent::testing::assert_json_ok;
 use rachi_ipc::server::{Options, Server, Stopper};
 use rachi_wm::layout::{DEFAULT_MODE, State};
-use rachi_wm::{Compositor, MemCompositor};
+use rachi_wm::{Caps, Compositor, MemCompositor};
 use rachi_wm_runtime::layout::service::Layoutd;
 use serde_json::Value;
 
@@ -22,11 +22,20 @@ pub struct World {
 
 impl World {
     pub fn new() -> Self {
+        Self::over(MemCompositor::new())
+    }
+
+    /// A compositor that claims nothing: the daemon cannot tile it.
+    pub fn bare() -> Self {
+        Self::over(MemCompositor::with_caps(Caps::of(&[])))
+    }
+
+    fn over(mem: MemCompositor) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let sockets = directory.path().join("rachi");
         std::fs::create_dir(&sockets).unwrap();
         std::fs::set_permissions(&sockets, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let compositor: Arc<dyn Compositor> = Arc::new(MemCompositor::new());
+        let compositor: Arc<dyn Compositor> = Arc::new(mem);
         let state = Arc::new(Mutex::new(State::new(DEFAULT_MODE)));
         let daemon = Layoutd::new(compositor, state);
         let server = Server::bind(

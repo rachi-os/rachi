@@ -30,6 +30,9 @@ dependency), and `rachi-wm` reaches it only as a child process (ADR-0062). The m
 | `window_action` move_to_workspace | `Action::MoveWindowToWorkspace{window_id, reference: Id, focus: true}` (niri's default: focus follows a focused window) |
 | `window_action` fullscreen | `Action::FullscreenWindow{id}` (a toggle) |
 | `window_action` float | `Action::ToggleWindowFloating{id}` (a toggle) |
+| `window_action` consume_or_expel_left | `Action::ConsumeOrExpelWindowLeft{id}` (niri-ipc 26.4.0 takes `id`); a floating window is `input.invalid` |
+| `window_action` set_column_width | `Action::SetColumnWidth{change: SetProportion(p * 100)}`: no `id` in niri-ipc 26.4.0, so the bridge focuses the window first (unless it is focused); `SetProportion` is a percent (`"10%"` parses to `SetProportion(10.0)`) |
+| `window_action` set_window_height | `Action::SetWindowHeight{id, change: SetProportion(p * 100)}` |
 | `window_action` move_floating | `Action::MoveFloatingWindow{id, x, y: AdjustFixed}` by the difference from the reported place (`SetFixed` counts from the working area, the report from the output corner); a tiled window is refused first |
 | `window_action` always_on_top, pip, scratchpad | none: code 6 (`module.unsupported`) |
 | `reload` | `Action::LoadConfigFile { path: None }`: niri reloads its current config file now instead of waiting for its watcher |
@@ -64,6 +67,7 @@ events. Only the first `subscribe` starts the feed; a later one is answered and 
 - A window has no fullscreen flag: `fullscreen` is always `false`, and the fullscreen action can only toggle.
 - No request sets the keyboard layouts, so `set_keymap` is code 6.
 - No output event: `OutputsChanged` is never pushed; outputs are read on request only.
+- `SetColumnWidth` has no window id: acting on a window other than the focused one moves the focus.
 - No layout mode in niri: `LayoutChanged` is not niri's to report (layoutd's, M8 T21+).
 - No event for a deleted workspace (`WorkspacesChanged` replaces the list); the model has no event for it either.
 - The model has no "window changed" event: any change of a known window (title, workspace, floating, geometry) is `WindowMoved`; focus is `WindowFocused`.

@@ -2,5 +2,5 @@
 //! compositor and the `layout.*` requests. Here, not in the tool, so that a
 //! client (`rachi layout`) can test against it.
 
-mod apply;
+pub mod apply;
 pub mod service;
