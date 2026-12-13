@@ -8,7 +8,13 @@ pub const NO_ENCRYPTION: &str = "adopt.no_encryption";
 pub const NO_ROOT_SNAPSHOTS: &str = "adopt.no_root_snapshots";
 pub const FOREIGN_BOOTLOADER: &str = "adopt.foreign_bootloader";
 
-const LIST_ROOT: &[&str] = &["findmnt", "--json", "--output", "FSTYPE,OPTIONS,SOURCE"];
+const LIST_ROOT: &[&str] = &[
+    "findmnt",
+    "--json",
+    "--nofsroot",
+    "--output",
+    "FSTYPE,OPTIONS,SOURCE",
+];
 const LIST_DEVICE_CHAIN: &[&str] = &["lsblk", "--inverse", "--noheadings", "--output", "TYPE"];
 const ENCRYPTED_TYPE: &str = "crypt";
 const SNAPSHOT_FS: &str = "btrfs";

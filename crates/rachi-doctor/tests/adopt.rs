@@ -143,3 +143,28 @@ fn no_check_of_an_adopted_machine_is_critical_for_what_adopt_does_not_promise() 
     assert_eq!(report.summary.critical, 0, "{:?}", report.findings);
     assert_eq!(report.summary.warning, 1);
 }
+
+#[test]
+fn the_device_of_a_btrfs_root_reaches_lsblk_without_its_subvolume() {
+    let host = FakeHost::new()
+        .with_file(paths().install_record(), "schema = 1\nmode = \"adopted\"\n")
+        .with_file(paths().kernel_preset(), STOCK_PRESET);
+    host.handle(Box::new(|_, argv, _| match argv.first() {
+        Some(&"findmnt") => Some(Output::ok(if argv.contains(&"--nofsroot") {
+            BTRFS_ROOT.to_owned()
+        } else {
+            BTRFS_ROOT.replace("/dev/sda2", "/dev/sda2[/@]")
+        })),
+        Some(&"lsblk") => Some(if argv.last().is_some_and(|device| device.contains('[')) {
+            Output::failed(32, "lsblk: no such file or directory")
+        } else {
+            Output::ok("part\ndisk\n")
+        }),
+        _ => None,
+    }));
+    let findings = look(&Adopted, &host, &with_root_config());
+    assert_eq!(
+        ids(&findings),
+        ["adopt.no_encryption", "adopt.foreign_bootloader"]
+    );
+}
