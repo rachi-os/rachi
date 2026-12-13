@@ -18,7 +18,7 @@ pub(crate) fn restore_order(host: &mut dyn Host, record: &Record) -> Result<Outc
         return Ok(Outcome::Nothing);
     }
     let joined = before.order.join(",");
-    let argv = ["efibootmgr", "--boot-order", joined.as_str()];
+    let argv = ["efibootmgr", "--bootorder", joined.as_str()];
     host.run(&argv, None)?.checked(&argv)?;
     Ok(Outcome::Reversed(format!(
         "put the boot order back to {joined}"

@@ -73,7 +73,7 @@ stays, the error is `ApplyError::Step { step, record, cause }`.
 | `build_uki` | the usual unified image `EFI/Linux/rachios.efi` of the running kernel through `rachi_snapboot_core::last_image::build_usual` (`ukify`; a side file, then one rename); the command line is `/etc/kernel/cmdline`, else the one the machine started with minus `BOOT_IMAGE=` and `initrd=`. Refuses a name that is taken | `written_file` for the image and its side file |
 | `enable_boot_counter` | `EFI/rachi/bootcount/current+3` through `counting::confirm`, and `systemctl enable` for `rachi-boot-check`, `rachi-boot-bless`, `rachi-boot-disarm` | `written_file` for the counter; `enabled_service` per unit |
 | `write_last_good_entry` | `rachi_snapboot_core::last_image::renew_on` for the running kernel: `EFI/Linux/rachios-last-good.efi` and its record `EFI/rachi/last-good` | `written_file` for the image, its side file and the record |
-| `put_ours_first` | last of the takeover: our entry first in `BootOrder`, the others after it in their order; the only change of the order | `boot_order_changed {before}` before `efibootmgr --boot-order` |
+| `put_ours_first` | last of the takeover: our entry first in `BootOrder`, the others after it in their order; the only change of the order | `boot_order_changed {before}` before `efibootmgr --bootorder` |
 
 
 `ApplyOptions::repository` (`rachi adopt --repository <dir>`) adds `--config` with a `pacman-repository.conf` kept in
@@ -106,7 +106,7 @@ never made. Running it again after a cut finishes the job.
 | `laid_file` / `written_file {existed: false}` | the file is removed when present; for `written_file`, the directories made for it (`made_directories`) are removed while empty |
 | `written_file {existed: true}` | restored from `files/` (bytes, mode, `chown`) |
 | `added_packages` | one `pacman --remove --nosave --noconfirm`, with the same two hook directories (the mask is laid again when it is gone), with the ones still installed and the packages installed as dependencies that `packages-before.txt` does not list (what came in with them); when `install_packages` never got to `done` (a cut, a failure) every package that list does not have, explicit or not, since an interrupted pacman leaves dependencies marked explicit; then also the lock of the package database, when it is there and no `pacman` runs (a cut leaves it behind); a refusal is `ApplyError::PackagesInUse` naming them, the undo is `failed` and the record intact |
-| `boot_order_changed` | `efibootmgr --boot-order` with the order of `boot-order.json` when the firmware has another now |
+| `boot_order_changed` | `efibootmgr --bootorder` with the order of `boot-order.json` when the firmware has another now |
 | `boot_entry` | `efibootmgr --delete-bootnum` for every entry labelled `RachiOS` that `boot-order.json` does not list (an entry of theirs with that label is not ours) |
 | `moved_aside` | `to` moved back to `from` when `from` is free; if `from` exists again both stay (reported in `left`); `to` missing means nothing to do |
 

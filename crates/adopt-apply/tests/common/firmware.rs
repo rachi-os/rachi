@@ -65,7 +65,7 @@ impl Firmware {
                 self.entries.push((number, (*label).to_owned()));
                 Some(Output::ok(self.print()))
             }
-            ["efibootmgr", "--boot-order", order] => {
+            ["efibootmgr", "--bootorder", order] => {
                 self.order = order.split(',').map(str::to_owned).collect();
                 Some(Output::ok(self.print()))
             }

@@ -25,7 +25,7 @@ pub(crate) fn run(host: &mut dyn Host, run: &StepRun<'_>) -> Result<Value> {
         json!({ "boot_order_changed": { "before": before.order } }),
     )?;
     let joined = order.join(",");
-    let argv = ["efibootmgr", "--boot-order", joined.as_str()];
+    let argv = ["efibootmgr", "--bootorder", joined.as_str()];
     host.run(&argv, None)?.checked(&argv)?;
     Ok(json!({ "boot_order": order }))
 }
