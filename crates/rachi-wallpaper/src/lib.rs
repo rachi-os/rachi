@@ -1,5 +1,7 @@
 //! The offline core of the wallpaper engine. See the README for the map of modules.
 
+pub mod add;
+pub mod bulk;
 pub mod clock;
 pub mod content_filter;
 pub mod entries;
@@ -23,9 +25,12 @@ pub mod stores;
 pub mod verify;
 pub mod wall_config;
 
+#[cfg(test)]
+mod test_inbox;
+
 pub use content_filter::{ContentFilter, TagHit, is_vertical};
 pub use error::{ALL as ERRORS, hash_mismatch, image_unusable, io_failure, net_unavailable};
-pub use files::{read_json_lenient, store_download, write_json_atomic};
+pub use files::{read_json_lenient, store_download, write_json_atomic, write_text_atomic};
 pub use hash::sha256_file;
 pub use imaging::{Imaging, Magick, Sniffed, hamming, sniff};
 pub use licences::{Finding, LicenceReport, check_licences};

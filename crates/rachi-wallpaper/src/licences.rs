@@ -26,7 +26,7 @@ fn text(value: &Option<String>) -> &str {
 }
 
 /// `YYYY-MM-DD` that is a real calendar day.
-fn is_iso_date(value: &str) -> bool {
+pub(crate) fn is_iso_date(value: &str) -> bool {
     let parts: Vec<&str> = value.split('-').collect();
     let [year, month, day] = parts.as_slice() else {
         return false;

@@ -4,6 +4,105 @@ expression: document
 ---
 {
   "commands": {
+    "maint add": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `add` wrote (or, with `dry_run`, would write).",
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "entry": {
+          "description": "The `[[image]]` block",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "licence": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "store",
+        "licence",
+        "author",
+        "sha256",
+        "entry",
+        "dry_run"
+      ],
+      "title": "AddReport",
+      "type": "object"
+    },
+    "maint add --all-inbox": {
+      "$defs": {
+        "BulkFailure": {
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "error"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "added": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "candidates": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "failed": {
+          "items": {
+            "$ref": "#/$defs/BulkFailure"
+          },
+          "type": "array"
+        },
+        "picked": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "store": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "store",
+        "candidates",
+        "picked",
+        "added",
+        "failed",
+        "dry_run"
+      ],
+      "title": "BulkReport",
+      "type": "object"
+    },
     "maint gc": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {

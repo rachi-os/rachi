@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
 use rachi_agent::{AgentError, Report, output_schema};
+use rachi_wallpaper::add::AddReport;
+use rachi_wallpaper::bulk::BulkReport;
 use rachi_wallpaper::clock::now_text;
 use rachi_wallpaper::entries::{LIST_KEYS, list_json, list_text};
 use rachi_wallpaper::library::{LibraryReport, rebuild};
@@ -12,6 +14,8 @@ use rachi_wallpaper::review::{ReviewReport, build as build_review};
 use rachi_wallpaper::sets::{GcReport, RenameReport, SetReport, build_set, gc, rename};
 use serde::Serialize;
 use serde_json::{Value, json};
+
+use super::add::{self, AddArgs};
 
 const BYTES_PER_MEGABYTE: f64 = 1_048_576.0;
 const CLONE_MARKERS: [&str; 2] = ["wall.toml", "sources.toml"];
@@ -62,6 +66,8 @@ pub enum Command {
     },
     /// Write `local/review.html`, a grid of previews of the inbox
     Review,
+    /// Write an inbox entry (or, with `--all-inbox`, every new one) to the sources file of a store
+    Add(Box<AddArgs>),
 }
 
 /// The clone is a wallpaper clone when it has `wall.toml` or `sources.toml`.
@@ -105,6 +111,7 @@ pub fn run(arguments: &Maint) -> Result<Report<Value>, AgentError> {
             reason,
             dry_run,
         } => rejection(&root, names, from_file.as_deref(), reason, *dry_run),
+        Command::Add(arguments) => add::run(&root, arguments),
         Command::Review => {
             let report = build_review(&root)?;
             let text = format!("wrote {} ({} images)", report.path, report.images);
@@ -213,5 +220,7 @@ pub fn schema() -> Value {
         "maint set-build": output_schema::<SetReport>(),
         "maint reject": output_schema::<RejectReport>(),
         "maint review": output_schema::<ReviewReport>(),
+        "maint add": output_schema::<AddReport>(),
+        "maint add --all-inbox": output_schema::<BulkReport>(),
     })
 }

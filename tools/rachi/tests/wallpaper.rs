@@ -285,3 +285,130 @@ fn maint_review_writes_the_page() {
     assert_eq!(document["images"], 3);
     assert!(clone.join("local/review.html").is_file());
 }
+
+fn with_private_store(clone: &Path) {
+    fs::copy(
+        fixtures().join("stores-private.toml"),
+        clone.join("local/stores.toml"),
+    )
+    .expect("the private store");
+}
+
+#[test]
+fn maint_add_writes_the_block_to_the_private_store() {
+    let (_guard, clone) = clone_of_fixture();
+    with_private_store(&clone);
+    let public_before = fs::read_to_string(clone.join("sources.toml")).unwrap();
+    let document = assert_json_ok(
+        &maint(
+            Some(&clone),
+            &["add", "city-001", "--genre", "city", "--store", "private"],
+        ),
+        ExitCode::Ok,
+    );
+    assert_eq!(document["id"], "city-001");
+    assert_eq!(document["licence"], "CC-BY-4.0");
+    let written = fs::read_to_string(clone.join("local/sources-private.toml")).unwrap();
+    assert!(written.ends_with(document["entry"].as_str().unwrap()));
+    assert_eq!(
+        fs::read_to_string(clone.join("sources.toml")).unwrap(),
+        public_before
+    );
+}
+
+#[test]
+fn maint_add_dry_run_writes_nothing() {
+    let (_guard, clone) = clone_of_fixture();
+    with_private_store(&clone);
+    let document = assert_json_ok(
+        &maint(
+            Some(&clone),
+            &[
+                "add",
+                "city-001",
+                "--genre",
+                "city",
+                "--store",
+                "private",
+                "--dry-run",
+            ],
+        ),
+        ExitCode::Ok,
+    );
+    assert_eq!(document["dry_run"], true);
+    assert!(!clone.join("local/sources-private.toml").exists());
+}
+
+#[test]
+fn maint_add_to_the_public_store_refuses_a_small_image() {
+    let (_guard, clone) = clone_of_fixture();
+    assert_json_error(
+        &maint(Some(&clone), &["add", "city-001", "--genre", "landscape"]),
+        &catalog(),
+        "input.invalid",
+    );
+}
+
+#[test]
+fn maint_add_needs_a_genre_and_all_inbox_takes_none() {
+    let (_guard, clone) = clone_of_fixture();
+    for arguments in [
+        &["add", "city-001"][..],
+        &["add", "--all-inbox", "city-001"],
+        &["add", "--all-inbox", "--pick", "2"],
+        &["add", "city-001", "--genre", "city", "--pick", "2"],
+    ] {
+        assert_json_error(&maint(Some(&clone), arguments), &catalog(), "input.invalid");
+    }
+}
+
+/// The fixture inbox is all in the public sources file; an empty one makes the entries new.
+fn with_private_store_and_empty_public(clone: &Path) {
+    with_private_store(clone);
+    fs::write(clone.join("sources.toml"), "# empty\n").expect("the public sources");
+}
+
+#[test]
+fn maint_add_all_inbox_dry_run_prints_names() {
+    let (_guard, clone) = clone_of_fixture();
+    with_private_store_and_empty_public(&clone);
+    let document = assert_json_ok(
+        &maint(
+            Some(&clone),
+            &["add", "--all-inbox", "--store", "private", "--dry-run"],
+        ),
+        ExitCode::Ok,
+    );
+    assert_eq!(
+        document["picked"],
+        serde_json::json!(["abstract-001", "city-001", "landscape-001"])
+    );
+    assert_eq!(document["added"], 0);
+    assert!(!clone.join("local/sources-private.toml").exists());
+}
+
+#[test]
+fn maint_add_all_inbox_pick_spreads_and_writes() {
+    let (_guard, clone) = clone_of_fixture();
+    with_private_store_and_empty_public(&clone);
+    let document = assert_json_ok(
+        &maint(
+            Some(&clone),
+            &[
+                "add",
+                "--all-inbox",
+                "--store",
+                "private",
+                "--pick",
+                "2",
+                "--spread",
+                "genres",
+            ],
+        ),
+        ExitCode::Ok,
+    );
+    assert_eq!(document["added"], 2);
+    assert_eq!(document["candidates"], 3);
+    let written = fs::read_to_string(clone.join("local/sources-private.toml")).unwrap();
+    assert_eq!(written.matches("[[image]]").count(), 2);
+}

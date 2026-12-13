@@ -3,6 +3,7 @@
 mod common;
 
 use rachi_agent::AgentError;
+use rachi_wallpaper::add::{AddOptions, add_entry};
 use rachi_wallpaper::entries::list_json;
 use rachi_wallpaper::library::rebuild;
 use rachi_wallpaper::releases::{Asset, ReleaseSource};
@@ -58,6 +59,8 @@ fn goldens_are_all_present() {
         "list",
         "gc-dry-run",
         "library",
+        "add-private",
+        "add-private-owner-exception",
     ] {
         let golden = common::golden(name);
         assert!(
@@ -101,4 +104,43 @@ fn library_matches_python() {
     let report = rebuild(&root).expect("library rebuild");
     let output = with_placeholder_root(&serde_json::to_value(report).unwrap(), &root);
     common::golden_matches_python("library", rachi_agent::ExitCode::Ok, &output);
+}
+
+/// What the Python `add` printed (`--json`) plus the file it wrote.
+fn add_output(root: &std::path::Path, name: &str, options: &AddOptions) -> Value {
+    let store = get_store(root, Some("private")).expect("the private store");
+    let report = add_entry(root, &store, name, options, false).expect("add succeeds");
+    let mut output = serde_json::to_value(report).unwrap();
+    output.as_object_mut().unwrap().remove("dry_run");
+    output["sources_after"] = json!(
+        std::fs::read_to_string(root.join("local/sources-private.toml")).expect("the sources file")
+    );
+    output
+}
+
+#[test]
+fn add_matches_python_sources_block() {
+    let (_guard, root) = common::fixture_repo();
+    std::fs::copy(
+        common::fixtures_dir().join("stores-private.toml"),
+        root.join("local/stores.toml"),
+    )
+    .expect("the private store");
+    let plain = AddOptions {
+        genre: "landscape".into(),
+        ..AddOptions::default()
+    };
+    let output = add_output(&root, "landscape-001", &plain);
+    common::golden_matches_python("add-private", rachi_agent::ExitCode::Ok, &output);
+    let exception = AddOptions {
+        genre: "abstract".into(),
+        owner_exception: Some("2026-12-13".into()),
+        ..AddOptions::default()
+    };
+    let output = add_output(&root, "abstract-001", &exception);
+    common::golden_matches_python(
+        "add-private-owner-exception",
+        rachi_agent::ExitCode::Ok,
+        &output,
+    );
 }

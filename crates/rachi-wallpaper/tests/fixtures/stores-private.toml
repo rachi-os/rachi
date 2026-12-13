@@ -1,0 +1,7 @@
+# The private store the add goldens write to; copied to local/stores.toml of a scratch copy of repo/.
+[[store]]
+name = "private"
+repo = "fake-owner/fixture-wallpapers-private"
+sources = "local/sources-private.toml"
+visibility = "private"
+licences = "any"

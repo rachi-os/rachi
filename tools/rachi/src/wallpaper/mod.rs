@@ -1,5 +1,6 @@
 //! `rachi wallpaper`: the wallpaper repositories and the maintainer commands on their local store (`maint`).
 
+mod add;
 mod maint;
 mod network;
 mod repo;

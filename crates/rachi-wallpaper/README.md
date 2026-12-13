@@ -22,6 +22,8 @@ touches the network; `rachi-wallpaper-net` does.
 | `library` | `local/library` hard links: `rebuild` (links, removes stale files, warns on copy fallback), `listing` |
 | `sets` | `build_set` (writes `local/sets/<name>.json`), `gc` (`dry_run`, bytes), `rename` |
 | `rejected` | `local/rejected.json`: `Record`, `add_record`, `load_records`, `Rejected` lookups (slug, sha, near hash), `read_names` |
+| `add` | `add_entry` (`maint add`): the licence, genre, size and id rules of a store, appends one block; `next_id`, `GENRES` |
+| `bulk` | `add_all` (`maint add --all-inbox`): entries in no store, `--pick` spread round robin over genres |
 | `queries` | `queries.toml`: `[[query]]` and `[[crawl]]` as `Query`, `load_queries` |
 | `verify` | `verify_licences`, and `run` (`Checks`): the asked parts of `verify` for one store |
 | `releases` | `verify --releases`: `ReleaseSource` (trait, the HTTP side is `rachi-wallpaper-net`), `check_releases`, `release_tag` |
@@ -34,7 +36,7 @@ Error ids added here, never renamed: `net.unavailable` (code 1), `wallpaper.hash
 ## Tests and goldens
 
 `tests/fixtures/repo/` is a small wallpapers repository (every licence case, a few objects).
-`tests/fixtures/make-goldens.sh <wallpapers clone>` runs the Python `wall` on a temporary copy of it and writes
+`tests/fixtures/make-goldens.sh <wallpapers clone>` runs the Python `wall` on a temporary copy of it (the `add` cases write to the private store of `stores-private.toml`) and writes
 `tests/fixtures/goldens/*.json`; the clone is only read. It is not run in CI; the goldens are committed.
 `tests/common` holds the harness (`golden_matches_python`) that compares them as JSON values.
 

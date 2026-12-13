@@ -151,6 +151,12 @@ fn not_a_clone(clone: &Path) {
     }
 }
 
+fn a_clone_with_a_private_store(clone: &Path) {
+    let stores = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../crates/rachi-wallpaper/tests/fixtures/stores-private.toml");
+    std::fs::copy(stores, clone.join("local/stores.toml")).expect("the private store");
+}
+
 fn a_clone_without_findings(clone: &Path) {
     let entry = "[[image]]\nid = \"landscape-001\"\nlicence = \"CC0-1.0\"\nauthor = \"Rachi Studio\"\n\
                  sha256 = \"a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd\"\n";
@@ -502,6 +508,20 @@ const TABLE: &[Row] = &[
     refuses("wallpaper maint set-build", 2, "input.invalid").with(&["Bad Name"]),
     gives("wallpaper maint reject", 0).with(&["city-001"]),
     refuses("wallpaper maint reject", 2, "input.invalid"),
+    gives("wallpaper maint add", 0)
+        .with(&[
+            "city-001",
+            "--genre",
+            "city",
+            "--store",
+            "private",
+            "--dry-run",
+        ])
+        .on_clone(a_clone_with_a_private_store),
+    gives("wallpaper maint add", 0)
+        .with(&["--all-inbox", "--store", "private", "--dry-run"])
+        .on_clone(a_clone_with_a_private_store),
+    refuses("wallpaper maint add", 2, "input.invalid"),
     gives("wallpaper maint review", 0),
     refuses("wallpaper maint review", 2, "input.invalid").on_clone(not_a_clone),
     gives("module list", 0),

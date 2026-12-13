@@ -1,0 +1,21 @@
+{
+  "args": [
+    "add",
+    "landscape-001",
+    "--genre",
+    "landscape",
+    "--store",
+    "private",
+    "--json"
+  ],
+  "exit_code": 0,
+  "output": {
+    "id": "landscape-001",
+    "licence": "CC0-1.0",
+    "author": "Rachi Studio",
+    "sha256": "a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd",
+    "entry": "[[image]]\nid = \"landscape-001\"\ngenre = \"landscape\"\ntitle = \"Hills at dawn\"\nlicence = \"CC0-1.0\"\nauthor = \"Rachi Studio\"\nsource = \"\"\nsha256 = \"a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd\"\nwidth = 1920\nheight = 1080\n",
+    "store": "private",
+    "sources_after": "# Private list of the private store; written by `wall add`.\n\n[[image]]\nid = \"landscape-001\"\ngenre = \"landscape\"\ntitle = \"Hills at dawn\"\nlicence = \"CC0-1.0\"\nauthor = \"Rachi Studio\"\nsource = \"\"\nsha256 = \"a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd\"\nwidth = 1920\nheight = 1080\n"
+  }
+}

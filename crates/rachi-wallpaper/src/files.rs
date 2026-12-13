@@ -35,6 +35,11 @@ pub fn read_json_lenient(path: &Path) -> Option<serde_json::Value> {
 pub fn write_json_atomic(path: &Path, value: &impl Serialize) -> Result<(), AgentError> {
     let mut text = serde_json::to_string_pretty(value).map_err(AgentError::internal)?;
     text.push('\n');
+    write_text_atomic(path, &text)
+}
+
+/// Writes `text` to `path` through `<path>.part`, creating the folder; no reader sees half of it.
+pub fn write_text_atomic(path: &Path, text: &str) -> Result<(), AgentError> {
     create_parent(path)?;
     let part = part_path(path);
     fs::write(&part, text).map_err(|error| io_failure(&part, error))?;
