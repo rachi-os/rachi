@@ -1,15 +1,19 @@
 //! The offline core of the wallpaper engine. See the README for the map of modules.
 
+pub mod entries;
 pub mod error;
 pub mod files;
 pub mod hash;
+pub mod library;
 pub mod licences;
+pub mod names;
 pub mod object_store;
 pub mod queries;
 pub mod rejected;
 pub mod releases;
 pub mod report;
 pub mod sample;
+pub mod sets;
 pub mod sources;
 pub mod stores;
 pub mod verify;

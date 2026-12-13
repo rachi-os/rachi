@@ -15,6 +15,10 @@ touches the network; `rachi-wallpaper-net` does.
 | `wall_config` | `wall.toml`: `Throttle` (hosts), `Filter` (built-in default word lists), `WallConfig` |
 | `stores` | `[[store]]` blocks of `wall.toml` and the git-ignored `local/stores.toml`; `load_stores`, `get_store`, the built-in public store |
 | `object_store` | The `local/` layout: `object_paths` (`objects/<2 hex>/<sha>.*`), `has_object`, `list_object_hashes`, `referenced_hashes`, `unreferenced_objects`, `Index` (`index.json`), `read_state`/`write_state` (`state.json`) |
+| `names` | readable names: `transliterate`, `words_of`, `subject_words`, `build_name`, `validate_name` |
+| `entries` | inbox entries (`list_entries`, `find_entry`, `write_entry`, `list_json`, `list_text`) |
+| `library` | `local/library` hard links: `rebuild` (links, removes stale files, warns on copy fallback), `listing` |
+| `sets` | `build_set` (writes `local/sets/<name>.json`), `gc` (`dry_run`, bytes), `rename` |
 | `rejected` | `local/rejected.json`: `Record`, `add_record`, `load_records`, `Rejected` lookups (slug, sha, near hash), `read_names` |
 | `queries` | `queries.toml`: `[[query]]` and `[[crawl]]` as `Query`, `load_queries` |
 | `verify` | `verify_licences`, and `run` (`Checks`): the asked parts of `verify` for one store |

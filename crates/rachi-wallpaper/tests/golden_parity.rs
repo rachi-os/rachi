@@ -1,11 +1,13 @@
 //! Parity with the Python `wall`, against the goldens of `tests/fixtures/make-goldens.sh`.
-//! `list`, `gc --dry-run` and `library` goldens exist; their comparison waits for T13 (the modules are not ported).
 
 mod common;
 
 use rachi_agent::AgentError;
+use rachi_wallpaper::entries::list_json;
+use rachi_wallpaper::library::rebuild;
 use rachi_wallpaper::releases::{Asset, ReleaseSource};
 use rachi_wallpaper::sample::SourceHasher;
+use rachi_wallpaper::sets::gc;
 use rachi_wallpaper::stores::get_store;
 use rachi_wallpaper::{Checks, run_verify};
 use serde_json::{Value, json};
@@ -63,4 +65,40 @@ fn goldens_are_all_present() {
             "{name}"
         );
     }
+}
+
+/// The golden has `<root>` where Python had its temporary folder.
+fn with_placeholder_root(value: &Value, root: &std::path::Path) -> Value {
+    serde_json::from_str(
+        &value
+            .to_string()
+            .replace(&root.display().to_string(), "<root>"),
+    )
+    .expect("still JSON")
+}
+
+#[test]
+fn list_matches_python() {
+    let (_guard, root) = common::fixture_repo();
+    common::golden_matches_python("list", rachi_agent::ExitCode::Ok, &list_json(&root));
+}
+
+#[test]
+fn gc_dry_run_matches_python() {
+    let (_guard, root) = common::fixture_repo();
+    let report = gc(&root, true).expect("gc dry run");
+    let output = serde_json::to_value(report).unwrap();
+    common::golden_matches_python("gc-dry-run", rachi_agent::ExitCode::Ok, &output);
+    assert!(
+        root.join("local/objects/e0").is_dir(),
+        "nothing was deleted"
+    );
+}
+
+#[test]
+fn library_matches_python() {
+    let (_guard, root) = common::fixture_repo();
+    let report = rebuild(&root).expect("library rebuild");
+    let output = with_placeholder_root(&serde_json::to_value(report).unwrap(), &root);
+    common::golden_matches_python("library", rachi_agent::ExitCode::Ok, &output);
 }
