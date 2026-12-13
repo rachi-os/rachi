@@ -25,10 +25,18 @@ struct Harmless {
 
 /// Whole messages, told apart only when the kernel itself logged them. An
 /// entry is added when the cause was looked up, never to quiet a machine.
-const HARMLESS: &[Harmless] = &[Harmless {
-    message: "virt/tdx: TDX not supported by the host platform",
-    why: "the processor cannot run Intel's encrypted guests, and nothing here asks it to",
-}];
+const HARMLESS: &[Harmless] = &[
+    Harmless {
+        message: "virt/tdx: TDX not supported by the host platform",
+        why: "the processor cannot run Intel's encrypted guests, and nothing here asks it to",
+    },
+    Harmless {
+        message: "watchdog: watchdog0: watchdog did not stop!",
+        why: "the boot counter starts the watchdog in the initramfs and leaves it running on \
+              purpose, so that a start that hangs is reset; the kernel says so when it lets go of \
+              the device",
+    },
+];
 
 /// Messages of priority `err` and worse in the journal of this boot.
 pub struct Journal;

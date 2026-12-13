@@ -776,6 +776,26 @@ fn errors_in_the_journal_of_this_boot_are_one_warning_that_names_their_sources()
 }
 
 #[test]
+fn the_watchdog_the_boot_counter_left_running_is_harmless() {
+    const TEXT: &str = "watchdog: watchdog0: watchdog did not stop!";
+    let system = System::new();
+    system.host.reply(
+        "journalctl",
+        Output::ok(format!(
+            r#"{{"PRIORITY":"3","_TRANSPORT":"kernel","SYSLOG_IDENTIFIER":"kernel","MESSAGE":"{TEXT}"}}"#
+        )),
+    );
+    let finding = only(system.look(&Journal));
+    assert_eq!(finding.id, "journal.harmless");
+    assert_eq!(finding.severity, Severity::Info);
+    assert!(
+        finding.evidence.contains("boot counter"),
+        "{}",
+        finding.evidence
+    );
+}
+
+#[test]
 fn a_kernel_message_known_to_be_harmless_is_told_apart_and_only_when_the_kernel_logged_it() {
     const TEXT: &str = "virt/tdx: TDX not supported by the host platform";
     let entry = |transport: &str, message: &str| {
