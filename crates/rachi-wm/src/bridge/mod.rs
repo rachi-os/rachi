@@ -32,28 +32,41 @@ pub const BRIDGE_PROGRAM_ENV: &str = "RACHI_NIRI_BRIDGE";
 /// The file name of the bridge binary.
 pub const BRIDGE_PROGRAM: &str = "rachi-niri-bridge";
 
-/// niri behind the bridge. For now only the reads; every other method is
-/// refused with code 6.
+/// A bridge process and the conversation with it.
+struct Link {
+    connection: Connection,
+    child: Option<Child>,
+}
+
+impl Link {
+    fn stop(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+
+/// niri behind the bridge. For now the reads and the events; every other
+/// method is refused with code 6.
+///
+/// A bridge that was started by [`BridgeCompositor::spawn`] and has exited is
+/// started again by the next call, which then reads state afresh (every read
+/// asks niri; nothing is cached). An event stream of the dead bridge ends; the
+/// caller asks `events()` again.
 pub struct BridgeCompositor {
-    connection: Mutex<Connection>,
-    child: Mutex<Option<Child>>,
+    program: Option<PathBuf>,
+    link: Mutex<Link>,
 }
 
 impl BridgeCompositor {
     /// Starts the bridge `program` and talks to it over its pipes.
     pub fn spawn(program: &Path) -> Result<Self> {
-        let mut child = Command::new(program)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .map_err(|cause| {
-                AgentError::internal(format!("{} cannot be started: {cause}", program.display()))
-            })?;
-        let stdin = child.stdin.take().ok_or_else(|| missing_pipe("stdin"))?;
-        let stdout = child.stdout.take().ok_or_else(|| missing_pipe("stdout"))?;
-        let mut compositor = Self::over(Box::new(BufReader::new(stdout)), Box::new(stdin));
-        compositor.child = Mutex::new(Some(child));
-        Ok(compositor)
+        let link = launch(program)?;
+        Ok(Self {
+            program: Some(program.to_owned()),
+            link: Mutex::new(link),
+        })
     }
 
     /// The bridge by [`bridge_program`].
@@ -61,14 +74,18 @@ impl BridgeCompositor {
         Self::spawn(&bridge_program()?)
     }
 
-    /// A bridge that is already there: the two ends of its pipes.
+    /// A bridge that is already there: the two ends of its pipes. It is not
+    /// started again when it ends.
     pub fn over(
         reader: Box<dyn std::io::BufRead + Send>,
         writer: Box<dyn std::io::Write + Send>,
     ) -> Self {
         Self {
-            connection: Mutex::new(Connection::new(reader, writer)),
-            child: Mutex::new(None),
+            program: None,
+            link: Mutex::new(Link {
+                connection: Connection::new(reader, writer),
+                child: None,
+            }),
         }
     }
 
@@ -78,10 +95,33 @@ impl BridgeCompositor {
     }
 
     fn ask<T: DeserializeOwned>(&self, method: Method) -> Result<T> {
-        self.connection
-            .lock()
-            .expect("the bridge connection")
-            .ask(method)
+        self.converse(|connection| connection.ask(method))
+    }
+
+    /// One exchange with the bridge. A bridge found dead is started again
+    /// first; one that dies during the exchange is started again and the
+    /// exchange is made once more (the exchanges are reads).
+    fn converse<T>(&self, exchange: impl Fn(&mut Connection) -> Result<T>) -> Result<T> {
+        let mut link = self.link.lock().expect("the bridge link");
+        if !link.connection.is_alive() {
+            self.restart(&mut link)?;
+        }
+        match exchange(&mut link.connection) {
+            Err(_) if !link.connection.is_alive() && self.program.is_some() => {
+                self.restart(&mut link)?;
+                exchange(&mut link.connection)
+            }
+            outcome => outcome,
+        }
+    }
+
+    fn restart(&self, link: &mut Link) -> Result<()> {
+        let Some(program) = &self.program else {
+            return Ok(());
+        };
+        link.stop();
+        *link = launch(program)?;
+        Ok(())
     }
 
     fn unsupported<T>(&self, what: &str) -> Result<T> {
@@ -93,12 +133,25 @@ impl BridgeCompositor {
     }
 }
 
+fn launch(program: &Path) -> Result<Link> {
+    let mut child = Command::new(program)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|cause| {
+            AgentError::internal(format!("{} cannot be started: {cause}", program.display()))
+        })?;
+    let stdin = child.stdin.take().ok_or_else(|| missing_pipe("stdin"))?;
+    let stdout = child.stdout.take().ok_or_else(|| missing_pipe("stdout"))?;
+    Ok(Link {
+        connection: Connection::new(Box::new(BufReader::new(stdout)), Box::new(stdin)),
+        child: Some(child),
+    })
+}
+
 impl Drop for BridgeCompositor {
     fn drop(&mut self) {
-        if let Some(mut child) = self.child.lock().expect("the bridge child").take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
+        self.link.lock().expect("the bridge link").stop();
     }
 }
 
@@ -147,7 +200,7 @@ impl Compositor for BridgeCompositor {
     }
 
     fn events(&self) -> Result<EventStream> {
-        self.unsupported("events")
+        self.converse(Connection::subscribe)
     }
 
     fn focus(&self, _target: FocusTarget) -> Result<()> {

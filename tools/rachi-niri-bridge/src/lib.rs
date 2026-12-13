@@ -2,6 +2,8 @@
 //! under the GPL (it links `niri-ipc`). Nothing depends on this crate.
 
 pub mod compositor;
+pub mod events;
+pub mod feed;
 pub mod map;
 pub mod server;
 pub mod socket;

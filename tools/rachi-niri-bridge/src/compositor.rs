@@ -20,6 +20,10 @@ impl NiriCompositor {
         Self { socket }
     }
 
+    pub fn socket(&self) -> &NiriSocket {
+        &self.socket
+    }
+
     /// The version string of the running niri.
     pub fn version(&self) -> Result<String> {
         match self.socket.request(Request::Version)? {

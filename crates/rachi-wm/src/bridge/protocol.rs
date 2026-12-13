@@ -3,13 +3,15 @@
 //!
 //! A request is `{"id":N,"method":"workspaces","params":{}}`; its reply is
 //! `{"id":N,"result":...}` or `{"id":N,"error":{code,id,message,details}}`
-//! (the error body of rachi-agent). Lines with an `"event"` key are reserved
-//! for events the bridge pushes (M8 T9); nothing sends or reads them yet, and
-//! a reader skips them with [`is_event_line`].
+//! (the error body of rachi-agent). After a `subscribe` request the bridge
+//! also pushes events, one [`WmEvent`] per line (`{"event":"window_closed","id":3}`);
+//! a line with an `"event"` key is never a reply ([`is_event_line`]).
 
 use rachi_agent::{AgentError, ErrorBody, ErrorCatalog, ErrorEnvelope};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+
+use crate::model::WmEvent;
 
 /// What the bridge can be asked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -19,6 +21,8 @@ pub enum Method {
     Workspaces,
     Windows,
     Outputs,
+    /// Start pushing events; answered with `true`, then event lines follow.
+    Subscribe,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -81,7 +85,17 @@ impl Response {
     }
 }
 
-/// Whether a line is a pushed event (reserved), not a reply.
+/// The line that pushes one event.
+pub fn event_line(event: &WmEvent) -> String {
+    serde_json::to_string(event).expect("a WmEvent is plain data")
+}
+
+/// The event on a line, if the line is a pushed event the model knows.
+pub fn parse_event_line(line: &str) -> Option<WmEvent> {
+    serde_json::from_str(line).ok()
+}
+
+/// Whether a line is a pushed event, not a reply.
 pub fn is_event_line(line: &str) -> bool {
     serde_json::from_str::<Value>(line)
         .ok()
@@ -132,6 +146,18 @@ mod tests {
     fn a_reply_with_neither_result_nor_error_is_refused() {
         let reply: Response = serde_json::from_str(r#"{"id":4}"#).unwrap();
         assert!(reply.into_result(&ErrorCatalog::core()).is_err());
+    }
+
+    #[test]
+    fn an_event_is_one_line_and_comes_back() {
+        let event = WmEvent::WindowClosed {
+            id: crate::model::WindowId(3),
+        };
+        let line = event_line(&event);
+        assert_eq!(line, r#"{"event":"window_closed","id":3}"#);
+        assert!(is_event_line(&line));
+        assert_eq!(parse_event_line(&line), Some(event));
+        assert_eq!(parse_event_line(r#"{"event":{"kind":"x"}}"#), None);
     }
 
     #[test]

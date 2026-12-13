@@ -1,39 +1,68 @@
-//! The loop of the bridge: one request line in, one reply line out.
+//! The loop of the bridge: one request line in, one reply line out, and
+//! after `subscribe` the event lines of niri in between.
 
 use std::io::{self, BufRead, Write};
+use std::sync::{Arc, Mutex};
+use std::thread;
 
 use rachi_agent::AgentError;
-use rachi_wm::bridge::protocol::{Method, Request, Response};
+use rachi_wm::bridge::protocol::{Method, Request, Response, event_line};
 use serde::Serialize;
 use serde_json::Value;
 
 use crate::NiriCompositor;
+use crate::feed::{self, RECONNECT_DELAY};
+
+type Sink<Output> = Arc<Mutex<Output>>;
 
 /// Serves until the input ends. A line that is not a request is answered
 /// with an error under id 0 and does not end the loop; only a broken pipe
-/// does.
-pub fn serve(
+/// does. The first `subscribe` starts a thread that pushes events through
+/// the same output until the output breaks.
+pub fn serve<Output: Write + Send + 'static>(
     input: impl BufRead,
-    mut output: impl Write,
+    output: Output,
     compositor: &NiriCompositor,
 ) -> io::Result<()> {
+    let sink: Sink<Output> = Arc::new(Mutex::new(output));
+    let mut subscribed = false;
     for line in input.lines() {
         let line = line?;
         if line.trim().is_empty() {
             continue;
         }
-        let reply = match serde_json::from_str::<Request>(&line) {
-            Ok(request) => answer(&request, compositor),
+        let request = serde_json::from_str::<Request>(&line);
+        let reply = match &request {
+            Ok(request) => answer(request, compositor),
             Err(cause) => Response::failed(
                 0,
                 &AgentError::invalid_input(format!("not a request: {cause}")),
             ),
         };
-        let text = serde_json::to_string(&reply).map_err(io::Error::other)?;
-        writeln!(output, "{text}")?;
-        output.flush()?;
+        write_line(
+            &sink,
+            &serde_json::to_string(&reply).map_err(io::Error::other)?,
+        )?;
+        if matches!(&request, Ok(request) if request.method == Method::Subscribe) && !subscribed {
+            subscribed = true;
+            push_events(compositor.clone(), sink.clone());
+        }
     }
     Ok(())
+}
+
+fn push_events<Output: Write + Send + 'static>(compositor: NiriCompositor, sink: Sink<Output>) {
+    thread::spawn(move || {
+        feed::run(compositor.socket(), RECONNECT_DELAY, |event| {
+            write_line(&sink, &event_line(&event)).is_ok()
+        });
+    });
+}
+
+fn write_line<Output: Write>(sink: &Sink<Output>, text: &str) -> io::Result<()> {
+    let mut output = sink.lock().expect("the bridge output");
+    writeln!(output, "{text}")?;
+    output.flush()
 }
 
 fn answer(request: &Request, compositor: &NiriCompositor) -> Response {
@@ -42,6 +71,7 @@ fn answer(request: &Request, compositor: &NiriCompositor) -> Response {
         Method::Workspaces => compositor.workspaces().and_then(encode),
         Method::Windows => compositor.windows().and_then(encode),
         Method::Outputs => compositor.outputs().and_then(encode),
+        Method::Subscribe => Ok(Value::Bool(true)),
     };
     match result {
         Ok(value) => Response::ok(request.id, value),

@@ -14,7 +14,7 @@ fn main() -> ExitCode {
         }
     };
     let compositor = NiriCompositor::new(socket);
-    match server::serve(io::stdin().lock(), io::stdout().lock(), &compositor) {
+    match server::serve(io::stdin().lock(), io::stdout(), &compositor) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("rachi-niri-bridge: {error}");

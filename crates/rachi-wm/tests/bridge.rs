@@ -7,12 +7,32 @@ use std::thread::{self, JoinHandle};
 
 use rachi_agent::ExitCode;
 use rachi_wm::bridge::BridgeCompositor;
-use rachi_wm::bridge::protocol::{Method, Request};
+use rachi_wm::bridge::protocol::{Method, Request, event_line};
 use rachi_wm::{
     Compositor, FocusTarget, LayoutMode, LayoutOpts, MemCompositor, SessionOpts, WindowAction,
-    WindowId, WorkspaceId,
+    WindowId, WmEvent, WorkspaceId,
 };
 use serde_json::{Value, json};
+
+/// The writing end of a socket pair: dropping it closes the writing side, which
+/// the reader thread's clone of the socket would otherwise keep open.
+struct Writer(UnixStream);
+
+impl Write for Writer {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+impl Drop for Writer {
+    fn drop(&mut self) {
+        let _ = self.0.shutdown(std::net::Shutdown::Write);
+    }
+}
 
 /// A bridge that answers each line with `answer(request)`; returns what was asked.
 fn fake_bridge(
@@ -33,7 +53,7 @@ fn fake_bridge(
     });
     let reader = BufReader::new(client.try_clone().unwrap());
     (
-        BridgeCompositor::over(Box::new(reader), Box::new(client)),
+        BridgeCompositor::over(Box::new(reader), Box::new(Writer(client))),
         handle,
     )
 }
@@ -53,6 +73,7 @@ fn reads_come_back_as_the_model() {
             Method::Workspaces => workspaces.clone(),
             Method::Windows => json!([]),
             Method::Outputs => outputs.clone(),
+            Method::Subscribe => json!(null),
         };
         vec![reply(request, result)]
     });
@@ -121,7 +142,7 @@ fn a_garbled_or_missing_reply_is_an_error_not_a_panic() {
     drop(server);
     let silent = BridgeCompositor::over(
         Box::new(BufReader::new(client.try_clone().unwrap())),
-        Box::new(client),
+        Box::new(Writer(client)),
     );
     assert!(silent.workspaces().is_err());
 }
@@ -130,7 +151,6 @@ fn a_garbled_or_missing_reply_is_an_error_not_a_panic() {
 fn everything_but_the_reads_is_code_6_and_never_a_panic() {
     let (compositor, bridge) = fake_bridge(|_| Vec::new());
     let refusals = [
-        compositor.events().err(),
         compositor.focus(FocusTarget::Window(WindowId(1))).err(),
         compositor
             .window_action(WindowId(1), WindowAction::Close)
@@ -156,4 +176,71 @@ fn everything_but_the_reads_is_code_6_and_never_a_panic() {
 fn a_program_that_is_not_there_is_an_error() {
     let error = BridgeCompositor::spawn(Path::new("/nonexistent/rachi-niri-bridge"));
     assert!(error.is_err());
+}
+
+#[test]
+fn bridge_events_reach_client() {
+    let mem = MemCompositor::new();
+    let id = mem.spawn_window("app", "title");
+    let window = mem
+        .windows()
+        .unwrap()
+        .into_iter()
+        .find(|each| each.id == id)
+        .unwrap();
+    let opened = WmEvent::WindowOpened { window };
+    let closed = WmEvent::WindowClosed { id: WindowId(9) };
+    let lines = [event_line(&opened), event_line(&closed)];
+    let (compositor, bridge) = fake_bridge(move |request| match request.method {
+        Method::Subscribe => {
+            let mut out = vec![
+                reply(request, json!(true)),
+                // a line that is neither a reply nor an event the model knows
+                json!({"event": {"kind": "reserved"}}).to_string(),
+            ];
+            out.extend(lines.clone());
+            out
+        }
+        _ => vec![reply(request, json!("26.04"))],
+    });
+    let mut stream = compositor.events().unwrap();
+    assert_eq!(stream.next().unwrap().unwrap(), opened);
+    assert_eq!(stream.next().unwrap().unwrap(), closed);
+    assert_eq!(
+        compositor.version().unwrap(),
+        "26.04",
+        "reads share the child"
+    );
+    drop(compositor);
+    bridge.join().unwrap();
+    assert!(stream.next().is_none(), "the stream ends with the bridge");
+}
+
+fn write_script(directory: &Path, body: &str) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let path = directory.join("fake-bridge.sh");
+    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    path
+}
+
+#[test]
+fn client_restarts_bridge() {
+    let directory = tempfile::tempdir().unwrap();
+    // Each start counts itself, answers one question and exits.
+    let program = write_script(
+        directory.path(),
+        &format!(
+            "echo x >> {runs}\nn=$(wc -l < {runs})\nread line\nprintf '{{\"id\":1,\"result\":\"run-%s\"}}\\n' \"$n\"",
+            runs = directory.path().join("runs").display()
+        ),
+    );
+    let compositor = BridgeCompositor::spawn(&program).unwrap();
+    assert_eq!(compositor.version().unwrap(), "run-1");
+    assert_eq!(
+        compositor.version().unwrap(),
+        "run-2",
+        "restarted on the next call"
+    );
+    assert_eq!(compositor.version().unwrap(), "run-3");
 }

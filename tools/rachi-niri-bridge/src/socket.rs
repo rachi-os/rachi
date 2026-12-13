@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use niri_ipc::socket::{SOCKET_PATH_ENV, Socket};
-use niri_ipc::{Request, Response};
+use niri_ipc::{Event, Request, Response};
 use rachi_agent::AgentError;
 
 type Result<T> = std::result::Result<T, AgentError>;
@@ -62,6 +62,27 @@ impl NiriSocket {
             .send(request)
             .map_err(|cause| AgentError::internal(format!("niri request: {cause}")))?
             .map_err(|message| AgentError::internal(format!("niri refused: {message}")))
+    }
+}
+
+impl NiriSocket {
+    /// Opens the event stream of niri: its own connection, which niri then
+    /// only writes to. The reader gives the next event, or the error that
+    /// ends the stream (niri gone, or an event this niri-ipc does not know).
+    pub fn events(&self) -> Result<impl FnMut() -> std::io::Result<Event> + use<>> {
+        let mut socket = Socket::connect_to(&self.path).map_err(|cause| {
+            AgentError::internal(format!("niri socket {}: {cause}", self.path.display()))
+        })?;
+        match socket
+            .send(Request::EventStream)
+            .map_err(|cause| AgentError::internal(format!("niri request: {cause}")))?
+        {
+            Ok(Response::Handled) => Ok(socket.read_events()),
+            Ok(other) => Err(AgentError::internal(format!(
+                "niri answered EventStream with {other:?}"
+            ))),
+            Err(message) => Err(AgentError::internal(format!("niri refused: {message}"))),
+        }
     }
 }
 

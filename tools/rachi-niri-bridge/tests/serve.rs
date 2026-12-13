@@ -3,6 +3,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
 use rachi_niri_bridge::{NiriCompositor, NiriSocket, server};
@@ -23,15 +24,50 @@ fn fake_niri(path: &Path, replies: Vec<&'static str>) -> JoinHandle<()> {
     })
 }
 
+/// What the bridge wrote, readable after the loop (the event thread also holds the writer).
+#[derive(Clone, Default)]
+struct SharedOutput(Arc<Mutex<Vec<u8>>>);
+
+impl SharedOutput {
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+}
+
+impl Write for SharedOutput {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().write(bytes)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn run(input: &str, socket: &Path) -> Vec<Value> {
     let compositor = NiriCompositor::new(NiriSocket::at(socket));
-    let mut output = Vec::new();
-    server::serve(input.as_bytes(), &mut output, &compositor).unwrap();
-    String::from_utf8(output)
-        .unwrap()
-        .lines()
+    let output = SharedOutput::default();
+    server::serve(input.as_bytes(), output.clone(), &compositor).unwrap();
+    let text = output.text();
+    text.lines()
         .map(|line| serde_json::from_str(line).unwrap())
         .collect()
+}
+
+/// A niri that answers `EventStream` with `Handled`, then sends `events` and closes.
+fn fake_event_niri(listener: UnixListener, events: Vec<&'static str>) -> JoinHandle<()> {
+    thread::spawn(move || {
+        let (stream, _) = listener.accept().unwrap();
+        let mut reader = BufReader::new(stream);
+        let mut line = String::new();
+        reader.read_line(&mut line).unwrap();
+        assert_eq!(line.trim(), r#""EventStream""#);
+        let mut stream = reader.into_inner();
+        writeln!(stream, r#"{{"Ok":"Handled"}}"#).unwrap();
+        for event in events {
+            writeln!(stream, "{event}").unwrap();
+        }
+    })
 }
 
 #[test]
@@ -91,4 +127,43 @@ fn garbage_is_answered_and_the_loop_goes_on() {
     assert_eq!(replies[0]["error"]["id"], "input.invalid");
     assert_eq!(replies[1]["error"]["id"], "input.invalid");
     assert_eq!(replies[2]["result"], "26.04");
+}
+
+#[test]
+fn subscribe_is_answered_then_events_are_pushed_as_lines() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("niri.test.sock");
+    let niri = fake_event_niri(
+        UnixListener::bind(&path).unwrap(),
+        vec![
+            r#"{"WindowClosed":{"id":3}}"#,
+            r#"{"ConfigLoaded":{"failed":false}}"#,
+        ],
+    );
+    let compositor = NiriCompositor::new(NiriSocket::at(&path));
+    let output = SharedOutput::default();
+    server::serve(
+        r#"{"id":1,"method":"subscribe"}"#.as_bytes(),
+        output.clone(),
+        &compositor,
+    )
+    .unwrap();
+    niri.join().unwrap();
+    // A closed window that was never opened is not told; the reload is.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while !output.text().contains("config_reloaded") {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "no event came: {}",
+            output.text()
+        );
+        thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let lines: Vec<Value> = output
+        .text()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(lines[0], serde_json::json!({"id": 1, "result": true}));
+    assert_eq!(lines[1], serde_json::json!({"event": "config_reloaded"}));
 }
