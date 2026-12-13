@@ -17,11 +17,12 @@ pub use direct::parse_direct;
 pub use item::{Item, not_found, slugify};
 pub use keys::{item_key, normalise_url, url_key};
 pub use pexels::{
-    PEXELS_KEY_VARIABLE, PEXELS_LICENCE, PexelsKey, parse_pexels_photo, parse_pexels_search,
-    pexels_photo_url, pexels_search_url,
+    PEXELS_API, PEXELS_KEY_VARIABLE, PEXELS_LICENCE, PexelsKey, parse_pexels_photo,
+    parse_pexels_search, pexels_photo_url, pexels_search_url,
 };
 pub use pinterest::parse_pinterest;
 pub use wallhaven::{
-    WallhavenSearch, parse_wallhaven_search, parse_wallhaven_wallpaper, wallhaven_detail_url,
+    WALLHAVEN_API, WallhavenSearch, parse_wallhaven_search, parse_wallhaven_wallpaper,
+    wallhaven_detail_url,
 };
 pub use zastavok::{ListingPage, parse_zastavok, parse_zastavok_listing, zastavok_slug};

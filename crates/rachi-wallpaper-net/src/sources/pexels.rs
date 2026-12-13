@@ -11,7 +11,7 @@ use crate::error::HttpError;
 
 pub const PEXELS_KEY_VARIABLE: &str = "PEXELS_API_KEY";
 pub const PEXELS_LICENCE: &str = "Pexels License";
-const API: &str = "https://api.pexels.com/v1";
+pub const PEXELS_API: &str = "https://api.pexels.com/v1";
 
 /// The key of the Pexels API. It is only ever sent as the `Authorization` header; `Debug` hides it.
 #[derive(Clone, PartialEq, Eq)]
@@ -49,7 +49,7 @@ impl PexelsKey {
 }
 
 pub fn pexels_photo_url(photo_id: &str) -> String {
-    format!("{API}/photos/{photo_id}")
+    format!("{PEXELS_API}/photos/{photo_id}")
 }
 
 pub fn pexels_search_url(query: &str, page: u32) -> String {
@@ -60,7 +60,7 @@ pub fn pexels_search_url(query: &str, page: u32) -> String {
         ("per_page", "40".to_owned()),
         ("page", page.to_string()),
     ];
-    format!("{API}/search?{}", form_query(&pairs))
+    format!("{PEXELS_API}/search?{}", form_query(&pairs))
 }
 
 fn text(value: Option<&Value>) -> Option<String> {

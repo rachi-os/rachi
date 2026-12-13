@@ -72,7 +72,14 @@ impl Row {
         (self.clone)(&clone);
         let mut command = Command::new(env!("CARGO_BIN_EXE_rachi"));
         command.args(arguments).arg("--clone").arg(&clone);
-        command.env("RACHI_GITHUB_API", an_address_nobody_listens_on());
+        for variable in [
+            "RACHI_GITHUB_API",
+            "RACHI_WALLHAVEN_API",
+            "RACHI_PEXELS_API",
+        ] {
+            command.env(variable, an_address_nobody_listens_on());
+        }
+        command.env_remove("PEXELS_API_KEY");
         command.arg("--json").output().expect("rachi starts")
     }
 
@@ -149,6 +156,14 @@ fn not_a_clone(clone: &Path) {
     for marker in ["wall.toml", "sources.toml"] {
         std::fs::remove_file(clone.join(marker)).expect("a marker of the clone");
     }
+}
+
+fn a_clone_that_knows_a_wallhaven_picture(clone: &Path) {
+    std::fs::write(
+        clone.join("local/index.json"),
+        r#"{"ids": {"wallhaven:abc123": {"skipped": "filtered: known"}}}"#,
+    )
+    .expect("an index");
 }
 
 fn a_clone_with_a_private_store(clone: &Path) {
@@ -524,6 +539,33 @@ const TABLE: &[Row] = &[
     refuses("wallpaper maint add", 2, "input.invalid"),
     gives("wallpaper maint review", 0),
     refuses("wallpaper maint review", 2, "input.invalid").on_clone(not_a_clone),
+    gives("wallpaper maint fetch", 0)
+        .with(&["https://wallhaven.cc/w/abc123"])
+        .on_clone(a_clone_that_knows_a_wallhaven_picture),
+    gives("wallpaper maint fetch", 1).with(&["https://wallhaven.cc/w/abc123"]),
+    refuses("wallpaper maint fetch", 2, "input.invalid").with(&[
+        "https://wallhaven.cc/w/abc123",
+        "--atleast",
+        "huge",
+    ]),
+    refuses("wallpaper maint fetch", 2, "input.invalid")
+        .with(&["https://wallhaven.cc/w/abc123"])
+        .on_clone(not_a_clone),
+    gives("wallpaper maint search wallhaven", 0).with(&["forest", "--limit", "0"]),
+    refuses("wallpaper maint search wallhaven", 1, "net.unavailable").with(&["forest"]),
+    refuses("wallpaper maint search wallhaven", 2, "input.invalid").with(&[
+        "forest",
+        "--atleast",
+        "huge",
+    ]),
+    refuses("wallpaper maint search wallhaven", 2, "input.invalid")
+        .with(&["forest"])
+        .on_clone(not_a_clone),
+    gives("wallpaper maint search pexels", 0).with(&["forest", "--limit", "0"]),
+    refuses("wallpaper maint search pexels", 2, "input.invalid")
+        .with(&["forest"])
+        .on_clone(not_a_clone),
+    refuses("wallpaper maint search pexels", 3, "auth.required").with(&["forest"]),
     gives("module list", 0),
     gives("module list", 0).on(a_module_is_installed),
     refuses("module list", 2, "input.invalid").with(&["everything"]),

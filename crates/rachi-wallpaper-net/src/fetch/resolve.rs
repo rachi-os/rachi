@@ -11,8 +11,21 @@ use crate::sources::{
     parse_wallhaven_wallpaper, parse_zastavok, pexels_photo_url, wallhaven_detail_url,
 };
 
-fn json_of(web: &mut impl Web, url: &str, headers: &[(&str, &str)]) -> Result<Value, HttpError> {
+pub(super) fn json_of(
+    web: &mut impl Web,
+    url: &str,
+    headers: &[(&str, &str)],
+) -> Result<Value, HttpError> {
     serde_json::from_str(&web.get_text(url, headers)?).map_err(|_| not_json(url))
+}
+
+/// The wallpaper behind a Wallhaven id: one request to the detail address.
+pub(super) fn resolve_wallhaven(web: &mut impl Web, id: &str) -> Result<Item, AgentError> {
+    Ok(parse_wallhaven_wallpaper(&json_of(
+        web,
+        &wallhaven_detail_url(id),
+        &[],
+    )?)?)
 }
 
 pub fn resolve(
@@ -22,9 +35,7 @@ pub fn resolve(
 ) -> Result<Item, AgentError> {
     let (kind, key) = classify_url(url)?;
     Ok(match kind {
-        SourceKind::Wallhaven => {
-            parse_wallhaven_wallpaper(&json_of(web, &wallhaven_detail_url(&key), &[])?)?
-        }
+        SourceKind::Wallhaven => resolve_wallhaven(web, &key)?,
         SourceKind::Pexels => {
             let pexels = PexelsKey::from_value(pexels_key.map(str::to_owned))?;
             let header = pexels.header();

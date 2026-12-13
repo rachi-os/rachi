@@ -5,8 +5,10 @@
 mod blocked;
 mod download;
 mod entry;
+mod rebased;
 mod resolve;
 mod result;
+mod search;
 mod size;
 mod web;
 
@@ -19,8 +21,10 @@ use serde_json::{Value, json};
 
 use crate::sources::{Item, classify_url, item_key, normalise_url, url_key};
 
+pub use rebased::Rebased;
 pub use resolve::resolve;
 pub use result::{FetchResult, Status};
+pub use search::{Candidate, MAX_SEARCH_PAGES, search_candidates};
 pub use size::check_size;
 pub use web::Web;
 

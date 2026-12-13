@@ -19,7 +19,10 @@ pub mod testing;
 
 pub use clock::{Clock, SystemClock};
 pub use error::{ErrorKind, FetchError, HttpError};
-pub use fetch::{FetchOptions, FetchResult, Fetcher, Known, Status, Web, check_size};
+pub use fetch::{
+    Candidate, FetchOptions, FetchResult, Fetcher, Known, Rebased, Status, Web, check_size,
+    search_candidates,
+};
 pub use github::{API_BASE, GithubReleases, Release, RemoteAsset};
 pub use http::{Downloaded, Http, HttpOptions, Response, default_user_agent};
 pub use quota::{QUOTA_PAUSE_SECONDS, quota_exhausted, read_quota, write_quota};

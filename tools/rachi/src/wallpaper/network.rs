@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use rachi_agent::AgentError;
 use rachi_wallpaper::object_store::LOCAL;
-use rachi_wallpaper::{Store, WallConfig};
+use rachi_wallpaper::{Filter, Store, WallConfig};
+use rachi_wallpaper_net::sources::{PEXELS_API, WALLHAVEN_API};
 use rachi_wallpaper_net::{
-    API_BASE, GithubReleases, Http, HttpOptions, HttpSourceHasher, SystemClock, Throttle,
+    API_BASE, GithubReleases, Http, HttpOptions, HttpSourceHasher, Rebased, SystemClock, Throttle,
     clock_seeded_source,
 };
 
@@ -17,28 +18,57 @@ const API_VARIABLE: &str = "RACHI_GITHUB_API";
 /// A token for the API read side, when the environment has one. Public reads work without it; the keyring
 /// comes with the commands that write.
 const TOKEN_VARIABLE: &str = "GITHUB_TOKEN";
+/// Replace the Wallhaven and Pexels API addresses; for the tests, which must never reach the real hosts.
+const WALLHAVEN_VARIABLE: &str = "RACHI_WALLHAVEN_API";
+const PEXELS_VARIABLE: &str = "RACHI_PEXELS_API";
 const QUOTA_FILE: &str = "quota.json";
+
+pub struct WebOptions {
+    pub slow: bool,
+    pub max_downloads: Option<u32>,
+}
 
 pub struct Readers {
     pub releases: GithubReleases,
     pub hasher: HttpSourceHasher,
 }
 
-/// The readers of the clone at `root` for `store`: the throttle from its `wall.toml`, the quota memory in
-/// `local/quota.json`.
-pub fn open(root: &Path, store: &Store) -> Result<Readers, AgentError> {
-    let config = WallConfig::load(root)?;
+fn http_of(root: &Path, config: &WallConfig, slow: bool, max_downloads: Option<u32>) -> Http {
     let throttle = Throttle::new(
-        config.throttle,
-        false,
+        config.throttle.clone(),
+        slow,
         Rc::new(SystemClock::new()),
         clock_seeded_source(),
     );
     let options = HttpOptions {
         quota_file: Some(root.join(LOCAL).join(QUOTA_FILE)),
+        max_downloads,
         ..HttpOptions::default()
     };
-    let http = Rc::new(RefCell::new(Http::new(throttle, options)));
+    Http::new(throttle, options)
+}
+
+/// The network of the download commands for the clone at `root`, with the content filter of its `wall.toml`.
+pub fn open_web(root: &Path, options: &WebOptions) -> Result<(Rebased<Http>, Filter), AgentError> {
+    let config = WallConfig::load(root)?;
+    let http = http_of(root, &config, options.slow, options.max_downloads);
+    let mut web = Rebased::new(http);
+    for (variable, from) in [
+        (WALLHAVEN_VARIABLE, WALLHAVEN_API),
+        (PEXELS_VARIABLE, PEXELS_API),
+    ] {
+        if let Ok(to) = std::env::var(variable) {
+            web = web.rebase(from, &to);
+        }
+    }
+    Ok((web, config.filter))
+}
+
+/// The readers of the clone at `root` for `store`: the throttle from its `wall.toml`, the quota memory in
+/// `local/quota.json`.
+pub fn open(root: &Path, store: &Store) -> Result<Readers, AgentError> {
+    let config = WallConfig::load(root)?;
+    let http = Rc::new(RefCell::new(http_of(root, &config, false, None)));
     let api = std::env::var(API_VARIABLE).unwrap_or_else(|_| API_BASE.to_owned());
     let token = std::env::var(TOKEN_VARIABLE)
         .ok()

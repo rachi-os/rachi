@@ -67,6 +67,15 @@ impl FetchResult {
         }
     }
 
+    /// A search result not resolved yet: only its source and slug are known.
+    pub fn for_candidate(source: &str, slug: &str) -> Self {
+        Self {
+            source: Some(source.to_owned()),
+            slug: Some(slug.to_owned()),
+            ..Self::blank(Status::New)
+        }
+    }
+
     pub fn skipped(mut self, reason: impl Into<String>) -> Self {
         self.status = Status::Skipped;
         self.reason = Some(reason.into());

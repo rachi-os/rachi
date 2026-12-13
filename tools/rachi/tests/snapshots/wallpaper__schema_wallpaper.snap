@@ -1,5 +1,6 @@
 ---
 source: tools/rachi/tests/wallpaper.rs
+assertion_line: 184
 expression: document
 ---
 {
@@ -101,6 +102,30 @@ expression: document
         "dry_run"
       ],
       "title": "BulkReport",
+      "type": "object"
+    },
+    "maint fetch": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The output of `maint fetch` and `maint search`.",
+      "properties": {
+        "notes": {
+          "description": "What the throttle, the filter and the library had to say.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "results": {
+          "description": "One row per address or result: `status` (`new`, `skipped`, `failed`) and what is known of it.",
+          "items": true,
+          "type": "array"
+        }
+      },
+      "required": [
+        "results",
+        "notes"
+      ],
+      "title": "DownloadReport",
       "type": "object"
     },
     "maint gc": {
@@ -267,6 +292,30 @@ expression: document
         "images"
       ],
       "title": "ReviewReport",
+      "type": "object"
+    },
+    "maint search": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The output of `maint fetch` and `maint search`.",
+      "properties": {
+        "notes": {
+          "description": "What the throttle, the filter and the library had to say.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "results": {
+          "description": "One row per address or result: `status` (`new`, `skipped`, `failed`) and what is known of it.",
+          "items": true,
+          "type": "array"
+        }
+      },
+      "required": [
+        "results",
+        "notes"
+      ],
+      "title": "DownloadReport",
       "type": "object"
     },
     "maint set-build": {

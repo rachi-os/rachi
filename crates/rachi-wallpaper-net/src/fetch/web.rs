@@ -11,6 +11,14 @@ pub trait Web {
     fn robots_allowed(&mut self, url: &str) -> Result<bool, HttpError>;
     /// The body of `url` stored at `destination`, hashed on the way.
     fn download(&mut self, url: &str, destination: &Path) -> Result<Downloaded, FetchError>;
+    /// The per-run download cap is used up; a network with no cap never says so.
+    fn cap_reached(&self) -> bool {
+        false
+    }
+    /// What the throttle wants the user to know (pauses, limits), in the order it happened.
+    fn notes(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 impl Web for Http {
@@ -24,6 +32,14 @@ impl Web for Http {
 
     fn download(&mut self, url: &str, destination: &Path) -> Result<Downloaded, FetchError> {
         Http::download(self, url, destination, None, MAX_DOWNLOAD_BYTES)
+    }
+
+    fn cap_reached(&self) -> bool {
+        Http::cap_reached(self)
+    }
+
+    fn notes(&self) -> Vec<String> {
+        self.throttle().notes.clone()
     }
 }
 

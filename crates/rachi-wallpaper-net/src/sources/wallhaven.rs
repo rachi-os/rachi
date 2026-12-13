@@ -7,10 +7,10 @@ use super::address::form_query;
 use super::item::{Item, not_found};
 use crate::error::HttpError;
 
-const API: &str = "https://wallhaven.cc/api/v1";
+pub const WALLHAVEN_API: &str = "https://wallhaven.cc/api/v1";
 
 pub fn wallhaven_detail_url(id: &str) -> String {
-    format!("{API}/w/{id}")
+    format!("{WALLHAVEN_API}/w/{id}")
 }
 
 /// A search. Only safe-for-work results are ever asked for (`purity=100`).
@@ -57,7 +57,7 @@ impl WallhavenSearch {
         if self.ai_art {
             pairs.push(("ai_art_filter", "0".to_owned()));
         }
-        format!("{API}/search?{}", form_query(&pairs))
+        format!("{WALLHAVEN_API}/search?{}", form_query(&pairs))
     }
 }
 
