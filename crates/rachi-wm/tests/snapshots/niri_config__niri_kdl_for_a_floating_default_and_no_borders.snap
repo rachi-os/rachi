@@ -15,4 +15,5 @@ binds {
     Mod+Alt+S { spawn "rachi" "layout" "set" "scrolling"; }
     Mod+Alt+T { spawn "rachi" "layout" "set" "tiling"; }
     Mod+Alt+F { spawn "rachi" "layout" "set" "floating"; }
+    Mod+Alt+L { spawn "rachi" "layout" "next"; }
 }

@@ -7,7 +7,7 @@ use std::thread::{self, JoinHandle};
 
 use rachi_agent::ExitCode;
 use rachi_wm::bridge::protocol::{Method, Request, ValidateConfigParams};
-use rachi_wm::bridge::{BridgeCompositor, CONFIG_FILE, MODE_CHORDS};
+use rachi_wm::bridge::{BridgeCompositor, CONFIG_FILE, MODE_CHORDS, NEXT_CHORD};
 use rachi_wm::{Compositor, IssueLevel, WmToml};
 use serde_json::{Value, json};
 
@@ -98,6 +98,7 @@ fn the_mode_chords_are_the_spec_defaults() {
             ("Mod+Alt+F", "floating"),
         ]
     );
+    assert_eq!(NEXT_CHORD, ("Mod+Alt+L", ["rachi", "layout", "next"]));
 }
 
 #[test]

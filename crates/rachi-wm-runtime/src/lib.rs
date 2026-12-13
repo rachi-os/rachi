@@ -3,5 +3,6 @@
 //! the compositor (`relay`).
 
 pub mod choice;
+pub mod layout;
 pub mod relay;
 pub mod selection;

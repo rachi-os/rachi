@@ -726,6 +726,8 @@ dependencies = [
  "rachi-snapboot-core",
  "rachi-state",
  "rachi-tx",
+ "rachi-wm",
+ "rachi-wm-runtime",
  "schemars",
  "serde",
  "serde_json",
@@ -1191,9 +1193,12 @@ dependencies = [
  "clap",
  "rachi-agent",
  "rachi-host",
+ "rachi-ipc",
  "rachi-module",
  "rachi-paths",
  "rachi-wm",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

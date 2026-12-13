@@ -9,6 +9,8 @@ mod floating;
 mod journal;
 mod positions;
 
+pub mod topics;
+
 pub use file::{DEFAULT_MODE, LayoutsToml, WorkspaceLayout};
 pub use floating::{
     Action, CASCADE_ORIGIN, CASCADE_STEP, DEFAULT_WINDOW_SIZE, FALLBACK_AREA, State, on_event,

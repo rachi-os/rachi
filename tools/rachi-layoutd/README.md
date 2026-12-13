@@ -7,13 +7,15 @@ The layout daemon of a user (MIT). It feeds the events of one compositor to the 
 compositor is chosen as `rachi-wmd` does (`rachi_wm_runtime::choice`: the enabled `wm.*` module, or
 `--dev-compositor mem` for tests). Spec: 04.2, 04.3, ADR-0033.
 
+The topics' types are `rachi_wm::layout::topics` and the service is `rachi_wm_runtime::layout::service` (the `rachi layout` client tests against it; a tool may not depend on a tool); this crate adds the positions on disk and the program.
+
 ## Topics
 
 | Topic | Kind | Data / payload |
 |---|---|---|
 | `layout.mode` | event, subscribable | state: `[{"workspace": 1, "mode": "floating"}, ...]` for every workspace; event: one `{"workspace", "mode"}` on each change |
-| `layout.set` | request | `{"workspace": 1, "mode": "floating"}`; answer: the same. `input.invalid` for an unknown workspace, code 6 for `tiling` (T25) |
-| `layout.get` | request | `{"workspace": 1}`; answer `{"workspace", "mode"}` |
+| `layout.set` | request | `{"workspace": 1, "mode": "floating", "dry_run": false}` (`workspace` absent: the active one; `dry_run`: check and answer, change nothing); answer: `{"workspace", "mode"}`. `input.invalid` for an unknown workspace, code 6 for `tiling` (T25) |
+| `layout.get` | request | `{"workspace": 1}` (absent: the active one); answer `{"workspace", "mode"}` |
 | `layout.list` | request | `{}`; answer: the list of `{"workspace", "mode"}` |
 | `layout.journal` | request | `{"last": 20}` (optional, default 50); answer: lines `{"sequence", "event", "action", "reason"}`, oldest first; `action` is `{"kind": "set_floating", "window", "floating"}` or `{"kind": "move_floating", "window", "x", "y"}` |
 

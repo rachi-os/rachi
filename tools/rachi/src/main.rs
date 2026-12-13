@@ -4,6 +4,7 @@ mod adopt;
 mod config;
 mod doctor;
 mod errors;
+mod layout;
 mod module;
 mod pkg;
 #[cfg(debug_assertions)]
@@ -165,6 +166,11 @@ enum Command {
         #[command(subcommand)]
         command: module::Command,
     },
+    /// Read and change the layout mode of the workspaces
+    Layout {
+        #[command(subcommand)]
+        command: layout::Command,
+    },
     /// Turn an Arch system someone else installed into RachiOS in place; today only its plan
     Adopt(adopt::Arguments),
     /// Print a JSON Schema: of a command's output or of the error ids
@@ -185,6 +191,8 @@ enum SchemaName {
     Modules,
     Packages,
     Adopt,
+    Layout,
+    Layouts,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -198,6 +206,8 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Modules => module::schema(),
         SchemaName::Packages => pkg::schema(),
         SchemaName::Adopt => adopt::schema(),
+        SchemaName::Layout => layout::schema(),
+        SchemaName::Layouts => layout::file_schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -217,6 +227,7 @@ fn main() -> ExitCode {
         Command::Config { command } => emit(config::run(command, &environment), json),
         Command::Pkg { command } => emit(pkg::run(command, &environment, json), json),
         Command::Module { command } => emit(module::run(command, &environment), json),
+        Command::Layout { command } => emit(layout::run(command, &environment), json),
         Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {
             Ok(report) => emit(Ok(report), true),

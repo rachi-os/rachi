@@ -1,0 +1,19 @@
+---
+source: tools/rachi/tests/layout.rs
+expression: "said.join(\"\\n\")"
+---
+$ rachi layout set floating --dry-run
+would set workspace 1 to floating
+
+$ rachi layout set floating
+workspace 1 is floating
+
+$ rachi layout get
+floating
+
+$ rachi layout list
+1: floating
+2: scrolling
+
+$ rachi layout next
+workspace 1 is scrolling

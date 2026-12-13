@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::process::{Command, Output};
 
 use common::daemon::World;
+use common::layout::World as LayoutWorld;
 use common::{ROOT_UID, Sandbox, USER_UID, catalog};
 use rachi_agent::ExitCode;
 use rachi_agent::testing::{assert_json_error, assert_json_ok};
@@ -68,6 +69,9 @@ impl Row {
             let world = World::new();
             (self.packages)(&world);
             return world.rachi(&arguments[1..]);
+        }
+        if arguments[0] == "layout" {
+            return LayoutWorld::new().rachi(&arguments[1..]);
         }
         let mut command = sandbox.command(self.uid, &arguments);
         if !self.home_known {
@@ -415,6 +419,15 @@ const TABLE: &[Row] = &[
     refuses("pkg sync", 2, "input.invalid").with(&["everything"]),
     refuses("pkg sync", 3, "auth.required").with_packages(a_change_needs_a_person),
     refuses("pkg sync", 4, "pkg.manifest_invalid").with_packages(the_manifest_is_broken),
+    gives("layout get", 0),
+    refuses("layout get", 2, "input.invalid").with(&["--workspace", "99"]),
+    gives("layout list", 0),
+    refuses("layout list", 2, "input.invalid").with(&["everything"]),
+    gives("layout set", 0).with(&["floating"]),
+    refuses("layout set", 2, "input.invalid").with(&["spiral"]),
+    refuses("layout set", 6, "module.unsupported").with(&["tiling"]),
+    gives("layout next", 0),
+    refuses("layout next", 2, "input.invalid").with(&["--workspace", "99"]),
     gives("module list", 0),
     gives("module list", 0).on(a_module_is_installed),
     refuses("module list", 2, "input.invalid").with(&["everything"]),

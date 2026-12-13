@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 
 pub mod daemon;
+pub mod layout;
 
 #[path = "../../src/adopt/errors.rs"]
 mod adopt_errors;

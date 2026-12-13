@@ -1,8 +1,9 @@
 //! The `layout.*` topics and what they carry.
 
-use rachi_wm::layout::{Action, JournalEntry};
-use rachi_wm::{LayoutMode, WindowId, WorkspaceId};
 use serde::{Deserialize, Serialize};
+
+use super::{Action, JournalEntry};
+use crate::{LayoutMode, WindowId, WorkspaceId};
 
 /// The name of the service, as in its socket `layout.sock`.
 pub const SERVICE: &str = "layout";
@@ -27,13 +28,23 @@ pub struct WorkspaceMode {
     pub mode: LayoutMode,
 }
 
-/// The data of `layout.set`: `{"workspace": 1, "mode": "floating"}`.
-pub type SetData = WorkspaceMode;
-
-/// The data of `layout.get`: `{"workspace": 1}`.
+/// The data of `layout.set`: `{"workspace": 1, "mode": "floating"}`. Without
+/// `workspace` the active one is meant; with `dry_run` the request is checked
+/// and answered but nothing changes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetData {
+    #[serde(default)]
+    pub workspace: Option<WorkspaceId>,
+    pub mode: LayoutMode,
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+/// The data of `layout.get`: `{"workspace": 1}`; without it the active one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GetData {
-    pub workspace: WorkspaceId,
+    #[serde(default)]
+    pub workspace: Option<WorkspaceId>,
 }
 
 /// The data of `layout.journal`: `{"last": 20}`, all optional.

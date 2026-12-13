@@ -83,8 +83,8 @@ dependency on the bridge); the two meet only in the protocol.
 `layouts.toml` as raw text): `gaps`, `borders` (0 = `border { off }`), `blur` and `layouts.toml`'s `default`
 mode. `layout { gaps / border }` for the first two; a `floating` default adds
 `window-rule { open-floating true }` (`scrolling` is niri's own, `tiling` is `rachi-layoutd`'s, nothing to
-write); `binds` holds the three mode chords `Mod+Alt+S/T/F` running `rachi layout set <mode>`. The chords are
-`MODE_CHORDS`, the spec 04.2 defaults, not yet confirmed by the owner (M8 owner question 2): change them there.
+write); `binds` holds the three mode chords `Mod+Alt+S/T/F` running `rachi layout set <mode>` and `Mod+Alt+L`
+running `rachi layout next`. The chords are `MODE_CHORDS` and `NEXT_CHORD`, the spec 04.2 defaults (approved).
 An option whose cap the compositor lacks (`blur = true` needs `blur.layer`, niri declares none) is code 6;
 bad toml or an unknown default mode is `input.invalid`. The file is a fragment: outputs, input and the user's
 own `user.kdl` are not written and not included yet.

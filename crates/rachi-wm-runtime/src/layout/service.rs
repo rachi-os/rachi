@@ -9,18 +9,18 @@ use std::io::Write;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread;
 
+use crate::relay::{self, Timing};
 use rachi_agent::AgentError;
 use rachi_ipc::server::{Publisher, Reply, Request, Service};
 use rachi_ipc::types::{Hello, PROTOCOL_VERSION};
 use rachi_wm::layout::{State, on_event};
 use rachi_wm::{Compositor, LayoutMode, Result, WmEvent, WorkspaceId};
-use rachi_wm_runtime::relay::{self, Timing};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::apply::apply;
-use crate::topics::{
+use super::apply::apply;
+use rachi_wm::layout::topics::{
     self, DEFAULT_JOURNAL_LINES, GetData, JournalData, JournalLine, SetData, WorkspaceMode,
 };
 
@@ -101,20 +101,32 @@ impl Layoutd {
         }
     }
 
-    fn workspace_mode(&self, workspace: WorkspaceId) -> Result<WorkspaceMode> {
-        let known = self
-            .compositor
-            .workspaces()?
-            .iter()
-            .any(|candidate| candidate.id == workspace);
-        if !known {
-            return Err(AgentError::invalid_input(format!(
+    /// The workspace asked for, or the active one when none is named.
+    fn resolve(&self, asked: Option<WorkspaceId>) -> Result<WorkspaceId> {
+        let workspaces = self.compositor.workspaces()?;
+        match asked {
+            Some(workspace) if workspaces.iter().any(|candidate| candidate.id == workspace) => {
+                Ok(workspace)
+            }
+            Some(workspace) => Err(AgentError::invalid_input(format!(
                 "workspace {} does not exist",
                 workspace.0
             ))
             .detail("argument", "workspace")
-            .detail("value", workspace.0.to_string()));
+            .detail("value", workspace.0.to_string())),
+            None => workspaces
+                .iter()
+                .find(|candidate| candidate.active)
+                .map(|candidate| candidate.id)
+                .ok_or_else(|| {
+                    AgentError::invalid_input("no workspace is active: name one")
+                        .detail("argument", "workspace")
+                }),
         }
+    }
+
+    fn workspace_mode(&self, asked: Option<WorkspaceId>) -> Result<WorkspaceMode> {
+        let workspace = self.resolve(asked)?;
         Ok(WorkspaceMode {
             workspace,
             mode: self.lock().mode(workspace),
@@ -142,16 +154,22 @@ impl Layoutd {
             )
             .detail("module", self.compositor.module()));
         }
-        self.workspace_mode(data.workspace)?;
+        let change = WorkspaceMode {
+            workspace: self.resolve(data.workspace)?,
+            mode: data.mode,
+        };
+        if data.dry_run {
+            return Ok(change);
+        }
         on_event(
             &mut self.lock(),
             WmEvent::LayoutChanged {
-                workspace: data.workspace,
-                mode: data.mode,
+                workspace: change.workspace,
+                mode: change.mode,
             },
         );
-        self.announce(data);
-        Ok(data)
+        self.announce(change);
+        Ok(change)
     }
 
     fn journal(&self, data: JournalData) -> Vec<JournalLine> {

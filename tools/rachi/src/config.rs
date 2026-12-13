@@ -4,13 +4,16 @@ use std::path::PathBuf;
 
 use clap::Subcommand;
 use rachi_agent::{AgentError, DryRunFlag, Report, output_schema};
-use rachi_config::{Applied, Config, Difference, Entry, Issue};
+use rachi_config::{Applied, Config, Difference, Entry, Issue, Layer};
 use rachi_paths::UserPaths;
+use rachi_wm::layout::LayoutsToml;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::{Value, json};
 
 use crate::Environment;
+
+const LAYOUTS_FILE: &str = "layouts.toml";
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -139,6 +142,27 @@ fn found(data: Value, text: String, problems: bool) -> Report<Value> {
     }
 }
 
+/// `layouts.toml` is a file of `rachi-wm` (rows, not keys with defaults), so
+/// the registry of `rachi-config` does not hold it: it is checked here, by the
+/// parser of its owner.
+fn layouts_issues(environment: &Environment) -> Vec<Issue> {
+    let Some(user) = UserPaths::from_env_or_home(|| home_in_user_database(environment)) else {
+        return Vec::new();
+    };
+    let Ok(text) = std::fs::read_to_string(user.config_dir().join(LAYOUTS_FILE)) else {
+        return Vec::new();
+    };
+    match LayoutsToml::parse_checked(&text) {
+        Ok(_) => Vec::new(),
+        Err(error) => vec![Issue {
+            layer: Layer::User,
+            file: LAYOUTS_FILE.to_owned(),
+            key: None,
+            message: error.message().to_owned(),
+        }],
+    }
+}
+
 pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>, AgentError> {
     let config = configuration(environment)?;
     match command {
@@ -159,7 +183,8 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
             Ok(Report::ok(printed(&applied)?, applied_text(&applied)))
         }
         Command::Validate => {
-            let issues = config.validate();
+            let mut issues = config.validate();
+            issues.extend(layouts_issues(environment));
             let text = issues_text(&issues);
             let problems = !issues.is_empty();
             Ok(found(printed(&Validation { issues })?, text, problems))

@@ -23,9 +23,10 @@ pub const CONFIG_FILE: &str = "rachi-wm.kdl";
 /// The program the chords run, and its words before the mode.
 const LAYOUT_COMMAND: [&str; 3] = ["rachi", "layout", "set"];
 
-/// The chord of each layout mode. These are the defaults of spec 04.2
-/// (`Mod+Alt+S/T/F`); the owner has not confirmed them yet (M8 owner
-/// question 2), so this is the one place to change them.
+/// The chord that goes to the next mode in the cycle (`rachi layout next`).
+pub const NEXT_CHORD: (&str, [&str; 3]) = ("Mod+Alt+L", ["rachi", "layout", "next"]);
+
+/// The chord of each layout mode: the defaults of spec 04.2 (`Mod+Alt+S/T/F`).
 pub const MODE_CHORDS: [(&str, &str); 3] = [
     ("Mod+Alt+S", "scrolling"),
     ("Mod+Alt+T", "tiling"),
@@ -63,6 +64,15 @@ fn parse<Keys: for<'de> Deserialize<'de> + Default>(name: &str, text: &str) -> R
     toml::from_str(text).map_err(|cause| AgentError::invalid_input(format!("{name}: {cause}")))
 }
 
+fn bind<'word>(text: &mut String, chord: &str, words: impl IntoIterator<Item = &'word str>) {
+    let command = words
+        .into_iter()
+        .map(|word| format!("\"{word}\""))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let _ = writeln!(text, "    {chord} {{ spawn {command}; }}");
+}
+
 fn kdl(keys: &WmKeys, mode: LayoutMode) -> String {
     let mut text =
         String::from("// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.\n");
@@ -85,15 +95,13 @@ fn kdl(keys: &WmKeys, mode: LayoutMode) -> String {
     }
     text.push_str("binds {\n");
     for (chord, name) in MODE_CHORDS {
-        let command = LAYOUT_COMMAND
-            .iter()
-            .copied()
-            .chain([name])
-            .map(|word| format!("\"{word}\""))
-            .collect::<Vec<_>>()
-            .join(" ");
-        let _ = writeln!(text, "    {chord} {{ spawn {command}; }}");
+        bind(
+            &mut text,
+            chord,
+            LAYOUT_COMMAND.iter().copied().chain([name]),
+        );
     }
+    bind(&mut text, NEXT_CHORD.0, NEXT_CHORD.1);
     text.push_str("}\n");
     text
 }

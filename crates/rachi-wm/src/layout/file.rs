@@ -55,9 +55,19 @@ impl LayoutsToml {
     /// compositor: a bad ratio or a row without a selector is `input.invalid`,
     /// a variant the compositor lacks is code 6.
     pub fn parse_valid(text: &str, caps: &CapSet, module: &str) -> Result<Self> {
+        let parsed = Self::parse_checked(text)?;
+        for row in &parsed.workspace {
+            row.require_caps(caps, module)?;
+        }
+        Ok(parsed)
+    }
+
+    /// Reads the text and checks what holds for any compositor: the rows and
+    /// their ratios. What needs a capability is left to [`Self::parse_valid`].
+    pub fn parse_checked(text: &str) -> Result<Self> {
         let parsed = Self::parse(text)?;
         for row in &parsed.workspace {
-            row.validate(caps, module)?;
+            row.check()?;
         }
         Ok(parsed)
     }
@@ -68,7 +78,7 @@ impl LayoutsToml {
 }
 
 impl WorkspaceLayout {
-    fn validate(&self, caps: &CapSet, module: &str) -> Result<()> {
+    fn check(&self) -> Result<()> {
         if self.name.is_none() && self.index.is_none() && self.output.is_none() {
             return Err(AgentError::invalid_input(
                 "layouts.toml: a [[workspace]] row needs a name, an index or an output",
@@ -81,6 +91,10 @@ impl WorkspaceLayout {
                 "layouts.toml: master_ratio = {ratio} is not between 0 and 1"
             )));
         }
+        Ok(())
+    }
+
+    fn require_caps(&self, caps: &CapSet, module: &str) -> Result<()> {
         if self.variant == Some(TilingVariant::Dwindle) {
             caps.require(wm::LAYOUT_DWINDLE, module)?;
         }
