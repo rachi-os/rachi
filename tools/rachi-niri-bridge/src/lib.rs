@@ -4,6 +4,8 @@
 pub mod actions;
 pub mod compositor;
 pub mod events;
+#[cfg(feature = "testing")]
+pub mod fake;
 pub mod feed;
 pub mod map;
 pub mod server;

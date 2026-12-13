@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use niri_ipc::{Request, Response};
+use niri_ipc::{OutputConfigChanged, Request, Response};
 use rachi_agent::AgentError;
 use rachi_wm::bridge::protocol::ValidateConfigParams;
 use rachi_wm::{
@@ -68,18 +68,25 @@ impl NiriCompositor {
         }
     }
 
+    /// A window id niri does not list is refused here: niri itself answers
+    /// `Handled` and does nothing.
     pub fn focus(&self, target: &FocusTarget) -> Result<()> {
+        if let FocusTarget::Window(window) = target {
+            self.require_window(*window)?;
+        }
         self.perform(actions::focus(target))
     }
 
     pub fn window_action(&self, window: WindowId, action: &WindowAction) -> Result<()> {
-        self.perform(actions::window_action(window, action)?)
+        let request = actions::window_action(window, action)?;
+        self.require_window(window)?;
+        self.perform(request)
     }
 
     pub fn set_outputs(&self, config: &OutputsConfig) -> Result<()> {
         actions::outputs(config)?
             .into_iter()
-            .try_for_each(|request| self.perform(request))
+            .try_for_each(|request| self.perform_output(request))
     }
 
     /// niri's own reload of its config file.
@@ -97,6 +104,39 @@ impl NiriCompositor {
         match self.socket.request(request)? {
             Response::Handled => Ok(()),
             other => Err(unexpected("an action", &other)),
+        }
+    }
+
+    /// An output request: niri answers whether it was applied or the output
+    /// was missing.
+    fn perform_output(&self, request: Request) -> Result<()> {
+        let name = match &request {
+            Request::Output { output, .. } => output.clone(),
+            _ => String::new(),
+        };
+        match self.socket.request(request)? {
+            Response::OutputConfigChanged(OutputConfigChanged::Applied) | Response::Handled => {
+                Ok(())
+            }
+            Response::OutputConfigChanged(OutputConfigChanged::OutputWasMissing) => Err(
+                AgentError::invalid_input(format!("niri has no output {name}")),
+            ),
+            other => Err(unexpected("an output request", &other)),
+        }
+    }
+
+    fn require_window(&self, window: WindowId) -> Result<()> {
+        if self
+            .niri_windows()?
+            .iter()
+            .any(|known| known.id == window.0)
+        {
+            Ok(())
+        } else {
+            Err(AgentError::invalid_input(format!(
+                "niri has no window {}",
+                window.0
+            )))
         }
     }
 

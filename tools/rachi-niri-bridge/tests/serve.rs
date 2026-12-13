@@ -172,9 +172,12 @@ fn subscribe_is_answered_then_events_are_pushed_as_lines() {
 fn an_action_request_is_sent_to_niri_and_answered_true() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("niri.test.sock");
-    let niri = fake_niri(&path, vec![r#"{"Ok":"Handled"}"#]);
+    let niri = fake_niri(
+        &path,
+        vec![include_str!("fixtures/windows.json"), r#"{"Ok":"Handled"}"#],
+    );
     let replies = run(
-        r#"{"id":8,"method":"window_action","params":{"window":3,"action":"close"}}"#,
+        r#"{"id":8,"method":"window_action","params":{"window":10,"action":"close"}}"#,
         &path,
     );
     niri.join().unwrap();
@@ -186,9 +189,15 @@ fn an_action_request_is_sent_to_niri_and_answered_true() {
 fn a_refusal_of_niri_is_an_error_reply_with_its_words() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("niri.test.sock");
-    let niri = fake_niri(&path, vec![r#"{"Err":"no such window"}"#]);
+    let niri = fake_niri(
+        &path,
+        vec![
+            include_str!("fixtures/windows.json"),
+            r#"{"Err":"no such window"}"#,
+        ],
+    );
     let replies = run(
-        r#"{"id":9,"method":"focus","params":{"target":"window","id":99}}"#,
+        r#"{"id":9,"method":"focus","params":{"target":"window","id":10}}"#,
         &path,
     );
     niri.join().unwrap();

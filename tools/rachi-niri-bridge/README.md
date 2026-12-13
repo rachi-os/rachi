@@ -40,7 +40,15 @@ dependency), and `rachi-wm` reaches it only as a child process (ADR-0062). The m
 top, because niri-ipc 26.4.0 has no fullscreen state to compare with (see gaps). A mode wider than 65535 is
 `input.invalid` before anything is sent. `set_outputs` is not atomic: a refusal in the middle leaves the earlier
 requests applied. A refusal of niri (`Reply::Err`) is `internal.error` with `niri refused: <niri's words>`. niri
-answers an action on a window that is not there with `Handled`, not an error (gap, below).
+answers an action on a window that is not there with `Handled`, not an error, so `focus` and `window_action`
+read the windows first and refuse an unknown id with `input.invalid`. An output request is answered by niri with
+`OutputConfigChanged`; `OutputWasMissing` is `input.invalid`.
+
+## Fake niri
+
+Feature `testing` adds `fake::FakeNiri`: a niri-ipc socket in a temp directory over an in-memory model (one
+output, two workspaces, windows, focus, float, move, close, event stream, reload). `tests/contract_niri_fake.rs`
+runs the contract of `rachi-wm` through the client, the bridge loop and this socket.
 
 ## Protocol
 

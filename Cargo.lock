@@ -889,6 +889,7 @@ version = "0.0.0"
 dependencies = [
  "niri-ipc",
  "rachi-agent",
+ "rachi-niri-bridge",
  "rachi-wm",
  "serde",
  "serde_json",

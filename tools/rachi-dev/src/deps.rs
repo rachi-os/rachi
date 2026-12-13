@@ -49,6 +49,9 @@ pub fn find_violations(graph: &WorkspaceGraph) -> Vec<Violation> {
             let Some(target) = graph.package(target_name) else {
                 continue;
             };
+            if target.name == package.name {
+                continue;
+            }
             let rule = match (package.kind, target.kind) {
                 _ if target.name == GPL_BRIDGE => Rule::DependsOnGplBridge,
                 (PackageKind::Library, PackageKind::Tool) => Rule::CrateDependsOnTool,
@@ -209,6 +212,16 @@ mod tests {
                 .text
                 .contains("lib-a depends on rachi-niri-bridge (GPL)")
         );
+    }
+
+    #[test]
+    fn a_package_may_depend_on_itself_for_its_test_features() {
+        let report = check(&graph(vec![WorkspacePackage::new(
+            "rachi-niri-bridge",
+            "tools/rachi-niri-bridge",
+            &["rachi-niri-bridge"],
+        )]));
+        assert_eq!(report.code, ExitCode::Ok);
     }
 
     #[test]
