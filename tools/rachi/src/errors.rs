@@ -16,6 +16,7 @@ pub fn catalog() -> ErrorCatalog {
         .with(rachi_module::errors::ALL)
         .with(rachi_pkg_core::errors::ALL)
         .with(rachi_ipc::types::errors::ALL)
+        .with(crate::adopt::errors::ALL)
 }
 
 pub fn schema() -> Result<Value, AgentError> {

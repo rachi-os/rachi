@@ -35,7 +35,8 @@ only; the logic lives in the `rachi-*` crates so that other front ends share it.
 | `rachi module info <kind>.<id>` | prints the manifest of one module, the lists that enable it, its findings (own and over the set), the installed modules that require it and the ones it conflicts with (declared on either side). An address that is not `<kind>.<id>` is `input.invalid`, one nobody installed is `module.not_installed` | 0, 2, 4 | no | nothing |
 | `rachi module enable <kind>.<id> [--dry-run]` | enables a module with the requirements that are not enabled yet (the plan of `rachi-module`: they come first, the module last) and prints the steps; a module that is enabled already gives no steps, so repeating it changes nothing. A `pkg` module goes into the user's list, every other kind into the system's. Nothing starts or stops a service | 0, 1, 2, 3 | the system's list only | the user's list (`~/.config/rachi/modules.toml`, no transaction) or the system's (`/etc/rachi/modules.toml`; guarded like `tx begin`, joins the open transaction) |
 | `rachi module disable <kind>.<id> [--dry-run]` | disables one module and prints the step; its data stays. It refuses a module that another enabled module requires (`module.required_by`) and a protected one (`module.protected`): it never takes dependants down with it | 0, 1, 2, 3 | the system's list only | the same lists |
-| `rachi schema errors\|state\|doctor\|snap\|tx\|config\|modules\|packages` | prints a JSON Schema: the exit codes and every error id with the fields of its `details`, or what the command prints (for `tx` the state file too, for `config` every configuration file, for `modules` the manifest, `list`, `info`, the findings over the set and the plan of `enable`/`disable`) | 0, 2 | no | nothing |
+| `rachi adopt [--dry-run] [--undo]` | reads the machine (`adopt-plan`: `os-release`, root file system, LUKS, boot loader, snapper, display manager, packages) and prints the plan of turning an Arch system someone else installed into RachiOS in place: packages to install, files to replace, user configuration to set aside, the snapshot, the ordered steps and the table of guarantees with whether each holds and why. `--json` prints the `AdoptPlan`. A system that cannot be adopted is an error with its own id (below). Without `--dry-run` the command asks for root and then refuses with `adopt.not_ready`: applying the plan comes with its steps. `--undo` (it will take back the last adopt) is the same for now: root, then `adopt.not_ready`; it cannot be combined with `--dry-run` | 0, 1, 2, 3, 6 | not for `--dry-run`; yes otherwise | nothing: `--dry-run` only reads, and the tests prove the tree is the same before and after |
+| `rachi schema errors\|state\|doctor\|snap\|tx\|config\|modules\|packages\|adopt` | prints a JSON Schema: the exit codes and every error id with the fields of its `details`, or what the command prints (for `adopt` the plan and the ids with their details, for `tx` the state file too, for `config` every configuration file, for `modules` the manifest, `list`, `info`, the findings over the set and the plan of `enable`/`disable`) | 0, 2 | no | nothing |
 
 `rachi pkg` is a client of `rachi-pkgd`. It connects to the daemon of the session; where there is none (root, a system
 without a session) it starts `rachi-pkgd` from its own directory on a private socket for this one command. The steps of
@@ -70,13 +71,16 @@ What stands behind a code:
 | 1 | `snap cancel` | `internal.error`: the system does not say where its boot partition is |
 | 2 | `snap pin`, `snap unpin` | `snapshot.unknown`: no such snapshot; `input.invalid`: not a `<config>/<key>` |
 | 2 | `tx rollback` | `tx.unknown`: no transaction with this id; `input.invalid`: not an id at all |
-| 3 | `tx begin`, `tx commit`, `tx rollback`, `doctor --fix`, `snap pin`, `snap unpin`, `snap cancel`, `snap confirm` | `auth.required`: not root |
+| 3 | `adopt` without `--dry-run`, `adopt --undo`, `tx begin`, `tx commit`, `tx rollback`, `doctor --fix`, `snap pin`, `snap unpin`, `snap cancel`, `snap confirm` | `auth.required`: not root |
 | 3 | `module enable`, `module disable` | `auth.required` with `details.action` `org.rachi.module.manage`: the plan changes the system's list and the caller is not root (the polkit way comes with the helper) |
 | 4 | `doctor` | no error: the report, with a finding that is a warning or worse |
 | 4 | `config validate`, `config diff` | no error: the issues, the differences |
 | 4 | `module list`, `module info` | `module.config_invalid`: a `modules.toml` cannot be read; it is left as it is |
 | 4 | `config get`, `config diff`, `tx commit` | `config.invalid`: the user's file cannot be trusted; the transaction stays open |
 | 5 | `tx begin`, `tx commit`, `tx rollback`, `snap pin`, `snap unpin` | `system.snapshot_boot`: the system is booted from a snapshot |
+| 1 | `adopt --dry-run` | `adopt.already_rachios`: the install record is there, or `ID=rachios`; the machine is in a state the command cannot start from, so 1 as `tx.busy`, not 2 |
+| 6 | `adopt --dry-run` | `adopt.nixos`, `adopt.cachyos_waits`, `adopt.unsupported_distribution`: the system is known and cannot be adopted, retrying will not help (ADR-0031); `details.reason` says why |
+| 6 | `adopt`, `adopt --undo` | `adopt.not_ready`: the plan is there, its application and undo are not yet |
 | 6 | `tx begin --home` | `module.unsupported`: the home directories are not snapshotted on this system |
 | 6 | `pkg …` | `module.deferred`: the skeleton of milestone M5; the arguments are parsed and nothing else happens |
 

@@ -1,0 +1,376 @@
+---
+source: tools/rachi/tests/adopt.rs
+expression: schema
+---
+{
+  "commands": {
+    "adopt": {
+      "$defs": {
+        "AdoptStep": {
+          "description": "One step of the application. The list is closed on purpose: nothing here\npartitions, formats, encrypts or touches the boot loader, so no plan can\nask for it. Every step is written to the journal before it runs.",
+          "oneOf": [
+            {
+              "description": "The snapshot of the root and `/home`; absent when none can be taken.",
+              "properties": {
+                "kind": {
+                  "$ref": "#/$defs/SnapshotKind"
+                },
+                "step": {
+                  "const": "take_snapshot",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "kind"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "The record of the packages before, the files to replace and the journal.",
+              "properties": {
+                "step": {
+                  "const": "write_record",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Sets the user's own configuration aside; nothing is deleted.",
+              "properties": {
+                "paths": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "step": {
+                  "const": "move_user_configs",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "paths"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "packages": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "step": {
+                  "const": "install_packages",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "packages"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Adds our session beside those of the display manager that is there.",
+              "properties": {
+                "step": {
+                  "const": "add_session",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "files": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "step": {
+                  "const": "lay_defaults",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "files"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "step": {
+                  "const": "enable_services",
+                  "type": "string"
+                },
+                "units": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "step",
+                "units"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "The last step: `mode = \"adopted\"`. Until it is written the machine is\nnot RachiOS, and an interrupted run leaves no half-adopted record.",
+              "properties": {
+                "step": {
+                  "const": "write_install_toml",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "Guarantee": {
+          "description": "One row of the table the plan shows: a promise of RachiOS and whether it\nholds on this machine.",
+          "properties": {
+            "holds": {
+              "type": "boolean"
+            },
+            "id": {
+              "$ref": "#/$defs/GuaranteeId"
+            },
+            "what": {
+              "type": "string"
+            },
+            "why": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "what",
+            "holds",
+            "why"
+          ],
+          "type": "object"
+        },
+        "GuaranteeId": {
+          "enum": [
+            "encryption",
+            "root_snapshots",
+            "package_rollback",
+            "boot_counter",
+            "secure_boot_keys"
+          ],
+          "type": "string"
+        },
+        "Refusal": {
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/RefusalId"
+            },
+            "reason": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "reason"
+          ],
+          "type": "object"
+        },
+        "RefusalId": {
+          "description": "Why a system is not adopted; the id is stable and goes to scripts.",
+          "oneOf": [
+            {
+              "const": "adopt.nixos",
+              "description": "NixOS: a declarative system is not converted in place.",
+              "type": "string"
+            },
+            {
+              "const": "adopt.cachyos_waits",
+              "description": "CachyOS waits for the answer on the order of the repositories.",
+              "type": "string"
+            },
+            {
+              "const": "adopt.unsupported_distribution",
+              "description": "Any other system that is not Arch.",
+              "type": "string"
+            },
+            {
+              "const": "adopt.already_rachios",
+              "description": "The machine already carries the install record of RachiOS.",
+              "type": "string"
+            }
+          ]
+        },
+        "SnapshotKind": {
+          "description": "How the root and `/home` are protected before the first change.",
+          "oneOf": [
+            {
+              "const": "snapper_root",
+              "description": "The administrator's own snapper configuration for the root.",
+              "type": "string"
+            },
+            {
+              "const": "our_btrfs",
+              "description": "A btrfs snapshot of our subvolumes, taken by us.",
+              "type": "string"
+            },
+            {
+              "const": "none",
+              "description": "Nothing can be snapshotted; undo works from the record only.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `plan` decided.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Refusal",
+          "properties": {
+            "outcome": {
+              "const": "refused",
+              "type": "string"
+            }
+          },
+          "required": [
+            "outcome"
+          ],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "files_to_replace": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "guarantees": {
+              "items": {
+                "$ref": "#/$defs/Guarantee"
+              },
+              "type": "array"
+            },
+            "outcome": {
+              "const": "plan",
+              "type": "string"
+            },
+            "packages_to_add": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "snapshot": {
+              "$ref": "#/$defs/SnapshotKind"
+            },
+            "steps": {
+              "items": {
+                "$ref": "#/$defs/AdoptStep"
+              },
+              "type": "array"
+            },
+            "user_configs_to_move": {
+              "description": "Paths below a user's home that are set aside when they exist.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "outcome",
+            "packages_to_add",
+            "files_to_replace",
+            "user_configs_to_move",
+            "snapshot",
+            "guarantees",
+            "steps"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "AdoptPlan"
+    }
+  },
+  "errors": [
+    {
+      "code": 6,
+      "details": [
+        {
+          "description": "Why this machine is not adopted, in words for a person",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "adopt.nixos",
+      "summary": "NixOS is declarative and is not converted in place"
+    },
+    {
+      "code": 6,
+      "details": [
+        {
+          "description": "Why this machine is not adopted, in words for a person",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "adopt.cachyos_waits",
+      "summary": "CachyOS waits for the answer on the order of the repositories"
+    },
+    {
+      "code": 6,
+      "details": [
+        {
+          "description": "Why this machine is not adopted, in words for a person",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "adopt.unsupported_distribution",
+      "summary": "The distribution is not Arch and has no adopt of its own"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "Why this machine is not adopted, in words for a person",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "adopt.already_rachios",
+      "summary": "The machine already carries the install record of RachiOS"
+    },
+    {
+      "code": 6,
+      "details": [
+        {
+          "description": "`apply` or `undo`: what was asked",
+          "name": "action",
+          "required": true
+        }
+      ],
+      "id": "adopt.not_ready",
+      "summary": "The application of the plan and its undo are not available yet; only --dry-run is"
+    }
+  ]
+}

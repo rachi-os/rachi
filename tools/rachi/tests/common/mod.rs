@@ -5,6 +5,9 @@
 
 pub mod daemon;
 
+#[path = "../../src/adopt/errors.rs"]
+mod adopt_errors;
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -104,6 +107,28 @@ impl Sandbox {
         self.directory.path().join("home")
     }
 
+    /// An Arch system as archinstall leaves it: btrfs on LUKS with our subvolume names, GRUB, KDE,
+    /// with the answers of the commands the probe of `rachi adopt` asks.
+    pub fn an_arch_machine(&self) {
+        self.put("etc/os-release", "NAME=\"Arch Linux\"\nID=arch\n");
+        self.put("boot/EFI/GRUB/grubx64.efi", "");
+        self.put("usr/share/wayland-sessions/plasma.desktop", "");
+        self.reply("findmnt", "btrfs /dev/mapper/cryptroot\n");
+        self.reply(
+            "btrfs",
+            "ID 256 gen 20 top level 5 path @\nID 257 gen 20 top level 5 path @home\nID 258 gen 18 top level 5 path @snapshots\n",
+        );
+        self.reply("lsblk", "crypt\npart\ndisk\n");
+        self.reply("systemctl", "sddm.service\n");
+        self.reply("pacman", "linux\nbase\nplasma-desktop\n");
+    }
+
+    /// The same machine, but another system by its `ID`.
+    pub fn a_machine_with_id(&self, id: &str) {
+        self.an_arch_machine();
+        self.put("etc/os-release", &format!("ID={id}\n"));
+    }
+
     pub fn state_file(&self) -> PathBuf {
         self.root().join("var/lib/rachi/tx/current.json")
     }
@@ -160,4 +185,5 @@ pub fn catalog() -> ErrorCatalog {
         .with(rachi_tx::errors::ALL)
         .with(rachi_module::errors::ALL)
         .with(rachi_pkg_core::errors::ALL)
+        .with(adopt_errors::ALL)
 }

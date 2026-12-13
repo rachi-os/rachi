@@ -1,5 +1,6 @@
 //! `rachi`: the command line of RachiOS. Wiring only; each command lives in its module.
 
+mod adopt;
 mod config;
 mod doctor;
 mod errors;
@@ -164,6 +165,8 @@ enum Command {
         #[command(subcommand)]
         command: module::Command,
     },
+    /// Turn an Arch system someone else installed into RachiOS in place; today only its plan
+    Adopt(adopt::Arguments),
     /// Print a JSON Schema: of a command's output or of the error ids
     Schema {
         #[arg(value_enum)]
@@ -181,6 +184,7 @@ enum SchemaName {
     Config,
     Modules,
     Packages,
+    Adopt,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -193,6 +197,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Config => config::schema(),
         SchemaName::Modules => module::schema(),
         SchemaName::Packages => pkg::schema(),
+        SchemaName::Adopt => adopt::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -212,6 +217,7 @@ fn main() -> ExitCode {
         Command::Config { command } => emit(config::run(command, &environment), json),
         Command::Pkg { command } => emit(pkg::run(command, &environment, json), json),
         Command::Module { command } => emit(module::run(command, &environment), json),
+        Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {
             Ok(report) => emit(Ok(report), true),
             failed => emit(failed, json),

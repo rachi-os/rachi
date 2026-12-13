@@ -227,6 +227,27 @@ fn a_system_that_fell_back(sandbox: &Sandbox) {
     );
 }
 
+fn an_arch_machine(sandbox: &Sandbox) {
+    sandbox.an_arch_machine();
+}
+
+fn nixos(sandbox: &Sandbox) {
+    sandbox.a_machine_with_id("nixos");
+}
+
+fn cachyos(sandbox: &Sandbox) {
+    sandbox.a_machine_with_id("cachyos");
+}
+
+fn debian(sandbox: &Sandbox) {
+    sandbox.a_machine_with_id("debian");
+}
+
+fn already_rachios(sandbox: &Sandbox) {
+    sandbox.an_arch_machine();
+    sandbox.put("etc/rachi/install.toml", "mode = \"installed\"\n");
+}
+
 const HOME_KEY: &str = "snapshots.snapboot.home";
 
 const TABLE: &[Row] = &[
@@ -431,7 +452,30 @@ const TABLE: &[Row] = &[
         .with(&["shell.fish"])
         .on(a_system_module_is_installed_and_enabled)
         .as_user(),
+    gives("adopt", 0).with(&["--dry-run"]).on(an_arch_machine),
+    refuses("adopt", 1, "adopt.already_rachios")
+        .with(&["--dry-run"])
+        .on(already_rachios),
+    refuses("adopt", 2, "input.invalid").with(&["--dry-run", "--undo"]),
+    refuses("adopt", 3, "auth.required").as_user(),
+    refuses("adopt", 3, "auth.required")
+        .with(&["--undo"])
+        .as_user(),
+    refuses("adopt", 6, "adopt.nixos")
+        .with(&["--dry-run"])
+        .on(nixos),
+    refuses("adopt", 6, "adopt.cachyos_waits")
+        .with(&["--dry-run"])
+        .on(cachyos),
+    refuses("adopt", 6, "adopt.unsupported_distribution")
+        .with(&["--dry-run"])
+        .on(debian),
+    refuses("adopt", 6, "adopt.not_ready").on(an_arch_machine),
+    refuses("adopt", 6, "adopt.not_ready")
+        .with(&["--undo"])
+        .on(an_arch_machine),
     gives("schema", 0).with(&["errors"]),
+    gives("schema", 0).with(&["adopt"]),
     refuses("schema", 2, "input.invalid").with(&["nothing"]),
 ];
 
