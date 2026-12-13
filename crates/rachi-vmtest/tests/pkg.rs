@@ -15,7 +15,7 @@ use rachi_vmtest::Agent;
 use serde_json::{Value, json};
 
 use common::files::{place, put};
-use common::reply::{Reply, run};
+use common::reply::{Reply, as_user, run};
 use common::{Scenario, USER, ask, boot, installed_machine, power_off, required_path, shell};
 
 const FIXTURES: &str = "/mnt/rachi-fixtures";
@@ -99,23 +99,6 @@ fn allow(agent: &mut Agent) {
              chmod 755 /etc/polkit-1/rules.d; sleep 3"
         ),
     );
-}
-
-/// A command as a program of the user's session: a unit of the user.
-fn as_user(agent: &mut Agent, argv: &[&str]) -> Reply {
-    let machine = format!("--machine={USER}@");
-    let mut whole = vec![
-        "systemd-run",
-        &machine,
-        "--user",
-        "--wait",
-        "--pipe",
-        "--collect",
-        "--quiet",
-        "--",
-    ];
-    whole.extend(argv);
-    run(agent, &whole)
 }
 
 fn user_shell(agent: &mut Agent, script: &str) -> String {

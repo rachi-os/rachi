@@ -88,6 +88,15 @@ is kept as those of `tests/core.rs` are.
 | `module_enable_tx` | the user's module without root; the system's only as root, taken back by a rollback |
 | `pkg_all_backends` | `pacman`, `flatpak`, `mise` and `oci` each install and remove a package that works |
 
+`scripts/vmtest-agentctl.sh <image.iso>` runs `tests/agentctl.rs`: `agentctl` of the image's `rachi` package, on a fake
+account. The machine is called `agentctl`; nothing of the working copy is put into it. The guest has no network, and the
+image has neither `gnome-keyring` nor `python3`, so the master key is the plain file (`AGENTCTL_INSECURE_PLAIN_KEY=1`)
+and the Anthropic address is a port nobody listens on.
+
+| Scenario | Shows |
+|---|---|
+| `agentctl_fake_account` | as the user `rachi` (a manager of the user is running): `init` creates the store, a second one says it exists; with fake Claude Code files `add alice` makes the account active and its limits unreachable (`no connection`), and no token is in the store or the status; the daemon (a transient unit of the user) answers `status --daemon`, writes `status.json` (mode 600, no `sk-ant`) beside its socket; stopped, both are gone and no unit is failed |
+
 `scripts/vmtest-boot.sh <image.iso>` runs the scenarios of `tests/boot.rs`: the boot counter. The machine is called
 `boot` and has a watchdog (`spec.qemu.watchdog`) that resets it; a machine that is reset goes off, so a scenario waits
 for that. The installer does not set the counter up yet, the scenario does.

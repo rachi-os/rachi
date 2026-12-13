@@ -3,6 +3,8 @@
 use std::time::Duration;
 
 use rachi_vmtest::{Agent, ExecRequest};
+
+use super::USER;
 use serde_json::Value;
 
 /// A rollback builds a kernel image on the way.
@@ -67,4 +69,21 @@ pub fn run(agent: &mut Agent, argv: &[&str]) -> Reply {
         stdout: output.stdout_text(),
         stderr: output.stderr_text(),
     }
+}
+
+/// A command as a program of the user's session: a unit of the user.
+pub fn as_user(agent: &mut Agent, argv: &[&str]) -> Reply {
+    let machine = format!("--machine={USER}@");
+    let mut whole = vec![
+        "systemd-run",
+        &machine,
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--quiet",
+        "--",
+    ];
+    whole.extend(argv);
+    run(agent, &whole)
 }
