@@ -4,6 +4,7 @@
 mod files;
 mod paths;
 mod plan;
+pub mod profile;
 #[cfg(test)]
 mod tests;
 

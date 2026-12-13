@@ -22,3 +22,19 @@ directory.
   from the tier, organisation type or subscription type), token expiry times.
   No network.
 - `ClaudeCode::same_tokens(a, b)`: same access token, refresh token and expiry.
+
+### `claude_code::profile`: subscription facts
+
+No network and no date crate (`Moment` is a small UTC calendar type).
+
+- `Snapshot::parse(payload)` reads `/api/oauth/profile`; `Snapshot::from_login(oauth, account)`
+  reads the login files. `Snapshot::merge(&[Some(&old), Some(&new)])`: later wins field by
+  field, an empty text never erases a filled one. `billing_label()`, `is_free()`.
+- `ends(&snapshot, Period, &now)` gives an `Ending {at, kind, estimated}`: a running trial is
+  exact (`EndKind::Trial`); a paid plan gets the next anniversary of its start under
+  `Period::Monthly`/`Yearly` (day clamped to the month's end), `Renewal` or `Canceled`,
+  always estimated; `Period::Off` and free plans give `Ending::NONE`. `now` is injected.
+- The endpoint is a seam: `ProfileRequest::new(token)` is the GET (URL and headers),
+  `ProfileFetch` sends it (any `Fn(&ProfileRequest) -> Result<Value, FetchError>` is one),
+  `probe(token, &fetcher)` returns `Probe::Found(snapshot)` or `Probe::Failed {auth, error}`.
+  The HTTP client is plugged in by the binary; `Debug` of a request hides the token.
