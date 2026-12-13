@@ -112,6 +112,33 @@ fn a_package_that_is_installed_is_not_in_added_packages() {
 }
 
 #[test]
+fn the_repository_comes_before_the_repositories_of_the_system() {
+    let mut host = full_machine().with_file(
+        paths().package_manager_config(),
+        "[options]\nArchitecture = auto\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n",
+    );
+    let options = ApplyOptions {
+        repository: Some("/srv/repo".into()),
+    };
+    let record = apply(
+        &mut host,
+        &MemSnapshotFs::new(),
+        &paths(),
+        &full_plan(),
+        first_moment,
+        &options,
+    )
+    .unwrap();
+    let config_path = record.dir().join("pacman-repository.conf");
+    let text = String::from_utf8(host.file(&config_path).unwrap()).unwrap();
+    let ours = text.find("[rachi-adopt]").unwrap();
+    assert!(text.find("[options]").unwrap() < ours, "{text}");
+    assert!(ours < text.find("[core]").unwrap(), "{text}");
+    assert!(text.contains("Architecture = auto"), "{text}");
+    assert!(text.contains("[extra]"), "{text}");
+}
+
+#[test]
 fn a_repository_adds_a_config_with_it_and_nothing_else_does() {
     let mut host = full_machine();
     let options = ApplyOptions {
@@ -128,7 +155,6 @@ fn a_repository_adds_a_config_with_it_and_nothing_else_does() {
     .unwrap();
     let config_path = record.dir().join("pacman-repository.conf");
     let text = String::from_utf8(host.file(&config_path).unwrap()).unwrap();
-    assert!(text.contains("Include = /etc/pacman.conf"), "{text}");
     assert!(text.contains("[rachi-adopt]"), "{text}");
     assert!(text.contains("SigLevel = Optional TrustAll"), "{text}");
     assert!(text.contains("Server = file:///srv/repo"), "{text}");

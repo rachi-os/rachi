@@ -310,7 +310,9 @@ build_system() {
     configure_system "$root"
     install_bootloader "$root" "$fstype" "$root_device" "$esp_device"
     run sync
-    if [ "$fstype" = btrfs ] && [ -z "${repo_built-}" ]; then
+    # The repository is resolved against the ext4 system: it lacks btrfs-progs and what that
+    # needs, which the btrfs system has, so one repository serves both.
+    if [ "$fstype" = ext4 ] && [ -z "${repo_built-}" ]; then
         build_repository "$root"
         repo_built=1
     fi
@@ -355,9 +357,6 @@ CONF
     # shellcheck disable=SC2086
     run pacman --config "$config" --root "$root" --dbpath "$root/var/lib/pacman" --cachedir "$repository" \
         -Syw --noconfirm --needed --disable-sandbox $names
-    # The stock btrfs system already has btrfs-progs, so --needed left it out; the ext4 one lacks it.
-    run pacman --config "$config" --root "$root" --dbpath "$root/var/lib/pacman" --cachedir "$repository" \
-        -Sw --noconfirm --nodeps --disable-sandbox btrfs-progs
     run rm -f "$repository"/*.sig
     run repo-add --quiet "$repository/$repo_name.db.tar.zst" "$repository"/*.pkg.tar.zst
     run rm -f "$repository"/*.old

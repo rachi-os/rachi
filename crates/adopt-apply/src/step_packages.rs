@@ -61,16 +61,47 @@ pub(crate) fn run(
     Ok(json!({ "added_packages": added }))
 }
 
-/// The system's own configuration plus the one repository, kept in the
-/// record so the run can be read afterwards.
+/// The system's own configuration with the one repository put first, kept in
+/// the record so the run can be read afterwards. First, because the package
+/// manager takes a package from the first repository that has it: after the
+/// system's repositories it would go to their mirrors for what the offline
+/// repository already holds.
 fn write_config(host: &mut dyn Host, run: &StepRun<'_>, directory: &Path) -> Result<String> {
-    let system = run.paths.package_manager_config();
-    let text = format!(
-        "Include = {}\n\n[{REPOSITORY}]\nSigLevel = Optional TrustAll\nServer = file://{}\n",
-        system.display(),
+    let system_path = run.paths.package_manager_config();
+    let section = format!(
+        "[{REPOSITORY}]\nSigLevel = Optional TrustAll\nServer = file://{}\n\n",
         directory.display()
     );
+    let system = host
+        .read(&system_path)?
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        .unwrap_or_default();
+    let text = with_section_first(&system, &section);
     let path = run.record.dir().join(CONFIG_FILE);
     host.write_atomic(&path, text.as_bytes(), 0o600)?;
     Ok(path.to_string_lossy().into_owned())
+}
+
+/// `section` placed before the first repository of `system` (any section but
+/// `[options]`), or after everything when it has none.
+fn with_section_first(system: &str, section: &str) -> String {
+    let mut text = String::new();
+    let mut placed = false;
+    for line in system.lines() {
+        let trimmed = line.trim();
+        if !placed && trimmed.starts_with('[') && trimmed != "[options]" {
+            text.push_str(section);
+            placed = true;
+        }
+        text.push_str(line);
+        text.push('\n');
+    }
+    if !placed {
+        if text.is_empty() {
+            text.push_str("[options]\nArchitecture = auto\n");
+        }
+        text.push('\n');
+        text.push_str(section);
+    }
+    text
 }
