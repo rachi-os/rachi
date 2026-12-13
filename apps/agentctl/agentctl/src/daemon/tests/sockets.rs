@@ -15,6 +15,16 @@ fn a_socket_nobody_listens_on_is_replaced() {
     std::fs::create_dir_all(socket.parent().unwrap()).unwrap();
     drop(UnixListener::bind(&socket).unwrap());
     assert!(socket.exists(), "the dead daemon's socket is still there");
+    // A child that another test forks at this moment holds the listener until it
+    // execs, and the socket answers until then: wait until nobody does.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::os::unix::net::UnixStream::connect(&socket).is_ok() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the socket never died"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 
     let running = sandbox.start();
     let mut caller = Caller::connect(running.socket());

@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -120,10 +119,20 @@ impl Sandbox {
     }
 }
 
+/// Writes an executable script. A child process writes it, not this one: a
+/// child that another test forks at that moment would inherit our open file
+/// and make running the script fail with "Text file busy" until it execs.
 pub fn script_in(folder: &Path, name: &str, body: &str) -> PathBuf {
     let path = folder.join(name);
-    fs::write(&path, format!("#!/bin/sh\n{body}\n")).unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    let status = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(r#"printf '%s\n' "$1" > "$2" && chmod 755 "$2""#)
+        .arg("sh")
+        .arg(format!("#!/bin/sh\n{body}"))
+        .arg(&path)
+        .status()
+        .unwrap();
+    assert!(status.success(), "the script {name} is written");
     path
 }
 
