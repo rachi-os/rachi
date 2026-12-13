@@ -38,6 +38,18 @@ fewer, so the contract suite can run both branches of a capability.
 - Config: `key = value` lines of its own (`mem.conf`), no compositor's format. A session saves no title.
 - An unknown window, workspace, output or session is `input.invalid`.
 
+## Contract suite
+
+`rachi_wm::contract` holds the cases every compositor must pass: `Fixture` (the compositor, `spawn_window`,
+`close_window`, `reload_state`, `has(cap)`), `CASES` and `run_all`. A case looks only at the windows it made
+and closes them; it takes the branch of a capability from `Fixture::has`, expects code 6 without it and the
+effect with it. Group 1 is reads and events; group 2 is capabilities, the unsupported `LayoutOpts` fields,
+window actions, the session without titles and `contract_version_is_stable`. Events are read through a
+subscription opened before the state is read (ADR-0033, rule 5: state first, then events), with a time
+limit, so a compositor whose `events()` carries only the changes after the subscription passes as well as
+one that replays its state. `tests/contract_mem.rs` runs the suite on `MemCompositor` with all its caps and
+with few of them.
+
 ## Check
 
 `cargo nextest run -p rachi-wm`

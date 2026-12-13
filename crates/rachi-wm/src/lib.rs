@@ -4,6 +4,7 @@
 //! it is the business of the module that implements it.
 
 mod compositor;
+pub mod contract;
 mod mem;
 mod model;
 mod session;
