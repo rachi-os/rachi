@@ -1,0 +1,19 @@
+# The packages `rachi adopt` puts beside an existing Arch desktop: the session of the installer's
+# medium (../iso/rachios/packages.x86_64) without the base system, the kernel, the display manager
+# (the one that is there stays) and the installer's tools. Read by crates/adopt-plan and by
+# scripts/adopt-fixtures.sh, which puts them and their dependencies into the offline repository.
+rachi
+niri
+xwayland-satellite
+waybar
+fuzzel
+mako
+swaybg
+swaylock
+swayidle
+alacritty
+xdg-desktop-portal-gtk
+pipewire
+wireplumber
+noto-fonts
+otf-font-awesome

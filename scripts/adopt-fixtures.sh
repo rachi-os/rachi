@@ -58,6 +58,7 @@ dry_run="${ADOPT_FIXTURES_DRY_RUN:-}"
 out_dir=""
 agent=""
 own_packages=""
+session_list="$(dirname "$(realpath "$0")")/../distributions/arch/adopt/packages.txt"
 while [ $# -gt 0 ]; do
     case "$1" in
         --test-agent) agent="${2:?$usage}"; shift 2 ;;
@@ -297,6 +298,8 @@ build_system() {
         build_repository "$root"
         repo_built=1
     fi
+    # pacman checked signatures inside the root: its gpg-agent and dirmngr keep the mount busy.
+    run gpgconf --homedir "$root/etc/pacman.d/gnupg" --kill all || true
     run umount -R "$root"
     mounted=()
     for device in "${loops[@]}"; do run losetup --detach "$device"; done
@@ -319,6 +322,8 @@ build_repository() {
     run cp "$own_packages"/*.pkg.tar.zst "$repository/"
     # shellcheck disable=SC2016
     names="$(capture rachi bash -c 'for file in "$1"/*.pkg.tar.zst; do pacman -Qpq "$file"; done' _ "$own_packages")"
+    # What `rachi adopt` installs comes from the same list the plan reads.
+    names="$names $(grep -v -e '^#' -e '^[[:space:]]*$' "$session_list" | tr '\n' ' ')"
     put "$config" <<CONF
 [options]
 Architecture = auto

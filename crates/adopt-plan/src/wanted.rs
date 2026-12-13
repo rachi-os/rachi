@@ -4,28 +4,20 @@ use rachi_paths::SystemPaths;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// The packages the session needs beside the existing desktop: the compositor
-/// and its helpers, sound, fonts, and the stand-in applications the live
-/// medium also carries. Source: `distributions/arch/iso/rachios/packages.x86_64`
-/// without the base system, the kernel, the display manager (the one that is
-/// there stays) and the installer's tools.
-const SESSION_PACKAGES: &[&str] = &[
-    "rachi",
-    "niri",
-    "xwayland-satellite",
-    "waybar",
-    "fuzzel",
-    "mako",
-    "swaybg",
-    "swaylock",
-    "swayidle",
-    "alacritty",
-    "xdg-desktop-portal-gtk",
-    "pipewire",
-    "wireplumber",
-    "noto-fonts",
-    "otf-font-awesome",
-];
+/// The packages the session needs beside the existing desktop, one name per
+/// line with `#` comments. The list lives in the distribution's tree so the
+/// fixtures of the VM tests put the same packages into their offline repository.
+const SESSION_PACKAGES: &str = include_str!("../../../distributions/arch/adopt/packages.txt");
+
+/// The names of [`SESSION_PACKAGES`]: blank lines and comments dropped.
+fn session_packages() -> Vec<String> {
+    SESSION_PACKAGES
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(str::to_owned)
+        .collect()
+}
 
 /// What a user may have set up themselves that the session would replace,
 /// relative to the home directory.
@@ -48,7 +40,7 @@ impl AdoptWanted {
     pub fn arch(paths: &SystemPaths) -> Self {
         let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
         Self {
-            packages: owned(SESSION_PACKAGES),
+            packages: session_packages(),
             system_files: [paths.package_guard_hook(), paths.modules_config()]
                 .iter()
                 .map(|path| path.to_string_lossy().into_owned())
