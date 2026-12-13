@@ -57,22 +57,25 @@ LIVE_BIOS = {"VMTEST_FIRMWARES": "bios"}
 INSTALLS_ONLY = {"VMTEST_FIRMWARES": ""}
 INSTALLS_ON_BIOS = {"VMTEST_FIRMWARES": "", "VMTEST_INSTALL_FIRMWARE": "bios"}
 
-# Measured sequentially in CI (run 49068455856): boot 28 min on UEFI for 7 scenarios
-# (bootcount_fallback ~4, the rest ~3), core 14 min (tx_rollback_power_cut ~4.5,
-# tx_rollback_root ~2.5, tx_rollback_secure_boot ~2), live and install 20, pkg 14, BIOS
-# core with the hibernation 18; each job spent ~4.5 min on setup and installing.
+# Measured per shard in CI (run 49076023269, setup and one install included, ~4.5
+# min of it): three boot scenarios in one shard took 12-13 min, bootcount_fallback
+# with bootcount_hung_boot 11-12, tx_rollback_power_cut with the two doctor
+# scenarios on BIOS 12.4; everything else 4-10. The shards are cut so that none
+# should pass ~10 min.
 # Each entry: script, the variables that put it on a firmware, its scenarios.
 SHARDS = [
-    ("boot", {}, ["bootcount_fallback", "bootcount_hung_boot"]),
+    ("boot", {}, ["bootcount_fallback"]),
+    ("boot", {}, ["bootcount_hung_boot", "esp_power_loss"]),
     ("boot", {}, ["bootcount_resume_not_counted", "disk_hibernate_from_snapshot_denied"]),
-    ("boot", {}, ["snapshot_confirm_rollback", "boot_last_good_entry", "esp_power_loss"]),
-    ("boot", BIOS, ["bootcount_fallback", "bootcount_hung_boot"]),
+    ("boot", {}, ["snapshot_confirm_rollback", "boot_last_good_entry"]),
+    ("boot", BIOS, ["bootcount_fallback"]),
+    ("boot", BIOS, ["bootcount_hung_boot", "esp_power_loss"]),
     ("boot", BIOS, ["bootcount_resume_not_counted", "disk_hibernate_from_snapshot_denied"]),
-    ("boot", BIOS, ["snapshot_confirm_rollback", "boot_last_good_entry", "esp_power_loss"]),
+    ("boot", BIOS, ["snapshot_confirm_rollback", "boot_last_good_entry"]),
     ("core", {}, ["tx_rollback_power_cut", "doctor_clean", "doctor_fix_stray_image"]),
     ("core", {}, ["tx_rollback_root", "tx_rollback_secure_boot", "fs_contract_btrfs"]),
-    ("core", BIOS, ["tx_rollback_power_cut", "doctor_clean", "doctor_fix_stray_image"]),
-    ("core", BIOS, ["tx_rollback_root", "fs_contract_btrfs", "bios_loader_refuses_a_damaged_side_file"]),
+    ("core", BIOS, ["tx_rollback_power_cut"]),
+    ("core", BIOS, ["doctor_clean", "doctor_fix_stray_image", "tx_rollback_root", "fs_contract_btrfs", "bios_loader_refuses_a_damaged_side_file"]),
     ("live", LIVE_UEFI, ["live_boots_rachios", "install_erase_uefi", "install_hibernate_resume"]),
     ("live", LIVE_BIOS, ["live_boots_rachios", "install_erase_bios", "install_resume_bios_initramfs"]),
     ("live", INSTALLS_ONLY, ["install_secure_boot", "install_luks", "install_resume_after_failure"]),
@@ -81,7 +84,9 @@ SHARDS = [
     ("pkg", {}, ["pkg_reboot_guard", "pkg_module_disabled_sync", "module_enable_tx", "pkg_all_backends"]),
     ("agentctl", {}, ["agentctl_fake_account"]),
 ]
-MAX_SHARDS = 17
+# The jobs that prepare a run end before the shards start, so the shards may
+# use the 20 runners a free plan gives at once.
+MAX_SHARDS = 20
 
 IGNORED_TEST = re.compile(r"^#\[ignore\b.*\]\s*\nfn (\w+)\(", re.MULTILINE)
 
