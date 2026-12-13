@@ -26,6 +26,11 @@ fn create_parent(path: &Path) -> Result<(), AgentError> {
     }
 }
 
+/// The JSON of `path`, or `None` when the file is missing or not JSON (the Python tool's `read_json`).
+pub fn read_json_lenient(path: &Path) -> Option<serde_json::Value> {
+    serde_json::from_str(&fs::read_to_string(path).ok()?).ok()
+}
+
 /// Writes `value` as JSON (two-space indent, UTF-8 as is, trailing newline), as the Python tool did.
 pub fn write_json_atomic(path: &Path, value: &impl Serialize) -> Result<(), AgentError> {
     let mut text = serde_json::to_string_pretty(value).map_err(AgentError::internal)?;

@@ -14,6 +14,10 @@ touches the network; `rachi-wallpaper-net` does.
 | `licences` | The licence rules of `verify --licences` as data: `Finding`, `LicenceReport`, `check_licences` |
 | `wall_config` | `wall.toml`: `Throttle` (hosts), `Filter` (built-in default word lists), `WallConfig` |
 | `stores` | `[[store]]` blocks of `wall.toml` and the git-ignored `local/stores.toml`; `load_stores`, `get_store`, the built-in public store |
+| `object_store` | The `local/` layout: `object_paths` (`objects/<2 hex>/<sha>.*`), `has_object`, `list_object_hashes`, `referenced_hashes`, `unreferenced_objects`, `Index` (`index.json`), `read_state`/`write_state` (`state.json`) |
+| `rejected` | `local/rejected.json`: `Record`, `add_record`, `load_records`, `Rejected` lookups (slug, sha, near hash), `read_names` |
+| `queries` | `queries.toml`: `[[query]]` and `[[crawl]]` as `Query`, `load_queries` |
+| `verify` | `verify_licences`: a store's sources file checked with the store's `open_policy` |
 
 Error ids added here, never renamed: `net.unavailable` (code 1), `wallpaper.hash_mismatch` (code 1),
 `wallpaper.finding` (code 4).
