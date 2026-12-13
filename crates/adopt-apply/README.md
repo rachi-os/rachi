@@ -63,7 +63,7 @@ stays, the error is `ApplyError::Step { step, record, cause }`.
 
 | Step | What it does | What it records for undo |
 |---|---|---|
-| `install_packages` | `pacman --sync --needed --noconfirm [--config <conf>] [--overwrite <file>...] <packages>` for the packages not in `packages-before.txt`; `--overwrite` names the plan's `files_to_replace`, which `write_record` has copied already | `progress {"added_packages": [...]}` before pacman: undo removes exactly these |
+| `install_packages` | `pacman --sync --needed --noconfirm [--config <conf>] [--overwrite <file>...] <packages>` for the packages not in `packages-before.txt`; `--overwrite` names the plan's `files_to_replace`, which `write_record` has copied already | `progress {"added_packages": [...]}` before pacman: undo removes these and the dependencies they brought |
 | `add_session` | checks that `usr/share/wayland-sessions/niri.desktop` (what the `niri` package installs) is there; if so it lays nothing and records nothing. Otherwise it lays our own `rachi.desktop` (`Exec=niri-session`) | the own file only: `progress {"laid_file": {path, existed: false}}` and an `existed: false` entry in `files/index.json` |
 | `lay_defaults` | spec 08: for every user (uid 1000..60000) with a home, `~/.config/rachi/defaults` links to `/usr/share/rachi/defaults` (made with `ln`, given to the user). A path that is already there is the user's and stays. System files of the plan that the packages laid and that were not there before are noted. Checks first that every copy the record promises is there | `progress {"defaults_link": {user, link, target, uid, gid}}` per link; `laid_file` per new system file (also `existed: false` in the index) |
 | `enable_services` | `systemctl enable <unit>` for the units that `systemctl is-enabled` says are not | `progress {"enabled_service": unit}` per unit: undo disables these |
@@ -95,10 +95,10 @@ never made. Running it again after a cut finishes the job.
 | `progress` detail | Reversal |
 |---|---|
 | `enabled_service` | `systemctl disable` when `is-enabled` says it is on |
-| `defaults_link` | the link is removed while `readlink` still gives our target; another target stays (reported in `left`) |
-| `laid_file` / `written_file {existed: false}` | the file is removed when present |
+| `defaults_link` | the link is removed while `readlink` still gives our target; another target stays (reported in `left`); the directories made for it (`made_directories`) are removed while empty, innermost first |
+| `laid_file` / `written_file {existed: false}` | the file is removed when present; for `written_file`, the directories made for it (`made_directories`) are removed while empty |
 | `written_file {existed: true}` | restored from `files/` (bytes, mode, `chown`) |
-| `added_packages` | one `pacman --remove --nosave --noconfirm` with exactly the ones still installed; a refusal is `ApplyError::PackagesInUse` naming them, the undo is `failed` and the record intact |
+| `added_packages` | one `pacman --remove --nosave --noconfirm` with the ones still installed and the packages installed as dependencies that `packages-before.txt` does not list (what came in with them); a refusal is `ApplyError::PackagesInUse` naming them, the undo is `failed` and the record intact |
 | `moved_aside` | `to` moved back to `from` when `from` is free; if `from` exists again both stay (reported in `left`); `to` missing means nothing to do |
 
 After the walk every file of `files/index.json` is settled: a copy that differs from the file (bytes, mode, owner) is

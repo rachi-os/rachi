@@ -4,6 +4,7 @@
 use rachi_host::Host;
 use serde_json::{Value, json};
 
+use crate::aside::missing_parents;
 use crate::error::Result;
 use crate::step_run::StepRun;
 
@@ -19,9 +20,12 @@ pub(crate) fn run(host: &mut dyn Host, run: &StepRun<'_>) -> Result<Value> {
     let path = run.paths.install_record();
     let name = path.to_string_lossy().into_owned();
     let kept = run.record.keep_extra(host, &name)?;
+    let made = missing_parents(host, &path, None)?;
     run.progress(
         host,
-        json!({ "written_file": { "path": name, "existed": kept.existed } }),
+        json!({ "written_file": {
+            "path": name, "existed": kept.existed, "made_directories": made,
+        } }),
     )?;
     let text = format!("schema = {SCHEMA}\nmode = \"adopted\"\n");
     host.write_atomic(&path, text.as_bytes(), 0o644)?;

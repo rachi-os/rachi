@@ -40,8 +40,18 @@ impl Machine<'_> {
             Change::LaidFile { path } => remove_file(host, path, "file laid by the run"),
             Change::DefaultsLink(link) => remove_link(host, link),
             Change::EnabledService(unit) => disable(host, unit),
-            Change::WrittenFile { path, existed } if *existed => self.restore_recorded(host, path),
-            Change::WrittenFile { path, .. } => remove_file(host, path, "file written by the run"),
+            Change::WrittenFile { path, existed, .. } if *existed => {
+                self.restore_recorded(host, path)
+            }
+            Change::WrittenFile {
+                path,
+                made_directories,
+                ..
+            } => {
+                let outcome = remove_file(host, path, "file written by the run")?;
+                remove_empty_directories(host, made_directories)?;
+                Ok(outcome)
+            }
         }
     }
 
@@ -120,11 +130,13 @@ fn remove_file(host: &mut dyn Host, path: &str, what: &str) -> Result<Outcome> {
 }
 
 /// Removes the link only while it still points where the run pointed it: a
-/// link the user changed since is theirs.
+/// link the user changed since is theirs. The directories made for it go
+/// too while empty, also when the link was never made or is already gone.
 fn remove_link(host: &mut dyn Host, link: &LinkMade) -> Result<Outcome> {
     let argv = ["readlink", link.link.as_str()];
     let answer = host.query(&argv)?;
     if !answer.success() {
+        remove_empty_directories(host, &link.made_directories)?;
         return Ok(Outcome::Nothing);
     }
     if answer.stdout_text().trim() != link.target {
@@ -134,7 +146,24 @@ fn remove_link(host: &mut dyn Host, link: &LinkMade) -> Result<Outcome> {
         )));
     }
     host.remove(Path::new(&link.link))?;
+    remove_empty_directories(host, &link.made_directories)?;
     Ok(Outcome::Reversed(format!("removed the link {}", link.link)))
+}
+
+/// The directories a run made, innermost first, each only while it is
+/// empty: something put there since is not the run's, and keeps its place.
+fn remove_empty_directories(host: &mut dyn Host, outermost_first: &[String]) -> Result<()> {
+    for directory in outermost_first.iter().rev() {
+        let empty = host
+            .list(Path::new(directory))?
+            .is_some_and(|names| names.is_empty());
+        if !empty {
+            return Ok(());
+        }
+        let argv = ["rmdir", directory.as_str()];
+        host.run(&argv, None)?.checked(&argv)?;
+    }
+    Ok(())
 }
 
 fn disable(host: &mut dyn Host, unit: &str) -> Result<Outcome> {

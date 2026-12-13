@@ -83,6 +83,16 @@ impl Arch {
                     tree.put_file(*link, target.as_bytes().to_vec(), 0o777);
                     Some(Output::ok(""))
                 }
+                ["rmdir", directory] => Some(
+                    if tree.is_dir(Path::new(directory))
+                        && tree.names_in(Path::new(directory)).is_empty()
+                    {
+                        tree.remove(Path::new(directory));
+                        Output::ok("")
+                    } else {
+                        Output::failed(1, "rmdir: failed to remove: Directory not empty")
+                    },
+                ),
                 ["readlink", link] => Some(match tree.file(Path::new(link)) {
                     Some(target) => Output::ok(target.to_vec()),
                     None => Output::failed(1, ""),

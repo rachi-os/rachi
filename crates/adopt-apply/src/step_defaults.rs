@@ -8,7 +8,7 @@ use rachi_host::Host;
 use rachi_paths::UserPaths;
 use serde_json::{Value, json};
 
-use crate::aside::{HomeUser, home_users, make_parents};
+use crate::aside::{HomeUser, home_users, make_parents, missing_parents};
 use crate::error::{ApplyError, Result};
 use crate::step_run::StepRun;
 
@@ -75,9 +75,10 @@ fn lay_link(host: &mut dyn Host, run: &StepRun<'_>, user: &HomeUser) -> Result<b
         return Ok(false);
     }
     let (link_text, target_text) = (link.to_string_lossy(), target.to_string_lossy());
+    let made = missing_parents(host, &link, Some(&user.home))?;
     let detail = json!({ "defaults_link": {
         "user": user.name, "link": link_text, "target": target_text,
-        "uid": user.uid, "gid": user.gid,
+        "uid": user.uid, "gid": user.gid, "made_directories": made,
     } });
     run.progress(host, detail)?;
     make_parents(host, user, &link)?;

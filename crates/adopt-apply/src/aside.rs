@@ -117,16 +117,7 @@ impl Record {
 /// Makes the directories above `target` that are not there and gives them
 /// to the user, so root does not leave its own directories in a home.
 pub(crate) fn make_parents(host: &mut dyn Host, user: &HomeUser, target: &Path) -> Result<()> {
-    let mut missing = Vec::new();
-    let mut directory = target.parent();
-    while let Some(candidate) = directory {
-        if candidate == user.home || host.exists(candidate)? {
-            break;
-        }
-        missing.push(candidate.to_path_buf());
-        directory = candidate.parent();
-    }
-    for candidate in missing.iter().rev() {
+    for candidate in &missing_parents(host, target, Some(&user.home))? {
         host.create_dir(candidate)?;
         let owner = format!("{}:{}", user.uid, user.gid);
         let argv = ["chown", owner.as_str(), &candidate.to_string_lossy()];
@@ -155,4 +146,25 @@ pub(crate) fn carry(host: &mut dyn Host, from: &Path, to: &Path) -> Result<()> {
     let remove = ["rm", "--recursive", "--force", &source];
     host.run(&remove, None)?.checked(&remove)?;
     Ok(())
+}
+
+/// The directories above `target` that are not there yet, outermost first:
+/// what writing `target` will make. The walk ends at the first directory
+/// that exists, or at `stop`.
+pub(crate) fn missing_parents(
+    host: &mut dyn Host,
+    target: &Path,
+    stop: Option<&Path>,
+) -> Result<Vec<PathBuf>> {
+    let mut missing = Vec::new();
+    let mut directory = target.parent();
+    while let Some(candidate) = directory {
+        if Some(candidate) == stop || host.exists(candidate)? {
+            break;
+        }
+        missing.push(candidate.to_path_buf());
+        directory = candidate.parent();
+    }
+    missing.reverse();
+    Ok(missing)
 }

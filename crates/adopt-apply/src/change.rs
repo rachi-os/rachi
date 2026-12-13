@@ -19,6 +19,10 @@ pub(crate) const UNDO_STEP: &str = "undo";
 pub(crate) struct LinkMade {
     pub link: String,
     pub target: String,
+    /// Directories the run made for the link, outermost first. Records of
+    /// older versions do not have them.
+    #[serde(default)]
+    pub made_directories: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -30,6 +34,8 @@ struct LaidFile {
 struct WrittenFile {
     path: String,
     existed: bool,
+    #[serde(default)]
+    made_directories: Vec<String>,
 }
 
 /// One change of a run, by what it needs to be taken back.
@@ -37,10 +43,16 @@ struct WrittenFile {
 pub(crate) enum Change {
     MovedAside(MovedAside),
     AddedPackages(Vec<String>),
-    LaidFile { path: String },
+    LaidFile {
+        path: String,
+    },
     DefaultsLink(LinkMade),
     EnabledService(String),
-    WrittenFile { path: String, existed: bool },
+    WrittenFile {
+        path: String,
+        existed: bool,
+        made_directories: Vec<String>,
+    },
 }
 
 /// A change with the line it came from, so that undo can journal the same
@@ -77,6 +89,7 @@ impl Change {
         Some(Self::WrittenFile {
             path: written.path,
             existed: written.existed,
+            made_directories: written.made_directories,
         })
     }
 }

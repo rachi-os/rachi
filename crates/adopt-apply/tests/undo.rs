@@ -58,6 +58,17 @@ fn assert_as_before(machine: &Arch, before: &[String]) {
     );
     assert_eq!(host.read(&paths().install_record()).unwrap(), None);
     assert_eq!(host.read(Path::new(LINK)).unwrap(), None);
+    let made_by_the_run = [
+        paths().install_record().parent().unwrap().to_path_buf(),
+        Path::new(LINK).parent().unwrap().to_path_buf(),
+    ];
+    for directory in made_by_the_run {
+        assert!(
+            !host.tree().exists(&directory),
+            "{} stays",
+            directory.display()
+        );
+    }
     assert!(!machine.enabled(SERVICE));
     assert!(machine.enabled(ENABLED_SERVICE));
     assert_eq!(
