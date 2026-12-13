@@ -29,6 +29,18 @@ pub enum Method {
     WindowAction,
     /// Params: an [`OutputsConfig`](crate::setup::OutputsConfig). Answered with `true`.
     SetOutputs,
+    /// Params: [`ValidateConfigParams`]. Answered with the [`Issue`](crate::setup::Issue)s found.
+    ValidateConfig,
+    /// niri's own config reload. Answered with `true`.
+    Reload,
+}
+
+/// The params of [`Method::ValidateConfig`]: the generated files and the one
+/// niri is started on; the bridge writes them to a directory of its own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ValidateConfigParams {
+    pub entry: String,
+    pub files: std::collections::BTreeMap<String, String>,
 }
 
 /// The params of [`Method::WindowAction`]: the window and the action flat

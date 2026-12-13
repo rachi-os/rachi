@@ -156,7 +156,6 @@ fn what_niri_cannot_do_is_code_6_and_never_a_panic() {
             .apply_layout(WorkspaceId(1), LayoutMode::Tiling, &LayoutOpts::default())
             .err(),
         compositor.set_keymap(&KeymapConfig::default()).err(),
-        compositor.reload().err(),
         compositor.save_session().err(),
         compositor.start_session(&SessionOpts::default()).err(),
     ];

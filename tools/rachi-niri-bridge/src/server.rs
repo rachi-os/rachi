@@ -78,6 +78,11 @@ fn answer(request: &Request, compositor: &NiriCompositor) -> Response {
             compositor.window_action(params.window, &params.action)
         }),
         Method::SetOutputs => act(request, |config| compositor.set_outputs(&config)),
+        Method::ValidateConfig => request
+            .decode_params()
+            .and_then(|params| compositor.validate_config(&params))
+            .and_then(encode),
+        Method::Reload => compositor.reload().map(|()| Value::Bool(true)),
     };
     match result {
         Ok(value) => Response::ok(request.id, value),

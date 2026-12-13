@@ -1,10 +1,16 @@
 //! niri behind its socket: the reads of state, mapped to the model of rachi-wm.
 
+use std::path::PathBuf;
+
 use niri_ipc::{Request, Response};
 use rachi_agent::AgentError;
-use rachi_wm::{FocusTarget, Output, OutputsConfig, Window, WindowAction, WindowId, Workspace};
+use rachi_wm::bridge::protocol::ValidateConfigParams;
+use rachi_wm::{
+    FocusTarget, Issue, Output, OutputsConfig, Window, WindowAction, WindowId, Workspace,
+};
 
 use crate::socket::NiriSocket;
+use crate::validate;
 use crate::{actions, map};
 
 type Result<T> = std::result::Result<T, AgentError>;
@@ -13,11 +19,22 @@ type Result<T> = std::result::Result<T, AgentError>;
 #[derive(Clone, Debug)]
 pub struct NiriCompositor {
     socket: NiriSocket,
+    niri: PathBuf,
 }
 
 impl NiriCompositor {
     pub fn new(socket: NiriSocket) -> Self {
-        Self { socket }
+        Self {
+            socket,
+            niri: validate::niri_program(),
+        }
+    }
+
+    /// The `niri` program that `validate_config` runs, instead of the one
+    /// found by name.
+    pub fn with_niri_program(mut self, program: impl Into<PathBuf>) -> Self {
+        self.niri = program.into();
+        self
     }
 
     pub fn socket(&self) -> &NiriSocket {
@@ -63,6 +80,16 @@ impl NiriCompositor {
         actions::outputs(config)?
             .into_iter()
             .try_for_each(|request| self.perform(request))
+    }
+
+    /// niri's own reload of its config file.
+    pub fn reload(&self) -> Result<()> {
+        self.perform(actions::reload())
+    }
+
+    /// `niri validate` on the generated files; what it says is the issues.
+    pub fn validate_config(&self, params: &ValidateConfigParams) -> Result<Vec<Issue>> {
+        validate::run(&self.niri, params)
     }
 
     /// A request niri answers with `Handled`.

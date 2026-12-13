@@ -164,6 +164,7 @@ fn model_roundtrip() {
     });
     roundtrip(&WmToml {
         text: "a = 1".into(),
+        layouts: String::new(),
     });
     roundtrip(&GeneratedConfig::default());
     roundtrip(&Issue {

@@ -8,6 +8,7 @@ pub mod feed;
 pub mod map;
 pub mod server;
 pub mod socket;
+pub mod validate;
 
 pub use compositor::NiriCompositor;
 pub use socket::NiriSocket;

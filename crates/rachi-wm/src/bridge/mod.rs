@@ -3,8 +3,11 @@
 //! that this crate stays `MIT OR Apache-2.0` (ADR-0062). Nothing here
 //! depends on the bridge crate; the two meet only in the protocol.
 
+mod config;
 mod connection;
 pub mod protocol;
+
+pub use config::{CONFIG_FILE, MODE_CHORDS};
 
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
@@ -26,7 +29,7 @@ use crate::setup::{
     GeneratedConfig, Issue, KeymapConfig, OutputsConfig, SessionHandle, SessionOpts, WmToml,
 };
 use connection::Connection;
-use protocol::{Method, WindowActionParams};
+use protocol::{Method, ValidateConfigParams, WindowActionParams};
 
 /// Names the bridge binary; overrides the place beside this program.
 pub const BRIDGE_PROGRAM_ENV: &str = "RACHI_NIRI_BRIDGE";
@@ -262,16 +265,20 @@ impl Compositor for BridgeCompositor {
         self.unsupported("keymap config")
     }
 
-    fn generate_config(&self, _source: &WmToml) -> Result<GeneratedConfig> {
-        self.unsupported("config generation")
+    fn generate_config(&self, source: &WmToml) -> Result<GeneratedConfig> {
+        config::generate(source, &self.caps(), &self.module())
     }
 
-    fn validate_config(&self, _config: &GeneratedConfig) -> Result<Vec<Issue>> {
-        self.unsupported("config validation")
+    fn validate_config(&self, config: &GeneratedConfig) -> Result<Vec<Issue>> {
+        let params = ValidateConfigParams {
+            entry: CONFIG_FILE.to_owned(),
+            files: config.files.clone(),
+        };
+        self.converse(|connection| connection.ask_with(Method::ValidateConfig, &params))
     }
 
     fn reload(&self) -> Result<()> {
-        self.unsupported("reload")
+        self.act(Method::Reload, &serde_json::json!({}))
     }
 
     fn save_session(&self) -> Result<WindowSession> {

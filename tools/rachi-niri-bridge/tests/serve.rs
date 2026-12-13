@@ -211,3 +211,24 @@ fn always_on_top_reaches_the_bridge_as_code_6_without_a_niri_request() {
     assert_eq!(replies[0]["error"]["id"], "module.unsupported");
     assert_eq!(replies[0]["error"]["code"], 6);
 }
+
+#[test]
+fn reload_is_sent_to_niri_and_answered_true() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("niri.test.sock");
+    let niri = fake_niri(&path, vec![r#"{"Ok":"Handled"}"#]);
+    let replies = run(r#"{"id":10,"method":"reload"}"#, &path);
+    niri.join().unwrap();
+    assert_eq!(replies[0]["id"], 10);
+    assert_eq!(replies[0]["result"], true);
+}
+
+#[test]
+fn validate_config_without_params_is_input_invalid() {
+    let directory = tempfile::tempdir().unwrap();
+    let replies = run(
+        r#"{"id":11,"method":"validate_config"}"#,
+        &directory.path().join("none.sock"),
+    );
+    assert_eq!(replies[0]["error"]["id"], "input.invalid");
+}

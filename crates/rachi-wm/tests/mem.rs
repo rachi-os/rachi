@@ -386,6 +386,7 @@ fn config_is_generated_validated_and_reloaded() {
     let mem = MemCompositor::new();
     let source = WmToml {
         text: "# note\n\n gap = 4 \nborder = 1\n".into(),
+        layouts: String::new(),
     };
     let config = mem.generate_config(&source).unwrap();
     assert_eq!(config.files["mem.conf"], "gap = 4\nborder = 1\n");
@@ -403,6 +404,7 @@ fn validate_reports_lines_and_reload_refuses_an_invalid_config() {
     let config = mem
         .generate_config(&WmToml {
             text: "gap = 1\nnonsense\ngap = 2\n".into(),
+            layouts: String::new(),
         })
         .unwrap();
     let issues = mem.validate_config(&config).unwrap();

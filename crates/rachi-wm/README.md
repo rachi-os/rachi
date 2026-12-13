@@ -76,3 +76,20 @@ dependency on the bridge); the two meet only in the protocol.
 ## Check
 
 `cargo nextest run -p rachi-wm`
+
+### niri config (`bridge::config`)
+
+`generate_config` makes `rachi-wm.kdl` in the client from `WmToml { text, layouts }` (`wm.toml` and
+`layouts.toml` as raw text): `gaps`, `borders` (0 = `border { off }`), `blur` and `layouts.toml`'s `default`
+mode. `layout { gaps / border }` for the first two; a `floating` default adds
+`window-rule { open-floating true }` (`scrolling` is niri's own, `tiling` is `rachi-layoutd`'s, nothing to
+write); `binds` holds the three mode chords `Mod+Alt+S/T/F` running `rachi layout set <mode>`. The chords are
+`MODE_CHORDS`, the spec 04.2 defaults, not yet confirmed by the owner (M8 owner question 2): change them there.
+An option whose cap the compositor lacks (`blur = true` needs `blur.layer`, niri declares none) is code 6;
+bad toml or an unknown default mode is `input.invalid`. The file is a fragment: outputs, input and the user's
+own `user.kdl` are not written and not included yet.
+
+`validate_config` sends the files to the bridge (`validate_config` request), which writes them to a private
+directory and runs `niri validate -c <file>` (program `$RACHI_NIRI`, else `niri` on the `PATH`): exit 0 is no
+issues, any other exit is one `error` issue with niri's words. `reload` is niri's `LoadConfigFile` action
+through the bridge (`reload` request). Neither writes to the host's configuration.

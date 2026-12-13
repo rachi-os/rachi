@@ -31,6 +31,8 @@ dependency), and `rachi-wm` reaches it only as a child process (ADR-0062). The m
 | `window_action` fullscreen | `Action::FullscreenWindow{id}` (a toggle) |
 | `window_action` float | `Action::ToggleWindowFloating{id}` (a toggle) |
 | `window_action` always_on_top, pip, scratchpad | none: code 6 (`module.unsupported`) |
+| `reload` | `Action::LoadConfigFile { path: None }`: niri reloads its current config file now instead of waiting for its watcher |
+| `validate_config` | no niri request: the files of `params` go to a private temp directory and `niri validate -c <entry>` runs on them (`$RACHI_NIRI`, else `niri` on the `PATH`); exit 0 answers `[]`, else one `error` issue with niri's output; a file name with a directory is `input.invalid` |
 | `set_outputs` | per output, in this order, what is set: `Output{On}`, `Mode`, `Scale`, `Transform`, `Position`, `Off`. These are niri's temporary changes, not saved in its config |
 | `set_keymap` | none: niri sets keyboard layouts only in its config file; code 6, `wm.keymap` not declared |
 
@@ -42,7 +44,7 @@ answers an action on a window that is not there with `Handled`, not an error (ga
 
 ## Protocol
 
-JSON lines, defined in `rachi_wm::bridge::protocol`: `{"id":N,"method":"version"|"workspaces"|"windows"|"outputs"|"focus"|"window_action"|"set_outputs","params":{}}`
+JSON lines, defined in `rachi_wm::bridge::protocol`: `{"id":N,"method":"version"|"workspaces"|"windows"|"outputs"|"focus"|"window_action"|"set_outputs"|"validate_config"|"reload","params":{}}`
 answered by `{"id":N,"result":...}` or `{"id":N,"error":{code,id,message,details}}`. After `{"id":N,"method":"subscribe"}`
 (answered with `true`) the bridge pushes one `WmEvent` per line, `{"event":"window_closed","id":3}`; a line with an
 `"event"` key is never a reply. The state niri starts with (`WorkspacesChanged`, `WindowsChanged`) is the first

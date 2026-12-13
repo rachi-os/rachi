@@ -1,0 +1,18 @@
+---
+source: crates/rachi-wm/tests/niri_config.rs
+expression: "generated(\"borders = 0\\n\", \"default = \\\"floating\\\"\\n\")"
+---
+// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.
+layout {
+    border {
+        off
+    }
+}
+window-rule {
+    open-floating true
+}
+binds {
+    Mod+Alt+S { spawn "rachi" "layout" "set" "scrolling"; }
+    Mod+Alt+T { spawn "rachi" "layout" "set" "tiling"; }
+    Mod+Alt+F { spawn "rachi" "layout" "set" "floating"; }
+}

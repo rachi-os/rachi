@@ -1,0 +1,16 @@
+---
+source: crates/rachi-wm/tests/niri_config.rs
+expression: "generated(\"gaps = 8\\nborders = 2\\n\", \"default = \\\"tiling\\\"\\n\")"
+---
+// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.
+layout {
+    gaps 8
+    border {
+        width 2
+    }
+}
+binds {
+    Mod+Alt+S { spawn "rachi" "layout" "set" "scrolling"; }
+    Mod+Alt+T { spawn "rachi" "layout" "set" "tiling"; }
+    Mod+Alt+F { spawn "rachi" "layout" "set" "floating"; }
+}

@@ -28,6 +28,11 @@ pub fn focus(target: &FocusTarget) -> Request {
     })
 }
 
+/// niri's own reload of its config file (the current one, no new path).
+pub fn reload() -> Request {
+    Request::Action(Action::LoadConfigFile { path: None })
+}
+
 /// `always_on_top`, `pip` and `scratchpad` have no niri request: code 6.
 pub fn window_action(window: WindowId, action: &WindowAction) -> Result<Request> {
     let id = Some(window.0);

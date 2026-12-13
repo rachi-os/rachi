@@ -30,11 +30,14 @@ pub struct KeymapConfig {
     pub options: Option<String>,
 }
 
-/// `wm.toml` as read from the user's configuration, before the compositor's
-/// own file is made from it.
+/// `wm.toml` as read from the user's configuration, with the `layouts.toml`
+/// that goes with it, before the compositor's own file is made from them.
+/// Both are raw text; an empty `layouts` means the defaults.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WmToml {
     pub text: String,
+    #[serde(default)]
+    pub layouts: String,
 }
 
 /// The files of a compositor's own configuration, by name relative to its
