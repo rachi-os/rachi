@@ -314,7 +314,7 @@ mod settings {
         let defaults = Policy::default();
         assert!(!defaults.auto_switch && !defaults.dry_run && !defaults.keep_logins_fresh);
         assert_eq!(defaults.switch_at, 0.95);
-        assert_eq!(defaults.continue_message, "продолжай");
+        assert_eq!(defaults.continue_message, "continue");
         assert_eq!(defaults.interactive_mode, InteractiveMode::Ask);
         assert_eq!(defaults.on_all_exhausted, OnAllExhausted::Wait);
         assert_eq!(
@@ -396,4 +396,25 @@ mod settings {
         assert!(policy.set("fallback", "codex").is_err());
         assert!(policy.set("fallback", "Codex/main").is_err());
     }
+}
+
+/// What `save` writes is read back unchanged by `load`.
+#[test]
+fn saved_policy_is_read_back_unchanged() {
+    let mut policy = Policy::default();
+    for (key, value) in [
+        ("auto_switch", "true"),
+        ("switch_at", "90"),
+        ("interactive_mode", "restart"),
+        ("on_all_exhausted", "notify"),
+        ("fallback", "openrouter/main, claude-code/spare"),
+        ("renew_interval_sec", "120"),
+    ] {
+        policy.set(key, value).unwrap();
+    }
+    let directory = tempfile::TempDir::new().unwrap();
+    let path = directory.path().join("config/policy.toml");
+    policy.save(&path).unwrap();
+    assert_eq!(Policy::load(&path).unwrap(), policy);
+    assert_eq!(policy.to_value()["switch_at"], 0.9);
 }

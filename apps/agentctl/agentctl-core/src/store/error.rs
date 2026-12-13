@@ -29,14 +29,16 @@ pub mod errors {
     pub const ALL: &[ErrorSpec] = &[NOT_INITIALIZED, NOT_FOUND];
 }
 
-pub(crate) fn not_initialized() -> AgentError {
+/// The store has no key check yet.
+pub fn not_initialized() -> AgentError {
     AgentError::new(
         errors::NOT_INITIALIZED,
         "the store is not initialized: run `agentctl init` first",
     )
 }
 
-pub(crate) fn not_found(id: &AccountId) -> AgentError {
+/// There is no such account.
+pub fn not_found(id: &AccountId) -> AgentError {
     AgentError::new(
         errors::NOT_FOUND,
         format!("no account {} for provider {}", id.name(), id.provider()),

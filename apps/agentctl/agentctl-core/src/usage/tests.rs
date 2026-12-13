@@ -82,3 +82,19 @@ fn normalize_reads_both_scales() {
         assert_eq!(normalize(&unusable, false), None, "{unusable}");
     }
 }
+
+#[test]
+fn limits_survive_json() {
+    let limits = [
+        limit(WindowKind::Session, 0.25, Some(NOW + HOUR)),
+        Limit {
+            label: "Opus 5 · week".to_string(),
+            aged: true,
+            ..limit(WindowKind::Scoped, 0.0, None)
+        },
+    ];
+    let stored = json!(limits.iter().map(Limit::to_json).collect::<Vec<_>>());
+    assert_eq!(limits_from_json(Some(&stored)), limits);
+    assert!(limits_from_json(None).is_empty());
+    assert!(limits_from_json(Some(&json!([{"kind": "other"}, 3]))).is_empty());
+}

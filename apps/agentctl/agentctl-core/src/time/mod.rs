@@ -17,6 +17,22 @@ pub(crate) const MS_PER_DAY: i64 = 86_400_000;
 /// An epoch number at or above this is milliseconds, below it seconds.
 const MILLISECONDS_THRESHOLD: i64 = 1_000_000_000_000;
 
+/// Where the current time comes from. Services take it as a seam, so a test
+/// decides what "now" is and nothing else reads the system clock.
+pub trait Clock: Send {
+    fn now(&self) -> Moment;
+}
+
+/// The real clock.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now(&self) -> Moment {
+        Moment::now()
+    }
+}
+
 /// A point in time in UTC, millisecond precision. The derived `Ord` is
 /// chronological.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

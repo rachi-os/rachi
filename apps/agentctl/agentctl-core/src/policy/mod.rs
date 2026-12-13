@@ -6,6 +6,7 @@
 
 mod decision;
 mod settings;
+mod write;
 
 pub use decision::{AccountSnapshot, Action, Decision, FRESH_TOKEN_MS, decide, exhausted};
 pub use settings::{InteractiveMode, OnAllExhausted, Policy};

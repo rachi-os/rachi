@@ -58,7 +58,7 @@ impl Default for Policy {
             auto_switch: false,
             dry_run: false,
             switch_at: 0.95,
-            continue_message: "продолжай".to_owned(),
+            continue_message: "continue".to_owned(),
             interactive_mode: InteractiveMode::Ask,
             on_all_exhausted: OnAllExhausted::Wait,
             collect_interval_sec: 300,

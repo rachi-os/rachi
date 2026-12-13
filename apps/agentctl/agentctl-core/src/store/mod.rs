@@ -25,10 +25,10 @@ use crate::crypto::{self, Key};
 use crate::fsutil::{create_private_dir, write_atomic};
 
 pub use documents::HISTORY_LIMIT;
-pub use error::errors;
+pub use error::{errors, not_found, not_initialized};
 pub use id::{AccountId, ProviderId};
 
-use error::{already_exists, io_failure, not_found, not_initialized};
+use error::{already_exists, io_failure};
 
 const CHECK_FILE: &str = "check.enc";
 const ACCOUNTS_DIR: &str = "accounts";

@@ -61,6 +61,9 @@ state.json                      {"active": {provider: name|null}, "history", "ha
 - A damaged `meta.json` or `state.json` is an error (`internal.error`), not an
   empty document.
 
+`store::not_initialized()` and `store::not_found(&AccountId)` build the two errors below for callers
+outside the crate.
+
 Error ids (`store::errors::ALL`): `store.not_initialized` (exit 1),
 `store.not_found` (exit 2); a bad name is `input.invalid`; a wrong key is
 `store.bad_key` (from `crypto`).
@@ -124,6 +127,9 @@ not here.
 - `number(&Value)` (a number or text such as `"37%"`), `normalize(&Value,
   percent_scale)` (a share, `None` for missing/negative/unreadable; above 1 is
   read as percents).
+- `Limit::to_json` / `Limit::from_json` / `limits_from_json(Option<&Value>)`: limits as the plain
+  JSON the account meta keeps (`kind`, `label`, `used`, `resetsAtMs`, `aged`); unreadable entries
+  are dropped. `WindowKind::as_str`.
 - `reset_time(&Value)`: a provider's reset time as epoch milliseconds (digits are an epoch,
   seconds or milliseconds from 10^12; else ISO text), via `time::Moment`.
 
@@ -139,6 +145,8 @@ The one time type of agentctl: `Moment`, a UTC instant in epoch milliseconds (no
   `from_unix_seconds`/`unix_seconds`, `from_epoch(n)` (from 10^12 milliseconds, else seconds),
   `year()`, `month()`, `add_months(n)` (day clamped to the shorter month's end). `Ord` is
   chronological.
+- `Clock` (a seam: `now() -> Moment`, `Send`) and `SystemClock`. Services take the clock as an
+  argument; only `SystemClock` reads the system time.
 
 ## `policy`
 
@@ -168,6 +176,8 @@ provider is a target only through `fallback` (ADR of 10.1).
 - `Policy::load(path)` (missing file is the defaults), `from_toml(text)`,
   `set(key, text)`: one validation home; a bad value, a bad TOML or an unknown
   key is `input.invalid`.
+- `to_value()` (JSON under the `policy.toml` keys, for the status), `to_toml()` and
+  `save(path)` (atomic, creates the folder): what is written is read back unchanged.
 
 ## `migrate`
 

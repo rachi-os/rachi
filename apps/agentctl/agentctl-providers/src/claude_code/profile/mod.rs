@@ -5,6 +5,7 @@
 
 mod ends;
 mod fetch;
+mod json;
 #[cfg(test)]
 mod tests;
 

@@ -6,6 +6,8 @@ mod oauth;
 mod paths;
 mod plan;
 pub mod profile;
+pub mod renew;
+pub mod service;
 pub mod sessions;
 #[cfg(test)]
 mod tests;

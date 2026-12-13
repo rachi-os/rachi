@@ -77,3 +77,45 @@ the start), a cut or broken line is skipped.
 - Seams, with nothing of the compositor in this crate: `Processes` (`ProcFs` reads `/proc`),
   `Windows` (the compositor's windows: pid, address, title) and `Executor` (runs a `Step`).
   Executing steps and focusing a window (`wm.focus`) belong to the binary and `rachi-wmd`.
+
+### `claude_code::renew`: keeping inactive logins alive
+
+`renew(runtime_dir, &login, &dyn Renewer) -> Outcome` copies a saved login into
+`<runtime>/renew` (0700, tokens marked expired), lets `claude auth status` refresh it there
+(the seam `Renewer::run(config_dir) -> error text`, any `Fn(&Path) -> String` is one), reads the
+new tokens back and removes the folder. `Outcome::Renewed(login)`, `Expired(why)` (no refresh
+token, or Claude Code emptied the tokens: sign in again), `Failed(why)` (try later). The live
+`~/.claude` is never touched. Spawning `claude` belongs to the binary.
+
+### `claude_code::service`: the accounts, the loop, the conversations
+
+`Service::new(paths, ClaudeCode, Seams)`; every method takes `&mut self` (or `&self` to read) and
+returns `Result<_, AgentError>`; the daemon wraps the service in a lock. The key lives in memory
+only (`unlock(Key)`, `unlock_from(&dyn KeySource)`, `lock()` wipes it). Not generic over providers
+yet: accounts are `claude-code/<name>`, and `fallback` of the policy has no effect.
+
+- Seams (`Seams`): `usage: UsageFetch`, `profile: ProfileFetch`, `runner: PlanRunner` (runs
+  `Vec<Step>`), `notifier: Notifier` (`send`, `ask(Ask)`), `renewer: Renewer`, `clock: Clock`,
+  `processes`, `windows`, `launcher`. All are `Send`. A notification button comes back as
+  `Service::follow_up(&Followup, choice)` (`Continue(session_id)`, `SignIn`): the service keeps no
+  callbacks.
+- Accounts: `sync_active` (follows the live login, saves refreshed tokens unless the saved ones
+  are newer, an unknown login is `unknown_login`), `add(name, replace)` (the same login under
+  another name is refused), `remove`, `rename`, `use_account(name, reason)` (swaps only the
+  login), `set_enabled`, `set_billing` (`monthly|yearly|off`), `set_config(&[(key, value)])`
+  (validated first, then `policy.toml` is written).
+- `collect(names, force)`: usage for every account (turned-off ones only when named), the plan
+  at most every 6 hours, a probe at most once a minute unless forced.
+- `status() -> Status`: serde, camelCase, no tokens: accounts (aged limits, subscription with the
+  computed end, `loginExpired`, `disabled`, `exhausted`), the policy, `waiting`, `resumeQueue`,
+  the last 50 history entries. Every change rewrites `<runtime>/status.json` (0600) without
+  history and with a compact conversation list.
+- Conversations: `sessions()`, `continue_session(id, message, source)`, `open_session(id,
+  new_window)` (`Opened {session, focused}`), `resume_after_reset(id, on, message)` (kept
+  running: continued once when chosen, then after every limit stop, at most 3 times an hour).
+  An id may be its first characters.
+- `tick() -> Option<Decision>`: login-stop notes, renewals (`keep_logins_fresh`), the auto
+  switch (`auto_switch`; `dry_run` only logs; `interactive_mode` ask/restart/off; when all are
+  exhausted one notice per wait, then a collect after the reset), then the kept-running ones.
+- Error ids (`service::ERRORS`): `service.locked` (exit 1), `service.no_session` (2).
+- Times in texts are UTC (`HH:MM UTC`): there is no time zone database here.

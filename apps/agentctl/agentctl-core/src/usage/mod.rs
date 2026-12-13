@@ -5,10 +5,12 @@
 //!
 //! Times are milliseconds since the Unix epoch (`i64`, see `crate::time::Moment`), shares are `0.0..=1.0`.
 
+mod json;
 mod reset;
 
 use serde_json::Value;
 
+pub use json::limits_from_json;
 pub use reset::reset_time;
 
 /// What a window limits. Providers map their own windows onto these kinds.
