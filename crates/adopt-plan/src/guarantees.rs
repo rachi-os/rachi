@@ -2,6 +2,7 @@
 //! machine (spec 02.6, "План").
 
 use crate::facts::{AdoptFacts, Bootloader, RootFilesystem};
+use crate::takeover::BootDecision;
 use crate::types::{Guarantee, GuaranteeId};
 
 /// The subvolumes of our layout (spec 02.2). Root snapshots and root
@@ -15,12 +16,12 @@ pub(crate) fn has_our_layout(facts: &AdoptFacts) -> bool {
             .all(|name| facts.root.subvolumes.iter().any(|found| found == name))
 }
 
-pub(crate) fn table(facts: &AdoptFacts) -> Vec<Guarantee> {
+pub(crate) fn table(facts: &AdoptFacts, bootloader: &BootDecision) -> Vec<Guarantee> {
     vec![
         encryption(facts),
         root_snapshots(facts),
         package_rollback(),
-        boot_counter(facts),
+        boot_counter(facts, bootloader),
         secure_boot_keys(facts),
     ]
 }
@@ -89,22 +90,32 @@ fn package_rollback() -> Guarantee {
     )
 }
 
-fn boot_counter(facts: &AdoptFacts) -> Guarantee {
+fn boot_counter(facts: &AdoptFacts, bootloader: &BootDecision) -> Guarantee {
+    let what = "boot counter, snapshot boot entries and the last good entry";
     let loader = match facts.boot.bootloader {
         Bootloader::Grub => "GRUB",
         Bootloader::SystemdBoot => "systemd-boot",
         Bootloader::Limine => "Limine",
         Bootloader::Unknown => "an unknown boot loader",
     };
-    row(
-        GuaranteeId::BootCounter,
-        "boot counter, snapshot boot entries and the last good entry",
-        false,
-        format!(
-            "the boot loader stays theirs ({loader}); snapboot and the counter are off on an \
-             adopted system"
+    match bootloader {
+        BootDecision::Takeover => row(
+            GuaranteeId::BootCounter,
+            what,
+            true,
+            format!(
+                "Limine and a UKI are put beside their boot loader ({loader}), which stays as a                  fallback entry; the counter and the last good entry are on"
+            ),
         ),
-    )
+        BootDecision::KeepTheirs { reason } => row(
+            GuaranteeId::BootCounter,
+            what,
+            false,
+            format!(
+                "the boot loader stays theirs ({loader}): {reason}; snapboot and the counter                  are off on an adopted system"
+            ),
+        ),
+    }
 }
 
 fn secure_boot_keys(facts: &AdoptFacts) -> Guarantee {

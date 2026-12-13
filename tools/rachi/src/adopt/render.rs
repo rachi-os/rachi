@@ -1,7 +1,7 @@
 //! The plan as text for a person: what is added, what is replaced, the steps
 //! in order, and the table of guarantees with what holds and why.
 
-use adopt_plan::{AdoptPlan, AdoptStep, Guarantee, SnapshotKind};
+use adopt_plan::{AdoptPlan, AdoptStep, BootDecision, Guarantee, SnapshotKind};
 
 /// A list as one line, or `none`.
 fn listed(items: &[String]) -> String {
@@ -17,6 +17,15 @@ fn snapshot_line(kind: SnapshotKind) -> &'static str {
         SnapshotKind::SnapperRoot => "snapper, with the configuration of the root that is there",
         SnapshotKind::OurBtrfs => "a btrfs snapshot of our own",
         SnapshotKind::None => "none: undo works from the record only",
+    }
+}
+
+fn bootloader_line(decision: &BootDecision) -> String {
+    match decision {
+        BootDecision::Takeover => {
+            "Limine and a UKI are put in; theirs stays as a fallback entry".to_owned()
+        }
+        BootDecision::KeepTheirs { reason } => format!("theirs stays: {reason}"),
     }
 }
 
@@ -36,6 +45,14 @@ fn step_line(step: &AdoptStep) -> String {
         AdoptStep::LayDefaults { files } => format!("lay {} file(s)", files.len()),
         AdoptStep::EnableServices { units } => format!("enable {}", listed(units)),
         AdoptStep::WriteInstallToml => "write install.toml with mode = adopted".to_owned(),
+        AdoptStep::KeepTheirLoaderEntry { loader } => {
+            format!("keep their boot loader ({loader:?}) as a fallback entry")
+        }
+        AdoptStep::InstallLimine { esp_mount } => format!("install Limine on {esp_mount}"),
+        AdoptStep::BuildUki => "build the unified kernel image".to_owned(),
+        AdoptStep::EnableBootCounter => "enable the boot counter".to_owned(),
+        AdoptStep::WriteLastGoodEntry => "write the last good entry".to_owned(),
+        AdoptStep::PutOursFirst => "put our loader first in the boot order".to_owned(),
     }
 }
 
@@ -56,6 +73,7 @@ pub fn plan(plan: &AdoptPlan) -> String {
         files_to_replace,
         user_configs_to_move,
         snapshot,
+        bootloader,
         guarantees,
         steps,
     } = plan
@@ -71,6 +89,7 @@ pub fn plan(plan: &AdoptPlan) -> String {
             listed(user_configs_to_move)
         ),
         format!("snapshot: {}", snapshot_line(*snapshot)),
+        format!("boot loader: {}", bootloader_line(bootloader)),
         "steps:".to_owned(),
     ];
     lines.extend(

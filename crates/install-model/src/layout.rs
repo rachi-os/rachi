@@ -16,7 +16,8 @@ const TABLE_RESERVE: u64 = MIB;
 /// The boot partition of an install that owns the whole disk: it holds the
 /// kernel images of the current system and of its bootable snapshots.
 const ESP_OWN_DISK: u64 = 2 * GIB;
-const ESP_MINIMUM: u64 = GIB;
+/// The least a boot partition may be for an install; `rachi adopt` asks the same of the one it finds.
+pub const ESP_MINIMUM: u64 = GIB;
 /// Where the firmware has no file system to read, the boot partition holds
 /// one kernel and its initramfs, and a second pair while a rollback is
 /// under way.

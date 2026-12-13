@@ -2,10 +2,15 @@
 //! anything; the parsing is in small functions of text so a recorded output
 //! of a tool tests them.
 
+use std::path::Path;
+
 use rachi_host::{Host, HostError, Result};
 use rachi_paths::SystemPaths;
 
-use crate::facts::{AdoptFacts, Bootloader, BootloaderFacts, OsRelease, RootFacts, RootFilesystem};
+use crate::facts::{
+    AdoptFacts, Bootloader, BootloaderFacts, EspFacts, Firmware, OsRelease, RootFacts,
+    RootFilesystem,
+};
 use crate::wanted::AdoptWanted;
 
 const EFI_DIRECTORY: &str = "EFI";
@@ -135,10 +140,16 @@ pub(crate) fn has_crypt_device(text: &str) -> bool {
 }
 
 fn read_bootloader(host: &mut dyn Host, paths: &SystemPaths) -> Result<BootloaderFacts> {
+    let firmware = if host.exists(&paths.efi_interface())? {
+        Firmware::Uefi
+    } else {
+        Firmware::Bios
+    };
     for candidate in paths.esp_candidates() {
         if let Some(entries) = host.list(&candidate.join(EFI_DIRECTORY))? {
             return Ok(BootloaderFacts {
-                esp_mount: Some(candidate.to_string_lossy().into_owned()),
+                firmware,
+                esp: read_esp(host, &candidate)?,
                 bootloader: loader_in(&entries),
             });
         }
@@ -149,8 +160,42 @@ fn read_bootloader(host: &mut dyn Host, paths: &SystemPaths) -> Result<Bootloade
         Bootloader::Unknown
     };
     Ok(BootloaderFacts {
-        esp_mount: None,
+        firmware,
+        esp: None,
         bootloader,
+    })
+}
+
+/// The mount `findmnt` knows at `mount`; `None` when it is a directory of
+/// another file system and no mount of its own.
+fn read_esp(host: &mut dyn Host, mount: &Path) -> Result<Option<EspFacts>> {
+    let target = mount.to_string_lossy().into_owned();
+    let argv = [
+        "findmnt",
+        "--target",
+        &target,
+        "--bytes",
+        "--noheadings",
+        "--output",
+        "TARGET,SOURCE,FSTYPE,SIZE,AVAIL",
+    ];
+    let output = host.query(&argv)?;
+    if !output.success() {
+        return Ok(None);
+    }
+    Ok(parse_esp(&output.stdout_text()).filter(|esp| esp.mount == target))
+}
+
+/// The mount, device, type, size and free bytes of the one line `findmnt`
+/// prints.
+pub(crate) fn parse_esp(text: &str) -> Option<EspFacts> {
+    let mut fields = text.split_whitespace();
+    Some(EspFacts {
+        mount: fields.next()?.to_owned(),
+        device: fields.next()?.to_owned(),
+        filesystem: fields.next()?.to_owned(),
+        size_bytes: fields.next()?.parse().ok()?,
+        free_bytes: fields.next()?.parse().ok()?,
     })
 }
 

@@ -54,11 +54,32 @@ pub struct RootFacts {
     pub on_luks: bool,
 }
 
+/// How the machine was started.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Firmware {
+    Uefi,
+    Bios,
+}
+
+/// The boot partition as it is mounted: where, what it is and how full.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct EspFacts {
+    pub mount: String,
+    pub device: String,
+    /// The file system type `findmnt` names, such as `vfat`.
+    pub filesystem: String,
+    pub size_bytes: u64,
+    pub free_bytes: u64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct BootloaderFacts {
-    /// Where the boot partition is mounted; `None` on a machine started
-    /// without UEFI or whose boot partition holds no `EFI` directory.
-    pub esp_mount: Option<String>,
+    pub firmware: Firmware,
+    /// The boot partition: a mount that holds an `EFI` directory. `None` on
+    /// a machine whose boot partition is not mounted, holds no `EFI`
+    /// directory or is not a mount of its own.
+    pub esp: Option<EspFacts>,
     pub bootloader: Bootloader,
 }
 

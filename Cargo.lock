@@ -19,6 +19,7 @@ dependencies = [
 name = "adopt-plan"
 version = "0.0.0"
 dependencies = [
+ "install-model",
  "proptest",
  "rachi-host",
  "rachi-paths",

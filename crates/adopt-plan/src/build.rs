@@ -2,6 +2,7 @@
 
 use crate::facts::{AdoptFacts, OsRelease};
 use crate::guarantees::{has_our_layout, table};
+use crate::takeover::{BootDecision, decide};
 use crate::types::{AdoptPlan, AdoptStep, Refusal, RefusalId, SnapshotKind};
 use crate::wanted::AdoptWanted;
 
@@ -19,13 +20,15 @@ pub fn plan(facts: &AdoptFacts, wanted: &AdoptWanted) -> AdoptPlan {
         .filter(|file| facts.present_files.contains(file))
         .cloned()
         .collect();
-    let steps = steps(snapshot, &packages_to_add, wanted);
+    let bootloader = bootloader_decision(facts, wanted);
+    let steps = steps(snapshot, &packages_to_add, wanted, &bootloader, facts);
     AdoptPlan::Plan {
         packages_to_add,
         files_to_replace,
         user_configs_to_move: wanted.user_configs.clone(),
         snapshot,
-        guarantees: table(facts),
+        guarantees: table(facts, &bootloader),
+        bootloader,
         steps,
     }
 }
@@ -95,6 +98,16 @@ fn snapshot_kind(facts: &AdoptFacts) -> SnapshotKind {
     }
 }
 
+fn bootloader_decision(facts: &AdoptFacts, wanted: &AdoptWanted) -> BootDecision {
+    if wanted.bootloader_takeover {
+        decide(&facts.boot, facts.secure_boot)
+    } else {
+        BootDecision::KeepTheirs {
+            reason: "this version of adopt does not take the boot loader over yet".to_owned(),
+        }
+    }
+}
+
 fn missing_packages(facts: &AdoptFacts, wanted: &AdoptWanted) -> Vec<String> {
     let mut missing: Vec<String> = wanted
         .packages
@@ -109,7 +122,13 @@ fn missing_packages(facts: &AdoptFacts, wanted: &AdoptWanted) -> Vec<String> {
 
 /// The protection comes first, then the record, then every change, and the
 /// install record last.
-fn steps(snapshot: SnapshotKind, packages: &[String], wanted: &AdoptWanted) -> Vec<AdoptStep> {
+fn steps(
+    snapshot: SnapshotKind,
+    packages: &[String],
+    wanted: &AdoptWanted,
+    bootloader: &BootDecision,
+    facts: &AdoptFacts,
+) -> Vec<AdoptStep> {
     let mut steps = Vec::new();
     if snapshot != SnapshotKind::None {
         steps.push(AdoptStep::TakeSnapshot { kind: snapshot });
@@ -128,6 +147,27 @@ fn steps(snapshot: SnapshotKind, packages: &[String], wanted: &AdoptWanted) -> V
     steps.push(AdoptStep::EnableServices {
         units: wanted.services.clone(),
     });
+    steps.extend(takeover_steps(bootloader, facts));
     steps.push(AdoptStep::WriteInstallToml);
     steps
+}
+
+/// Their loader is registered as the fallback before ours is laid, and ours
+/// goes first in the boot order only after everything of it is in place.
+fn takeover_steps(bootloader: &BootDecision, facts: &AdoptFacts) -> Vec<AdoptStep> {
+    let (BootDecision::Takeover, Some(esp)) = (bootloader, &facts.boot.esp) else {
+        return Vec::new();
+    };
+    vec![
+        AdoptStep::KeepTheirLoaderEntry {
+            loader: facts.boot.bootloader,
+        },
+        AdoptStep::InstallLimine {
+            esp_mount: esp.mount.clone(),
+        },
+        AdoptStep::BuildUki,
+        AdoptStep::EnableBootCounter,
+        AdoptStep::WriteLastGoodEntry,
+        AdoptStep::PutOursFirst,
+    ]
 }

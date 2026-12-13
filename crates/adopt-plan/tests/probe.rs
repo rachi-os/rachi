@@ -1,6 +1,6 @@
 mod common;
 
-use adopt_plan::{Bootloader, RootFilesystem, probe};
+use adopt_plan::{Bootloader, EspFacts, Firmware, RootFilesystem, probe};
 use common::{at, wanted};
 use rachi_host::{FakeHost, Output};
 use rachi_paths::SystemPaths;
@@ -40,9 +40,11 @@ fn an_archinstall_machine_is_read_into_facts() {
         ["@", "@.snapshots", "@home", "@log", "@pkg"]
     );
     assert!(facts.root.on_luks);
+    assert_eq!(facts.boot.firmware, Firmware::Bios);
     assert_eq!(
-        facts.boot.esp_mount.as_deref(),
-        Some(at("boot").to_str().unwrap())
+        facts.boot.esp.as_ref().map(|esp| esp.mount.as_str()),
+        None,
+        "findmnt has no answer for the boot partition here"
     );
     assert_eq!(facts.boot.bootloader, Bootloader::Grub);
     assert!(!facts.secure_boot);
@@ -87,10 +89,6 @@ fn the_boot_loader_is_told_by_the_directory_on_the_esp() {
     ] {
         let mut host = machine().with_dir(at(esp).join("EFI").join(loader_directory));
         let facts = probe(&mut host, &SystemPaths::default(), &wanted()).unwrap();
-        assert_eq!(
-            facts.boot.esp_mount.as_deref(),
-            Some(at(esp).to_str().unwrap())
-        );
         assert_eq!(facts.boot.bootloader, expected);
     }
 }
@@ -104,7 +102,7 @@ fn a_machine_without_an_esp_but_with_grub_files_is_grub() {
         .with_reply("lsblk", Output::ok("part\ndisk\n"))
         .with_reply("pacman", Output::ok("base\n"));
     let facts = probe(&mut host, &SystemPaths::default(), &wanted()).unwrap();
-    assert_eq!(facts.boot.esp_mount, None);
+    assert_eq!(facts.boot.esp, None);
     assert_eq!(facts.boot.bootloader, Bootloader::Grub);
     assert_eq!(facts.display_manager, None);
     assert!(facts.wayland_sessions.is_empty());
@@ -126,4 +124,42 @@ fn os_release_with_id_like_is_parsed_through_the_probe() {
     assert_eq!(facts.os_release.id, "endeavouros");
     assert_eq!(facts.os_release.id_like, ["arch"]);
     assert_eq!(facts.os_release.version_id.as_deref(), Some("2026"));
+}
+
+fn esp_line(mount: &str, fstype: &str) -> String {
+    format!("{mount} /dev/nvme0n1p1 {fstype} 1073741824 891289600\n")
+}
+
+#[test]
+fn the_boot_partition_is_read_with_its_device_size_and_free_bytes() {
+    let esp = at("boot");
+    let mut host = machine().with_dir(at("sys/firmware/efi")).with_reply(
+        "findmnt --target",
+        Output::ok(esp_line(esp.to_str().unwrap(), "vfat")),
+    );
+    let facts = probe(&mut host, &SystemPaths::default(), &wanted()).unwrap();
+    assert_eq!(facts.boot.firmware, Firmware::Uefi);
+    assert_eq!(
+        facts.boot.esp,
+        Some(EspFacts {
+            mount: esp.to_str().unwrap().to_owned(),
+            device: "/dev/nvme0n1p1".to_owned(),
+            filesystem: "vfat".to_owned(),
+            size_bytes: 1_073_741_824,
+            free_bytes: 891_289_600,
+        })
+    );
+}
+
+#[test]
+fn an_efi_directory_on_a_directory_of_the_root_is_no_boot_partition() {
+    let mut host = machine().with_dir(at("sys/firmware/efi")).with_reply(
+        "findmnt --target",
+        Output::ok(esp_line(at("").to_str().unwrap(), "btrfs")),
+    );
+    let facts = probe(&mut host, &SystemPaths::default(), &wanted()).unwrap();
+    assert_eq!(facts.boot.esp, None);
+    let mut failing = machine().with_reply("findmnt --target", Output::failed(1, ""));
+    let facts = probe(&mut failing, &SystemPaths::default(), &wanted()).unwrap();
+    assert_eq!(facts.boot.esp, None);
 }

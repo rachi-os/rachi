@@ -17,6 +17,12 @@ pub(crate) fn step_name(step: &AdoptStep) -> &'static str {
         AdoptStep::LayDefaults { .. } => "lay_defaults",
         AdoptStep::EnableServices { .. } => "enable_services",
         AdoptStep::WriteInstallToml => "write_install_toml",
+        AdoptStep::KeepTheirLoaderEntry { .. } => "keep_their_loader_entry",
+        AdoptStep::InstallLimine { .. } => "install_limine",
+        AdoptStep::BuildUki => "build_uki",
+        AdoptStep::EnableBootCounter => "enable_boot_counter",
+        AdoptStep::WriteLastGoodEntry => "write_last_good_entry",
+        AdoptStep::PutOursFirst => "put_ours_first",
     }
 }
 

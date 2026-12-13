@@ -4,6 +4,9 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::facts::Bootloader;
+use crate::takeover::BootDecision;
+
 /// Why a system is not adopted; the id is stable and goes to scripts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub enum RefusalId {
@@ -60,8 +63,10 @@ pub struct Guarantee {
 }
 
 /// One step of the application. The list is closed on purpose: nothing here
-/// partitions, formats, encrypts or touches the boot loader, so no plan can
-/// ask for it. Every step is written to the journal before it runs.
+/// partitions, formats or encrypts, so no plan can ask for it, and the boot
+/// loader is touched only by the takeover steps, which a plan carries only
+/// when its decision is `takeover`. Every step is written to the journal
+/// before it runs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(tag = "step", rename_all = "snake_case")]
 pub enum AdoptStep {
@@ -89,6 +94,25 @@ pub enum AdoptStep {
     /// The last step: `mode = "adopted"`. Until it is written the machine is
     /// not RachiOS, and an interrupted run leaves no half-adopted record.
     WriteInstallToml,
+    /// Takeover: their loader stays reachable as a boot entry of the
+    /// firmware, behind ours; the entry and the boot order are recorded.
+    KeepTheirLoaderEntry {
+        loader: Bootloader,
+    },
+    /// Takeover: Limine goes into its own directory of the boot partition.
+    InstallLimine {
+        esp_mount: String,
+    },
+    /// Takeover: the unified kernel image of the running kernel.
+    BuildUki,
+    /// Takeover: the boot counter and its units (ADR-0039).
+    EnableBootCounter,
+    /// Takeover: the entry with its own image that the counter falls back to
+    /// (ADR-0050).
+    WriteLastGoodEntry,
+    /// Takeover, last of its steps: ours becomes the first in the boot
+    /// order, so a cut before it leaves their loader the default.
+    PutOursFirst,
 }
 
 /// What `plan` decided.
@@ -102,6 +126,7 @@ pub enum AdoptPlan {
         /// Paths below a user's home that are set aside when they exist.
         user_configs_to_move: Vec<String>,
         snapshot: SnapshotKind,
+        bootloader: BootDecision,
         guarantees: Vec<Guarantee>,
         steps: Vec<AdoptStep>,
     },

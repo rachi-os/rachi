@@ -7,7 +7,7 @@ expression: schema
     "adopt": {
       "$defs": {
         "AdoptStep": {
-          "description": "One step of the application. The list is closed on purpose: nothing here\npartitions, formats, encrypts or touches the boot loader, so no plan can\nask for it. Every step is written to the journal before it runs.",
+          "description": "One step of the application. The list is closed on purpose: nothing here\npartitions, formats or encrypts, so no plan can ask for it, and the boot\nloader is touched only by the takeover steps, which a plan carries only\nwhen its decision is `takeover`. Every step is written to the journal\nbefore it runs.",
           "oneOf": [
             {
               "description": "The snapshot of the root and `/home`; absent when none can be taken.",
@@ -141,8 +141,139 @@ expression: schema
                 "step"
               ],
               "type": "object"
+            },
+            {
+              "description": "Takeover: their loader stays reachable as a boot entry of the\nfirmware, behind ours; the entry and the boot order are recorded.",
+              "properties": {
+                "loader": {
+                  "$ref": "#/$defs/Bootloader"
+                },
+                "step": {
+                  "const": "keep_their_loader_entry",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "loader"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Takeover: Limine goes into its own directory of the boot partition.",
+              "properties": {
+                "esp_mount": {
+                  "type": "string"
+                },
+                "step": {
+                  "const": "install_limine",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "esp_mount"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Takeover: the unified kernel image of the running kernel.",
+              "properties": {
+                "step": {
+                  "const": "build_uki",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Takeover: the boot counter and its units (ADR-0039).",
+              "properties": {
+                "step": {
+                  "const": "enable_boot_counter",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Takeover: the entry with its own image that the counter falls back to\n(ADR-0050).",
+              "properties": {
+                "step": {
+                  "const": "write_last_good_entry",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Takeover, last of its steps: ours becomes the first in the boot\norder, so a cut before it leaves their loader the default.",
+              "properties": {
+                "step": {
+                  "const": "put_ours_first",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step"
+              ],
+              "type": "object"
             }
           ]
+        },
+        "BootDecision": {
+          "description": "What `plan` decided about the boot loader.",
+          "oneOf": [
+            {
+              "description": "Limine + UKI + the counter + the last good entry; theirs stays as a\nfallback entry.",
+              "properties": {
+                "decision": {
+                  "const": "takeover",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "decision"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Their loader stays, `snapboot` and the counter are off.",
+              "properties": {
+                "decision": {
+                  "const": "keep_theirs",
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "decision",
+                "reason"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "Bootloader": {
+          "description": "The boot loader found on the machine; `Unknown` also covers \"none found\".",
+          "enum": [
+            "grub",
+            "systemd_boot",
+            "limine",
+            "unknown"
+          ],
+          "type": "string"
         },
         "Guarantee": {
           "description": "One row of the table the plan shows: a promise of RachiOS and whether it\nholds on this machine.",
@@ -257,6 +388,9 @@ expression: schema
         },
         {
           "properties": {
+            "bootloader": {
+              "$ref": "#/$defs/BootDecision"
+            },
             "files_to_replace": {
               "items": {
                 "type": "string"
@@ -302,6 +436,7 @@ expression: schema
             "files_to_replace",
             "user_configs_to_move",
             "snapshot",
+            "bootloader",
             "guarantees",
             "steps"
           ],

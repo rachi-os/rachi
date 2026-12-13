@@ -15,7 +15,7 @@ pub use config::{
 };
 pub use issue::{Issue, IssueKind};
 pub use layout::{
-    Content, DiskLayout, LayoutError, MIB, Op, PartKind, Partition, erase_layout,
+    Content, DiskLayout, ESP_MINIMUM, LayoutError, MIB, Op, PartKind, Partition, erase_layout,
     minimum_disk_bytes,
 };
 pub use validate::{Modules, validate};

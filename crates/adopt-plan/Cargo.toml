@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+install-model = { workspace = true }
 rachi-host = { workspace = true }
 rachi-paths = { workspace = true }
 schemars = "1.2.3"

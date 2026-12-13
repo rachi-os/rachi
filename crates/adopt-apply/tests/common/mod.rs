@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use adopt_apply::{JournalEntry, Record, StepState};
-use adopt_plan::{AdoptPlan, AdoptStep, SnapshotKind};
+use adopt_plan::{AdoptPlan, AdoptStep, BootDecision, SnapshotKind};
 use rachi_host::{FakeHost, FileLock, Host, HostError, Output, Result, Watch};
 use rachi_paths::SystemPaths;
 use rachi_snap::Timestamp;
@@ -44,6 +44,9 @@ pub fn plan_with(snapshot: SnapshotKind) -> AdoptPlan {
         files_to_replace: vec![replaced_present(), replaced_absent()],
         user_configs_to_move: vec![".config/niri".to_owned(), ".config/quickshell".to_owned()],
         snapshot,
+        bootloader: BootDecision::KeepTheirs {
+            reason: "a test".to_owned(),
+        },
         guarantees: Vec::new(),
         steps: vec![
             AdoptStep::WriteRecord,
@@ -98,6 +101,9 @@ pub fn full_plan_with(snapshot_kind: SnapshotKind) -> AdoptPlan {
         files_to_replace,
         user_configs_to_move,
         snapshot,
+        bootloader: BootDecision::KeepTheirs {
+            reason: "a test".to_owned(),
+        },
         guarantees,
         steps,
     }
