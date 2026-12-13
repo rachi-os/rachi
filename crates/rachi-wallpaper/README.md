@@ -17,10 +17,20 @@ touches the network; `rachi-wallpaper-net` does.
 | `object_store` | The `local/` layout: `object_paths` (`objects/<2 hex>/<sha>.*`), `has_object`, `list_object_hashes`, `referenced_hashes`, `unreferenced_objects`, `Index` (`index.json`), `read_state`/`write_state` (`state.json`) |
 | `rejected` | `local/rejected.json`: `Record`, `add_record`, `load_records`, `Rejected` lookups (slug, sha, near hash), `read_names` |
 | `queries` | `queries.toml`: `[[query]]` and `[[crawl]]` as `Query`, `load_queries` |
-| `verify` | `verify_licences`: a store's sources file checked with the store's `open_policy` |
+| `verify` | `verify_licences`, and `run` (`Checks`): the asked parts of `verify` for one store |
+| `releases` | `verify --releases`: `ReleaseSource` (trait, the HTTP side is `rachi-wallpaper-net`), `check_releases`, `release_tag` |
+| `sample` | `verify --sample`: `SourceHasher` (trait), a seeded sampler, `check_sample` (the seed repeats a run of this tool, not Python's choice) |
+| `report` | `VerifyReport`: JSON and text forms of `wall verify` and the exit decision (problems 4, unreachable sources 1) |
 
 Error ids added here, never renamed: `net.unavailable` (code 1), `wallpaper.hash_mismatch` (code 1),
 `wallpaper.finding` (code 4).
+
+## Tests and goldens
+
+`tests/fixtures/repo/` is a small wallpapers repository (every licence case, a few objects).
+`tests/fixtures/make-goldens.sh <wallpapers clone>` runs the Python `wall` on a temporary copy of it and writes
+`tests/fixtures/goldens/*.json`; the clone is only read. It is not run in CI; the goldens are committed.
+`tests/common` holds the harness (`golden_matches_python`) that compares them as JSON values.
 
 ## Licence
 

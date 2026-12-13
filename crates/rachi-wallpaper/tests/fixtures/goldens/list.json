@@ -1,0 +1,44 @@
+{
+  "args": [
+    "list",
+    "--json"
+  ],
+  "exit_code": 0,
+  "output": {
+    "entries": [
+      {
+        "source": "fixture",
+        "name": "abstract-001",
+        "slug": "abstract-001",
+        "title": "Wallhaven 47wxvv",
+        "author": "deleted",
+        "licence": "unknown",
+        "width": 1920,
+        "height": 1080,
+        "sha256": "804c8930fa057b7c33466861076199cc2e110b7a8bebdc575e38f264e9daa825"
+      },
+      {
+        "source": "fixture",
+        "name": "city-001",
+        "slug": "city-001",
+        "title": "Harbour lights",
+        "author": "Ann Example",
+        "licence": "CC-BY-4.0",
+        "width": 1920,
+        "height": 1080,
+        "sha256": "f199e09a5e4c3897346b29923735b732225491bbd283c52db741daa065d04e23"
+      },
+      {
+        "source": "fixture",
+        "name": "landscape-001",
+        "slug": "landscape-001",
+        "title": "Hills at dawn",
+        "author": "Rachi Studio",
+        "licence": "CC0-1.0",
+        "width": 1920,
+        "height": 1080,
+        "sha256": "a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd"
+      }
+    ]
+  }
+}

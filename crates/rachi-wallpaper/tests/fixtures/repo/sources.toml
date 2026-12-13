@@ -1,0 +1,62 @@
+# Fixture repository: one entry per licence case of `wall verify --licences`.
+
+[[image]]
+id = "landscape-001"
+genre = "landscape"
+title = "Hills at dawn"
+licence = "CC0-1.0"
+author = "Rachi Studio"
+sha256 = "a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd"
+width = 1920
+height = 1080
+
+[[image]]
+id = "city-001"
+genre = "city"
+title = "Harbour lights"
+licence = "CC-BY-4.0"
+author = "Ann Example"
+source = "https://example.org/city-001"
+sha256 = "f199e09a5e4c3897346b29923735b732225491bbd283c52db741daa065d04e23"
+width = 1920
+height = 1080
+
+[[image]]
+id = "nature-001"
+genre = "nature"
+title = "Forest path"
+licence = "permission"
+author = "Bob Example"
+source = "https://example.org/nature-001"
+permission_date = "2026-12-01"
+sha256 = "1111111111111111111111111111111111111111111111111111111111111111"
+
+[[image]]
+id = "abstract-001"
+genre = "abstract"
+title = "Wallhaven 47wxvv"
+licence = "unknown"
+author = "deleted"
+source = "https://wallhaven.cc/w/47wxvv"
+exception = "owner"
+exception_date = "2026-12-13"
+sha256 = "804c8930fa057b7c33466861076199cc2e110b7a8bebdc575e38f264e9daa825"
+
+[[image]]
+id = "street-001"
+genre = "street"
+title = "Corner shop"
+licence = "unknown"
+author = "Someone"
+source = "https://example.org/street-001"
+sha256 = "2222222222222222222222222222222222222222222222222222222222222222"
+
+[[image]]
+id = "old-001"
+genre = "city"
+title = "Taken down"
+licence = "CC-BY-NC-4.0"
+author = "Carl Example"
+source = "https://example.org/old-001"
+sha256 = "3333333333333333333333333333333333333333333333333333333333333333"
+withdrawn = { reason = "author asked", date = "2026-12-02" }

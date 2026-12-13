@@ -1,0 +1,21 @@
+{
+  "args": [
+    "verify",
+    "--licences",
+    "--json"
+  ],
+  "exit_code": 1,
+  "output": {
+    "licences": {
+      "checked": 5,
+      "forbidden": [
+        {
+          "id": "street-001",
+          "problem": "licence 'unknown' needs exception = \"owner\" with exception_date"
+        }
+      ],
+      "owner_exceptions": 1
+    },
+    "ok": false
+  }
+}

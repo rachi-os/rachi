@@ -1,0 +1,14 @@
+{
+  "args": [
+    "library",
+    "--json"
+  ],
+  "exit_code": 0,
+  "output": {
+    "path": "<root>/local/library",
+    "files": 3,
+    "linked": 3,
+    "removed": 0,
+    "warnings": []
+  }
+}

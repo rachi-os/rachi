@@ -1,0 +1,15 @@
+# Fixture repository: the built-in public store and a short throttle table.
+[throttle]
+default = 2.0
+jitter = 0.2
+max_downloads = 200
+
+[throttle.hosts]
+"api.github.com" = 1.0
+
+[[store]]
+name = "public"
+repo = "fake-owner/fixture-wallpapers"
+sources = "sources.toml"
+visibility = "public"
+licences = "open"

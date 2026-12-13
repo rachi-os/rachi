@@ -1,0 +1,15 @@
+{
+  "args": [
+    "gc",
+    "--dry-run",
+    "--json"
+  ],
+  "exit_code": 0,
+  "output": {
+    "objects": [
+      "e042e0dc2497d6cb2459cdb606990e35a67bee61609f8e0906c8e881993e71e8"
+    ],
+    "bytes": 125,
+    "deleted": false
+  }
+}

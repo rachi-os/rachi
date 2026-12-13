@@ -1,0 +1,12 @@
+{
+  "name": "city-001",
+  "genre": "city",
+  "title": "Harbour lights",
+  "author": "Ann Example",
+  "licence": "CC-BY-4.0",
+  "source_url": "https://example.org/city-001",
+  "sha256": "f199e09a5e4c3897346b29923735b732225491bbd283c52db741daa065d04e23",
+  "ext": "jpg",
+  "width": 1920,
+  "height": 1080
+}

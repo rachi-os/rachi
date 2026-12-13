@@ -1,0 +1,12 @@
+{
+  "name": "landscape-001",
+  "genre": "landscape",
+  "title": "Hills at dawn",
+  "author": "Rachi Studio",
+  "licence": "CC0-1.0",
+  "source_url": "https://example.org/landscape-001",
+  "sha256": "a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd",
+  "ext": "jpg",
+  "width": 1920,
+  "height": 1080
+}

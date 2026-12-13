@@ -5,6 +5,9 @@ use std::path::Path;
 use rachi_agent::AgentError;
 
 use crate::licences::{LicenceReport, check_licences};
+use crate::releases::{ReleaseSource, check_releases};
+use crate::report::VerifyReport;
+use crate::sample::{SourceHasher, check_sample};
 use crate::sources::SourcesFile;
 use crate::stores::Store;
 
@@ -13,6 +16,46 @@ use crate::stores::Store;
 pub fn verify_licences(root: &Path, store: &Store) -> Result<LicenceReport, AgentError> {
     let file = SourcesFile::read(&root.join(&store.sources))?;
     Ok(check_licences(file.images(), store.open_policy()))
+}
+
+/// What `verify` was asked to do; at least one part is needed.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Checks {
+    pub licences: bool,
+    pub releases: bool,
+    pub sample: Option<usize>,
+    pub seed: Option<u64>,
+}
+
+/// Runs the asked checks of one store. `releases` and `hasher` are only used by the parts that need them.
+pub fn run(
+    root: &Path,
+    store: &Store,
+    checks: Checks,
+    releases: &impl ReleaseSource,
+    hasher: &impl SourceHasher,
+) -> Result<VerifyReport, AgentError> {
+    if !(checks.licences || checks.releases || checks.sample.is_some()) {
+        return Err(AgentError::invalid_input(
+            "verify needs --licences, --releases or --sample N",
+        ));
+    }
+    if checks.sample == Some(0) {
+        return Err(AgentError::invalid_input("--sample must be at least 1"));
+    }
+    let file = SourcesFile::read(&root.join(&store.sources))?;
+    let licences = checks
+        .licences
+        .then(|| check_licences(file.images(), store.open_policy()));
+    let releases = if checks.releases {
+        Some(check_releases(file.images(), releases)?)
+    } else {
+        None
+    };
+    let sample = checks
+        .sample
+        .map(|count| check_sample(file.images(), count, checks.seed, hasher));
+    Ok(VerifyReport::new(licences, releases, sample))
 }
 
 #[cfg(test)]
@@ -144,5 +187,55 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let report = verify_licences(root.path(), &open_store()).unwrap();
         assert_eq!((report.checked, report.forbidden.len()), (0, 0));
+    }
+
+    struct NoReleases;
+    impl ReleaseSource for NoReleases {
+        fn assets(&self, _tag: &str) -> Result<Option<Vec<crate::releases::Asset>>, AgentError> {
+            Ok(None)
+        }
+    }
+
+    struct NoHasher;
+    impl SourceHasher for NoHasher {
+        fn sha256_of_source(&self, source: &str) -> Result<String, AgentError> {
+            Err(crate::error::net_unavailable(source, "offline"))
+        }
+    }
+
+    #[test]
+    fn run_needs_a_check_and_a_positive_sample() {
+        let root = tempfile::tempdir().unwrap();
+        let store = open_store();
+        let none = run(
+            root.path(),
+            &store,
+            Checks::default(),
+            &NoReleases,
+            &NoHasher,
+        );
+        assert_eq!(none.unwrap_err().id(), "input.invalid");
+        let zero = Checks {
+            sample: Some(0),
+            ..Checks::default()
+        };
+        assert!(run(root.path(), &store, zero, &NoReleases, &NoHasher).is_err());
+    }
+
+    #[test]
+    fn run_combines_the_parts_and_decides_the_exit() {
+        let root = root_with(&[entry("aa", "CC-BY-NC-4.0", "x", "")]);
+        let checks = Checks {
+            licences: true,
+            releases: true,
+            sample: Some(1),
+            seed: Some(7),
+        };
+        let report = run(root.path(), &open_store(), checks, &NoReleases, &NoHasher).unwrap();
+        assert_eq!(report.licences.as_ref().unwrap().forbidden.len(), 1);
+        assert_eq!(report.releases.as_ref().unwrap().missing.len(), 1);
+        assert_eq!(report.sample.as_ref().unwrap().failed.len(), 1);
+        assert_eq!(report.exit_code(), rachi_agent::ExitCode::ProblemsFound);
+        assert!(!report.ok);
     }
 }

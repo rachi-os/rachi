@@ -1,0 +1,8 @@
+{
+  "args": [
+    "verify",
+    "--licences"
+  ],
+  "exit_code": 1,
+  "output": "forbidden street-001: licence 'unknown' needs exception = \"owner\" with exception_date\nlicences: 5 checked, 1 forbidden, 1 owner exceptions\nnot ok"
+}
