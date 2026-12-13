@@ -69,7 +69,7 @@ fn wait_for_session(agent: &mut Agent) -> Session {
                 "dir=/run/user/$(id -u {SESSION_USER}); cd \"$dir\" 2>/dev/null || exit 0; \
                  socket=$(ls niri*.sock 2>/dev/null | head -n 1); \
                  display=$(ls 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -n 1); \
-                 [ -n \"$socket\" ] && [ -n \"$display\" ] && echo \"$dir $socket $display\""
+                 [ -n \"$socket\" ] && [ -n \"$display\" ] && echo \"$dir $socket $display\"; exit 0"
             ),
         );
         let parts: Vec<&str> = found.split(' ').collect();

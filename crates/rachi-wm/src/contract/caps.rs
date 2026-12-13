@@ -8,10 +8,11 @@ use rachi_caps::Cap;
 use rachi_caps::wm;
 
 use super::Fixture;
-use super::watch::{Watch, assert_code_6, window_now, workspaces_now};
+use super::watch::{Watch, assert_code_6, window_now, windows_now, workspaces_now};
 use crate::compositor::{CONTRACT_VERSION, check_contract};
 use crate::model::{
-    LayoutMode, LayoutOpts, Rect, TilingVariant, WindowAction, WindowId, WmEvent, WorkspaceId,
+    FocusTarget, LayoutMode, LayoutOpts, Rect, TilingVariant, WindowAction, WindowId, WmEvent,
+    WorkspaceId,
 };
 
 const APP: &str = "rachi.contract";
@@ -157,15 +158,23 @@ fn place_when(
     wanted: impl Fn(&Rect) -> bool,
 ) -> Rect {
     let deadline = Instant::now() + Duration::from_secs(5);
+    let mut brought_into_view = false;
     loop {
         let place = window_now(fixture, id, case).and_then(|window| window.geometry);
         match place {
             Some(rect) if wanted(&rect) => return rect,
             _ if Instant::now() >= deadline => {
+                let windows = windows_now(fixture, case);
                 panic!(
-                    "{case}: window {} did not get the wanted place: {place:?}",
+                    "{case}: window {} did not get the wanted place: {place:?}; windows: {windows:?}",
                     id.0
                 )
+            }
+            None if !brought_into_view => {
+                // A compositor reports no place for a window scrolled out of
+                // its view; focusing it scrolls it back in.
+                brought_into_view = true;
+                let _ = fixture.compositor().focus(FocusTarget::Window(id));
             }
             _ => std::thread::sleep(Duration::from_millis(50)),
         }
