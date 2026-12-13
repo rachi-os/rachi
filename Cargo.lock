@@ -1156,6 +1156,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-wm-contract"
+version = "0.0.0"
+dependencies = [
+ "rachi-wm",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "rachi-wmd"
 version = "0.0.0"
 dependencies = [

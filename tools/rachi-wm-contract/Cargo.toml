@@ -1,0 +1,17 @@
+[package]
+name = "rachi-wm-contract"
+description = "Runs the rachi-wm contract cases against niri through the bridge. Test-only: never part of a release image"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Not a dependency on rachi-niri-bridge (GPL): the fake niri is a process, `rachi-fake-niri`.
+[dependencies]
+rachi-wm = { workspace = true }
+serde_json = "1.0.154"
+tempfile = "3.27.0"

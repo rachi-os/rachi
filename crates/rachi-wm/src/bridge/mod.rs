@@ -70,15 +70,23 @@ impl Link {
 /// caller asks `events()` again.
 pub struct BridgeCompositor {
     program: Option<PathBuf>,
+    environment: Vec<(String, String)>,
     link: Mutex<Link>,
 }
 
 impl BridgeCompositor {
     /// Starts the bridge `program` and talks to it over its pipes.
     pub fn spawn(program: &Path) -> Result<Self> {
-        let link = launch(program)?;
+        Self::spawn_with(program, Vec::new())
+    }
+
+    /// Starts the bridge `program` with `environment` added to its own (a
+    /// tool that points `NIRI_SOCKET` at a niri that is not its own session's).
+    pub fn spawn_with(program: &Path, environment: Vec<(String, String)>) -> Result<Self> {
+        let link = launch(program, &environment)?;
         Ok(Self {
             program: Some(program.to_owned()),
+            environment,
             link: Mutex::new(link),
         })
     }
@@ -96,6 +104,7 @@ impl BridgeCompositor {
     ) -> Self {
         Self {
             program: None,
+            environment: Vec::new(),
             link: Mutex::new(Link {
                 connection: Connection::new(reader, writer),
                 child: None,
@@ -147,7 +156,7 @@ impl BridgeCompositor {
             return Ok(());
         };
         link.stop();
-        *link = launch(program)?;
+        *link = launch(program, &self.environment)?;
         Ok(())
     }
 
@@ -160,8 +169,9 @@ impl BridgeCompositor {
     }
 }
 
-fn launch(program: &Path) -> Result<Link> {
+fn launch(program: &Path, environment: &[(String, String)]) -> Result<Link> {
     let mut child = Command::new(program)
+        .envs(environment.iter().map(|(name, value)| (name, value)))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

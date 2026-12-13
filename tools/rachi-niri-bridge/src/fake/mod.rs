@@ -12,7 +12,7 @@ mod model;
 mod server;
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use tempfile::TempDir;
@@ -24,20 +24,35 @@ type Shared = Arc<Mutex<Model>>;
 
 /// The fake niri: a socket that lives as long as this value.
 pub struct FakeNiri {
-    directory: TempDir,
+    socket: PathBuf,
+    directory: Option<TempDir>,
     model: Shared,
 }
 
 impl FakeNiri {
     pub fn start() -> io::Result<Self> {
         let directory = tempfile::tempdir()?;
-        let model: Shared = Arc::new(Mutex::new(Model::new()));
-        server::listen(&directory.path().join("niri.fake.sock"), model.clone())?;
-        Ok(Self { directory, model })
+        let socket = directory.path().join("niri.fake.sock");
+        Self::listen(socket, Some(directory))
     }
 
-    pub fn socket_path(&self) -> std::path::PathBuf {
-        self.directory.path().join("niri.fake.sock")
+    /// The socket at a path the caller chose (a process that tells its path to another).
+    pub fn start_at(socket: &Path) -> io::Result<Self> {
+        Self::listen(socket.to_owned(), None)
+    }
+
+    fn listen(socket: PathBuf, directory: Option<TempDir>) -> io::Result<Self> {
+        let model: Shared = Arc::new(Mutex::new(Model::new()));
+        server::listen(&socket, model.clone())?;
+        Ok(Self {
+            socket,
+            directory,
+            model,
+        })
+    }
+
+    pub fn socket_path(&self) -> PathBuf {
+        self.socket.clone()
     }
 
     pub fn socket(&self) -> NiriSocket {
@@ -65,6 +80,8 @@ impl FakeNiri {
 
 impl AsRef<Path> for FakeNiri {
     fn as_ref(&self) -> &Path {
-        self.directory.path()
+        self.directory
+            .as_ref()
+            .map_or_else(|| self.socket.as_path(), TempDir::path)
     }
 }

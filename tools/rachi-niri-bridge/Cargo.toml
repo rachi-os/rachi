@@ -19,6 +19,12 @@ path = "src/lib.rs"
 name = "rachi-niri-bridge"
 path = "src/main.rs"
 
+# The fake niri as a process, for tools that must not link this GPL crate.
+[[bin]]
+name = "rachi-fake-niri"
+path = "src/fake_main.rs"
+required-features = ["testing"]
+
 [features]
 # The fake niri socket for tests (here and in tools that dry-run against it).
 testing = []
