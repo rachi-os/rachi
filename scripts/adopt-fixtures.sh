@@ -301,7 +301,11 @@ build_system() {
     mount_at "$root/boot" "$esp_device"
     write_initramfs_config "$root"
     # -c: packages come from the host's cache, not into the target's (@pkg stays empty).
-    run pacstrap -K -c "$root" "${base_packages[@]}" "$([ "$fstype" = btrfs ] && echo btrfs-progs || echo e2fsprogs)"
+    # -C: the Arch container's pacman.conf has NoExtract for etc/pacman.conf, the mirror list,
+    # locales and docs; a stock install has them, so its config is the container's without those.
+    grep -v '^[[:space:]]*NoExtract' /etc/pacman.conf | put "$work/pacstrap.conf"
+    run pacstrap -C "$work/pacstrap.conf" -K -c "$root" "${base_packages[@]}" "$([ "$fstype" = btrfs ] && echo btrfs-progs || echo e2fsprogs)"
+    run test -f "$root/etc/pacman.conf"
     write_fstab "$root" "$fstype" "$root_device" "$esp_device"
     configure_system "$root"
     install_bootloader "$root" "$fstype" "$root_device" "$esp_device"
@@ -351,6 +355,9 @@ CONF
     # shellcheck disable=SC2086
     run pacman --config "$config" --root "$root" --dbpath "$root/var/lib/pacman" --cachedir "$repository" \
         -Syw --noconfirm --needed --disable-sandbox $names
+    # The stock btrfs system already has btrfs-progs, so --needed left it out; the ext4 one lacks it.
+    run pacman --config "$config" --root "$root" --dbpath "$root/var/lib/pacman" --cachedir "$repository" \
+        -Sw --noconfirm --nodeps --disable-sandbox btrfs-progs
     run rm -f "$repository"/*.sig
     run repo-add --quiet "$repository/$repo_name.db.tar.zst" "$repository"/*.pkg.tar.zst
     run rm -f "$repository"/*.old
