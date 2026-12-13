@@ -20,6 +20,9 @@ const SOURCES_NAMED: usize = 5;
 /// A message the kernel logs as an error on a machine that has no error.
 struct Harmless {
     message: &'static str,
+    /// The message only starts with `message`: the kernel adds numbers that
+    /// differ from machine to machine.
+    starts: bool,
     why: &'static str,
 }
 
@@ -28,13 +31,21 @@ struct Harmless {
 const HARMLESS: &[Harmless] = &[
     Harmless {
         message: "virt/tdx: TDX not supported by the host platform",
+        starts: false,
         why: "the processor cannot run Intel's encrypted guests, and nothing here asks it to",
     },
     Harmless {
         message: "watchdog: watchdog0: watchdog did not stop!",
+        starts: false,
         why: "the boot counter starts the watchdog in the initramfs and leaves it running on \
               purpose, so that a start that hangs is reset; the kernel says so when it lets go of \
               the device",
+    },
+    Harmless {
+        message: "XFEATURE_XTILE_DATA: calculated size is 0 bytes",
+        starts: true,
+        why: "the hypervisor announces the AMX tile registers but gives them no room, so the \
+              kernel leaves AMX off in this virtual machine; nothing inside it can change that",
     },
 ];
 
@@ -46,7 +57,13 @@ fn harmless(entry: &Value) -> Option<&'static Harmless> {
         return None;
     }
     let message = entry.get("MESSAGE")?.as_str()?;
-    HARMLESS.iter().find(|known| known.message == message)
+    HARMLESS.iter().find(|known| {
+        if known.starts {
+            message.starts_with(known.message)
+        } else {
+            known.message == message
+        }
+    })
 }
 
 fn harmless_finding(known: &Harmless) -> Finding {

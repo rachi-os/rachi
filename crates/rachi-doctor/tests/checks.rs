@@ -776,6 +776,33 @@ fn errors_in_the_journal_of_this_boot_are_one_warning_that_names_their_sources()
 }
 
 #[test]
+fn the_amx_size_a_hypervisor_reports_is_harmless_whatever_the_numbers() {
+    let system = System::new();
+    let entry = |message: &str| {
+        format!(
+            r#"{{"PRIORITY":"3","_TRANSPORT":"kernel","SYSLOG_IDENTIFIER":"kernel","MESSAGE":"{message}"}}"#
+        )
+    };
+    system.host.reply(
+        "journalctl",
+        Output::ok(entry(
+            "XFEATURE_XTILE_DATA: calculated size is 0 bytes, cpu state 8192 bytes",
+        )),
+    );
+    let finding = only(system.look(&Journal));
+    assert_eq!(finding.id, "journal.harmless");
+    assert_eq!(finding.severity, Severity::Info);
+
+    system.host.reply(
+        "journalctl",
+        Output::ok(entry(
+            "XFEATURE_XTILE_DATA: calculated size is 4096 bytes, cpu state 8192 bytes",
+        )),
+    );
+    assert_eq!(only(system.look(&Journal)).id, "journal.errors");
+}
+
+#[test]
 fn the_watchdog_the_boot_counter_left_running_is_harmless() {
     const TEXT: &str = "watchdog: watchdog0: watchdog did not stop!";
     let system = System::new();
