@@ -9,6 +9,7 @@ pub mod quota;
 pub mod retry_after;
 pub mod robots;
 pub mod source_hasher;
+pub mod sources;
 pub mod throttle;
 pub mod token;
 

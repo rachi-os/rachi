@@ -1,0 +1,3 @@
+{"data": {"id": "fake01", "url": "https://example.invalid/w/fake01", "path": "https://example.invalid/full/fa/wallhaven-fake01.jpg",
+  "source": "https://example.invalid/work/1", "category": "general", "purity": "sfw", "dimension_x": 3840, "dimension_y": 2160,
+  "uploader": {"username": "fake-author"}, "tags": [{"name": "example tag"}, {"name": "second example"}]}}

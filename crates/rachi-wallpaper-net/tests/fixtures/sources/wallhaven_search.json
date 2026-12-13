@@ -1,0 +1,2 @@
+{"data": [{"id": "fake01", "path": "https://example.invalid/one.jpg"}, {"id": "fake02", "path": "https://example.invalid/two.jpg"}],
+ "meta": {"current_page": 1, "last_page": 3, "total": 60}}

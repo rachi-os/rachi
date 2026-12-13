@@ -1,0 +1,5 @@
+{"page": 1, "photos": [
+ {"id": 1, "width": 4000, "height": 2500, "url": "https://example.invalid/photo/one-1/", "photographer": "Fake A", "alt": "",
+  "src": {"original": "https://example.invalid/photos/1.jpeg"}},
+ {"id": 2, "width": 4000, "height": 2500, "url": "https://example.invalid/photo/two-2/", "photographer": "Fake B", "alt": "Example two",
+  "src": {"original": "https://example.invalid/photos/2.jpeg"}}]}

@@ -18,6 +18,7 @@ downloads. It is the only wallpaper crate that may reach the network; the offlin
 | `token` | `TokenSource`/`TokenVault`, `TokenResolver` (keyring, then `gh auth token`; `remember` stores a `gh` token; none = `auth.required` 3), `SecretServiceVault` (`service=rachi-wallpapers`, `repo=<owner/name>`), `GhToken`; the token is never printed |
 | `testing` (feature) | `FakeGithub` (local REST fake that records uploads and repo creation), `FakeTokenVault`, `FakeTokenSource` |
 | `source_hasher` | `HttpSourceHasher`: `SourceHasher` that hashes the bytes behind a source address |
+| `sources` | pure parsers, no network: `classify_url`, `item_key`/`url_key`/`normalise_url`, Wallhaven (`WallhavenSearch` URL builder, detail, search), Pexels (`PexelsKey` from `PEXELS_API_KEY`, none = `auth.required` 3; photo, search), zastavok (page, listing, slug), Pinterest (pin page), `PageScan` (the hand-written HTML scanner). Fixtures in `tests/fixtures/sources` are hand-written with made-up values |
 
 Tests run against a local `TcpListener`; nothing in the tests reaches a real host.
 
