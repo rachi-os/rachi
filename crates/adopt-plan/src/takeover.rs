@@ -6,11 +6,22 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::facts::{Bootloader, BootloaderFacts, Firmware};
+use crate::wanted::package_names;
 
 /// Free room on the boot partition that ours needs: the UKI, the UKI of the
 /// last good entry and the copy kept while a rollback is under way (ADR-0050),
 /// three images of up to 150 MiB, and Limine itself.
 pub const FREE_BYTES_NEEDED: u64 = 512 * MIB;
+
+/// The tools the takeover steps run; adopt installs those the machine lacks. The
+/// list lives in the distribution's tree beside the session's.
+const TAKEOVER_PACKAGES: &str =
+    include_str!("../../../distributions/arch/adopt/takeover-packages.txt");
+
+/// The names of [`TAKEOVER_PACKAGES`].
+pub fn takeover_packages() -> Vec<String> {
+    package_names(TAKEOVER_PACKAGES)
+}
 
 const FAT: &str = "vfat";
 

@@ -183,7 +183,33 @@ fn read_esp(host: &mut dyn Host, mount: &Path) -> Result<Option<EspFacts>> {
     if !output.success() {
         return Ok(None);
     }
-    Ok(parse_esp(&output.stdout_text()).filter(|esp| esp.mount == target))
+    let Some(mut esp) = parse_esp(&output.stdout_text()).filter(|esp| esp.mount == target) else {
+        return Ok(None);
+    };
+    if let Some(partition) = partition_size(host, &esp.device)? {
+        esp.size_bytes = partition;
+    }
+    Ok(Some(esp))
+}
+
+/// The size of the partition itself: the FAT file system on it is a few MiB
+/// smaller, and the installer's minimum is a partition size. `None` when
+/// `lsblk` does not know the device; the file system size stays then.
+fn partition_size(host: &mut dyn Host, device: &str) -> Result<Option<u64>> {
+    let argv = [
+        "lsblk",
+        "--bytes",
+        "--nodeps",
+        "--noheadings",
+        "--output",
+        "SIZE",
+        device,
+    ];
+    let output = host.query(&argv)?;
+    if !output.success() {
+        return Ok(None);
+    }
+    Ok(output.stdout_text().trim().parse().ok())
 }
 
 /// The mount, device, type, size and free bytes of the one line `findmnt`

@@ -22,6 +22,8 @@ macro_rules! guest {
 use std::path::PathBuf;
 use std::time::Duration;
 
+use rachi_boot::counter::DIRECTORY as COUNTER_DIRECTORY;
+use rachi_boot::{BootLayout, BootScheme};
 use rachi_vmtest::Agent;
 use serde_json::Value;
 
@@ -49,9 +51,28 @@ const BOOT_LOADER: [&str; 2] = [
     guest!("boot/grub/grub.cfg"),
     guest!("boot/EFI/BOOT/BOOTX64.EFI"),
 ];
-/// The steps a plan may hold: nothing partitions, formats, encrypts or
-/// writes a boot loader.
-const STEPS: [&str; 8] = [
+/// The boot partition of the stock disks, and what the takeover puts on it
+/// beside Limine's own configuration and the images of the layout.
+const ESP: &str = guest!("boot");
+const OUR_LOADER: &str = "EFI/rachi/limine/BOOTX64.EFI";
+/// How the firmware's menu calls our entry.
+const OUR_LABEL: &str = "RachiOS";
+const TAKEOVER_STEPS: [&str; 6] = [
+    "keep_their_loader_entry",
+    "install_limine",
+    "build_uki",
+    "enable_boot_counter",
+    "write_last_good_entry",
+    "put_ours_first",
+];
+const COUNTER_UNITS: [&str; 3] = [
+    "rachi-boot-check.service",
+    "rachi-boot-bless.service",
+    "rachi-boot-disarm.service",
+];
+/// The steps a plan may hold: nothing partitions, formats or encrypts; the
+/// boot loader is only added beside theirs, by the takeover steps.
+const STEPS: [&str; 14] = [
     "take_snapshot",
     "write_record",
     "move_user_configs",
@@ -60,6 +81,12 @@ const STEPS: [&str; 8] = [
     "lay_defaults",
     "enable_services",
     "write_install_toml",
+    "keep_their_loader_entry",
+    "install_limine",
+    "build_uki",
+    "enable_boot_counter",
+    "write_last_good_entry",
+    "put_ours_first",
 ];
 const SETTLE_LIMIT: Duration = Duration::from_secs(150);
 const INSTALL_LIMIT: Duration = Duration::from_secs(600);
@@ -190,6 +217,14 @@ fn assert_plan(plan: &Value, snapshot: &str) {
         );
     }
     assert_eq!(plan["snapshot"], snapshot, "{plan}");
+    assert_eq!(plan["bootloader"]["decision"], "takeover", "{plan}");
+    let added = strings(plan, "packages_to_add");
+    assert!(added.contains(&"limine".to_owned()), "{plan}");
+    assert!(added.contains(&"systemd-ukify".to_owned()), "{plan}");
+    assert!(
+        !added.contains(&"efibootmgr".to_owned()),
+        "the stock disks have it: {plan}"
+    );
     assert!(!guarantee_holds(plan, "root_snapshots"), "{plan}");
     assert!(!guarantee_holds(plan, "encryption"), "{plan}");
 }
@@ -222,6 +257,125 @@ fn assert_adopted(agent: &mut Agent) {
 
     common::ask(agent, "test -x /usr/bin/niri");
     common::ask(agent, "grep -l niri /usr/share/wayland-sessions/*.desktop");
+}
+
+/// The firmware's boot menu as `efibootmgr` prints it.
+#[derive(Debug, PartialEq, Eq)]
+struct Menu {
+    /// The numbers in the order the firmware tries them.
+    order: Vec<String>,
+    /// Number and label of every entry, sorted.
+    entries: Vec<(String, String)>,
+}
+
+impl Menu {
+    fn read(agent: &mut Agent) -> Self {
+        let text = common::ask(agent, "efibootmgr");
+        println!("the boot menu:\n{text}");
+        let mut menu = Self {
+            order: Vec::new(),
+            entries: Vec::new(),
+        };
+        for line in text.lines() {
+            if let Some(order) = line.strip_prefix("BootOrder:") {
+                menu.order = order
+                    .split(',')
+                    .map(|number| number.trim().to_owned())
+                    .filter(|number| !number.is_empty())
+                    .collect();
+            } else if let Some(entry) = line.strip_prefix("Boot") {
+                let (head, rest) = entry.split_once(char::is_whitespace).unwrap_or((entry, ""));
+                let number = head.trim_end_matches('*');
+                let label = rest.split('\t').next().unwrap_or_default().trim();
+                if number.len() == 4 && number.chars().all(|digit| digit.is_ascii_hexdigit()) {
+                    menu.entries.push((number.to_owned(), label.to_owned()));
+                }
+            }
+        }
+        menu.entries.sort();
+        menu
+    }
+
+    fn number_of_ours(&self) -> Option<&str> {
+        self.entries
+            .iter()
+            .find(|(_, label)| label == OUR_LABEL)
+            .map(|(number, _)| number.as_str())
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Loader {
+    Theirs,
+    Ours,
+}
+
+/// Which boot loader started this system. A unified image started by the
+/// systemd stub leaves the variable `StubInfo`; GRUB's `linux` command puts
+/// `BOOT_IMAGE=` on the kernel line and no stub is there.
+fn started_through(agent: &mut Agent) -> Loader {
+    let (code, _) = shell(
+        agent,
+        "ls /sys/firmware/efi/efivars/StubInfo-* >/dev/null 2>&1",
+        Duration::from_secs(30),
+    );
+    let command_line = common::ask(agent, "cat /proc/cmdline");
+    println!("the kernel command line: {command_line}");
+    match (code == Some(0), command_line.contains("BOOT_IMAGE=")) {
+        (true, false) => Loader::Ours,
+        (false, true) => Loader::Theirs,
+        other => panic!("cannot tell which boot loader started the system: {other:?}"),
+    }
+}
+
+/// The paths on the boot partition that only the takeover lays.
+fn our_files() -> Vec<String> {
+    let layout = BootLayout::of(BootScheme::Uefi);
+    let last_good = layout.last_good();
+    vec![
+        OUR_LOADER.to_owned(),
+        layout.loader_config.clone(),
+        layout.image.uki().unwrap_or_default().to_owned(),
+        last_good.image.uki().unwrap_or_default().to_owned(),
+        COUNTER_DIRECTORY.to_owned(),
+    ]
+}
+
+fn on_boot_partition(file: &str) -> String {
+    format!("{ESP}/{file}")
+}
+
+/// Whether each of our files is on the boot partition (a file or the counter's directory).
+fn assert_our_files(agent: &mut Agent, there: bool) {
+    for file in our_files() {
+        let path = on_boot_partition(&file);
+        let test = if there { "-e" } else { "! -e" };
+        let (code, printed) = shell(
+            agent,
+            &format!("test {test} {path} && echo ok"),
+            Duration::from_secs(30),
+        );
+        assert_eq!(
+            code,
+            Some(0),
+            "{path} should be {}: {printed}",
+            if there { "there" } else { "gone" }
+        );
+    }
+}
+
+/// The state of the three units of the boot counter, one word each.
+fn counter_units(agent: &mut Agent) -> Vec<String> {
+    let units = COUNTER_UNITS.join(" ");
+    common::ask(agent, &format!("systemctl is-enabled {units} || true"))
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// What is on the boot partition below `EFI`: their files and ours, by name.
+fn boot_partition_names(agent: &mut Agent) -> String {
+    common::ask(agent, &format!("find {ESP}/EFI | sort"))
 }
 
 #[test]
@@ -261,7 +415,8 @@ fn adopt_arch() {
     assert!(done.contains(&"install_packages".to_owned()), "{applied}");
     assert_eq!(done.last().map(String::as_str), Some("write_install_toml"));
 
-    // The boot loader of the stock system starts it again.
+    // Their boot loader is not touched; the firmware starts ours first now
+    // (adopt_bootloader_takeover looks at which one it is).
     let mut agent = restart(&mut scenario, agent);
     assert_eq!(boot_loader(&mut agent), loader, "the boot loader changed");
     assert_adopted(&mut agent);
@@ -368,3 +523,115 @@ const WAIT_FOR_PACMAN: &str = "timeout 300 sh -c '\
     done; \
     sleep 3; \
     systemctl is-active --quiet adopt-cut || { echo \"the run ended before the cut\"; exit 1; }'";
+
+#[test]
+#[ignore = "needs QEMU, OVMF and the stock disks: scripts/vmtest-adopt.sh runs it"]
+fn adopt_bootloader_takeover() {
+    let (mut scenario, mut agent) = stock("adopt-takeover", BTRFS_DISK);
+    assert_eq!(started_through(&mut agent), Loader::Theirs);
+    let theirs = boot_loader(&mut agent);
+    let before = Menu::read(&mut agent);
+    assert_eq!(before.number_of_ours(), None, "{before:?}");
+    assert_our_files(&mut agent, false);
+
+    let applied = adopt_applied(&mut agent);
+    println!("applied: {applied}");
+    let done = strings(&applied, "steps_done");
+    for step in TAKEOVER_STEPS {
+        assert!(
+            done.contains(&step.to_owned()),
+            "{step} is not done: {applied}"
+        );
+    }
+    assert_eq!(done.last().map(String::as_str), Some("write_install_toml"));
+
+    let menu = Menu::read(&mut agent);
+    let ours = menu
+        .number_of_ours()
+        .expect("our entry is in the menu")
+        .to_owned();
+    assert_eq!(
+        menu.order.first(),
+        Some(&ours),
+        "ours is not first: {menu:?}"
+    );
+    assert_eq!(
+        menu.order[1..],
+        before.order[..],
+        "the others keep their order after ours"
+    );
+    for entry in &before.entries {
+        assert!(menu.entries.contains(entry), "{entry:?} is gone: {menu:?}");
+    }
+    assert_our_files(&mut agent, true);
+    assert_eq!(boot_loader(&mut agent), theirs, "their loader changed");
+    assert_eq!(counter_units(&mut agent), ["enabled"; 3]);
+
+    let mut agent = restart(&mut scenario, agent);
+    assert_eq!(
+        started_through(&mut agent),
+        Loader::Ours,
+        "the system did not start through our image"
+    );
+    assert_adopted(&mut agent);
+    assert_eq!(boot_loader(&mut agent), theirs, "their loader changed");
+    // Whether the counter counts on an adopted system (no initramfs hook
+    // is added) is not asserted yet: the start tells what it did.
+    println!(
+        "counter: {}\n{}",
+        common::ask(&mut agent, &format!("ls {ESP}/{COUNTER_DIRECTORY}")),
+        common::ask(
+            &mut agent,
+            "journalctl -b --no-pager --output=cat -u rachi-boot-check -u rachi-boot-bless \
+             -u rachi-boot-disarm || true"
+        )
+    );
+}
+
+#[test]
+#[ignore = "needs QEMU, OVMF and the stock disks: scripts/vmtest-adopt.sh runs it"]
+fn adopt_bootloader_undo() {
+    let (mut scenario, mut agent) = stock("adopt-bootloader-undo", BTRFS_DISK);
+    let menu = Menu::read(&mut agent);
+    let names = boot_partition_names(&mut agent);
+    let theirs = boot_loader(&mut agent);
+    let units = counter_units(&mut agent);
+
+    adopt_applied(&mut agent);
+    assert_our_files(&mut agent, true);
+    assert_ne!(Menu::read(&mut agent), menu, "adopt changed no boot entry");
+
+    let undone = adopt(&mut agent, &["--undo"]).data();
+    println!("undone: {undone}");
+    assert_eq!(
+        Menu::read(&mut agent),
+        menu,
+        "the boot menu is not as it was"
+    );
+    assert_our_files(&mut agent, false);
+    assert_eq!(
+        boot_partition_names(&mut agent),
+        names,
+        "the boot partition is not as it was"
+    );
+    assert_eq!(boot_loader(&mut agent), theirs, "their loader changed");
+    assert!(
+        counter_units(&mut agent)
+            .iter()
+            .all(|state| state != "enabled"),
+        "a unit of the counter is still on"
+    );
+    assert_ne!(units, ["enabled"; 3], "the units were on at the start");
+
+    let mut agent = restart(&mut scenario, agent);
+    assert_eq!(
+        started_through(&mut agent),
+        Loader::Theirs,
+        "the system did not start through their GRUB"
+    );
+    assert_eq!(
+        Menu::read(&mut agent),
+        menu,
+        "the boot menu changed on the start"
+    );
+}

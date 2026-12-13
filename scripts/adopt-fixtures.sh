@@ -17,7 +17,7 @@
 #
 # Output (<out-dir>):
 #
-#   adopt-arch-btrfs.qcow2   GPT: ESP (FAT32, 1 GiB, label ESP, mounted on /boot) + btrfs root
+#   adopt-arch-btrfs.qcow2   GPT: ESP (FAT32, 1.25 GiB, label ESP, mounted on /boot) + btrfs root
 #                            (label archroot) with archinstall's subvolumes
 #                            @ (/), @home, @log (/var/log), @pkg (/var/cache/pacman/pkg),
 #                            @.snapshots (/.snapshots), mounted compress=zstd
@@ -58,7 +58,9 @@ dry_run="${ADOPT_FIXTURES_DRY_RUN:-}"
 out_dir=""
 agent=""
 own_packages=""
-session_list="$(dirname "$(realpath "$0")")/../distributions/arch/adopt/packages.txt"
+adopt_lists="$(dirname "$(realpath "$0")")/../distributions/arch/adopt"
+session_list="$adopt_lists/packages.txt"
+takeover_list="$adopt_lists/takeover-packages.txt"
 while [ $# -gt 0 ]; do
     case "$1" in
         --test-agent) agent="${2:?$usage}"; shift 2 ;;
@@ -341,7 +343,10 @@ build_repository() {
     # shellcheck disable=SC2016
     names="$(capture rachi bash -c 'for file in "$1"/*.pkg.tar.zst; do pacman -Qpq "$file"; done' _ "$own_packages")"
     # What `rachi adopt` installs comes from the same list the plan reads.
-    names="$names $(grep -v -e '^#' -e '^[[:space:]]*$' "$session_list" | tr '\n' ' ')"
+    # The bootloader takeover installs limine, systemd-ukify and efibootmgr the same way; the stock
+    # disks already have efibootmgr (base_packages), so `--needed` skips it and only the other two
+    # and their dependencies are fetched.
+    names="$names $(grep -hv -e '^#' -e '^[[:space:]]*$' "$session_list" "$takeover_list" | tr '\n' ' ')"
     put "$config" <<CONF
 [options]
 Architecture = auto

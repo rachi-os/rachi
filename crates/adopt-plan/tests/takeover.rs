@@ -116,8 +116,60 @@ fn a_build_that_cannot_apply_the_takeover_keeps_theirs_whatever_the_esp_says() {
 }
 
 #[test]
-fn the_wish_for_arch_keeps_their_loader_until_the_takeover_is_proven() {
-    assert!(!wanted().bootloader_takeover);
+fn the_wish_for_arch_takes_the_loader_over() {
+    assert!(wanted().bootloader_takeover);
+}
+
+fn packages_of(facts: &AdoptFacts, wanted: &AdoptWanted) -> Vec<String> {
+    let AdoptPlan::Plan {
+        packages_to_add,
+        steps,
+        ..
+    } = plan(facts, wanted)
+    else {
+        panic!("expected a plan");
+    };
+    let installed = steps.iter().find_map(|step| match step {
+        AdoptStep::InstallPackages { packages } => Some(packages.clone()),
+        _ => None,
+    });
+    assert_eq!(installed.as_ref(), Some(&packages_to_add));
+    packages_to_add
+}
+
+#[test]
+fn the_takeover_adds_the_tools_it_needs_that_are_missing() {
+    let mut facts = arch_btrfs();
+    facts.packages.push("efibootmgr".to_owned());
+    let added = packages_of(&facts, &wanted_with_takeover());
+    assert!(added.contains(&"limine".to_owned()));
+    assert!(added.contains(&"systemd-ukify".to_owned()));
+    assert!(!added.contains(&"efibootmgr".to_owned()));
+}
+
+#[test]
+fn keeping_theirs_adds_none_of_the_takeover_tools() {
+    let mut facts = arch_btrfs();
+    facts.secure_boot = true;
+    let added = packages_of(&facts, &wanted_with_takeover());
+    for tool in ["limine", "systemd-ukify", "efibootmgr"] {
+        assert!(!added.contains(&tool.to_owned()), "{tool} in {added:?}");
+    }
+}
+
+#[test]
+fn the_tools_are_installed_before_the_takeover_steps() {
+    let AdoptPlan::Plan { steps, .. } = plan(&arch_btrfs(), &wanted_with_takeover()) else {
+        panic!("expected a plan");
+    };
+    let position = |wanted: &AdoptStep| steps.iter().position(|step| step == wanted).unwrap();
+    assert!(
+        position(&AdoptStep::BuildUki)
+            > steps
+                .iter()
+                .position(|step| matches!(step, AdoptStep::InstallPackages { .. }))
+                .unwrap()
+    );
 }
 
 #[test]

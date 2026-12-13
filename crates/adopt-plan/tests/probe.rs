@@ -163,3 +163,20 @@ fn an_efi_directory_on_a_directory_of_the_root_is_no_boot_partition() {
     let facts = probe(&mut failing, &SystemPaths::default(), &wanted()).unwrap();
     assert_eq!(facts.boot.esp, None);
 }
+
+#[test]
+fn the_size_of_the_boot_partition_is_the_partition_not_its_file_system() {
+    let esp = at("boot");
+    let mut host = machine()
+        .with_dir(at("sys/firmware/efi"))
+        .with_reply(
+            "findmnt --target",
+            Output::ok(format!(
+                "{} /dev/vda1 vfat 1071628288 891289600\n",
+                esp.to_str().unwrap()
+            )),
+        )
+        .with_reply("lsblk --bytes --nodeps", Output::ok("1073741824\n"));
+    let facts = probe(&mut host, &SystemPaths::default(), &wanted()).unwrap();
+    assert_eq!(facts.boot.esp.unwrap().size_bytes, 1_073_741_824);
+}

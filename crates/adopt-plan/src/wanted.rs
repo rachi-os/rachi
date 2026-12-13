@@ -9,10 +9,9 @@ use serde::Serialize;
 /// fixtures of the VM tests put the same packages into their offline repository.
 const SESSION_PACKAGES: &str = include_str!("../../../distributions/arch/adopt/packages.txt");
 
-/// The names of [`SESSION_PACKAGES`]: blank lines and comments dropped.
-fn session_packages() -> Vec<String> {
-    SESSION_PACKAGES
-        .lines()
+/// The names of a package list: blank lines and comments dropped.
+pub(crate) fn package_names(list: &str) -> Vec<String> {
+    list.lines()
         .map(str::trim)
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
         .map(str::to_owned)
@@ -44,16 +43,14 @@ impl AdoptWanted {
     pub fn arch(paths: &SystemPaths) -> Self {
         let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
         Self {
-            packages: session_packages(),
+            packages: package_names(SESSION_PACKAGES),
             system_files: [paths.package_guard_hook(), paths.modules_config()]
                 .iter()
                 .map(|path| path.to_string_lossy().into_owned())
                 .collect(),
             user_configs: owned(USER_CONFIGS),
             services: owned(SERVICES),
-            // Off until adopt installs limine, systemd-ukify and efibootmgr and
-            // the VM scenarios of the takeover are green (M7.5 T11c).
-            bootloader_takeover: false,
+            bootloader_takeover: true,
         }
     }
 }

@@ -69,6 +69,7 @@ pub struct EspFacts {
     pub device: String,
     /// The file system type `findmnt` names, such as `vfat`.
     pub filesystem: String,
+    /// The size of the partition (`lsblk`), the file system's when unknown.
     pub size_bytes: u64,
     pub free_bytes: u64,
 }

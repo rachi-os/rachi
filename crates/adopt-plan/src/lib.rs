@@ -26,6 +26,6 @@ pub use facts::{
 };
 pub use guarantees::OUR_SUBVOLUMES;
 pub use probe::probe;
-pub use takeover::{BootDecision, FREE_BYTES_NEEDED, decide};
+pub use takeover::{BootDecision, FREE_BYTES_NEEDED, decide, takeover_packages};
 pub use types::{AdoptPlan, AdoptStep, Guarantee, GuaranteeId, Refusal, RefusalId, SnapshotKind};
 pub use wanted::AdoptWanted;

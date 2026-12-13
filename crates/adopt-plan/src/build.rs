@@ -2,7 +2,7 @@
 
 use crate::facts::{AdoptFacts, OsRelease};
 use crate::guarantees::{has_our_layout, table};
-use crate::takeover::{BootDecision, decide};
+use crate::takeover::{BootDecision, decide, takeover_packages};
 use crate::types::{AdoptPlan, AdoptStep, Refusal, RefusalId, SnapshotKind};
 use crate::wanted::AdoptWanted;
 
@@ -13,14 +13,14 @@ pub fn plan(facts: &AdoptFacts, wanted: &AdoptWanted) -> AdoptPlan {
         return AdoptPlan::Refused(refusal);
     }
     let snapshot = snapshot_kind(facts);
-    let packages_to_add = missing_packages(facts, wanted);
+    let bootloader = bootloader_decision(facts, wanted);
+    let packages_to_add = missing_packages(facts, wanted, &bootloader);
     let files_to_replace: Vec<String> = wanted
         .system_files
         .iter()
         .filter(|file| facts.present_files.contains(file))
         .cloned()
         .collect();
-    let bootloader = bootloader_decision(facts, wanted);
     let steps = steps(snapshot, &packages_to_add, wanted, &bootloader, facts);
     AdoptPlan::Plan {
         packages_to_add,
@@ -108,10 +108,19 @@ fn bootloader_decision(facts: &AdoptFacts, wanted: &AdoptWanted) -> BootDecision
     }
 }
 
-fn missing_packages(facts: &AdoptFacts, wanted: &AdoptWanted) -> Vec<String> {
+fn missing_packages(
+    facts: &AdoptFacts,
+    wanted: &AdoptWanted,
+    bootloader: &BootDecision,
+) -> Vec<String> {
+    let tools = match bootloader {
+        BootDecision::Takeover => takeover_packages(),
+        BootDecision::KeepTheirs { .. } => Vec::new(),
+    };
     let mut missing: Vec<String> = wanted
         .packages
         .iter()
+        .chain(&tools)
         .filter(|name| !facts.packages.contains(name))
         .cloned()
         .collect();

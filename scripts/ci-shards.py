@@ -88,8 +88,9 @@ SHARDS = [
     ("pkg", {}, ["pkg_reboot_guard", "pkg_module_disabled_sync", "module_enable_tx", "pkg_all_backends"]),
     ("agentctl", {}, ["agentctl_fake_account"]),
     # No image is installed here: the disks are the stock systems, so the shard is
-    # shorter than its four scenarios say. It runs in the `vm-adopt` job.
-    ("adopt", {}, ["adopt_arch_dry_run", "adopt_arch", "adopt_arch_ext4", "adopt_arch_undo"]),
+    # shorter than its six scenarios say. It runs in the `vm-adopt` job. A second adopt shard
+    # would be the 21st: one wave has 20 runners.
+    ("adopt", {}, ["adopt_arch_dry_run", "adopt_arch", "adopt_arch_ext4", "adopt_arch_undo", "adopt_bootloader_takeover", "adopt_bootloader_undo"]),
 ]
 # The jobs that prepare a run end before the shards start, so the shards may
 # use the 20 runners a free plan gives at once.

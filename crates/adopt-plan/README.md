@@ -58,9 +58,14 @@ layout), `OurBtrfs` on our subvolume names, `None` otherwise.
 | free at least `FREE_BYTES_NEEDED` (512 MiB): the UKI, the last good UKI and the copy kept during a rollback (ADR-0050), 3 x 150 MiB, and Limine | estimate of this crate, not an installer number |
 
 An unknown loader does not stop a takeover: ours is added beside theirs and nothing of theirs is
-edited. `AdoptWanted::bootloader_takeover` is `true` for Arch since the apply of the takeover exists
-(`adopt-apply`, T11b); a build whose wish has it `false` keeps theirs and says that it does not take the
-loader over yet.
+edited. `AdoptWanted::bootloader_takeover` is `true` for Arch: the apply of the takeover exists
+(`adopt-apply`, T11b) and the plan adds the tools it runs. A build whose wish has it `false` keeps theirs
+and says that it does not take the loader over yet.
+
+On `takeover` the packages of `distributions/arch/adopt/takeover-packages.txt` (`limine`,
+`systemd-ukify`, `efibootmgr`) that the machine lacks join `packages_to_add`, so `InstallPackages` puts them
+on before the takeover steps; with `keep_theirs` none of them is added. The same list goes into the
+offline repository of `scripts/adopt-fixtures.sh`.
 
 ## The steps
 

@@ -1,0 +1,6 @@
+# The tools the bootloader takeover of `rachi adopt` runs: Limine, the UKI builder and the firmware
+# entry tool. adopt-plan adds those the machine lacks when it takes the boot loader over, and
+# scripts/adopt-fixtures.sh puts them and their dependencies into the offline repository.
+limine
+systemd-ukify
+efibootmgr

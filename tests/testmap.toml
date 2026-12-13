@@ -30,3 +30,7 @@ tests = ["vm:pkg_pacman_tx", "vm:pkg_sync_idempotent", "vm:polkit_pkg_denied", "
 [[map]]
 paths = ["scripts/adopt.sh", "scripts/tests/**", "scripts/README.md", "scripts/push.sh", "mise.toml"]
 tests = ["task:scripts"]
+
+[[map]]
+paths = ["scripts/adopt-fixtures.sh", "scripts/vmtest-adopt.sh", "distributions/arch/adopt/**"]
+tests = ["vm:adopt_arch_dry_run", "vm:adopt_arch", "vm:adopt_arch_ext4", "vm:adopt_arch_undo", "vm:adopt_bootloader_takeover", "vm:adopt_bootloader_undo"]
