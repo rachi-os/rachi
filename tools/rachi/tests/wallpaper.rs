@@ -99,3 +99,105 @@ fn schema_wallpaper_is_one_document() {
     assert!(document["commands"]["repo verify"].is_object());
     insta::assert_json_snapshot!("schema_wallpaper", document);
 }
+
+fn maint(clone: Option<&Path>, arguments: &[&str]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_rachi"));
+    command.args(["wallpaper", "maint"]).args(arguments);
+    if let Some(clone) = clone {
+        command.arg("--clone").arg(clone);
+    }
+    command
+        .arg("--json")
+        .env("LANG", "C")
+        .env("LC_ALL", "C")
+        .output()
+        .expect("rachi starts")
+}
+
+fn files_of(folder: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let mut pending = vec![folder.to_path_buf()];
+    while let Some(next) = pending.pop() {
+        for child in fs::read_dir(next).unwrap() {
+            let path = child.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+#[test]
+fn maint_gc_dry_run_changes_nothing() {
+    let (_guard, clone) = clone_of_fixture();
+    let before = files_of(&clone);
+    let document = assert_json_ok(&maint(Some(&clone), &["gc", "--dry-run"]), ExitCode::Ok);
+    assert_eq!(document["deleted"], false);
+    assert!(!document["objects"].as_array().unwrap().is_empty());
+    assert_eq!(files_of(&clone), before);
+}
+
+#[test]
+fn maint_outside_clone_refused_code_2() {
+    let guard = tempfile::tempdir().unwrap();
+    assert_json_error(
+        &maint(Some(guard.path()), &["inbox"]),
+        &catalog(),
+        "input.invalid",
+    );
+}
+
+#[test]
+fn maint_inbox_lists_the_fixture_entries() {
+    let (_guard, clone) = clone_of_fixture();
+    let document = assert_json_ok(&maint(Some(&clone), &["inbox"]), ExitCode::Ok);
+    assert_eq!(document["entries"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn maint_reject_moves_an_entry_and_records_it() {
+    let (_guard, clone) = clone_of_fixture();
+    let document = assert_json_ok(
+        &maint(
+            Some(&clone),
+            &["reject", "city-001", "ghost", "--reason", "no"],
+        ),
+        ExitCode::Ok,
+    );
+    assert_eq!(document["rejected"][0], "fixture/city-001");
+    assert_eq!(document["unknown"][0], "ghost");
+    assert!(
+        clone
+            .join("local/rejected/fixture/city-001/meta.json")
+            .is_file()
+    );
+    let records: Value =
+        serde_json::from_str(&fs::read_to_string(clone.join("local/rejected.json")).unwrap())
+            .unwrap();
+    assert_eq!(records[0]["reason"], "no");
+    let stamp = records[0]["rejected_at"].as_str().unwrap();
+    assert_eq!(stamp.len(), 20);
+    assert!(stamp.ends_with('Z'));
+}
+
+#[test]
+fn maint_reject_without_names_is_invalid_input() {
+    let (_guard, clone) = clone_of_fixture();
+    assert_json_error(
+        &maint(Some(&clone), &["reject"]),
+        &catalog(),
+        "input.invalid",
+    );
+}
+
+#[test]
+fn maint_review_writes_the_page() {
+    let (_guard, clone) = clone_of_fixture();
+    let document = assert_json_ok(&maint(Some(&clone), &["review"]), ExitCode::Ok);
+    assert_eq!(document["images"], 3);
+    assert!(clone.join("local/review.html").is_file());
+}

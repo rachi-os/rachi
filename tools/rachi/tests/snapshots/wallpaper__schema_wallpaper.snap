@@ -4,6 +4,197 @@ expression: document
 ---
 {
   "commands": {
+    "maint gc": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "deleted": {
+          "type": "boolean"
+        },
+        "objects": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "objects",
+        "bytes",
+        "deleted"
+      ],
+      "title": "GcReport",
+      "type": "object"
+    },
+    "maint inbox": {
+      "properties": {
+        "entries": {
+          "items": {
+            "properties": {
+              "author": {},
+              "height": {},
+              "licence": {},
+              "name": {},
+              "sha256": {},
+              "slug": {},
+              "source": {},
+              "title": {},
+              "width": {}
+            },
+            "required": [
+              "source",
+              "name",
+              "slug",
+              "title",
+              "author",
+              "licence",
+              "width",
+              "height",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "entries"
+      ],
+      "type": "object"
+    },
+    "maint library": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rebuild` did; the JSON is the `library --json` output.",
+      "properties": {
+        "files": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "linked": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "removed": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "files",
+        "linked",
+        "removed",
+        "warnings"
+      ],
+      "title": "LibraryReport",
+      "type": "object"
+    },
+    "maint reject": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `reject` did: the entries moved (`<source>/<name>`) and the names it skipped, with the reason.",
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "rejected": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unknown": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rejected",
+        "unknown",
+        "dry_run"
+      ],
+      "title": "RejectReport",
+      "type": "object"
+    },
+    "maint rename": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "new": {
+          "type": "string"
+        },
+        "old": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "old",
+        "new"
+      ],
+      "title": "RenameReport",
+      "type": "object"
+    },
+    "maint review": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "Where the page went and how many different images it shows.",
+      "properties": {
+        "images": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "images"
+      ],
+      "title": "ReviewReport",
+      "type": "object"
+    },
+    "maint set-build": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "images": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "type": "string"
+        },
+        "present": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "images",
+        "present"
+      ],
+      "title": "SetReport",
+      "type": "object"
+    },
     "repo verify": {
       "$defs": {
         "Finding": {

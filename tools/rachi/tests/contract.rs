@@ -138,6 +138,12 @@ const fn refuses(command: &'static str, code: u8, id: &'static str) -> Row {
 fn untouched(_sandbox: &Sandbox) {}
 
 /// The fixture repository keeps its one open entry: nothing for `verify --licences` to find.
+fn not_a_clone(clone: &Path) {
+    for marker in ["wall.toml", "sources.toml"] {
+        std::fs::remove_file(clone.join(marker)).expect("a marker of the clone");
+    }
+}
+
 fn a_clone_without_findings(clone: &Path) {
     let entry = "[[image]]\nid = \"landscape-001\"\nlicence = \"CC0-1.0\"\nauthor = \"Rachi Studio\"\n\
                  sha256 = \"a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd\"\n";
@@ -477,6 +483,20 @@ const TABLE: &[Row] = &[
     gives("wallpaper repo verify", 4).with(&["--licences"]),
     refuses("wallpaper repo verify", 2, "input.invalid"),
     refuses("wallpaper repo verify", 1, "net.unavailable").with(&["--releases"]),
+    gives("wallpaper maint inbox", 0),
+    refuses("wallpaper maint inbox", 2, "input.invalid").on_clone(not_a_clone),
+    gives("wallpaper maint library", 0),
+    refuses("wallpaper maint library", 2, "input.invalid").on_clone(not_a_clone),
+    gives("wallpaper maint gc", 0).with(&["--dry-run"]),
+    refuses("wallpaper maint gc", 2, "input.invalid").on_clone(not_a_clone),
+    gives("wallpaper maint rename", 0).with(&["city-001", "city-renamed-001"]),
+    refuses("wallpaper maint rename", 2, "input.invalid").with(&["ghost", "ghost-001"]),
+    gives("wallpaper maint set-build", 0).with(&["everything"]),
+    refuses("wallpaper maint set-build", 2, "input.invalid").with(&["Bad Name"]),
+    gives("wallpaper maint reject", 0).with(&["city-001"]),
+    refuses("wallpaper maint reject", 2, "input.invalid"),
+    gives("wallpaper maint review", 0),
+    refuses("wallpaper maint review", 2, "input.invalid").on_clone(not_a_clone),
     gives("module list", 0),
     gives("module list", 0).on(a_module_is_installed),
     refuses("module list", 2, "input.invalid").with(&["everything"]),

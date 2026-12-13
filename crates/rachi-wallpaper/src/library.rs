@@ -7,6 +7,7 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use rachi_agent::AgentError;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::entries::{entry_files, filled, list_entries, text_of};
@@ -21,7 +22,7 @@ pub fn library_dir(root: &Path) -> PathBuf {
 }
 
 /// What `rebuild` did; the JSON is the `library --json` output.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct LibraryReport {
     pub path: String,
     pub files: usize,

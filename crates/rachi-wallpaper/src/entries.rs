@@ -10,7 +10,7 @@ use crate::files::{read_json_lenient, write_json_atomic};
 use crate::object_store::{ObjectPaths, inbox_dir, object_paths};
 
 const DEFAULT_EXT: &str = "jpg";
-const LIST_KEYS: [&str; 9] = [
+pub const LIST_KEYS: [&str; 9] = [
     "source", "name", "slug", "title", "author", "licence", "width", "height", "sha256",
 ];
 

@@ -1,5 +1,6 @@
-//! `rachi wallpaper`: the wallpaper repositories. The maintainer commands (`maint`) come with their own task.
+//! `rachi wallpaper`: the wallpaper repositories and the maintainer commands on their local store (`maint`).
 
+mod maint;
 mod offline;
 mod repo;
 
@@ -15,18 +16,23 @@ pub enum Command {
         #[command(subcommand)]
         command: repo::Command,
     },
+    /// Maintainer commands on the local store of a clone (no network)
+    Maint(maint::Maint),
 }
 
 pub fn run(command: &Command) -> Result<Report<Value>, AgentError> {
     match command {
         Command::Repo { command } => repo::run(command),
+        Command::Maint(arguments) => maint::run(arguments),
     }
 }
 
 pub fn schema() -> Result<Value, AgentError> {
-    Ok(json!({
-        "commands": {
-            "repo verify": output_schema::<VerifyReport>(),
-        },
-    }))
+    let mut commands = json!({
+        "repo verify": output_schema::<VerifyReport>(),
+    });
+    if let (Some(all), Value::Object(maint)) = (commands.as_object_mut(), maint::schema()) {
+        all.extend(maint);
+    }
+    Ok(json!({ "commands": commands }))
 }

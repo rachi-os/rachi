@@ -1,5 +1,6 @@
 //! The offline core of the wallpaper engine. See the README for the map of modules.
 
+pub mod clock;
 pub mod entries;
 pub mod error;
 pub mod files;
@@ -12,6 +13,7 @@ pub mod queries;
 pub mod rejected;
 pub mod releases;
 pub mod report;
+pub mod review;
 pub mod sample;
 pub mod sets;
 pub mod sources;
