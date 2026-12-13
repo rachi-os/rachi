@@ -1,7 +1,8 @@
 //! The confirmation of a start: the system came up and was found sound.
 
 use rachi_agent::AgentError;
-use rachi_doctor::{Check, Context, Severity, checks};
+use rachi_doctor::checks::{self, NO_CONFIG};
+use rachi_doctor::{Check, Context, Severity};
 use rachi_host::{Host, Result};
 use rachi_paths::SystemPaths;
 use rachi_snap::btrfs::good::GOOD_MARK;
@@ -37,6 +38,11 @@ pub fn marked(snapshot: &Snapshot, mark: &str) -> bool {
 /// The critical findings about the system: one is enough for it not to be
 /// kept as good. They do not take the confirmation away: a full disk is no
 /// reason to start from a snapshot.
+///
+/// A system without the snapshot configuration of the root (an adopted one
+/// that keeps its own layout) is a known state, not a failure: it is named
+/// here, so that no snapshot is tried. A configuration that cannot be read
+/// is not named: the snapshot then fails loudly.
 pub fn faults(
     host: &mut dyn Host,
     paths: &SystemPaths,
@@ -44,12 +50,19 @@ pub fn faults(
     checks: &[Box<dyn Check>],
 ) -> Vec<&'static str> {
     let mut context = Context::new(host, paths, snapshots);
-    rachi_doctor::run(checks, &mut context, false)
+    let mut found: Vec<&'static str> = rachi_doctor::run(checks, &mut context, false)
         .findings
         .iter()
         .filter(|finding| finding.severity == Severity::Critical)
         .map(|finding| finding.id)
-        .collect()
+        .collect();
+    let without_root = snapshots
+        .configs()
+        .is_ok_and(|configs| !configs.contains(&ConfigId::root()));
+    if without_root && !found.contains(&NO_CONFIG) {
+        found.push(NO_CONFIG);
+    }
+    found
 }
 
 /// [`faults`] by every check there is.

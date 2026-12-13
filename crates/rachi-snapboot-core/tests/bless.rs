@@ -2,6 +2,7 @@
 
 use std::fs;
 
+use rachi_doctor::checks::NO_CONFIG;
 use rachi_doctor::{Check, CheckError, Context, Finding, Severity};
 use rachi_host::FakeHost;
 use rachi_paths::SystemPaths;
@@ -138,4 +139,35 @@ fn only_a_critical_finding_keeps_a_system_from_being_good() {
     };
     assert_eq!(found(&checks), ["boot.broken"]);
     assert_eq!(found(&checks[1..]), Vec::<&str>::new());
+}
+
+fn without_configs() -> MemSnapshotFs {
+    let mut dump = MemSnapshotFs::new().dump();
+    dump["trees"] = serde_json::json!([]);
+    MemSnapshotFs::restore(dump).expect("a dump without configurations")
+}
+
+#[test]
+fn a_system_without_the_snapshot_configuration_is_not_kept_as_good() {
+    let paths = SystemPaths::new("/machine");
+    let mut host = FakeHost::new();
+    assert_eq!(
+        faults(&mut host, &paths, &without_configs(), &[]),
+        ["snapshots.no_config"]
+    );
+    assert_eq!(
+        faults(&mut host, &paths, &MemSnapshotFs::new(), &[]),
+        Vec::<&str>::new()
+    );
+}
+
+#[test]
+fn the_missing_configuration_is_named_once_when_a_check_names_it_too() {
+    let paths = SystemPaths::new("/machine");
+    let mut host = FakeHost::new();
+    let checks: Vec<Box<dyn Check>> = vec![Box::new(Finds(NO_CONFIG, Severity::Critical))];
+    assert_eq!(
+        faults(&mut host, &paths, &without_configs(), &checks),
+        [NO_CONFIG]
+    );
 }

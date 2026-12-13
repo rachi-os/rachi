@@ -236,6 +236,16 @@ fn boot_loader(agent: &mut Agent) -> String {
 }
 
 /// What the machine says of itself after an adopt and a restart.
+/// What a failed unit said, so that the next failure can be read from the log.
+fn print_journal_of_failed_unit(agent: &mut Agent, finding: &serde_json::Value) {
+    if finding["id"] != "units.failed" {
+        return;
+    }
+    if let Some(command) = finding["fix"]["command"].as_str() {
+        println!("{command}:\n{}", common::ask(agent, command));
+    }
+}
+
 fn assert_adopted(agent: &mut Agent) {
     let record = common::ask(agent, "cat /etc/rachi/install.toml");
     let record: toml::Table = record.parse().expect("install.toml is TOML");
@@ -249,6 +259,9 @@ fn assert_adopted(agent: &mut Agent) {
     let report = doctor.document();
     println!("doctor: {}", report["findings"]);
     for finding in report["findings"].as_array().expect("a list of findings") {
+        if finding["severity"] == "critical" {
+            print_journal_of_failed_unit(agent, finding);
+        }
         assert!(
             finding["severity"] != "critical",
             "a critical finding: {finding}"
