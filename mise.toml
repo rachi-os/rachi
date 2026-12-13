@@ -60,6 +60,10 @@ run = "scripts/pkg-fixtures.sh"
 description = "Packages on an installed system, without a network: mise run vmtest-pkg out/<image>.iso out/pkg-fixtures.img"
 run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest-pkg.sh"
 
+[tasks.vmtest-adopt]
+description = "rachi adopt on stock Arch disks: mise run vmtest-adopt out/adopt (made by scripts/adopt-fixtures.sh)"
+run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest-adopt.sh"
+
 [tasks.vmtest-agentctl]
 description = "agentctl with a fake account on an installed system: mise run vmtest-agentctl out/<image>.iso"
 run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest-agentctl.sh"

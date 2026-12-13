@@ -1,0 +1,370 @@
+//! `rachi adopt` on a stock Arch system: one that somebody else installed
+//! the way archinstall does, with GRUB, and that has no RachiOS in it.
+//!
+//! Needs QEMU, OVMF and the disks of `scripts/adopt-fixtures.sh`, so the
+//! scenarios are ignored by default; `scripts/vmtest-adopt.sh` runs them.
+//! The disks are only read: each machine starts on a throw-away overlay of
+//! one of them. The stock system has the guest agent and no `rachi`; a
+//! scenario installs it from the repository the fixtures carry (the package
+//! built from the same sources), as a person would, and then adopts.
+//! The guest has no network: the repository is a disk, attached read only.
+
+mod common;
+
+/// A path of the guest. Written in two pieces: the guest's paths are not the host's, and
+/// `rachi-dev lint` reads a literal that starts with a system directory as a mistake.
+macro_rules! guest {
+    ($relative:literal) => {
+        concat!("/", $relative)
+    };
+}
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use rachi_vmtest::Agent;
+use serde_json::Value;
+
+use common::reply::{Reply, run};
+use common::{Scenario, boot_plain, power_off, required_path, shell, stock_machine};
+
+const BTRFS_DISK: &str = "adopt-arch-btrfs.qcow2";
+const EXT4_DISK: &str = "adopt-arch-ext4.qcow2";
+const REPOSITORY_IMAGE: &str = "adopt-repo.img";
+const REPOSITORY_LABEL: &str = "RACHI_ADOPT_REPO";
+/// Where a scenario mounts the repository in the guest.
+const REPOSITORY: &str = guest!("run/rachi-adopt-repo");
+const PACMAN_CONFIG: &str = guest!("run/rachi-adopt-pacman.conf");
+const RACHI: &str = "/usr/bin/rachi";
+/// What a person's session needs beside the files a plan names: places of
+/// the system and of the user that a run must put back as they were.
+const WATCHED: [&str; 4] = [
+    guest!("usr/share/wayland-sessions"),
+    guest!("home/rachi/.config"),
+    guest!("etc/pacman.conf"),
+    guest!("etc/rachi"),
+];
+/// The boot loader a stock disk starts from; `rachi adopt` never touches it.
+const BOOT_LOADER: [&str; 2] = [
+    guest!("boot/grub/grub.cfg"),
+    guest!("boot/EFI/BOOT/BOOTX64.EFI"),
+];
+/// The steps a plan may hold: nothing partitions, formats, encrypts or
+/// writes a boot loader.
+const STEPS: [&str; 8] = [
+    "take_snapshot",
+    "write_record",
+    "move_user_configs",
+    "install_packages",
+    "add_session",
+    "lay_defaults",
+    "enable_services",
+    "write_install_toml",
+];
+const SETTLE_LIMIT: Duration = Duration::from_secs(150);
+const INSTALL_LIMIT: Duration = Duration::from_secs(600);
+
+fn fixture(file: &str) -> PathBuf {
+    required_path("VMTEST_ADOPT_FIXTURES").join(file)
+}
+
+fn rachi(agent: &mut Agent, arguments: &[&str]) -> Reply {
+    let mut argv = vec![RACHI];
+    argv.extend(arguments);
+    run(agent, &argv)
+}
+
+fn adopt(agent: &mut Agent, arguments: &[&str]) -> Reply {
+    let mut argv = vec!["adopt"];
+    argv.extend(arguments);
+    argv.push("--json");
+    rachi(agent, &argv)
+}
+
+fn adopt_applied(agent: &mut Agent) -> Value {
+    adopt(agent, &["--repository", REPOSITORY]).data()
+}
+
+/// Waits until the units of the start are done: what a scenario looks at
+/// must not be a start that is still going on.
+fn settle(agent: &mut Agent) {
+    let (_, state) = shell(
+        agent,
+        "timeout 120 systemctl is-system-running --wait || true",
+        SETTLE_LIMIT,
+    );
+    println!("the system is {state}");
+}
+
+/// The package manager of the guest knows the repository of the fixtures,
+/// beside nothing else: the stock repositories need a network.
+fn install_rachi(agent: &mut Agent) {
+    let script = format!(
+        "set -e; mkdir -p {REPOSITORY}; \
+         mount -o ro /dev/disk/by-label/{REPOSITORY_LABEL} {REPOSITORY}; \
+         printf '[options]\\nArchitecture = auto\\n\\n[rachi-adopt]\\n\
+         SigLevel = Optional TrustAll\\nServer = file://{REPOSITORY}\\n' > {PACMAN_CONFIG}; \
+         pacman --config {PACMAN_CONFIG} -Sy --noconfirm --needed rachi; \
+         test -x {RACHI}"
+    );
+    let (code, printed) = shell(agent, &script, INSTALL_LIMIT);
+    assert_eq!(code, Some(0), "rachi was not installed:\n{printed}");
+}
+
+/// A stock system started, `rachi` installed from the repository.
+fn stock(name: &str, disk: &str) -> (Scenario, Agent) {
+    let mut scenario = stock_machine(name, &fixture(disk), |spec| {
+        spec.read_only_disk = Some(fixture(REPOSITORY_IMAGE));
+    });
+    let mut agent = boot_plain(&mut scenario);
+    settle(&mut agent);
+    install_rachi(&mut agent);
+    (scenario, agent)
+}
+
+/// The system off and started again from its disk, as a restart is. The
+/// repository is not mounted again: nothing after a restart may need it.
+fn restart(scenario: &mut Scenario, agent: Agent) -> Agent {
+    power_off(scenario, agent);
+    let mut agent = boot_plain(scenario);
+    settle(&mut agent);
+    agent
+}
+
+/// Every installed package with its version.
+fn packages(agent: &mut Agent) -> String {
+    common::ask(agent, "pacman -Q")
+}
+
+/// The hash of every file under `paths`, and the paths that are not there.
+fn fingerprint(agent: &mut Agent, paths: &[String]) -> String {
+    let quoted: Vec<String> = paths.iter().map(|path| format!("'{path}'")).collect();
+    let script = format!(
+        "for path in {}; do if [ -e \"$path\" ]; then find \"$path\" -type f -exec sha256sum {{}} +; \
+         else echo \"absent $path\"; fi; done | sort",
+        quoted.join(" ")
+    );
+    let (code, printed) = shell(agent, &script, Duration::from_secs(120));
+    assert_eq!(code, Some(0), "fingerprint failed:\n{printed}");
+    printed
+}
+
+fn strings(plan: &Value, field: &str) -> Vec<String> {
+    plan[field]
+        .as_array()
+        .unwrap_or_else(|| panic!("`{field}` is not a list: {plan}"))
+        .iter()
+        .map(|item| item.as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+/// The paths a run replaces or sets aside, and the places a session needs.
+fn watched_paths(plan: &Value) -> Vec<String> {
+    let mut paths = strings(plan, "files_to_replace");
+    paths.extend(strings(plan, "user_configs_to_move"));
+    paths.extend(WATCHED.map(str::to_owned));
+    paths.sort();
+    paths.dedup();
+    paths
+}
+
+fn guarantee_holds(plan: &Value, id: &str) -> bool {
+    plan["guarantees"]
+        .as_array()
+        .and_then(|rows| rows.iter().find(|row| row["id"] == id))
+        .unwrap_or_else(|| panic!("no guarantee {id}: {plan}"))["holds"]
+        .as_bool()
+        .expect("`holds` is a boolean")
+}
+
+/// A plan that changes nothing of the disk but packages and files: its
+/// steps are of the closed list, and none is a partition or a boot loader.
+fn assert_plan(plan: &Value, snapshot: &str) {
+    assert_eq!(plan["outcome"], "plan", "{plan}");
+    let steps = plan["steps"].as_array().expect("a list of steps");
+    for step in steps {
+        let name = step["step"].as_str().unwrap_or_default();
+        assert!(
+            STEPS.contains(&name),
+            "a step outside the closed list: {step}"
+        );
+    }
+    assert_eq!(plan["snapshot"], snapshot, "{plan}");
+    assert!(!guarantee_holds(plan, "root_snapshots"), "{plan}");
+    assert!(!guarantee_holds(plan, "encryption"), "{plan}");
+}
+
+/// A restart changed neither the disk layout nor the boot loader.
+fn boot_loader(agent: &mut Agent) -> String {
+    let paths: Vec<String> = BOOT_LOADER.map(str::to_owned).to_vec();
+    fingerprint(agent, &paths)
+}
+
+/// What the machine says of itself after an adopt and a restart.
+fn assert_adopted(agent: &mut Agent) {
+    let record = common::ask(agent, "cat /etc/rachi/install.toml");
+    let record: toml::Table = record.parse().expect("install.toml is TOML");
+    assert_eq!(record["mode"].as_str(), Some("adopted"), "{record:?}");
+
+    let state = rachi(agent, &["state", "--json"]).data();
+    assert_eq!(state["install"]["mode"], "adopted", "{state}");
+
+    let doctor = rachi(agent, &["doctor", "--json"]);
+    assert!(matches!(doctor.code, Some(0 | 4)), "{doctor}");
+    let report = doctor.document();
+    println!("doctor: {}", report["findings"]);
+    for finding in report["findings"].as_array().expect("a list of findings") {
+        assert!(
+            finding["severity"] != "critical",
+            "a critical finding: {finding}"
+        );
+    }
+
+    common::ask(agent, "test -x /usr/bin/niri");
+    common::ask(agent, "grep -l niri /usr/share/wayland-sessions/*.desktop");
+}
+
+#[test]
+#[ignore = "needs QEMU, OVMF and the stock disks: scripts/vmtest-adopt.sh runs it"]
+fn adopt_arch_dry_run() {
+    let (_scenario, mut agent) = stock("adopt-dry-run", BTRFS_DISK);
+    let everything: Vec<String> = [
+        guest!("etc"),
+        guest!("usr/share/wayland-sessions"),
+        guest!("home/rachi/.config"),
+        guest!("var/lib/rachi"),
+    ]
+    .map(str::to_owned)
+    .to_vec();
+    let files = fingerprint(&mut agent, &everything);
+    let before = packages(&mut agent);
+
+    let plan = adopt(&mut agent, &["--dry-run"]).data();
+    println!("plan: {plan}");
+    // archinstall's subvolumes are not ours (@, @home, @snapshots) and no
+    // snapper is configured: there is nothing to snapshot.
+    assert_plan(&plan, "none");
+
+    assert_eq!(fingerprint(&mut agent, &everything), files, "files changed");
+    assert_eq!(packages(&mut agent), before, "packages changed");
+}
+
+#[test]
+#[ignore = "needs QEMU, OVMF and the stock disks: scripts/vmtest-adopt.sh runs it"]
+fn adopt_arch() {
+    let (mut scenario, mut agent) = stock("adopt-btrfs", BTRFS_DISK);
+    let loader = boot_loader(&mut agent);
+
+    let applied = adopt_applied(&mut agent);
+    println!("applied: {applied}");
+    let done = strings(&applied, "steps_done");
+    assert!(done.contains(&"install_packages".to_owned()), "{applied}");
+    assert_eq!(done.last().map(String::as_str), Some("write_install_toml"));
+
+    // The boot loader of the stock system starts it again.
+    let mut agent = restart(&mut scenario, agent);
+    assert_eq!(boot_loader(&mut agent), loader, "the boot loader changed");
+    assert_adopted(&mut agent);
+}
+
+#[test]
+#[ignore = "needs QEMU, OVMF and the stock disks: scripts/vmtest-adopt.sh runs it"]
+fn adopt_arch_ext4() {
+    let (_scenario, mut agent) = stock("adopt-ext4", EXT4_DISK);
+    let before = packages(&mut agent);
+
+    let plan = adopt(&mut agent, &["--dry-run"]).data();
+    println!("plan: {plan}");
+    assert_plan(&plan, "none");
+
+    adopt_applied(&mut agent);
+    common::ask(&mut agent, "test -e /etc/rachi/install.toml");
+
+    let undone = adopt(&mut agent, &["--undo"]).data();
+    println!("undone: {undone}");
+    assert_eq!(undone["method"], "record", "{undone}");
+    assert_eq!(undone["reboot_required"], false, "{undone}");
+    assert_eq!(
+        packages(&mut agent),
+        before,
+        "packages are not as they were"
+    );
+    common::ask(&mut agent, "test ! -e /etc/rachi/install.toml");
+}
+
+#[test]
+#[ignore = "needs QEMU, OVMF and the stock disks: scripts/vmtest-adopt.sh runs it"]
+fn adopt_arch_undo() {
+    let (mut scenario, mut agent) = stock("adopt-undo", BTRFS_DISK);
+    let plan = adopt(&mut agent, &["--dry-run"]).data();
+    let paths = watched_paths(&plan);
+    let files = fingerprint(&mut agent, &paths);
+    let before = packages(&mut agent);
+
+    adopt_applied(&mut agent);
+    assert_ne!(packages(&mut agent), before, "adopt installed nothing");
+    assert_ne!(
+        fingerprint(&mut agent, &paths),
+        files,
+        "adopt changed no file"
+    );
+    let undone = adopt(&mut agent, &["--undo"]).data();
+    println!("undone: {undone}");
+    assert_eq!(
+        packages(&mut agent),
+        before,
+        "packages are not as they were"
+    );
+    assert_eq!(
+        fingerprint(&mut agent, &paths),
+        files,
+        "files are not as they were"
+    );
+
+    // The same, with the power cut while the packages are being installed.
+    common::ask(
+        &mut agent,
+        &format!(
+            "systemd-run --unit=adopt-cut --collect --no-block {RACHI} adopt --json \
+             --repository {REPOSITORY}"
+        ),
+    );
+    let (code, seen) = shell(&mut agent, WAIT_FOR_PACMAN, Duration::from_secs(330));
+    assert_eq!(code, Some(0), "the cut found no running pacman:\n{seen}");
+    scenario.vm.cut_power().expect("the power is cut");
+
+    let mut agent = boot_plain(&mut scenario);
+    settle(&mut agent);
+    let last = common::ask(
+        &mut agent,
+        "grep install_packages /var/lib/rachi/adopt/*/journal.jsonl | tail -n 1",
+    );
+    assert!(!last.contains("\"done\""), "the step was finished: {last}");
+
+    let refused = adopt(&mut agent, &["--repository", REPOSITORY]).refused(1);
+    assert_eq!(refused["id"], "adopt.interrupted", "{refused}");
+    let undone = adopt(&mut agent, &["--undo"]).data();
+    println!("undone after the cut: {undone}");
+    assert_eq!(
+        packages(&mut agent),
+        before,
+        "packages are not as they were"
+    );
+    assert_eq!(
+        fingerprint(&mut agent, &paths),
+        files,
+        "files are not as they were"
+    );
+}
+
+/// The cut is made once pacman is at work: the journal has the step of the
+/// packages, a `pacman` process runs, a few seconds went by (some packages
+/// are unpacked), and the run is not over.
+const WAIT_FOR_PACMAN: &str = "timeout 300 sh -c '\
+    until grep -q install_packages /var/lib/rachi/adopt/*/journal.jsonl 2>/dev/null; do sleep 0.1; done; \
+    until pgrep -x pacman >/dev/null; do \
+        systemctl is-active --quiet adopt-cut || { echo \"the run ended before pacman started\"; exit 1; }; \
+        sleep 0.1; \
+    done; \
+    sleep 3; \
+    systemctl is-active --quiet adopt-cut || { echo \"the run ended before the cut\"; exit 1; }'";

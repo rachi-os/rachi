@@ -204,6 +204,35 @@ pub fn installed_machine(
     }
 }
 
+/// A machine that starts from a system somebody else installed: a throw-away
+/// overlay over the qcow2 disk at `backing`, which stays as it was. The
+/// system has the guest agent in it already and its disk is not encrypted,
+/// so nothing is installed and no passphrase is asked. `differ` may add
+/// disks to the machine.
+pub fn stock_machine(
+    name: &str,
+    backing: &Path,
+    differ: impl FnOnce(&mut MachineSpec),
+) -> Scenario {
+    let work_dir = work_dir();
+    let mut spec = usual_spec(name, work_dir.path());
+    spec.backing_disk = Some(backing.to_owned());
+    differ(&mut spec);
+    Scenario {
+        vm: machine(Hypervisor::Qemu, spec),
+        _work_dir: Some(work_dir),
+    }
+}
+
+/// Starts a machine whose disk is not encrypted and waits for its agent.
+pub fn boot_plain(scenario: &mut Scenario) -> Agent {
+    scenario
+        .vm
+        .start()
+        .expect("the machine starts from its disk");
+    agent_of(scenario.vm.as_mut(), "the system")
+}
+
 /// Starts the installed system and opens its disk.
 pub fn boot(scenario: &mut Scenario) -> Agent {
     start_to_prompt(scenario);

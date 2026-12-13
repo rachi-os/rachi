@@ -10,7 +10,7 @@
 #
 #   <out-dir>/release/   rachi, rachi-snapboot, rachi-pkgd, its backends, ...
 #   <out-dir>/contract/  contract_btrfs
-#   <out-dir>/tests/     boot, core, install, live, pkg, agentctl, selfcheck
+#   <out-dir>/tests/     adopt, boot, core, install, live, pkg, agentctl, selfcheck
 set -euo pipefail
 
 out_dir="$(realpath -m "${1:?usage: vmtest-prebuild.sh <out-dir>}")"

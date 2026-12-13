@@ -9,6 +9,7 @@
 #   adopt-fixtures  stock Arch disks (btrfs, ext4) and a local repository of our packages for the adopt scenarios, made or cached, handed on as an artifact
 #   build       the programs and the test binaries, built once for every shard
 #   vm          one machine for each shard: installs the image, runs its scenarios
+#   vm-adopt    the same for the adopt shards: they start from the stock disks of adopt-fixtures and install no image
 name: iso
 
 on:
@@ -27,6 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
+      adopt_matrix: ${{ steps.matrix.outputs.adopt_matrix }}
     steps:
       # Plain git instead of actions/checkout: the repository uses SHA-256
       # object names, and that action initialises a SHA-1 one and fails to fetch.
@@ -40,7 +42,9 @@ jobs:
         run: python3 -I scripts/ci-shards.py check
       - name: The matrix
         id: matrix
-        run: echo "matrix=$(python3 -I scripts/ci-shards.py matrix)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "matrix=$(python3 -I scripts/ci-shards.py matrix)" >> "$GITHUB_OUTPUT"
+          echo "adopt_matrix=$(python3 -I scripts/ci-shards.py matrix adopt)" >> "$GITHUB_OUTPUT"
 
   devshell:
     name: development container
@@ -193,8 +197,8 @@ jobs:
           retention-days: 1
           compression-level: 0
 
-  # Stock Arch systems made by pacstrap, for the `adopt` scenarios. No shard needs them
-  # yet: the vm job does not wait for this one.
+  # Stock Arch systems made by pacstrap, for the `adopt` scenarios. Only the vm-adopt job
+  # waits for this one: the other shards do not.
   adopt-fixtures:
     name: stock Arch disks for the adopt scenarios
     runs-on: ubuntu-latest
@@ -384,3 +388,52 @@ jobs:
           name: screenshots-${{ matrix.id }}
           path: out/screenshots
           if-no-files-found: ignore
+
+  # The shards of the adopt scenarios: no image, no package fixtures; each starts
+  # from the stock Arch disks of adopt-fixtures.
+  vm-adopt:
+    name: ${{ matrix.name }}
+    needs: [plan, devshell, adopt-fixtures, build]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.adopt_matrix) }}
+    steps:
+      - name: Checkout
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Fetch the stock disks
+        uses: actions/download-artifact@v4
+        with:
+          name: rachios-adopt-fixtures
+          path: out/adopt
+      - name: Fetch the programs and test binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: rachios-vmtest-prebuilt
+          path: out/prebuilt
+      # An artifact does not keep the permission to execute.
+      - name: Make them executable
+        run: chmod -R +x out/prebuilt
+      - name: Fetch the development container
+        uses: ./.github/actions/dev-container
+
+      - name: Open /dev/kvm to the runner user
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # The command is words and globs (out/*.iso) for the shell, as typed.
+      - name: Run the scenarios
+        env:
+          COMMAND: ${{ matrix.command }}
+        run: |
+          df -h .
+          # shellcheck disable=SC2086
+          DEV_SHELL_TTY= DEV_SHELL_NO_BUILD=1 scripts/dev-shell.sh $COMMAND

@@ -314,6 +314,12 @@ impl Machine for VirtualBoxMachine {
     }
 
     fn start(&mut self) -> Result<()> {
+        if let Some(disk) = &self.spec.backing_disk {
+            require_file(disk, "the backing disk")?;
+            return Err(VmError::Unsupported(
+                "VirtualBox cannot make an overlay over a foreign qcow2 file; use QEMU".to_owned(),
+            ));
+        }
         if let Some(image) = &self.spec.read_only_disk {
             require_file(image, "the read-only disk")?;
             return Err(VmError::Unsupported(

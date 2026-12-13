@@ -88,6 +88,21 @@ is kept as those of `tests/core.rs` are.
 | `module_enable_tx` | the user's module without root; the system's only as root, taken back by a rollback |
 | `pkg_all_backends` | `pacman`, `flatpak`, `mise` and `oci` each install and remove a package that works |
 
+`scripts/vmtest-adopt.sh <fixtures-dir>` runs `tests/adopt.rs`: `rachi adopt` on a stock Arch system somebody else installed
+(archinstall layout, GRUB, UEFI). No image is installed: `MachineSpec::backing_disk` makes the machine's disk a
+throw-away overlay over a disk of `scripts/adopt-fixtures.sh` (`adopt-arch-btrfs.qcow2`, `adopt-arch-ext4.qcow2`), which
+stays as it was. The disks carry the guest agent, so nothing is planted and no passphrase is asked. They have no `rachi`:
+a scenario mounts `adopt-repo.img` (attached read only, label `RACHI_ADOPT_REPO`) on `/run/rachi-adopt-repo` and installs
+`rachi` from its repository `rachi-adopt` with a temporary `pacman.conf`, as a person would; the package is built from the
+same sources as the test binary. Machines are not kept between scenarios.
+
+| Scenario | Shows |
+|---|---|
+| `adopt_arch_dry_run` | btrfs in archinstall's layout: an `outcome: plan` with steps of the closed list, snapshot `none`, no root snapshots and no encryption promised; every file of `/etc`, the sessions and the user's config, and `pacman -Q`, are as they were |
+| `adopt_arch` | btrfs: the run, then a restart through the old GRUB (untouched); `install.toml` says `adopted`, `rachi state` too, `rachi doctor` has no critical finding, niri and its session file are there |
+| `adopt_arch_ext4` | ext4: the plan has snapshot `none`; after a run `--undo` works from the record alone and the packages and `install.toml` are as before |
+| `adopt_arch_undo` | `--undo` puts back the packages and the hashes of the recorded files; then a run is cut off (QEMU killed once `pacman` runs in the step `install_packages`): after the start `adopt` says `adopt.interrupted`, `--undo` succeeds and the machine is as before |
+
 `scripts/vmtest-agentctl.sh <image.iso>` runs `tests/agentctl.rs`: `agentctl` of the image's `rachi` package, on a fake
 account. The machine is called `agentctl`; nothing of the working copy is put into it. The guest has no network, and the
 image has neither `gnome-keyring` nor `python3`, so the master key is the plain file (`AGENTCTL_INSECURE_PLAIN_KEY=1`)
@@ -121,9 +136,10 @@ The workflow (`.github/workflows/iso.yml`, started by hand) runs every scenario 
 | `devshell` | builds the development container once; the image is cached across runs (key: its `Containerfile`) and handed on as an artifact; every other job loads it instead of building it (`DEV_SHELL_NO_BUILD=1`) |
 | `image` | builds the live image (`scripts/ci-build-image.sh`) unless the cache holds it (key: the week and a hash of the layer, the sources, the lock files and the scripts that assemble the image, not of `tests/`), and uploads it as an artifact either way: the shards never read the cache, which may evict an entry mid-run; on a miss its crates come from sccache (`~/ci/sccache`, key `sccache-image-<sha>`, restore `sccache-image-`) |
 | `fixtures` | `scripts/pkg-fixtures.sh`, cached across runs by week and the hash of the script, handed on as an artifact |
-| `adopt-fixtures` | `scripts/adopt-fixtures.sh` in a privileged `archlinux:base-devel` container (loop devices, `pacstrap`): two stock Arch disks as archinstall lays them out, qcow2 with GPT, a 1 GiB ESP on `/boot` and GRUB (`--removable`): `adopt-arch-btrfs` (root with `@ @home @log @pkg @.snapshots`) and `adopt-arch-ext4`; the user `rachi` (password `rachi`) in `wheel`, `rachi-testagent` and its unit enabled (the unit of `scripts/iso-build.sh --test-agent`), and `adopt-repo.img`, an ext4 (label `RACHI_ADOPT_REPO`) with the pacman repository `rachi-adopt`: the `rachi` package and the dependencies the stock system lacks, for a guest without network. Cached by week and a hash of the sources and the script, artifact `rachios-adopt-fixtures`; no shard uses it yet and `vm` does not wait for it. `ADOPT_FIXTURES_DRY_RUN=1` prints the steps without root |
+| `adopt-fixtures` | `scripts/adopt-fixtures.sh` in a privileged `archlinux:base-devel` container (loop devices, `pacstrap`): two stock Arch disks as archinstall lays them out, qcow2 with GPT, a 1 GiB ESP on `/boot` and GRUB (`--removable`): `adopt-arch-btrfs` (root with `@ @home @log @pkg @.snapshots`) and `adopt-arch-ext4`; the user `rachi` (password `rachi`) in `wheel`, `rachi-testagent` and its unit enabled (the unit of `scripts/iso-build.sh --test-agent`), and `adopt-repo.img`, an ext4 (label `RACHI_ADOPT_REPO`) with the pacman repository `rachi-adopt`: the `rachi` package and the dependencies the stock system lacks, for a guest without network. Cached by week and a hash of the sources and the script, artifact `rachios-adopt-fixtures`; only the `vm-adopt` job, which runs the adopt shard, waits for it. `ADOPT_FIXTURES_DRY_RUN=1` prints the steps without root |
 | `build` | `scripts/vmtest-prebuild.sh` in the development container: the release programs, the contract test and the test binaries, once, uploaded as an artifact; compiled crates come from sccache (`~/ci/sccache`, key `sccache-build-<sha>`, restore `sccache-build-`; by content, so the workspace's own crates hit too), cargo's downloads from `~/ci/dev-cache` (the target directory is no longer cached, it is `/tmp/target` in the container) |
 | `vm` | one job per shard: the image, the container and the artifact come in, `VMTEST_PREBUILT=out/prebuilt` makes the script build nothing |
+| `vm-adopt` | the same for the adopt shard (`ci-shards.py matrix adopt`): the stock disks come in instead of the image, it waits for `adopt-fixtures` and `build` only |
 
 A scenario that is left out on purpose (a firmware it is not about, `VMTEST_OTHER_KERNEL` unset) is listed with its reason in
 `LEFT_OUT` of `scripts/ci-shards.py`. `python3 scripts/ci-shards.py check` (also a step of `ci.yml`) fails when a

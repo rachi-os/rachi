@@ -140,6 +140,14 @@ pub struct MachineSpec {
     /// boots from. VirtualBox cannot attach a raw image read-only without a
     /// conversion, so its machine refuses to start with one.
     pub read_only_disk: Option<PathBuf>,
+    /// A qcow2 disk of the host that the machine's own disk is made over, as a
+    /// throw-away overlay: what the guest writes goes into the overlay, the
+    /// file stays as it was and many machines may start from it. The machine
+    /// boots from it, so it replaces the empty disk of `disk_gb` (the overlay
+    /// has the size of this file's disk). It is the system under test where
+    /// the scenario starts from a system that somebody else installed.
+    /// VirtualBox has no overlays of a foreign file and refuses to start.
+    pub backing_disk: Option<PathBuf>,
     /// Show the machine in a window.
     pub window: bool,
     /// Give the guest a 3D-capable video card, which a Wayland compositor
@@ -164,6 +172,7 @@ impl MachineSpec {
             firmware: FirmwareKind::default(),
             image: None,
             read_only_disk: None,
+            backing_disk: None,
             window: false,
             accelerated_3d: true,
             detached: false,
@@ -257,6 +266,7 @@ pub fn machine(hypervisor: Hypervisor, mut spec: MachineSpec) -> Box<dyn Machine
     spec.directory = absolute(&spec.directory);
     spec.image = spec.image.as_deref().map(absolute);
     spec.read_only_disk = spec.read_only_disk.as_deref().map(absolute);
+    spec.backing_disk = spec.backing_disk.as_deref().map(absolute);
     match hypervisor {
         Hypervisor::Qemu => Box::new(QemuMachine::new(spec)),
         Hypervisor::VirtualBox => Box::new(VirtualBoxMachine::new(spec, Box::new(SystemTool))),

@@ -134,11 +134,21 @@ impl QemuMachine {
         config
     }
 
+    /// `qemu-img create` of the machine's disk: empty, or an overlay over the
+    /// backing disk, which gives it its size.
     fn disk_arguments(&self) -> Vec<String> {
-        let size = format!("{}G", self.spec.disk_gb);
-        ["create", "-q", "-f", "qcow2", &shown(&self.disk()), &size]
-            .map(str::to_owned)
-            .to_vec()
+        let mut arguments = ["create", "-q", "-f", "qcow2"].map(str::to_owned).to_vec();
+        match &self.spec.backing_disk {
+            Some(backing) => {
+                arguments.extend(["-b", &shown(backing), "-F", "qcow2"].map(str::to_owned));
+                arguments.push(shown(&self.disk()));
+            }
+            None => {
+                arguments.push(shown(&self.disk()));
+                arguments.push(format!("{}G", self.spec.disk_gb));
+            }
+        }
+        arguments
     }
 
     fn image_tool(&self, arguments: &[String]) -> Result<()> {
@@ -231,6 +241,9 @@ impl Machine for QemuMachine {
         }
         if let Some(image) = self.read_only_image() {
             require_file(&image, "the read-only disk")?;
+        }
+        if let Some(backing) = &self.spec.backing_disk {
+            require_file(backing, "the backing disk")?;
         }
         let folder = self.folder();
         fs::create_dir_all(&folder)
@@ -551,6 +564,29 @@ mod tests {
         );
         later.delete().unwrap();
         assert_eq!(fs::read(&image).unwrap(), b"fixtures");
+    }
+
+    #[test]
+    fn a_backing_disk_makes_the_machines_disk_an_overlay_over_it() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut asked = spec(directory.path());
+        asked.backing_disk = Some("/fixtures/stock.qcow2".into());
+        let plan = QemuMachine::new(asked).plan();
+        assert!(
+            plan[0].starts_with("qemu-img create -q -f qcow2 -b /fixtures/stock.qcow2 -F qcow2 ")
+        );
+        assert!(plan[0].ends_with("/test/disk.qcow2"), "{}", plan[0]);
+    }
+
+    #[test]
+    fn a_missing_backing_disk_is_an_error_before_anything_is_made() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut asked = spec(directory.path());
+        asked.backing_disk = Some(directory.path().join("absent.qcow2"));
+        let mut machine = QemuMachine::new(asked);
+        let error = machine.start().unwrap_err().to_string();
+        assert!(error.contains("the backing disk"), "{error}");
+        assert!(!directory.path().join("test").exists());
     }
 
     #[test]

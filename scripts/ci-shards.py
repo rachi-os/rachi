@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Shards of the VM scenarios for the `iso` workflow.
 
-  ci-shards.py matrix   print the matrix of the workflow as JSON
+  ci-shards.py matrix   print the matrix of the `vm` job of the workflow as JSON
+  ci-shards.py matrix adopt   the same for the `vm-adopt` job: the shards that need the stock Arch disks
   ci-shards.py check    fail when a scenario is in no shard, in two, or left out without a reason
 
 The scenarios are the `#[ignore]` tests of crates/rachi-vmtest/tests/*.rs, read from
@@ -20,9 +21,11 @@ from pathlib import Path
 TESTS_DIR = Path(__file__).resolve().parent.parent / "crates/rachi-vmtest/tests"
 PREBUILT = "out/prebuilt"
 IMAGE = "out/*.iso"
+ADOPT_FIXTURES = "out/adopt"
 
 # The script that runs the scenarios, and the test files of the scenarios it runs.
 SCRIPTS = {
+    "adopt": ("scripts/vmtest-adopt.sh", ["adopt"]),
     "agentctl": ("scripts/vmtest-agentctl.sh", ["agentctl"]),
     "boot": ("scripts/vmtest-boot.sh", ["boot"]),
     "core": ("scripts/vmtest-core.sh", ["core"]),
@@ -33,6 +36,7 @@ SCRIPTS = {
 OTHER_RUNNER = {"selfcheck": "scripts/vmtest.sh, the `vmtest` job of ci.yml"}
 # The firmwares a scenario of the file runs on.
 FIRMWARES = {
+    "adopt": ("uefi",),
     "agentctl": ("uefi",),
     "boot": ("uefi", "bios"),
     "core": ("uefi", "bios"),
@@ -83,6 +87,9 @@ SHARDS = [
     ("pkg", {}, ["pkg_pacman_tx", "polkit_pkg_denied", "pkg_sync_idempotent", "pkg_backend_crash_mid_install"]),
     ("pkg", {}, ["pkg_reboot_guard", "pkg_module_disabled_sync", "module_enable_tx", "pkg_all_backends"]),
     ("agentctl", {}, ["agentctl_fake_account"]),
+    # No image is installed here: the disks are the stock systems, so the shard is
+    # shorter than its four scenarios say. It runs in the `vm-adopt` job.
+    ("adopt", {}, ["adopt_arch_dry_run", "adopt_arch", "adopt_arch_ext4", "adopt_arch_undo"]),
 ]
 # The jobs that prepare a run end before the shards start, so the shards may
 # use the 20 runners a free plan gives at once.
@@ -122,6 +129,8 @@ def tag_of(variables):
 def shard_of(script, variables, names):
     environment = [f"{key}={value}" for key, value in ({"VMTEST_PREBUILT": PREBUILT} | variables).items()]
     arguments = [IMAGE]
+    if script == "adopt":
+        arguments = [ADOPT_FIXTURES]
     if script == "live":
         arguments.append("out/screenshots")
     if script == "pkg":
@@ -133,11 +142,12 @@ def shard_of(script, variables, names):
         "command": " ".join(["env", *environment, SCRIPTS[script][0], *arguments, *names, "--exact"]),
         "screenshots": script == "live",
         "fixtures": script == "pkg",
+        "adopt": script == "adopt",
     }
 
 
-def matrix():
-    return {"include": [shard_of(*shard) for shard in SHARDS]}
+def matrix(adopt=False):
+    return {"include": [entry for entry in map(lambda shard: shard_of(*shard), SHARDS) if entry["adopt"] == adopt]}
 
 
 def expected_runs():
@@ -171,18 +181,18 @@ def problems():
     for file, name, _ in [*LEFT_OUT, *EXTRA]:
         if name not in scenarios_of(file):
             found.append(f"LEFT_OUT/EXTRA: {file}.rs has no scenario {name}")
-    ids = [shard["id"] for shard in matrix()["include"]]
+    ids = [shard["id"] for shard in matrix()["include"] + matrix(adopt=True)["include"]]
     found += [f"shard id {name} is not unique" for name in set(ids) if ids.count(name) > 1]
     return found
 
 
 def main(argv):
-    if argv[1:] == ["matrix"]:
-        print(json.dumps(matrix(), separators=(",", ":")))
+    if argv[1:] in (["matrix"], ["matrix", "adopt"]):
+        print(json.dumps(matrix(adopt=argv[1:] == ["matrix", "adopt"]), separators=(",", ":")))
         return 0
     if argv[1:] == ["check"]:
         found = problems()
-        print("\n".join(found) if found else f"{len(matrix()['include'])} shards cover every scenario")
+        print("\n".join(found) if found else f"{len(SHARDS)} shards cover every scenario")
         return 1 if found else 0
     print(__doc__, file=sys.stderr)
     return 2
