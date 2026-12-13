@@ -1,2 +1,24 @@
-//! The network side of the wallpaper engine. Empty for now: the HTTP client, the throttle and the
-//! source parsers arrive in later tasks, and only this crate may reach the network.
+//! The network side of the wallpaper engine: throttled HTTP, robots, the GitHub read client and the
+//! hasher of sources. Only this crate reaches the network.
+
+pub mod clock;
+pub mod error;
+pub mod github;
+pub mod http;
+pub mod quota;
+pub mod retry_after;
+pub mod robots;
+pub mod source_hasher;
+pub mod throttle;
+
+pub use clock::{Clock, SystemClock};
+pub use error::{ErrorKind, FetchError, HttpError};
+pub use github::{API_BASE, GithubReleases};
+pub use http::{Downloaded, Http, HttpOptions, Response, default_user_agent};
+pub use quota::{QUOTA_PAUSE_SECONDS, quota_exhausted, read_quota, write_quota};
+pub use retry_after::{MAX_RETRY_AFTER, parse_retry_after};
+pub use robots::Robots;
+pub use source_hasher::HttpSourceHasher;
+pub use throttle::{
+    PAUSE_AFTER_CONSECUTIVE_429, PAUSE_SECONDS, Throttle, UnitSource, clock_seeded_source,
+};
