@@ -3,6 +3,7 @@
 //! image tool through [`Imaging`], so tests run with neither.
 
 mod blocked;
+mod crawl;
 mod download;
 mod entry;
 mod pull;
@@ -22,6 +23,7 @@ use serde_json::{Value, json};
 
 use crate::sources::{Item, classify_url, item_key, normalise_url, url_key};
 
+pub use crawl::{MAX_LISTING_PAGES, ZastavokWalk};
 pub use pull::{GenreSummary, PullOptions, PullSummary};
 pub use rebased::Rebased;
 pub use resolve::resolve;

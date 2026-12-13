@@ -3,12 +3,12 @@
 use rachi_agent::AgentError;
 use rachi_wallpaper::{Imaging, Query};
 
-use super::resolve::{json_of, resolve_wallhaven};
+use super::resolve::{json_of, resolve, resolve_wallhaven};
 use super::web::Web;
 use super::{FetchOptions, FetchResult, Fetcher, Known};
 use crate::sources::{
-    Item, PexelsKey, WallhavenSearch, item_key, parse_pexels_search, parse_wallhaven_search,
-    pexels_search_url,
+    Item, PexelsKey, WallhavenSearch, item_key, normalise_url, parse_pexels_search,
+    parse_wallhaven_search, pexels_search_url, zastavok_slug,
 };
 
 /// A search never reads more result pages than this.
@@ -18,6 +18,8 @@ pub const MAX_SEARCH_PAGES: u32 = 6;
 enum Origin {
     Wallhaven(String),
     Item(Box<Item>),
+    /// A picture page of a crawl: resolved like an address the user passed.
+    Page(String),
 }
 
 /// One search result: known by its key before anything is requested for it.
@@ -48,11 +50,22 @@ impl Candidate {
         }
     }
 
+    /// A zastavok.net picture page found by a crawl.
+    pub(super) fn page(url: &str) -> Self {
+        Self {
+            source: "zastavok".to_owned(),
+            slug: zastavok_slug(url),
+            key: format!("zastavok:{}", normalise_url(url)),
+            origin: Origin::Page(url.to_owned()),
+        }
+    }
+
     /// The item to fetch: Wallhaven needs its detail request, Pexels already has it.
     pub fn resolve(&self, web: &mut impl Web) -> Result<Item, AgentError> {
         match &self.origin {
             Origin::Wallhaven(id) => resolve_wallhaven(web, id),
             Origin::Item(item) => Ok((**item).clone()),
+            Origin::Page(url) => resolve(web, None, url),
         }
     }
 }

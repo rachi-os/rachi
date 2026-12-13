@@ -7,6 +7,7 @@ use std::path::Path;
 use rachi_agent::AgentError;
 use rachi_wallpaper::clock::now_text;
 use rachi_wallpaper::object_store::{read_state, write_state};
+use rachi_wallpaper::queries::CRAWL_SOURCE;
 use rachi_wallpaper::{Imaging, Query};
 use serde_json::{Map, Value, json};
 
@@ -49,7 +50,7 @@ pub struct PullSummary {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Flow {
+pub(super) enum Flow {
     Done,
     Failed,
     CapReached,
@@ -57,15 +58,15 @@ enum Flow {
 
 /// What became of one candidate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Pulled {
+pub(super) enum Pulled {
     New,
     Other,
     CapReached,
 }
 
-struct PullRun<'a> {
+pub(super) struct PullRun<'a> {
     root: &'a Path,
-    options: &'a PullOptions,
+    pub(super) options: &'a PullOptions,
     state: Map<String, Value>,
     planned: BTreeSet<String>,
     summary: PullSummary,
@@ -240,6 +241,9 @@ impl<Network: Web, Tool: Imaging> Fetcher<Network, Tool> {
             min_size: minimum,
             genre: Some(query.genre.clone()).filter(|name| !name.is_empty()),
         };
+        if query.source == CRAWL_SOURCE {
+            return self.pull_crawl(query, limit, genre, &options, run);
+        }
         let ceiling = limit * MAX_EXAMINED_FACTOR;
         let (mut found, mut examined) = (0, 0);
         let mut window = limit * FIRST_WINDOW_FACTOR;
@@ -271,7 +275,7 @@ impl<Network: Web, Tool: Imaging> Fetcher<Network, Tool> {
 }
 
 impl<Network: Web, Tool: Imaging> Fetcher<Network, Tool> {
-    fn pull_candidate(
+    pub(super) fn pull_candidate(
         &mut self,
         candidate: &Candidate,
         options: &FetchOptions,

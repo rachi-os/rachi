@@ -94,7 +94,7 @@ struct PexelsArgs {
     pace: Pace,
 }
 
-/// The output of `maint fetch` and `maint search`.
+/// The output of `maint fetch`, `maint search` and `maint crawl`.
 #[derive(Serialize, JsonSchema)]
 pub struct DownloadReport {
     /// One row per address or result: `status` (`new`, `skipped`, `failed`) and what is known of it.
@@ -121,7 +121,7 @@ pub fn fetcher(root: &Path, pace: &Pace) -> Result<RealFetcher, AgentError> {
     ))
 }
 
-fn minimum(atleast: Option<&String>) -> Result<Option<(u32, u32)>, AgentError> {
+pub(super) fn minimum(atleast: Option<&String>) -> Result<Option<(u32, u32)>, AgentError> {
     atleast
         .map(|text| check_size(text, "--atleast"))
         .transpose()
@@ -198,7 +198,7 @@ pub fn search(root: &Path, arguments: &SearchArgs) -> Result<Report<Value>, Agen
 }
 
 /// The library follows the inbox; the exit code is the worst failure's (see [`worst_code`]).
-fn finish(
+pub(super) fn finish(
     root: &Path,
     fetcher: &RealFetcher,
     results: &[FetchResult],

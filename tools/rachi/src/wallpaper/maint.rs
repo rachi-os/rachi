@@ -16,6 +16,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::add::{self, AddArgs};
+use super::crawl::{self, CrawlArgs};
 use super::download::{self, DownloadReport, FetchArgs, SearchArgs};
 use super::pull::{self, PullArgs, PullReport};
 
@@ -80,6 +81,10 @@ pub enum Command {
     /// Same exit code as `fetch`; a search that cannot run (no `PEXELS_API_KEY`, an unreachable API) is an
     /// error of its own.
     Search(SearchArgs),
+    /// Follow a category page to its picture pages and download them into the inbox (reads the network)
+    ///
+    /// Same exit code as `fetch`.
+    Crawl(CrawlArgs),
     /// Run the searches of `queries.toml` into the inbox, resumable (reads the network)
     ///
     /// Progress is `local/state.json`; a finished query is not run again without `--again`. Exit code 1 when
@@ -131,6 +136,7 @@ pub fn run(arguments: &Maint) -> Result<Report<Value>, AgentError> {
         Command::Add(arguments) => add::run(&root, arguments),
         Command::Fetch(arguments) => download::fetch(&root, arguments),
         Command::Search(arguments) => download::search(&root, arguments),
+        Command::Crawl(arguments) => crawl::run(&root, arguments),
         Command::Pull(arguments) => pull::run(&root, arguments),
         Command::Review => {
             let report = build_review(&root)?;
@@ -244,6 +250,7 @@ pub fn schema() -> Value {
         "maint add --all-inbox": output_schema::<BulkReport>(),
         "maint fetch": output_schema::<DownloadReport>(),
         "maint search": output_schema::<DownloadReport>(),
+        "maint crawl": output_schema::<DownloadReport>(),
         "maint pull": output_schema::<PullReport>(),
     })
 }

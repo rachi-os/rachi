@@ -84,6 +84,7 @@ impl Row {
             "RACHI_GITHUB_API",
             "RACHI_WALLHAVEN_API",
             "RACHI_PEXELS_API",
+            "RACHI_ZASTAVOK_BASE",
         ] {
             command.env(variable, an_address_nobody_listens_on());
         }
@@ -631,6 +632,23 @@ const TABLE: &[Row] = &[
         .with(&["forest"])
         .on_clone(not_a_clone),
     refuses("wallpaper maint search pexels", 3, "auth.required").with(&["forest"]),
+    gives("wallpaper maint crawl zastavok", 0).with(&[
+        "https://zastavok.net/example/",
+        "--limit",
+        "0",
+    ]),
+    refuses("wallpaper maint crawl zastavok", 1, "net.unavailable")
+        .with(&["https://zastavok.net/example/"]),
+    refuses("wallpaper maint crawl zastavok", 2, "input.invalid")
+        .with(&["https://example.invalid/example/"]),
+    refuses("wallpaper maint crawl zastavok", 2, "input.invalid").with(&[
+        "https://zastavok.net/example/",
+        "--atleast",
+        "huge",
+    ]),
+    refuses("wallpaper maint crawl zastavok", 2, "input.invalid")
+        .with(&["https://zastavok.net/example/"])
+        .on_clone(not_a_clone),
     gives("wallpaper maint pull", 0).on_clone(a_clone_with_a_query_that_asks_for_nothing),
     gives("wallpaper maint pull", 0)
         .with(&["--dry-run", "--limit", "0"])

@@ -19,6 +19,7 @@ pub enum Call {
 pub struct FakeWeb {
     answers: HashMap<String, Vec<u8>>,
     forbidden: bool,
+    forbidden_prefixes: Vec<String>,
     calls: Vec<(Call, String)>,
 }
 
@@ -35,6 +36,12 @@ impl FakeWeb {
     /// `robots.txt` forbids every address.
     pub fn with_robots_forbidding(mut self) -> Self {
         self.forbidden = true;
+        self
+    }
+
+    /// `robots.txt` forbids the addresses that start with `prefix`.
+    pub fn with_robots_forbidding_prefix(mut self, prefix: &str) -> Self {
+        self.forbidden_prefixes.push(prefix.to_owned());
         self
     }
 
@@ -61,7 +68,11 @@ impl Web for FakeWeb {
 
     fn robots_allowed(&mut self, url: &str) -> Result<bool, HttpError> {
         self.calls.push((Call::Robots, url.to_owned()));
-        Ok(!self.forbidden)
+        Ok(!self.forbidden
+            && !self
+                .forbidden_prefixes
+                .iter()
+                .any(|prefix| url.starts_with(prefix.as_str())))
     }
 
     fn download(&mut self, url: &str, destination: &Path) -> Result<Downloaded, FetchError> {

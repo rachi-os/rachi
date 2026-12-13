@@ -21,6 +21,9 @@ const TOKEN_VARIABLE: &str = "GITHUB_TOKEN";
 /// Replace the Wallhaven and Pexels API addresses; for the tests, which must never reach the real hosts.
 const WALLHAVEN_VARIABLE: &str = "RACHI_WALLHAVEN_API";
 const PEXELS_VARIABLE: &str = "RACHI_PEXELS_API";
+/// Replaces `https://zastavok.net` (and `www.`) with a local address; for the tests, which must never reach it.
+const ZASTAVOK_VARIABLE: &str = "RACHI_ZASTAVOK_BASE";
+const ZASTAVOK_HOSTS: [&str; 2] = ["https://zastavok.net", "https://www.zastavok.net"];
 const QUOTA_FILE: &str = "quota.json";
 
 pub struct WebOptions {
@@ -58,6 +61,11 @@ pub fn open_web(root: &Path, options: &WebOptions) -> Result<(Rebased<Http>, Fil
         (PEXELS_VARIABLE, PEXELS_API),
     ] {
         if let Ok(to) = std::env::var(variable) {
+            web = web.rebase(from, &to);
+        }
+    }
+    if let Ok(to) = std::env::var(ZASTAVOK_VARIABLE) {
+        for from in ZASTAVOK_HOSTS {
             web = web.rebase(from, &to);
         }
     }

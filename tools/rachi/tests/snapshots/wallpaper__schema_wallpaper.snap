@@ -103,9 +103,33 @@ expression: document
       "title": "BulkReport",
       "type": "object"
     },
+    "maint crawl": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The output of `maint fetch`, `maint search` and `maint crawl`.",
+      "properties": {
+        "notes": {
+          "description": "What the throttle, the filter and the library had to say.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "results": {
+          "description": "One row per address or result: `status` (`new`, `skipped`, `failed`) and what is known of it.",
+          "items": true,
+          "type": "array"
+        }
+      },
+      "required": [
+        "results",
+        "notes"
+      ],
+      "title": "DownloadReport",
+      "type": "object"
+    },
     "maint fetch": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "The output of `maint fetch` and `maint search`.",
+      "description": "The output of `maint fetch`, `maint search` and `maint crawl`.",
       "properties": {
         "notes": {
           "description": "What the throttle, the filter and the library had to say.",
@@ -324,7 +348,7 @@ expression: document
     },
     "maint search": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "description": "The output of `maint fetch` and `maint search`.",
+      "description": "The output of `maint fetch`, `maint search` and `maint crawl`.",
       "properties": {
         "notes": {
           "description": "What the throttle, the filter and the library had to say.",
