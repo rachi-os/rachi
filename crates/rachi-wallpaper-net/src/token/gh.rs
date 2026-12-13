@@ -26,10 +26,15 @@ impl GhToken {
     }
 
     fn program(&self) -> Option<PathBuf> {
-        std::env::split_paths(&self.search_path)
-            .map(|directory| directory.join(PROGRAM))
-            .find(|candidate| candidate.is_file())
+        locate_gh(&self.search_path)
     }
+}
+
+/// The `gh` program in a `PATH`-style list of directories.
+pub(crate) fn locate_gh(search_path: &OsString) -> Option<PathBuf> {
+    std::env::split_paths(search_path)
+        .map(|directory| directory.join(PROGRAM))
+        .find(|candidate| candidate.is_file())
 }
 
 impl TokenSource for GhToken {

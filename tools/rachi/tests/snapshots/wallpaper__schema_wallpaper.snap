@@ -1,5 +1,6 @@
 ---
 source: tools/rachi/tests/wallpaper.rs
+assertion_line: 184
 expression: document
 ---
 {
@@ -250,6 +251,64 @@ expression: document
         "warnings"
       ],
       "title": "LibraryReport",
+      "type": "object"
+    },
+    "maint publish": {
+      "$defs": {
+        "AssetRow": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "release": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "release",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "not_local": {
+          "description": "Entries of `sources.toml` whose object is not in `local/objects`.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "releases_to_create": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "skip": {
+          "items": {
+            "$ref": "#/$defs/AssetRow"
+          },
+          "type": "array"
+        },
+        "upload": {
+          "items": {
+            "$ref": "#/$defs/AssetRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "dry_run",
+        "releases_to_create",
+        "upload",
+        "skip",
+        "not_local"
+      ],
+      "title": "PublishReport",
       "type": "object"
     },
     "maint pull": {

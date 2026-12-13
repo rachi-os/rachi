@@ -88,7 +88,9 @@ impl Row {
         ] {
             command.env(variable, an_address_nobody_listens_on());
         }
-        command.env_remove("PEXELS_API_KEY");
+        for variable in ["PEXELS_API_KEY", "GH_TOKEN", "GITHUB_TOKEN"] {
+            command.env_remove(variable);
+        }
         command.arg("--json").output().expect("rachi starts")
     }
 
@@ -174,6 +176,14 @@ fn not_a_clone(clone: &Path) {
     for marker in ["wall.toml", "sources.toml"] {
         std::fs::remove_file(clone.join(marker)).expect("a marker of the clone");
     }
+}
+
+fn a_clone_with_previews(clone: &Path) {
+    crate::common::add_previews(clone);
+}
+
+fn a_clone_with_nothing_local(clone: &Path) {
+    std::fs::remove_dir_all(clone.join("local/objects")).expect("the objects");
 }
 
 fn a_clone_that_knows_a_wallhaven_picture(clone: &Path) {
@@ -632,6 +642,14 @@ const TABLE: &[Row] = &[
         .with(&["forest"])
         .on_clone(not_a_clone),
     refuses("wallpaper maint search pexels", 3, "auth.required").with(&["forest"]),
+    gives("wallpaper maint publish", 0)
+        .with(&["--dry-run"])
+        .on_clone(a_clone_with_nothing_local),
+    refuses("wallpaper maint publish", 1, "net.unavailable")
+        .with(&["--dry-run"])
+        .on_clone(a_clone_with_previews),
+    refuses("wallpaper maint publish", 3, "auth.required"),
+    refuses("wallpaper maint publish", 2, "input.invalid").on_clone(not_a_clone),
     gives("wallpaper maint crawl zastavok", 0).with(&[
         "https://zastavok.net/example/",
         "--limit",

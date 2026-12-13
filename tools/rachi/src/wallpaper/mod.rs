@@ -5,6 +5,7 @@ mod crawl;
 mod download;
 mod maint;
 mod network;
+mod publish;
 mod pull;
 mod repo;
 

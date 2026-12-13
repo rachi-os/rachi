@@ -216,3 +216,21 @@ fn copy_tree(from: &Path, to: &Path) {
         }
     }
 }
+
+/// The screen previews the fixture objects lack, so that `maint publish` has both files of every object.
+pub fn add_previews(clone: &Path) {
+    let objects = clone.join("local/objects");
+    for folder in fs::read_dir(objects).unwrap() {
+        for file in fs::read_dir(folder.unwrap().path()).unwrap() {
+            let path = file.unwrap().path();
+            if path.extension().is_some_and(|ext| ext == "jpg") {
+                let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+                fs::write(
+                    path.with_file_name(format!("{stem}.screen.webp")),
+                    b"screen",
+                )
+                .unwrap();
+            }
+        }
+    }
+}

@@ -13,6 +13,7 @@ use std::fmt;
 use rachi_agent::AgentError;
 
 pub use gh::GhToken;
+pub(crate) use gh::locate_gh;
 pub use keyring::{SERVICE, SecretServiceVault, attributes};
 pub use resolver::TokenResolver;
 

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
 use rachi_agent::{AgentError, Report, output_schema};
+use rachi_wallpaper::PublishReport;
 use rachi_wallpaper::add::AddReport;
 use rachi_wallpaper::bulk::BulkReport;
 use rachi_wallpaper::clock::now_text;
@@ -18,6 +19,7 @@ use serde_json::{Value, json};
 use super::add::{self, AddArgs};
 use super::crawl::{self, CrawlArgs};
 use super::download::{self, DownloadReport, FetchArgs, SearchArgs};
+use super::publish::{self, PublishArgs};
 use super::pull::{self, PullArgs, PullReport};
 
 const BYTES_PER_MEGABYTE: f64 = 1_048_576.0;
@@ -90,6 +92,11 @@ pub enum Command {
     /// Progress is `local/state.json`; a finished query is not run again without `--again`. Exit code 1 when
     /// something failed and nothing new came, otherwise 0.
     Pull(Box<PullArgs>),
+    /// Upload the files of the `sources.toml` entries to the `objects-<hex>` releases (writes to GitHub)
+    ///
+    /// Needs `GH_TOKEN` (or `GITHUB_TOKEN`) unless `--dry-run`; an asset already in a release is never
+    /// overwritten, one with another digest stops the run (`wallpaper.hash_mismatch`).
+    Publish(PublishArgs),
 }
 
 /// The clone is a wallpaper clone when it has `wall.toml` or `sources.toml`.
@@ -138,6 +145,7 @@ pub fn run(arguments: &Maint) -> Result<Report<Value>, AgentError> {
         Command::Search(arguments) => download::search(&root, arguments),
         Command::Crawl(arguments) => crawl::run(&root, arguments),
         Command::Pull(arguments) => pull::run(&root, arguments),
+        Command::Publish(arguments) => publish::run(&root, arguments),
         Command::Review => {
             let report = build_review(&root)?;
             let text = format!("wrote {} ({} images)", report.path, report.images);
@@ -252,5 +260,6 @@ pub fn schema() -> Value {
         "maint search": output_schema::<DownloadReport>(),
         "maint crawl": output_schema::<DownloadReport>(),
         "maint pull": output_schema::<PullReport>(),
+        "maint publish": output_schema::<PublishReport>(),
     })
 }

@@ -4,8 +4,10 @@
 pub mod clock;
 pub mod error;
 pub mod fetch;
+pub mod gh;
 pub mod github;
 pub mod http;
+pub mod publish;
 pub mod quota;
 pub mod retry_after;
 pub mod robots;
@@ -23,8 +25,10 @@ pub use fetch::{
     Candidate, FetchOptions, FetchResult, Fetcher, GenreSummary, Known, MAX_LISTING_PAGES,
     PullOptions, PullSummary, Rebased, Status, Web, ZastavokWalk, check_size, search_candidates,
 };
+pub use gh::{GhCli, GhOutput, GhRunner};
 pub use github::{API_BASE, GithubReleases, Release, RemoteAsset};
 pub use http::{Downloaded, Http, HttpOptions, Response, default_user_agent};
+pub use publish::{UPLOAD_HOST, UPLOAD_INTERVAL_SECONDS, apply as apply_publish, upload_throttle};
 pub use quota::{QUOTA_PAUSE_SECONDS, quota_exhausted, read_quota, write_quota};
 pub use retry_after::{MAX_RETRY_AFTER, parse_retry_after};
 pub use robots::Robots;
