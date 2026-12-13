@@ -160,7 +160,10 @@ fn assert_bios_system(agent: &mut Agent) {
     for file in [KERNEL, INITRAMFS, LOADER_STAGE] {
         ask(agent, &format!("test -s {BOOT}/{file}"));
     }
-    ask(agent, &format!("test ! -e /efi && test ! -e {BOOT}/EFI"));
+    // Nothing of UEFI: no loader, no image. `EFI/rachi` holds the boot
+    // counter and the record of the last good kernel on either firmware.
+    ask(agent, "test ! -e /efi");
+    assert_eq!(ask(agent, &format!("ls {BOOT}/EFI")), "rachi");
 
     // The machine was started with the command line of the menu's entry,
     // and the spare menu is the same file.

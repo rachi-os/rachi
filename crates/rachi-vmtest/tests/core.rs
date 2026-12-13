@@ -27,6 +27,9 @@ const CONTRACT: &str = "/usr/local/bin/rachi-snap-contract";
 const ROOT_DEVICE: &str = "/dev/mapper/rachi-root";
 const IMAGES: &str = "/efi/EFI/Linux";
 const IMAGE: &str = "rachios.efi";
+/// The image of the menu entry "last good system": the installer makes it,
+/// a confirmed start renews it, and a rollback leaves it alone.
+const SPARE_IMAGE: &str = "rachios-last-good.efi";
 /// A machine that starts through BIOS: where its boot partition is mounted
 /// and what lies there, by the names on it.
 const BOOT: &str = "/boot";
@@ -305,9 +308,14 @@ fn backups(agent: &mut Agent) -> Vec<String> {
     found
 }
 
+/// The images on the boot partition, but the spare one.
 fn kernel_images(agent: &mut Agent) -> Vec<String> {
     let listed = ask(agent, &format!("ls {IMAGES}"));
-    listed.lines().map(str::to_owned).collect()
+    listed
+        .lines()
+        .filter(|name| *name != SPARE_IMAGE)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The files on the boot partition of a BIOS machine that a settled system
