@@ -1,6 +1,7 @@
 # build
 /tools/target/
 /target/
+/apps/*/target/
 
 # agent tooling
 strix_runs/

@@ -1,0 +1,23 @@
+# agentctl keeps a workspace of its own, so that it can leave the monorepo as a
+# folder (01.4): it depends on crates/* only through a path with a version.
+[workspace]
+resolver = "3"
+members = ["agentctl-core", "agentctl-providers", "agentctl"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+rachi-agent = { path = "../../crates/rachi-agent", version = "0.0.0" }
+agentctl-core = { path = "agentctl-core", version = "0.0.0" }
+agentctl-providers = { path = "agentctl-providers", version = "0.0.0" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

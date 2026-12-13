@@ -43,6 +43,13 @@ jobs:
       - name: Links
         run: python3 -I scripts/check-links.py .
       - run: cargo nextest run --workspace
+      - name: Applications
+        run: |
+          for manifest in apps/*/Cargo.toml; do
+            cargo fmt --manifest-path "$manifest" --all --check
+            cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings
+            cargo nextest run --manifest-path "$manifest" --workspace --no-tests=pass
+          done
 
   # The reason GitHub is the source of truth: hosted runners of public
   # repositories expose /dev/kvm. This job is the proof, and the gate of the

@@ -1,0 +1,15 @@
+[package]
+name = "agentctl-providers"
+description = "The adapters of agentctl, one feature per provider"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rachi-agent = { workspace = true }
+agentctl-core = { workspace = true }

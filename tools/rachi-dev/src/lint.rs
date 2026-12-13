@@ -41,7 +41,7 @@ pub struct LintOutput {
 }
 
 /// Directories scanned under the root.
-const SCANNED_DIRS: &[&str] = &["crates", "tools"];
+const SCANNED_DIRS: &[&str] = &["crates", "tools", "apps"];
 
 /// Platform crates and the pattern table may name system paths.
 pub fn is_exempt(relative_file: &str) -> bool {

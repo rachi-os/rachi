@@ -76,6 +76,15 @@ else
     cargo test --workspace
 fi
 
+step "applications"
+# Each keeps a workspace of its own; their tests are fast, so all of them run.
+for manifest in apps/*/Cargo.toml; do
+    [ -f "$manifest" ] || continue
+    cargo fmt --manifest-path "$manifest" --all --check
+    cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings
+    cargo test --manifest-path "$manifest" --workspace
+done
+
 if [ "${PUSH_DRY_RUN:-0}" = "1" ]; then
     printf '\nall checks passed; PUSH_DRY_RUN=1, nothing was pushed (%s@%s would go %s -> %s)\n' \
         "$branch" "$remote" "$(short_of "$published")" "$(short_of "$target")"
