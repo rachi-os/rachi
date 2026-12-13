@@ -1,6 +1,6 @@
 [Unit]
 Description=Stops the deadline of this start
-Documentation=https://github.com/Reckeck/Rachi
+Documentation=https://github.com/rachi-os/rachi
 # People can log in from here on; what is wrong now, a person can see.
 After=systemd-user-sessions.service
 

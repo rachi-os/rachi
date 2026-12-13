@@ -1,6 +1,6 @@
 [Unit]
 Description=Counts this start and chooses the root
-Documentation=https://github.com/Reckeck/Rachi
+Documentation=https://github.com/rachi-os/rachi
 DefaultDependencies=no
 AssertPathExists=/etc/initrd-release
 # After the disk is open: a machine left at the passphrase is no failed start.

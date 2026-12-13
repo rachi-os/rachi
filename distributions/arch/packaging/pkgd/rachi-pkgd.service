@@ -1,6 +1,6 @@
 [Unit]
 Description=Runs package operations for the programs of this user
-Documentation=https://github.com/Reckeck/Rachi
+Documentation=https://github.com/rachi-os/rachi
 Requires=rachi-pkgd.socket
 
 [Service]

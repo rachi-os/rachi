@@ -1,6 +1,6 @@
 [Unit]
 Description=Confirms this start and keeps a sound system as the last good one
-Documentation=https://github.com/Reckeck/Rachi
+Documentation=https://github.com/rachi-os/rachi
 DefaultDependencies=no
 Requires=boot-complete.target
 After=boot-complete.target local-fs.target dbus.service

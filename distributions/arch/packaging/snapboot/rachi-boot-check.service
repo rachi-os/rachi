@@ -1,6 +1,6 @@
 [Unit]
 Description=Looks whether people can log in
-Documentation=https://github.com/Reckeck/Rachi
+Documentation=https://github.com/rachi-os/rachi
 # Not part of the order a target gives to what it wants: this waits for the
 # login that the same target starts.
 DefaultDependencies=no

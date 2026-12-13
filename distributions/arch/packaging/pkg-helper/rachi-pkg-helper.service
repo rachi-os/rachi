@@ -1,6 +1,6 @@
 [Unit]
 Description=Changes system packages for rachi-pkgd
-Documentation=https://github.com/Reckeck/Rachi
+Documentation=https://github.com/rachi-os/rachi
 
 [Service]
 Type=dbus

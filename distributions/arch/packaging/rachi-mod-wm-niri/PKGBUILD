@@ -9,7 +9,7 @@ pkgver="$RACHI_VERSION"
 pkgrel=1
 pkgdesc="The niri window manager module of RachiOS: the bridge to niri"
 arch=(x86_64)
-url="https://github.com/Reckeck/Rachi"
+url="https://github.com/rachi-os/rachi"
 license=(GPL-3.0-or-later)
 depends=(rachi niri)
 # The release profile decides what stays in the program.
