@@ -240,7 +240,7 @@ fn defaults_are_linked_for_every_user_and_noted_before() {
     let links: Vec<String> = host
         .transcript()
         .into_iter()
-        .filter(|line| line.contains("ln --symbolic"))
+        .filter(|line| line.contains("ln --symbolic --no-dereference"))
         .collect();
     assert_eq!(links.len(), 1, "only alice has a home: {links:?}");
     let expected = format!(
@@ -262,7 +262,7 @@ fn a_defaults_link_of_the_user_is_left_alone() {
         !host
             .transcript()
             .iter()
-            .any(|line| line.contains("ln --symbolic"))
+            .any(|line| line.contains("ln --symbolic --no-dereference"))
     );
 }
 
@@ -441,4 +441,35 @@ fn files_the_plan_did_not_know_are_not_in_the_index_unless_laid() {
     assert!(paths_in_index.contains(&replaced_absent().as_str()));
     let install_record = paths().install_record();
     assert!(paths_in_index.contains(&install_record.to_str().unwrap()));
+}
+
+#[test]
+fn pacman_runs_with_the_initramfs_hook_turned_off_and_the_hooks_of_the_administrator() {
+    let mut host = full_machine();
+    let record = run(&mut host).unwrap();
+    let mask = record.dir().join("pacman-hooks");
+    let call = host
+        .transcript()
+        .into_iter()
+        .find(|line| line.contains("pacman --sync"))
+        .unwrap();
+    let administrator = format!(
+        "--hookdir {}/ --hookdir {}/",
+        paths().package_manager_user_hooks_dir().display(),
+        mask.display()
+    );
+    assert!(call.contains(&administrator), "{call}");
+    let link = host
+        .transcript()
+        .into_iter()
+        .find(|line| line.contains(adopt_apply::INITRAMFS_HOOK))
+        .unwrap();
+    assert!(
+        link.ends_with(&format!(
+            "ln --symbolic --force {} {}",
+            paths().null_device().display(),
+            mask.join(adopt_apply::INITRAMFS_HOOK).display()
+        )),
+        "{link}"
+    );
 }

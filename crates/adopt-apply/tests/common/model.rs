@@ -120,7 +120,9 @@ impl Arch {
                     }
                     Some(Output::ok(""))
                 }
-                ["pacman", "--remove", _, _, names @ ..] => Some(remove(&mut inner, tree, names)),
+                ["pacman", "--remove", rest @ ..] => {
+                    Some(remove(&mut inner, tree, &names_of(rest)))
+                }
                 _ => None,
             }
         }));
@@ -159,15 +161,15 @@ impl Arch {
     }
 }
 
-/// The package names of a `pacman --sync` call: what is not a flag or the
-/// value of `--overwrite` and `--config`.
+/// The package names of a `pacman` call: what is not a flag or the value of
+/// `--overwrite`, `--config` and `--hookdir`.
 fn names_of<'call>(arguments: &[&'call str]) -> Vec<&'call str> {
     let mut names = Vec::new();
     let mut skip_next = false;
     for word in arguments {
         if skip_next {
             skip_next = false;
-        } else if matches!(*word, "--overwrite" | "--config") {
+        } else if matches!(*word, "--overwrite" | "--config" | "--hookdir") {
             skip_next = true;
         } else if !word.starts_with("--") {
             names.push(*word);

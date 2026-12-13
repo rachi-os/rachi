@@ -246,6 +246,18 @@ impl SystemPaths {
         self.root.join("etc/snapper/configs").join(name)
     }
 
+    /// Where the administrator keeps hooks of the package manager; the
+    /// directory it reads when its configuration names none.
+    pub fn package_manager_user_hooks_dir(&self) -> PathBuf {
+        self.root.join("etc/pacman.d/hooks")
+    }
+
+    /// The device that swallows what is written to it; a hook of the package
+    /// manager linked to it is turned off.
+    pub fn null_device(&self) -> PathBuf {
+        PathBuf::from("/dev/null")
+    }
+
     /// The configuration of the package manager on the system itself.
     pub fn package_manager_config(&self) -> PathBuf {
         self.root.join("etc/pacman.conf")

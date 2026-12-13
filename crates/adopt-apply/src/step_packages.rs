@@ -7,6 +7,7 @@ use rachi_host::Host;
 use serde_json::{Value, json};
 
 use crate::error::Result;
+use crate::hooks::hook_arguments;
 use crate::step_run::StepRun;
 
 const REPOSITORY: &str = "rachi-adopt";
@@ -49,7 +50,9 @@ pub(crate) fn run(
         Some(directory) => Some(write_config(host, run, directory)?),
         None => None,
     };
+    let hooks = hook_arguments(host, run.record, run.paths)?;
     let mut argv = vec!["pacman", "--sync", "--needed", "--noconfirm"];
+    argv.extend(hooks.iter().map(String::as_str));
     if let Some(config) = config.as_deref() {
         argv.extend(["--config", config]);
     }

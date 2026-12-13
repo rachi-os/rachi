@@ -11,6 +11,7 @@ use crate::aside::{carry, home_users, make_parents};
 use crate::change::{Change, LinkMade};
 use crate::error::{ApplyError, Result};
 use crate::files::ReplacedFile;
+use crate::hooks::hook_arguments;
 use crate::packages::PackagesBefore;
 use crate::record::Record;
 use crate::verify::file_differences;
@@ -36,7 +37,7 @@ impl Machine<'_> {
     pub fn reverse(&self, host: &mut dyn Host, change: &Change) -> Result<Outcome> {
         match change {
             Change::MovedAside(moved) => self.move_back(host, moved),
-            Change::AddedPackages(names) => remove_packages(host, self.record, names),
+            Change::AddedPackages(names) => remove_packages(host, self.record, self.paths, names),
             Change::LaidFile { path } => remove_file(host, path, "file laid by the run"),
             Change::DefaultsLink(link) => remove_link(host, link),
             Change::EnabledService(unit) => disable(host, unit),
@@ -181,7 +182,12 @@ fn disable(host: &mut dyn Host, unit: &str) -> Result<Outcome> {
 /// refused when a dependency they brought needs one of them back. When the
 /// package manager refuses anyway (something else needs them now) the error
 /// names the packages and the machine is left as it is.
-fn remove_packages(host: &mut dyn Host, record: &Record, names: &[String]) -> Result<Outcome> {
+fn remove_packages(
+    host: &mut dyn Host,
+    record: &Record,
+    paths: &SystemPaths,
+    names: &[String],
+) -> Result<Outcome> {
     let now = PackagesBefore::read(host)?;
     let installed_now = package_names(&now.installed);
     let mut present: Vec<&str> = names
@@ -206,7 +212,9 @@ fn remove_packages(host: &mut dyn Host, record: &Record, names: &[String]) -> Re
     }
     present.sort_unstable();
     present.dedup();
+    let hooks = hook_arguments(host, record, paths)?;
     let mut argv = vec!["pacman", "--remove", "--nosave", "--noconfirm"];
+    argv.extend(hooks.iter().map(String::as_str));
     argv.extend(present.iter().copied());
     let output = host.run(&argv, None)?;
     if !output.success() {

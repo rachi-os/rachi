@@ -338,3 +338,28 @@ fn a_snapper_snapshot_is_not_ours_to_roll_back() {
         ("undo", StepState::Failed)
     );
 }
+
+#[test]
+fn the_removal_runs_with_the_initramfs_hook_turned_off() {
+    let machine = Arch::new();
+    let mut host = machine.host.clone();
+    let record = adopt(&mut host).unwrap();
+    host.tree_mut(|tree| tree.remove(&record.dir().join("pacman-hooks")));
+
+    take_back(&mut host).unwrap();
+
+    let call = host
+        .transcript()
+        .into_iter()
+        .find(|line| line.contains("pacman --remove"))
+        .unwrap();
+    let mask = record.dir().join("pacman-hooks");
+    assert!(
+        call.contains(&format!("--hookdir {}/", mask.display())),
+        "{call}"
+    );
+    assert!(
+        host.tree().exists(&mask.join(adopt_apply::INITRAMFS_HOOK)),
+        "undo lays the mask again when it is gone"
+    );
+}
