@@ -76,6 +76,11 @@ impl State {
         self
     }
 
+    /// The mode of a workspace: the one it was given, else the default.
+    pub fn mode(&self, workspace: WorkspaceId) -> LayoutMode {
+        self.mode_of(Some(workspace))
+    }
+
     fn mode_of(&self, workspace: Option<WorkspaceId>) -> LayoutMode {
         workspace
             .and_then(|id| self.modes.get(&id).copied())

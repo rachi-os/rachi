@@ -3,8 +3,7 @@
 //! It answers the `wm.*` topics of `rachi-ipc` from one compositor that
 //! stands behind the `Compositor` trait; nothing here knows which.
 
-pub mod choice;
-pub mod relay;
-pub mod selection;
+pub use rachi_wm_runtime::{choice, relay, selection};
+
 pub mod service;
 pub mod topics;

@@ -868,6 +868,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-layoutd"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "rachi-agent",
+ "rachi-host",
+ "rachi-ipc",
+ "rachi-paths",
+ "rachi-wm",
+ "rachi-wm-runtime",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "tempfile",
+]
+
+[[package]]
 name = "rachi-module"
 version = "0.0.0"
 dependencies = [
@@ -1168,6 +1185,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-wm-runtime"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "rachi-agent",
+ "rachi-host",
+ "rachi-module",
+ "rachi-paths",
+ "rachi-wm",
+]
+
+[[package]]
 name = "rachi-wmd"
 version = "0.0.0"
 dependencies = [
@@ -1177,9 +1206,9 @@ dependencies = [
  "rachi-caps",
  "rachi-host",
  "rachi-ipc",
- "rachi-module",
  "rachi-paths",
  "rachi-wm",
+ "rachi-wm-runtime",
  "schemars",
  "serde",
  "serde_json",

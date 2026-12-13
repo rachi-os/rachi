@@ -35,7 +35,7 @@ request is answered from a thread of its own.
 
 ## Which compositor
 
-The module registry chooses (`selection.rs`, `choice.rs`): the daemon reads the system's
+The module registry chooses (`selection.rs`, `choice.rs` in `crates/rachi-wm-runtime`, shared with `rachi-layoutd`): the daemon reads the system's
 `modules.toml` and the installed manifests (`rachi-module`, `Enabled::system_only`, `Registry`) and
 serves the one enabled `wm.*` module. `wm.niri` becomes `rachi_wm::bridge::BridgeCompositor::start()`,
 which starts the GPL bridge process (`$RACHI_NIRI_BRIDGE`, else beside the daemon; the daemon links
@@ -56,7 +56,7 @@ lists and reports `wm.contract_mismatch` for a manifest of another contract. The
 file for it. A mismatch found only at runtime is the daemon's own refusal and its failed unit
 (`units.failed`).
 
-## Restarts and the end of the session (`relay.rs`)
+## Restarts and the end of the session (`relay.rs` in `crates/rachi-wm-runtime`)
 
 - niri restarts: the bridge re-opens its link to niri every 500 ms and the translator turns niri's
   fresh state into the difference, so events resume on the same stream; reads fail until niri is
