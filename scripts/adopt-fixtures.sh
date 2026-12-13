@@ -253,9 +253,10 @@ configure_system() { # <root>
     plant_test_agent "$root"
 }
 
-install_bootloader() { # <root> <fstype> <root-device>
-    local root="$1" fstype="$2" root_uuid flags="rw loglevel=3 console=tty0 console=ttyS0"
+install_bootloader() { # <root> <fstype> <root-device> <esp-device>
+    local root="$1" fstype="$2" root_uuid esp_uuid flags="rw loglevel=3 console=tty0 console=ttyS0"
     root_uuid="$(uuid_of "$3")"
+    esp_uuid="$(uuid_of "$4")"
     [ "$fstype" = btrfs ] && flags="rootflags=subvol=@ $flags"
     # grub-install finds the device of /boot through /dev: the loop device must be there.
     run arch-chroot "$root" grub-install --target=x86_64-efi --efi-directory=/boot \
@@ -274,6 +275,17 @@ menuentry 'Arch Linux (fallback initramfs)' {
     initrd /initramfs-linux-fallback.img
 }
 GRUBCFG
+    # The loop devices are partitions without their disk, so the prefix grub-install embeds names a
+    # device the guest never has (it stops in `grub rescue`, "unknown filesystem"). The removable
+    # loader is rebuilt standalone: it finds the ESP by its UUID and reads the same grub.cfg; its modules
+    # stay in the image (the prefix is not moved), so nothing is read from /boot/grub/x86_64-efi.
+    put "$root/boot/grub/find-esp.cfg" <<STUB
+search --no-floppy --fs-uuid --set=root $esp_uuid
+configfile (\$root)/grub/grub.cfg
+STUB
+    run arch-chroot "$root" grub-mkstandalone --format=x86_64-efi --output=/boot/EFI/BOOT/BOOTX64.EFI \
+        --modules="part_gpt fat search search_fs_uuid configfile normal linux" \
+        "boot/grub/grub.cfg=/boot/grub/find-esp.cfg"
 }
 
 # build_system <name> <fstype>: leaves $work/<name>.raw ready and converts it to <out-dir>/<name>.qcow2.
@@ -292,7 +304,7 @@ build_system() {
     run pacstrap -K -c "$root" "${base_packages[@]}" "$([ "$fstype" = btrfs ] && echo btrfs-progs || echo e2fsprogs)"
     write_fstab "$root" "$fstype" "$root_device" "$esp_device"
     configure_system "$root"
-    install_bootloader "$root" "$fstype" "$root_device"
+    install_bootloader "$root" "$fstype" "$root_device" "$esp_device"
     run sync
     if [ "$fstype" = btrfs ] && [ -z "${repo_built-}" ]; then
         build_repository "$root"
