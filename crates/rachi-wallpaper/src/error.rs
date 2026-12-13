@@ -39,8 +39,18 @@ pub const FINDING: ErrorSpec = ErrorSpec {
     )],
 };
 
+pub const IMAGE_UNUSABLE: ErrorSpec = ErrorSpec {
+    id: "wallpaper.image_unusable",
+    code: ExitCode::Failure,
+    summary: "An image could not be read or processed: not a kept format, or ImageMagick is missing, timed out or refused it",
+    details: &[DetailField::required(
+        "reason",
+        "What went wrong, not localised",
+    )],
+};
+
 /// The ids this crate declares, in the order they are published.
-pub const ALL: &[ErrorSpec] = &[NET_UNAVAILABLE, HASH_MISMATCH, FINDING];
+pub const ALL: &[ErrorSpec] = &[NET_UNAVAILABLE, HASH_MISMATCH, FINDING, IMAGE_UNUSABLE];
 
 pub fn net_unavailable(url: &str, reason: impl fmt::Display) -> AgentError {
     let reason = reason.to_string();
@@ -57,6 +67,11 @@ pub fn hash_mismatch(path: &Path, expected: &str, actual: &str) -> AgentError {
     .detail("path", path.display().to_string())
     .detail("expected", expected)
     .detail("actual", actual)
+}
+
+pub fn image_unusable(reason: impl fmt::Display) -> AgentError {
+    let reason = reason.to_string();
+    AgentError::new(IMAGE_UNUSABLE, reason.clone()).detail("reason", reason)
 }
 
 /// A file operation that failed: no id of its own, so `internal.error` that names the path.
@@ -78,6 +93,11 @@ mod tests {
             (NET_UNAVAILABLE, "net.unavailable", ExitCode::Failure),
             (HASH_MISMATCH, "wallpaper.hash_mismatch", ExitCode::Failure),
             (FINDING, "wallpaper.finding", ExitCode::ProblemsFound),
+            (
+                IMAGE_UNUSABLE,
+                "wallpaper.image_unusable",
+                ExitCode::Failure,
+            ),
         ];
         for (spec, id, code) in table {
             assert_eq!(spec.id, id);
@@ -94,6 +114,7 @@ mod tests {
         let error = hash_mismatch(Path::new("a.jpg"), "aa", "bb");
         assert_eq!(error.id(), "wallpaper.hash_mismatch");
         assert!(error.missing_details().is_empty());
+        assert!(image_unusable("no magick").missing_details().is_empty());
         assert_eq!(
             net_unavailable("https://x", "down").code(),
             ExitCode::Failure

@@ -1,7 +1,7 @@
 //! `rachi wallpaper`: the wallpaper repositories and the maintainer commands on their local store (`maint`).
 
 mod maint;
-mod offline;
+mod network;
 mod repo;
 
 use clap::Subcommand;

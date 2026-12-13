@@ -820,6 +820,7 @@ dependencies = [
  "rachi-state",
  "rachi-tx",
  "rachi-wallpaper",
+ "rachi-wallpaper-net",
  "rachi-wm",
  "rachi-wm-runtime",
  "schemars",

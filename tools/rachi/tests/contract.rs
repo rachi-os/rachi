@@ -72,6 +72,7 @@ impl Row {
         (self.clone)(&clone);
         let mut command = Command::new(env!("CARGO_BIN_EXE_rachi"));
         command.args(arguments).arg("--clone").arg(&clone);
+        command.env("RACHI_GITHUB_API", an_address_nobody_listens_on());
         command.arg("--json").output().expect("rachi starts")
     }
 
@@ -110,6 +111,12 @@ impl Row {
         }
         command.arg("--json").output().expect("rachi starts")
     }
+}
+
+/// The GitHub of the tests: a local port that was free a moment ago, so a network check ends `net.unavailable`.
+fn an_address_nobody_listens_on() -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a free port");
+    format!("http://{}", listener.local_addr().expect("its address"))
 }
 
 const fn row(command: &'static str, code: u8, answer: Answer) -> Row {

@@ -6,6 +6,9 @@
 pub mod daemon;
 pub mod layout;
 
+#[path = "../../../../crates/rachi-wallpaper-net/tests/support/server.rs"]
+pub mod server;
+
 #[path = "../../src/adopt/errors.rs"]
 mod adopt_errors;
 

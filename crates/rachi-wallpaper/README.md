@@ -13,6 +13,8 @@ touches the network; `rachi-wallpaper-net` does.
 | `sources` | `sources.toml`: `Image`, `SourcesFile` (read with comments kept, append one `[[image]]` block, `regenerated` for the round trip) |
 | `licences` | The licence rules of `verify --licences` as data: `Finding`, `LicenceReport`, `check_licences` |
 | `wall_config` | `wall.toml`: `Throttle` (hosts), `Filter` (built-in default word lists), `WallConfig` |
+| `content_filter` | `ContentFilter` (tag substrings, exact tags, name words from `Filter`), `is_vertical` |
+| `imaging` | `sniff`, `hamming`, the `Imaging` trait and `Magick` (the `magick` subprocess, 120 s timeout; missing tool is `wallpaper.image_unusable`) |
 | `stores` | `[[store]]` blocks of `wall.toml` and the git-ignored `local/stores.toml`; `load_stores`, `get_store`, the built-in public store |
 | `object_store` | The `local/` layout: `object_paths` (`objects/<2 hex>/<sha>.*`), `has_object`, `list_object_hashes`, `referenced_hashes`, `unreferenced_objects`, `Index` (`index.json`), `read_state`/`write_state` (`state.json`) |
 | `names` | readable names: `transliterate`, `words_of`, `subject_words`, `build_name`, `validate_name` |

@@ -7,6 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
+use common::server::{Reply, Server};
 use common::{catalog, clone_of_fixture};
 use rachi_agent::ExitCode;
 use rachi_agent::testing::{assert_json_error, assert_json_ok};
@@ -68,15 +69,98 @@ fn verify_without_a_check_is_invalid_input() {
     assert_json_error(&verify(&clone, &["--json"]), &catalog(), "input.invalid");
 }
 
+const API_VARIABLE: &str = "RACHI_GITHUB_API";
+const QUICK_THROTTLE: &str = "[throttle]\ndefault = 0.0\njitter = 0.0\n";
+
+fn verify_against(clone: &Path, api: &str, arguments: &[&str]) -> Output {
+    fs::write(clone.join("wall.toml"), QUICK_THROTTLE).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_rachi"))
+        .args(["wallpaper", "repo", "verify"])
+        .args(arguments)
+        .arg("--clone")
+        .arg(clone)
+        .env("LANG", "C")
+        .env("LC_ALL", "C")
+        .env(API_VARIABLE, api)
+        .env_remove("GITHUB_TOKEN")
+        .output()
+        .expect("rachi starts")
+}
+
+/// The sha256 of every entry of the fixture, as the releases would list them: `(sha, digest)`.
+fn fixture_shas(clone: &Path) -> Vec<String> {
+    let text = fs::read_to_string(clone.join("sources.toml")).unwrap();
+    text.lines()
+        .filter_map(|line| line.strip_prefix("sha256 = \""))
+        .map(|rest| rest.trim_end_matches('"').to_owned())
+        .collect()
+}
+
+/// A GitHub that lists, for every release `objects-<hex>`, the assets of the shas starting with that digit.
+fn github_of(shas: Vec<String>, spoiled: Option<String>) -> Server {
+    const SLUG: &str = "/repos/rachi-os/rachi-wallpapers/releases/";
+    Server::start(Box::new(move |line| {
+        let path = line.strip_prefix("GET ").unwrap_or_default();
+        let Some(rest) = path.strip_prefix(SLUG) else {
+            return Reply::status("404 Not Found");
+        };
+        if let Some(tag) = rest.strip_prefix("tags/objects-") {
+            return Reply::ok(format!(
+                "{{\"id\":{}}}",
+                u32::from_str_radix(tag, 16).unwrap()
+            ));
+        }
+        let id = rest.split('/').next().unwrap_or_default();
+        let digit = char::from_digit(id.parse().unwrap(), 16).unwrap();
+        let rows: Vec<String> = shas
+            .iter()
+            .filter(|sha| sha.starts_with(digit))
+            .map(|sha| {
+                let digest = if spoiled.as_ref() == Some(sha) {
+                    "0".repeat(64)
+                } else {
+                    sha.clone()
+                };
+                format!("{{\"name\":\"{sha}.jpg\",\"digest\":\"sha256:{digest}\"}}")
+            })
+            .collect();
+        Reply::ok(format!("[{}]", rows.join(",")))
+    }))
+}
+
 #[test]
-fn releases_and_samples_wait_for_the_network_crate() {
+fn verify_releases_matching_digests_is_ok() {
     let (_guard, clone) = clone_of_fixture();
-    for flags in [&["--releases"][..], &["--sample", "2"]] {
-        let mut arguments = flags.to_vec();
-        arguments.push("--json");
-        let refusal = assert_json_error(&verify(&clone, &arguments), &catalog(), "net.unavailable");
-        assert!(refusal.error.message.contains("rachi-wallpaper-net"));
-    }
+    let github = github_of(fixture_shas(&clone), None);
+    let output = verify_against(&clone, &github.url(""), &["--releases", "--json"]);
+    let document = assert_json_ok(&output, ExitCode::Ok);
+    assert_eq!(document["releases"]["mismatched"], serde_json::json!([]));
+    assert_eq!(document["releases"]["missing"], serde_json::json!([]));
+}
+
+#[test]
+fn verify_releases_digest_mismatch_is_problems_found() {
+    let (_guard, clone) = clone_of_fixture();
+    let shas = fixture_shas(&clone);
+    let github = github_of(shas.clone(), Some(shas[0].clone()));
+    let output = verify_against(&clone, &github.url(""), &["--releases", "--json"]);
+    let document = assert_json_ok(&output, ExitCode::ProblemsFound);
+    assert_eq!(
+        document["releases"]["mismatched"].as_array().unwrap().len(),
+        1
+    );
+}
+
+#[test]
+fn verify_releases_unreachable_is_net_unavailable() {
+    let (_guard, clone) = clone_of_fixture();
+    let closed = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        format!("http://{}", listener.local_addr().unwrap())
+    };
+    let output = verify_against(&clone, &closed, &["--releases", "--json"]);
+    assert_json_error(&output, &catalog(), "net.unavailable");
+    assert_eq!(output.status.code(), Some(1));
 }
 
 #[test]

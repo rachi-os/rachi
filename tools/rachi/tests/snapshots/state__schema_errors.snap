@@ -743,6 +743,18 @@ expression: schema
       ],
       "id": "wallpaper.hash_mismatch",
       "summary": "A downloaded file does not match its sha256 and was thrown away"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "What went wrong, not localised",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "wallpaper.image_unusable",
+      "summary": "An image could not be read or processed: not a kept format, or ImageMagick is missing, timed out or refused it"
     }
   ],
   "exit_codes": [

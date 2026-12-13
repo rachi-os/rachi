@@ -4,17 +4,18 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 use rachi_agent::{AgentError, ExitCode, Report};
-use rachi_wallpaper::{Checks, get_store, run_verify};
+use rachi_wallpaper::{Checks, get_store, net_unavailable, run_verify};
 use serde_json::Value;
 
-use super::offline::{NoNetwork, sample_unavailable};
+use super::network;
 
 #[derive(Subcommand)]
 pub enum Command {
     /// Check the licences, release digests or a sample of sources of a clone
     ///
-    /// `--releases` and `--sample` need the network reader, which comes with
-    /// `rachi-wallpaper-net`; until then they end with `net.unavailable`.
+    /// `--releases` and `--sample` read the network: the store's GitHub releases and the sources of the
+    /// entries, throttled by the clone's `wall.toml`. `GITHUB_TOKEN` is used when set; the test-only
+    /// `RACHI_GITHUB_API` replaces the GitHub address.
     Verify(Verify),
 }
 
@@ -25,10 +26,10 @@ pub struct Verify {
     /// Check the licence of every entry against the store's policy
     #[arg(long)]
     licences: bool,
-    /// Compare each sha256 with the digest of its release asset (needs the network crate)
+    /// Compare each sha256 with the digest of its release asset
     #[arg(long)]
     releases: bool,
-    /// Download this many random sources and compare their hashes (needs the network crate)
+    /// Download this many random sources and compare their hashes
     #[arg(long, value_name = "N")]
     sample: Option<usize>,
     /// The seed of the random choice of `--sample`
@@ -57,11 +58,15 @@ fn verify(arguments: &Verify) -> Result<Report<Value>, AgentError> {
         sample: arguments.sample,
         seed: arguments.seed,
     };
-    let report = run_verify(&root, &store, checks, &NoNetwork, &NoNetwork)?;
+    let readers = network::open(&root, &store)?;
+    let report = run_verify(&root, &store, checks, &readers.releases, &readers.hasher)?;
     let data = serde_json::to_value(&report).map_err(AgentError::internal)?;
     match report.exit_code() {
         ExitCode::Ok => Ok(Report::ok(data, report.to_text())),
         ExitCode::ProblemsFound => Ok(Report::problems(data, report.to_text())),
-        _ => Err(sample_unavailable()),
+        _ => Err(net_unavailable(
+            &store.repo,
+            "the sample could not read its sources",
+        )),
     }
 }
