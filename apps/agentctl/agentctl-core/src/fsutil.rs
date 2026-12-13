@@ -24,6 +24,12 @@ pub(crate) fn create_private_dir(directory: &Path) -> io::Result<()> {
 /// Writes `data` to `path`: temp file in the same directory, fsync, rename,
 /// fsync of the directory. The file is 0600.
 pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
+    write_atomic_with_mode(path, data, FILE_MODE)
+}
+
+/// As `write_atomic`, with the file mode chosen by the caller: a file that
+/// belongs to another program keeps the mode that program gave it.
+pub fn write_atomic_with_mode(path: &Path, data: &[u8], mode: u32) -> io::Result<()> {
     let parent = path
         .parent()
         .ok_or_else(|| io::Error::other("path has no parent directory"))?;
@@ -37,7 +43,7 @@ pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
         ".{file_name}.{}.{sequence}.tmp",
         std::process::id()
     ));
-    let written = write_temp(&temp, data).and_then(|()| fs::rename(&temp, path));
+    let written = write_temp(&temp, data, mode).and_then(|()| fs::rename(&temp, path));
     if written.is_err() {
         let _ = fs::remove_file(&temp);
         return written;
@@ -45,11 +51,11 @@ pub(crate) fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
     File::open(parent)?.sync_all()
 }
 
-fn write_temp(temp: &Path, data: &[u8]) -> io::Result<()> {
+fn write_temp(temp: &Path, data: &[u8], mode: u32) -> io::Result<()> {
     let mut file = OpenOptions::new()
         .write(true)
         .create_new(true)
-        .mode(FILE_MODE)
+        .mode(mode)
         .open(temp)?;
     file.write_all(data)?;
     file.sync_all()

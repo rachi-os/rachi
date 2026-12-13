@@ -64,3 +64,48 @@ state.json                      {"active": {provider: name|null}, "history", "ha
 Error ids (`store::errors::ALL`): `store.not_initialized` (exit 1),
 `store.not_found` (exit 2); a bad name is `input.invalid`; a wrong key is
 `store.bad_key` (from `crypto`).
+
+## `provider`
+
+The `Provider` trait: `id()`, `caps()`, `read_live()` (the login the provider's
+own tool uses, `None` when signed out, an error for a damaged file),
+`activate(&Login, Activation)` and `identity(&Login)`. Login with a UI, usage
+and refresh are not in the trait yet; they join it with the adapters that need
+them.
+
+- `Caps { login, usage, refresh, activate_file, activate_env }`: plain flags.
+- `Activation::{File, Env}`: write the provider's files, or hand back
+  environment variables. A provider that lacks one answers `module.unsupported`
+  and writes nothing.
+- `Login`: opaque JSON the store seals. `Debug` prints `Login(..)`; the content
+  leaves only through `value()` / `into_value()`.
+- `Identity { uuid, email, display_name, org, plan, expires_at,
+  refresh_expires_at }`: public facts, safe to keep unencrypted (times in ms).
+
+Error ids (`provider::errors::ALL`): `provider.not_signed_in`,
+`provider.unreadable_file` (both exit 1); `provider::unsupported` builds the
+shared `module.unsupported`.
+
+`fsutil::write_atomic_with_mode` is public so that adapters can write a file
+that belongs to another program and keep its mode.
+
+## `keys`
+
+Where the master key lives (ADR-0011). `trait KeySource`: `load()` (`None`
+when no key was stored yet), `store(&Key)`, `remove()`.
+
+- `SecretServiceKey`: an item of the default collection of the Secret Service
+  (gnome-keyring), attributes `application=agentctl`, `kind=master`, label
+  `agentctl master key`. The session is Diffie-Hellman encrypted. A locked
+  collection is unlocked (this may prompt). `store` replaces an earlier item.
+- `PlainFileKey`: `<data>/master.key` (0600), for tests and development only.
+  It exists only through `PlainFileKey::from_env(&env, data_dir)`, which
+  returns it when `AGENTCTL_INSECURE_PLAIN_KEY=1` and `None` otherwise.
+- `key_source(&env, &paths)`: the plain file when the variable is set, else
+  the Secret Service.
+
+Error ids (`keys::errors::ALL`, exit 1): `keys.no_secret_service` (nothing
+answers on the session bus; gnome-keyring must run in the session) and
+`keys.locked` (the keyring stayed locked or the unlock prompt was dismissed).
+Tests never touch a real keyring: the bus-less case runs in a child process
+whose `DBUS_SESSION_BUS_ADDRESS` points at a missing socket.
