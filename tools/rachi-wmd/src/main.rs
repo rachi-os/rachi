@@ -44,8 +44,10 @@ fn run(cli: &Cli) -> Result<(), AgentError> {
                 )
             })?,
     };
-    let server = Server::bind(&path, Arc::new(Wmd::new(compositor)), Options::default())
+    let wmd = Wmd::new(compositor);
+    let server = Server::bind(&path, Arc::new(wmd.clone()), Options::default())
         .map_err(|cause| AgentError::internal(format!("{}: {cause}", path.display())))?;
+    wmd.publish_through(&server.publisher())?;
     let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(AgentError::internal)?;
     let stopper = server.stopper();
     thread::spawn(move || {
