@@ -2,3 +2,6 @@
 //! provider by name; adapters live in `agentctl-providers`.
 
 pub mod crypto;
+mod fsutil;
+pub mod paths;
+pub mod store;

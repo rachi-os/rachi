@@ -55,6 +55,8 @@ dependencies = [
  "aes-gcm",
  "proptest",
  "rachi-agent",
+ "serde_json",
+ "tempfile",
  "zeroize",
 ]
 
