@@ -13,8 +13,10 @@ path with a version.
 | [`agentctl-providers`](agentctl-providers/README.md) | the adapters, one feature per provider |
 | [`agentctl`](agentctl/README.md) | the command line |
 
-Nothing works yet: the crates are being filled one step at a time, in the order of the spec
-(encryption, store, migration from ccswitch, limits, sessions, policy, daemon, command line).
+Works now: the command line (accounts, status with limits, config, migration from ccswitch)
+over the encrypted store and the Claude Code adapter. Not yet: the daemon (`agentctld`, socket,
+`status.json` for the bar), so nothing switches accounts on its own. Building needs `cmake`
+and a C compiler: the TLS library behind the HTTP client (aws-lc) is built from source.
 
 ## Check
 

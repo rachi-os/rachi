@@ -1,16 +1,14 @@
 //! `agentctl migrate ccswitch [--dry-run]`: the wiring of the migration in
 //! `agentctl-core` to the paths of this machine and the real key opener.
 
-use std::collections::HashMap;
-use std::path::PathBuf;
-
 use agentctl_core::keys::key_source;
 use agentctl_core::migrate::{CcswitchDir, CredOpener, migrate_ccswitch};
-use agentctl_core::paths::Paths;
 use agentctl_core::store::Store;
 use clap::Subcommand;
 use rachi_agent::{AgentError, DryRunFlag, Report};
 use serde_json::Value;
+
+use crate::context::Context;
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -24,21 +22,14 @@ pub struct Arguments {
     dry_run: DryRunFlag,
 }
 
-pub fn run(
-    command: &Command,
-    environment: &HashMap<String, String>,
-) -> Result<Report<Value>, AgentError> {
+pub fn run(command: &Command, context: &Context) -> Result<Report<Value>, AgentError> {
     let Command::Ccswitch(arguments) = command;
-    let home = environment
-        .get("HOME")
-        .map(PathBuf::from)
-        .ok_or_else(|| AgentError::invalid_input("HOME is not set"))?;
-    let paths = Paths::from_env(environment, &home)?;
-    let source = CcswitchDir::from_env(environment, &home);
+    let environment = &context.environment;
+    let source = CcswitchDir::from_env(environment, &context.home);
     let report = migrate_ccswitch(
         &source,
-        &Store::new(&paths.data_dir),
-        key_source(environment, &paths).as_ref(),
+        &Store::new(&context.paths.data_dir),
+        key_source(environment, &context.paths).as_ref(),
         &CredOpener::from_env(environment),
         arguments.dry_run.dry_run,
     )?;

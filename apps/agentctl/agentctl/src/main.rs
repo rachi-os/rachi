@@ -1,12 +1,23 @@
 //! `agentctl`: accounts and limits of AI agents. Wiring only; each command
 //! lives in its module.
 
+mod accounts;
+mod context;
+mod errors;
 mod migrate;
+mod providers;
+mod real;
+mod render;
+mod run;
+mod service;
 
 use std::process::ExitCode;
 
-use clap::{Parser, Subcommand};
-use rachi_agent::{OutputFlags, emit};
+use clap::{Parser, Subcommand, ValueEnum};
+use context::Context;
+use providers::ProviderFlag;
+use rachi_agent::{AgentError, OutputFlags, Report, emit};
+use serde_json::Value;
 
 #[derive(Parser)]
 #[command(name = "agentctl", version, about = "Accounts and limits of AI agents")]
@@ -19,11 +30,94 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// The providers and what each can do
+    Providers,
+    /// The saved accounts
+    List {
+        #[command(flatten)]
+        provider: ProviderFlag,
+    },
+    /// Save the login Claude Code uses now as an account
+    Add {
+        /// The account's name
+        name: String,
+        /// Overwrite an account of this name that holds another login
+        #[arg(long)]
+        replace: bool,
+        #[command(flatten)]
+        provider: ProviderFlag,
+    },
+    /// Delete an account
+    Remove {
+        name: String,
+        #[command(flatten)]
+        provider: ProviderFlag,
+    },
+    /// Make an account the live login
+    Use {
+        name: String,
+        #[command(flatten)]
+        provider: ProviderFlag,
+    },
+    /// Accounts with their limits and subscription
+    Status {
+        #[command(flatten)]
+        provider: ProviderFlag,
+    },
+    /// Show or change the policy: no key lists it all, a key shows it, a key and a value sets it
+    Config {
+        key: Option<String>,
+        value: Option<String>,
+        #[command(flatten)]
+        provider: ProviderFlag,
+    },
+    /// Run a command under an account: <provider>/<account> -- <command>
+    Run {
+        /// `<provider>/<account>`
+        target: String,
+        /// The command and its arguments
+        #[arg(last = true, required = true)]
+        command: Vec<String>,
+    },
     /// Bring accounts over from another tool
     Migrate {
         #[command(subcommand)]
         command: migrate::Command,
     },
+    /// Print a schema of the output
+    Schema {
+        #[arg(value_enum)]
+        name: SchemaName,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum SchemaName {
+    /// Exit codes and every error id
+    Errors,
+}
+
+fn execute(command: &Command) -> Result<Report<Value>, AgentError> {
+    if let Command::Schema { name } = command {
+        return match name {
+            SchemaName::Errors => errors::schema().map(|schema| Report::ok(schema, "")),
+        };
+    }
+    let context = Context::new(std::env::vars().collect())?;
+    match command {
+        Command::Providers => providers::run(&context),
+        Command::List { .. } => accounts::list(&context),
+        Command::Add { name, replace, .. } => accounts::add(&context, name, *replace),
+        Command::Remove { name, .. } => accounts::remove(&context, name),
+        Command::Use { name, .. } => accounts::use_account(&context, name),
+        Command::Status { .. } => accounts::status(&context),
+        Command::Config { key, value, .. } => {
+            accounts::config(&context, key.as_deref(), value.as_deref())
+        }
+        Command::Run { target, .. } => run::run(&context, target),
+        Command::Migrate { command } => migrate::run(command, &context),
+        Command::Schema { .. } => unreachable!("answered above"),
+    }
 }
 
 fn main() -> ExitCode {
@@ -31,9 +125,5 @@ fn main() -> ExitCode {
         Ok(cli) => cli,
         Err(code) => return code.into(),
     };
-    let environment = std::env::vars().collect();
-    let code = match &cli.command {
-        Command::Migrate { command } => emit(migrate::run(command, &environment), cli.output.json),
-    };
-    code.into()
+    emit(execute(&cli.command), cli.output.json).into()
 }
