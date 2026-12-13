@@ -6,6 +6,19 @@ crate is `GPL-3.0-or-later` (see `LICENSE`) while the rest of the repository is 
 dependency), and `rachi-wm` reaches it only as a child process (ADR-0062). The model types come from
 `rachi-wm` (MIT may be linked into GPL).
 
+## Licence boundary
+
+- This crate: `GPL-3.0-or-later` (`Cargo.toml`, own `LICENSE`), because `niri-ipc` is GPL-3.0-or-later. Everything else in the
+  repository is `MIT OR Apache-2.0` (ADR-0015). ADR-0062 (accepted 2026-12-14) chose this as variant C: a separate process,
+  not a `deny.toml` exception and not our own copy of the IPC types.
+- The boundary is the process: `rachi-wm` starts the bridge as a child (`rachi_wm::bridge::BridgeCompositor`) and talks
+  JSON lines; no MIT crate links the bridge. `rachi-dev deps` fails the build on `DependsOnGplBridge` (a dependency on
+  the bridge crate) and on `NiriIpcOutsideBridge` (`niri-ipc` anywhere else). MIT code may be linked into the bridge
+  (the model types and the protocol come from `rachi-wm`), never the other way round.
+- The Arch package `rachi-mod-wm-niri` (`distributions/arch/packaging/rachi-mod-wm-niri/PKGBUILD`) carries the bridge, the module manifest
+  and the GPL text; the other packages stay MIT/Apache. The workflow `bridge-niri-ipc-latest` builds the bridge weekly and on bridge
+  PRs against the newest `niri-ipc`, so a changed type shows before niri is updated.
+
 ## What is inside
 
 | Part | For |
@@ -17,7 +30,7 @@ dependency), and `rachi-wm` reaches it only as a child process (ADR-0062). The m
 | `actions` | pure functions model -> niri requests (table below); `always_on_top`, `pip`, `scratchpad` are code 6 |
 | `events::Translator` | niri events -> `WmEvent`; remembers windows, workspaces and focus, so opened is told from changed (table in the module doc) |
 | `feed::run` | opens niri's `EventStream`, feeds the translator, opens it again after 500 ms when the socket is lost; niri resends its state, the translator tells only the difference |
-| `map` | pure functions niri-ipc -> model. Transform is mapped by name, never assumed identity (winit reports `Flipped180`). A disabled output keeps its preferred mode as `current`, `enabled: false`. Window geometry is the tile in the workspace view, rounded; the window's output is that of its workspace. niri-ipc 26.4.0 has no fullscreen flag on a window, so `fullscreen` is always `false` |
+| `map` | pure functions niri-ipc -> model. Transform is mapped by name, never assumed identity (winit reports `Flipped180`). A disabled output keeps its preferred mode as `current`, `enabled: false`. Window geometry is the tile in the workspace view, rounded; a tiled window, for which niri gives no view position, gets its place in the strip instead (columns side by side, each as wide as its widest tile, tiles stacked by row, from the strip's start); the window's output is that of its workspace. niri-ipc 26.4.0 has no fullscreen flag on a window, so `fullscreen` is always `false` |
 
 `niri-ipc` is pinned `=26.4.0`, the crate of Arch's niri 26.04.
 
@@ -64,14 +77,28 @@ events. Only the first `subscribe` starts the feed; a later one is answered and 
 
 ## IPC gaps found (niri-ipc 26.4.0)
 
-- A window has no fullscreen flag: `fullscreen` is always `false`, and the fullscreen action can only toggle.
-- No request sets the keyboard layouts, so `set_keymap` is code 6.
-- No output event: `OutputsChanged` is never pushed; outputs are read on request only.
-- `SetColumnWidth` has no window id: acting on a window other than the focused one moves the focus.
-- No layout mode in niri: `LayoutChanged` is not niri's to report (layoutd's, M8 T21+).
-- No event for a deleted workspace (`WorkspacesChanged` replaces the list); the model has no event for it either.
-- The model has no "window changed" event: any change of a known window (title, workspace, floating, geometry) is `WindowMoved`; focus is `WindowFocused`.
-- A window that closes while focused is told as `WindowClosed` only; niri's next `WindowFocusChanged` is told if it names a window.
+Full list with the evidence: the task notes `ipc-gaps.md` of the M8 task. The spec has no gap file yet (04.3 plans
+`04.6-niri-gaps.md`, a name the main session settles).
+
+| Gap | What the bridge does instead |
+|---|---|
+| A window has no fullscreen flag | `fullscreen` is always `false`; the action only toggles (no "make it fullscreen") |
+| `SetColumnWidth` has no window id | the bridge focuses the window first unless it is focused, so acting on another window moves the focus |
+| `SetProportion` is a percent, not a share | `p * 100` is sent |
+| `MoveFloatingWindow` `SetFixed` counts from the working area, the reported tile position from the output corner | `AdjustFixed` by the difference from the reported place; a tiled window is refused first |
+| A tiled window has no position in `windows` (seen in the live image: `tile_pos_in_workspace_view` is null for every tiled window) | the bridge builds a strip place from `pos_in_scrolling_layout` and `tile_size`; the fake niri reports tiled windows the same way |
+| An action on an unknown window id is answered `Handled`, not an error | `focus` and `window_action` read the windows first and refuse an unknown id with `input.invalid` |
+| No request sets keyboard layouts | `set_keymap` is code 6, `wm.keymap` not declared (config file only) |
+| No output event | `OutputsChanged` is never pushed; outputs are read on request |
+| No layout mode in niri | the mode is `rachi-layoutd`'s; `apply_layout` is code 6 |
+| No event for a deleted workspace | `WorkspacesChanged` replaces the list; the model has no event for it |
+| No "window changed" event | any change of a known window (title, workspace, floating, geometry) is `WindowMoved`; focus is `WindowFocused` |
+| A window that closes while focused | told as `WindowClosed` only; niri's next `WindowFocusChanged` is told if it names a window |
+| A window rule cannot match "opening on workspace X" | a per-workspace `floating` mode is applied after the window opens (a flicker; spec 04.3 open question 1) |
+| No always-on-top, picture-in-picture or scratchpad | the three actions are code 6, their caps not declared |
+
+Limits of the bridge itself: a second `subscribe` on a live bridge gets no state replay; `subscribe` is answered
+`true` because a null result reads as none; `set_outputs` is not atomic and its changes are niri's temporary ones.
 
 ## Check
 

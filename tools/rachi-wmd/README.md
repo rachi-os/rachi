@@ -13,6 +13,8 @@ The window-manager daemon of a user. It serves the `wm.*` topics of `rachi-ipc` 
 | `wm.outputs` | `Vec<Output>`, what `Compositor::outputs` returns |
 | `wm.caps` | `WmCaps { module, contract, caps }`: the module `wm.<id>`, its contract version, its capability names |
 
+`wm.apply_layout` goes straight to the compositor's `apply_layout`; it is **not** forwarded to `rachi-layoutd` (the plan's decision 7 is open). On niri it is therefore code 6, and a layout mode is set with `layout.set` on `layout.sock` (`rachi layout set`). `wm.window_action` carries every action of the contract, including `move_floating` and the column actions `consume_or_expel_left`, `set_column_width`, `set_window_height`.
+
 The reads are the trait's return types; the test `wm_topics_fields_match_trait` compares their
 schemas, and a snapshot keeps the `wm.*` schemas stable.
 
@@ -77,8 +79,9 @@ Tests: `tests/guard.rs` runs the daemon as a process on a temporary system root 
 wmd starts `rachi-layoutd` (`$RACHI_LAYOUTD`, else the program beside wmd) with its own `--root` and
 `--dev-compositor`, restarts it when it dies or exits non-zero (backoff 100 ms doubling to 5 s, reset after a run
 of 10 s), leaves it alone after a clean exit 0, and stops it with SIGTERM, then a kill after 3 s, when wmd stops.
-`--no-layoutd` turns this off. A wmd killed with SIGKILL leaves layoutd to stop on its own once the compositor is
-gone (`--gone-after`).
+`--no-layoutd` turns this off. A wmd killed with SIGKILL does not stop layoutd (no pipe watcher yet): the orphan stops
+only when it has lost the compositor for its own `--gone-after`. Spec: 04.1, 04.3; licence: this daemon is MIT and links
+nothing GPL, the bridge is a child process of the compositor client (`tools/rachi-niri-bridge`, ADR-0062).
 
 ## Run
 

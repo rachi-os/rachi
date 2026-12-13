@@ -19,6 +19,18 @@ Exit 0 when no case failed, 1 otherwise (2 for a bad command line).
 The bridge is started by `BridgeCompositor::start` (`$RACHI_NIRI_BRIDGE`, else `rachi-niri-bridge` beside this
 program) and reads the niri socket from `$NIRI_SOCKET`.
 
+## Cases and caps
+
+The cases are `rachi_wm::contract::CASES` (13: reads and events, caps branches, `move_floating_moves_a_floating_window`, `column_actions_arrange_tiled_windows`, session, version; the list is in `crates/rachi-wm/README.md`). Which caps a case expects comes from the fixture: the real niri one expects what `rachi_wm::bridge::CAPS` declares (`wm.window_actions`, `wm.outputs_config`). On real niri a tile out of view has no position, so the column-actions case focuses a window once and rereads, and it lists every window it saw when it fails.
+
+## Adding a compositor
+
+A second compositor adds a fixture here (how a client window opens and closes there, how long to wait for it) and a flag to choose it; the cases do not change. It must pass every case with the caps it declares.
+
+## VM scenario
+
+`wm_contract_niri` (`crates/rachi-vmtest/tests/wm.rs`, the live image with a 3D-accelerated display) waits up to 180 s for niri, copies this tool and the bridge to `/usr/local/bin`, runs it as the session user with no `--skip` and wants exit 0.
+
 ## Fixtures
 
 - `RealNiriFixture`: `alacritty --class <app_id>` as the session user; the window is found when the
