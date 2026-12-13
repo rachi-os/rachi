@@ -24,7 +24,6 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Weak};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
 
 use agentctl_providers::claude_code::sessions::Launcher;
 use rachi_agent::AgentError;
@@ -39,7 +38,7 @@ use agentctl_core::daemon::errors::ALREADY_RUNNING;
 use shared::Daemon;
 
 pub use shared::STATUS_TOPIC;
-pub use timers::POLL;
+pub use timers::Pace;
 
 /// A daemon that is up: its socket is bound and its threads run. `stop` or `wait` ends them
 /// all; nothing is left running after either returns.
@@ -53,8 +52,8 @@ pub struct Running {
     followups: Option<JoinHandle<()>>,
 }
 
-/// Starts the daemon for `context`. `poll` is how often the timer looks at the clock.
-pub fn start(context: &Context, poll: Duration) -> Result<Running, AgentError> {
+/// Starts the daemon for `context`. `pace` is how often the timer looks at the clock and asks a locked key again.
+pub fn start(context: &Context, pace: Pace) -> Result<Running, AgentError> {
     let path = context.environment.get("PATH").cloned().unwrap_or_default();
     let (pressed_sender, pressed_receiver) = mpsc::channel::<Pressed>();
     let claude = Launcher::detect(&context.environment).claude;
@@ -91,7 +90,7 @@ pub fn start(context: &Context, poll: Duration) -> Result<Running, AgentError> {
 
     let (stop_timers, timers_stopped) = mpsc::channel();
     let timer_daemon = daemon.clone();
-    let timers = thread::spawn(move || timers::run(&timer_daemon, &timers_stopped, poll));
+    let timers = thread::spawn(move || timers::run(&timer_daemon, &timers_stopped, pace));
     let weak: Weak<Daemon> = Arc::downgrade(&daemon);
     let followups = thread::spawn(move || {
         for pressed in pressed_receiver {
@@ -155,7 +154,7 @@ impl Running {
 
 /// The `daemon` command: runs until SIGTERM or SIGINT.
 pub fn run(context: &Context) -> Result<(), AgentError> {
-    let running = start(context, POLL)?;
+    let running = start(context, Pace::REAL)?;
     eprintln!(
         "agentctl daemon: listening on {}",
         running.socket().display()

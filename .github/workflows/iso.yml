@@ -33,10 +33,11 @@ jobs:
           docker run --rm --privileged -v "$PWD":/work -w /work \
             -e CARGO_TARGET_DIR=/tmp/target \
             archlinux/archlinux:base-devel bash -euc '
-              pacman -Syu --noconfirm --needed rust archiso
+              pacman -Syu --noconfirm --needed rust archiso cmake
               cargo build --release -p rachi-testagent -p rachi-install \
                 -p rachi -p rachi-snapboot -p rachi-pkgd \
                 -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci
+              cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl
               scripts/build-package.sh /tmp/target/release /tmp/packages
               scripts/iso-build.sh rachios out \
                 --installer /tmp/target/release/rachi-install --packages /tmp/packages \

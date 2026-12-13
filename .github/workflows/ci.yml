@@ -22,7 +22,7 @@ jobs:
     container: archlinux/archlinux:base-devel
     steps:
       - name: Toolchain
-        run: pacman -Syu --noconfirm --needed rust git python cargo-nextest gitleaks
+        run: pacman -Syu --noconfirm --needed rust git python cargo-nextest gitleaks cmake
       # Plain git instead of actions/checkout: the repository uses SHA-256
       # object names, and that action initialises a SHA-1 one and fails to fetch.
       - name: Checkout

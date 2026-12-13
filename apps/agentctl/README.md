@@ -15,8 +15,8 @@ path with a version.
 
 Works now: the command line (accounts, status with limits, config, migration from ccswitch)
 over the encrypted store and the Claude Code adapter, and the daemon (`agentctl daemon`, socket,
-`status.json` for the bar, the auto switch; its user unit is `agentctld.service` here, not
-packaged yet). Not yet: windows of the compositor (`wm.focus`). Building needs `cmake`
+`status.json` for the bar, the auto switch; its user unit is
+`distributions/arch/packaging/agentctl/agentctld.service`, packaged with `rachi`). Not yet: windows of the compositor (`wm.focus`). Building needs `cmake`
 and a C compiler: the TLS library behind the HTTP client (aws-lc) is built from source.
 
 ## Check

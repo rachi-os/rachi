@@ -28,8 +28,8 @@ directories (see `agentctl-core`).
 
 ## `agentctl daemon`
 
-The long-running part, started by the user unit `agentctld.service` (next to this README; it is
-not packaged or enabled yet). It holds the service, and so the master key (in memory only),
+The long-running part, started by the user unit `agentctld.service` (in
+`distributions/arch/packaging/agentctl/`; packaged with `rachi`, not enabled by the package). It holds the service, and so the master key (in memory only),
 behind one lock; answers the methods below on a unix socket; and runs the timer.
 
 One binary, no second one: `agentctl daemon` shares the wiring of the command line, and the

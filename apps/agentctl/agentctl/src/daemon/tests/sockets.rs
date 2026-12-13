@@ -5,7 +5,7 @@ use std::os::unix::net::UnixListener;
 use serde_json::json;
 
 use super::support::{Caller, NEVER, Sandbox};
-use crate::daemon::start;
+use crate::daemon::{Pace, start};
 
 #[test]
 fn a_socket_nobody_listens_on_is_replaced() {
@@ -29,7 +29,7 @@ fn a_socket_somebody_listens_on_is_left_alone() {
     sandbox.initialize_store(true);
     let first = sandbox.start();
 
-    let Err(second) = start(&sandbox.context(), NEVER) else {
+    let Err(second) = start(&sandbox.context(), Pace::every(NEVER)) else {
         panic!("the second daemon must be refused");
     };
     assert_eq!(second.id(), "daemon.already_running");
@@ -46,7 +46,9 @@ fn something_that_is_not_a_socket_is_not_removed() {
     let socket = sandbox.socket();
     std::fs::create_dir_all(socket.parent().unwrap()).unwrap();
     std::fs::write(&socket, "precious").unwrap();
-    let error = start(&sandbox.context(), NEVER).err().expect("refused");
+    let error = start(&sandbox.context(), Pace::every(NEVER))
+        .err()
+        .expect("refused");
     assert_eq!(error.id(), "internal.error");
     assert_eq!(std::fs::read_to_string(&socket).unwrap(), "precious");
 }

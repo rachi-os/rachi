@@ -9,6 +9,8 @@ it in its offline repository and the installer puts it on the disk.
 
 `scripts/build-package.sh <programs-dir> <out-dir>` runs it: the programs are built before, so that the
 package and the VM scenarios use the same ones. A new program or file is a new table in `files.toml`.
+`agentctl` is an own Cargo workspace (`apps/agentctl`): built by its manifest, with `CARGO_TARGET_DIR` the same as the
+rest, and it needs `cmake` and a C compiler (see [agentctl](../agentctl/README.md)).
 
 Units are not enabled by the package: the installer does that, for a machine that has the package and
 was not set up by it must not start counting its starts.
@@ -18,6 +20,7 @@ was not set up by it must not start counting its starts.
 ```
 cargo build --release -p rachi -p rachi-snapboot -p rachi-pkgd \
     -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci
+cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl
 scripts/build-package.sh "$CARGO_TARGET_DIR/release" /tmp/packages
 pacman -Qlp /tmp/packages/rachi-*.pkg.tar.zst
 ```

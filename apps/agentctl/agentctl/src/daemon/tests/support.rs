@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::context::Context;
-use crate::daemon::{Running, start};
+use crate::daemon::{Pace, Running, start};
 
 /// The timer never fires during a test unless it asks for a short poll.
 pub const NEVER: Duration = Duration::from_secs(3600);
@@ -116,7 +116,7 @@ impl Sandbox {
     }
 
     pub fn start(&self) -> Running {
-        start(&self.context(), NEVER).expect("the daemon starts")
+        start(&self.context(), Pace::every(NEVER)).expect("the daemon starts")
     }
 }
 
