@@ -11,11 +11,11 @@ use rachi_agent::{AgentError, ErrorBody, ErrorCatalog, ErrorEnvelope};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::model::WmEvent;
+use crate::model::{WindowAction, WindowId, WmEvent};
 
 /// What the bridge can be asked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum Method {
     Version,
     Workspaces,
@@ -23,6 +23,21 @@ pub enum Method {
     Outputs,
     /// Start pushing events; answered with `true`, then event lines follow.
     Subscribe,
+    /// Params: a [`FocusTarget`](crate::model::FocusTarget) (`{"target":"window","id":3}`).
+    Focus,
+    /// Params: [`WindowActionParams`]. Answered with `true`; niri tells nothing more.
+    WindowAction,
+    /// Params: an [`OutputsConfig`](crate::setup::OutputsConfig). Answered with `true`.
+    SetOutputs,
+}
+
+/// The params of [`Method::WindowAction`]: the window and the action flat
+/// beside it (`{"window":3,"action":"move_to_workspace","workspace":2}`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowActionParams {
+    pub window: WindowId,
+    #[serde(flatten)]
+    pub action: WindowAction,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -40,6 +55,28 @@ impl Request {
             method,
             params: Map::new(),
         }
+    }
+
+    /// A request whose params are the fields of `params` (a plain-data value
+    /// that serializes as an object).
+    pub fn with_params(
+        id: u64,
+        method: Method,
+        params: &impl Serialize,
+    ) -> Result<Self, AgentError> {
+        match serde_json::to_value(params).map_err(AgentError::internal)? {
+            Value::Object(params) => Ok(Self { id, method, params }),
+            other => Err(AgentError::internal(format!(
+                "the params of {method:?} are not an object: {other}"
+            ))),
+        }
+    }
+
+    /// The params decoded as `T`; a mismatch is `input.invalid`.
+    pub fn decode_params<T: serde::de::DeserializeOwned>(&self) -> Result<T, AgentError> {
+        serde_json::from_value(Value::Object(self.params.clone())).map_err(|cause| {
+            AgentError::invalid_input(format!("the params of {:?}: {cause}", self.method))
+        })
     }
 }
 
@@ -123,7 +160,33 @@ mod tests {
 
     #[test]
     fn an_unknown_method_does_not_parse() {
-        assert!(serde_json::from_str::<Request>(r#"{"id":1,"method":"focus"}"#).is_err());
+        assert!(serde_json::from_str::<Request>(r#"{"id":1,"method":"teleport"}"#).is_err());
+    }
+
+    #[test]
+    fn action_methods_are_snake_case_and_carry_their_params_flat() {
+        let params = WindowActionParams {
+            window: WindowId(3),
+            action: WindowAction::MoveToWorkspace {
+                workspace: crate::model::WorkspaceId(2),
+            },
+        };
+        let request = Request::with_params(5, Method::WindowAction, &params).unwrap();
+        assert_eq!(
+            serde_json::to_value(&request).unwrap(),
+            serde_json::json!({"id": 5, "method": "window_action", "params": {
+                "window": 3, "action": "move_to_workspace", "workspace": 2
+            }})
+        );
+        assert_eq!(
+            request.decode_params::<WindowActionParams>().unwrap(),
+            params
+        );
+        let bad = Request::new(6, Method::WindowAction);
+        assert_eq!(
+            bad.decode_params::<WindowActionParams>().unwrap_err().id(),
+            "input.invalid"
+        );
     }
 
     #[test]

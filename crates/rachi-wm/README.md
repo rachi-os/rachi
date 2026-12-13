@@ -58,12 +58,17 @@ GPL-3.0-or-later and this crate is `MIT OR Apache-2.0` (ADR-0062). This crate ha
 dependency on the bridge); the two meet only in the protocol.
 
 - `bridge::protocol`: the protocol, JSON lines on the bridge's stdin and stdout. `Request` is
-  `{"id":N,"method":"version"|"workspaces"|"windows"|"outputs","params":{}}`; `Response` is
+  `{"id":N,"method":"version"|"workspaces"|"windows"|"outputs"|"subscribe"|"focus"|"window_action"|"set_outputs","params":{}}`
+  (params of the last three: a `FocusTarget`, `WindowActionParams` (window and action flat), an `OutputsConfig`); `Response` is
   `{"id":N,"result":...}` or `{"id":N,"error":{code,id,message,details}}` (the error body of rachi-agent).
   Lines with an `"event"` key are reserved for pushed events (T9); `is_event_line` lets a reader skip them.
 - `BridgeCompositor`: `spawn(program)` starts the bridge and talks over its pipes (`over(reader, writer)` takes
   any pipe pair, which is how the tests use a fake bridge). `workspaces`, `windows`, `outputs` and `version`
-  are reads through the protocol; every other method of `Compositor` is `module.unsupported`, code 6, for now.
+  are reads through the protocol; `focus`, `window_action` and `set_outputs` are requests the bridge turns into
+  niri actions. `caps()` is the fixed list `bridge::CAPS` (`wm.window_actions`, `wm.outputs_config`), not asked of the bridge: the two ship
+  together and a question would be one more way to fail. `always_on_top`, `pip`, `scratchpad` are refused in the client with code 6
+  (their caps are not claimed); `set_keymap`, layouts, config, sessions are `module.unsupported`, code 6, for now.
+  A bridge found dead is started again before an action, but an action that dies halfway is not repeated (a toggle twice is undone).
   A reply to another question, a garbled line or a bridge that ended is `internal.error`, never a panic.
 - `bridge_program()`: `$RACHI_NIRI_BRIDGE`, else `rachi-niri-bridge` beside the running program.
 - Tests: `tests/bridge.rs` against a fake bridge on a socket pair; the real mapping is tested in the bridge.

@@ -6,11 +6,12 @@ use std::path::Path;
 use std::thread::{self, JoinHandle};
 
 use rachi_agent::ExitCode;
+use rachi_caps::wm;
 use rachi_wm::bridge::BridgeCompositor;
 use rachi_wm::bridge::protocol::{Method, Request, event_line};
 use rachi_wm::{
-    Compositor, FocusTarget, LayoutMode, LayoutOpts, MemCompositor, SessionOpts, WindowAction,
-    WindowId, WmEvent, WorkspaceId,
+    Compositor, FocusTarget, KeymapConfig, LayoutMode, LayoutOpts, MemCompositor, OutputSetting,
+    OutputsConfig, SessionOpts, WindowAction, WindowId, WmEvent, WorkspaceId,
 };
 use serde_json::{Value, json};
 
@@ -73,7 +74,7 @@ fn reads_come_back_as_the_model() {
             Method::Workspaces => workspaces.clone(),
             Method::Windows => json!([]),
             Method::Outputs => outputs.clone(),
-            Method::Subscribe => json!(null),
+            _ => json!(null),
         };
         vec![reply(request, result)]
     });
@@ -148,16 +149,13 @@ fn a_garbled_or_missing_reply_is_an_error_not_a_panic() {
 }
 
 #[test]
-fn everything_but_the_reads_is_code_6_and_never_a_panic() {
+fn what_niri_cannot_do_is_code_6_and_never_a_panic() {
     let (compositor, bridge) = fake_bridge(|_| Vec::new());
     let refusals = [
-        compositor.focus(FocusTarget::Window(WindowId(1))).err(),
-        compositor
-            .window_action(WindowId(1), WindowAction::Close)
-            .err(),
         compositor
             .apply_layout(WorkspaceId(1), LayoutMode::Tiling, &LayoutOpts::default())
             .err(),
+        compositor.set_keymap(&KeymapConfig::default()).err(),
         compositor.reload().err(),
         compositor.save_session().err(),
         compositor.start_session(&SessionOpts::default()).err(),
@@ -170,6 +168,111 @@ fn everything_but_the_reads_is_code_6_and_never_a_panic() {
     assert_eq!(compositor.module(), "wm.niri");
     drop(compositor);
     assert!(bridge.join().unwrap().is_empty(), "nothing was asked");
+}
+
+#[test]
+fn niri_does_not_declare_always_on_top() {
+    let (compositor, bridge) = fake_bridge(|_| Vec::new());
+    let caps = compositor.caps();
+    assert!(caps.has(wm::WINDOW_ACTIONS));
+    assert!(caps.has(wm::OUTPUTS_CONFIG));
+    for missing in [wm::ALWAYS_ON_TOP, wm::PIP, wm::SCRATCHPAD, wm::KEYMAP] {
+        assert!(!caps.has(missing), "{missing}");
+    }
+    for action in [
+        WindowAction::AlwaysOnTop,
+        WindowAction::Pip,
+        WindowAction::Scratchpad,
+    ] {
+        let error = compositor.window_action(WindowId(1), action).unwrap_err();
+        assert_eq!(error.code(), ExitCode::Unsupported);
+    }
+    drop(compositor);
+    assert!(bridge.join().unwrap().is_empty(), "refused before asking");
+}
+
+/// Replies `true` and keeps the params of what it was asked.
+type Seen = std::sync::Arc<std::sync::Mutex<Vec<Value>>>;
+
+fn recording_bridge() -> (BridgeCompositor, JoinHandle<Vec<Method>>, Seen) {
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let keep = seen.clone();
+    let (compositor, bridge) = fake_bridge(move |request| {
+        keep.lock()
+            .unwrap()
+            .push(Value::Object(request.params.clone()));
+        vec![reply(request, json!(true))]
+    });
+    (compositor, bridge, seen)
+}
+
+#[test]
+fn focus_and_window_action_round_trip_with_their_params() {
+    let (compositor, bridge, seen) = recording_bridge();
+    compositor.focus(FocusTarget::Window(WindowId(3))).unwrap();
+    compositor
+        .focus(FocusTarget::Output("DP-1".into()))
+        .unwrap();
+    compositor
+        .window_action(
+            WindowId(3),
+            WindowAction::MoveToWorkspace {
+                workspace: WorkspaceId(2),
+            },
+        )
+        .unwrap();
+    compositor
+        .window_action(WindowId(3), WindowAction::Close)
+        .unwrap();
+    compositor
+        .set_outputs(&OutputsConfig {
+            outputs: vec![OutputSetting {
+                name: "DP-1".into(),
+                scale: Some(2.0),
+                ..OutputSetting::default()
+            }],
+        })
+        .unwrap();
+    drop(compositor);
+    assert_eq!(
+        bridge.join().unwrap(),
+        [
+            Method::Focus,
+            Method::Focus,
+            Method::WindowAction,
+            Method::WindowAction,
+            Method::SetOutputs
+        ]
+    );
+    let params = seen.lock().unwrap().clone();
+    assert_eq!(params[0], json!({"target": "window", "id": 3}));
+    assert_eq!(params[1], json!({"target": "output", "id": "DP-1"}));
+    assert_eq!(
+        params[2],
+        json!({"window": 3, "action": "move_to_workspace", "workspace": 2})
+    );
+    assert_eq!(params[3], json!({"window": 3, "action": "close"}));
+    assert_eq!(params[4]["outputs"][0]["scale"], json!(2.0));
+}
+
+#[test]
+fn a_refusal_of_niri_reaches_the_caller_with_its_words() {
+    let (compositor, bridge) = fake_bridge(|request| {
+        vec![
+            json!({"id": request.id, "error": {
+                "code": 1, "id": "internal.error", "message": "niri refused: no such window",
+                "details": {}
+            }})
+            .to_string(),
+        ]
+    });
+    let error = compositor
+        .window_action(WindowId(99), WindowAction::Close)
+        .unwrap_err();
+    assert_eq!(error.id(), "internal.error");
+    assert!(error.to_string().contains("no such window"), "{error}");
+    drop(compositor);
+    bridge.join().unwrap();
 }
 
 #[test]

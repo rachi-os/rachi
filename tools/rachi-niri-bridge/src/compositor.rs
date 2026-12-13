@@ -2,14 +2,14 @@
 
 use niri_ipc::{Request, Response};
 use rachi_agent::AgentError;
-use rachi_wm::{Output, Window, Workspace};
+use rachi_wm::{FocusTarget, Output, OutputsConfig, Window, WindowAction, WindowId, Workspace};
 
-use crate::map;
 use crate::socket::NiriSocket;
+use crate::{actions, map};
 
 type Result<T> = std::result::Result<T, AgentError>;
 
-/// niri behind its IPC socket. For now only the reads.
+/// niri behind its IPC socket: the reads, and the requests that change things.
 #[derive(Clone, Debug)]
 pub struct NiriCompositor {
     socket: NiriSocket,
@@ -48,6 +48,28 @@ impl NiriCompositor {
         match self.socket.request(Request::Outputs)? {
             Response::Outputs(outputs) => Ok(map::outputs(&outputs)),
             other => Err(unexpected("Outputs", &other)),
+        }
+    }
+
+    pub fn focus(&self, target: &FocusTarget) -> Result<()> {
+        self.perform(actions::focus(target))
+    }
+
+    pub fn window_action(&self, window: WindowId, action: &WindowAction) -> Result<()> {
+        self.perform(actions::window_action(window, action)?)
+    }
+
+    pub fn set_outputs(&self, config: &OutputsConfig) -> Result<()> {
+        actions::outputs(config)?
+            .into_iter()
+            .try_for_each(|request| self.perform(request))
+    }
+
+    /// A request niri answers with `Handled`.
+    fn perform(&self, request: Request) -> Result<()> {
+        match self.socket.request(request)? {
+            Response::Handled => Ok(()),
+            other => Err(unexpected("an action", &other)),
         }
     }
 

@@ -61,8 +61,13 @@ impl NiriSocket {
         socket
             .send(request)
             .map_err(|cause| AgentError::internal(format!("niri request: {cause}")))?
-            .map_err(|message| AgentError::internal(format!("niri refused: {message}")))
+            .map_err(refused)
     }
+}
+
+/// niri said no: `internal.error` carrying niri's own words.
+fn refused(message: String) -> AgentError {
+    AgentError::internal(format!("niri refused: {message}"))
 }
 
 impl NiriSocket {
@@ -81,7 +86,7 @@ impl NiriSocket {
             Ok(other) => Err(AgentError::internal(format!(
                 "niri answered EventStream with {other:?}"
             ))),
-            Err(message) => Err(AgentError::internal(format!("niri refused: {message}"))),
+            Err(message) => Err(refused(message)),
         }
     }
 }

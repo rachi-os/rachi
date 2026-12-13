@@ -9,6 +9,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 use rachi_agent::{AgentError, ErrorCatalog};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::protocol::{Method, Request, Response, is_event_line, parse_event_line};
@@ -55,10 +56,25 @@ impl Connection {
     /// Asks one question and decodes the answer; refuses a reply that
     /// answers another question.
     pub(super) fn ask<T: DeserializeOwned>(&mut self, method: Method) -> Result<T> {
+        self.send(|id| Ok(Request::new(id, method)))
+    }
+
+    /// [`Connection::ask`] with params.
+    pub(super) fn ask_with<T: DeserializeOwned>(
+        &mut self,
+        method: Method,
+        params: &impl Serialize,
+    ) -> Result<T> {
+        self.send(|id| Request::with_params(id, method, params))
+    }
+
+    fn send<T: DeserializeOwned>(
+        &mut self,
+        request: impl FnOnce(u64) -> Result<Request>,
+    ) -> Result<T> {
         let id = self.next_id;
         self.next_id += 1;
-        let line =
-            serde_json::to_string(&Request::new(id, method)).map_err(AgentError::internal)?;
+        let line = serde_json::to_string(&request(id)?).map_err(AgentError::internal)?;
         writeln!(self.writer, "{line}")
             .and_then(|()| self.writer.flush())
             .map_err(|cause| {

@@ -13,16 +13,36 @@ dependency), and `rachi-wm` reaches it only as a child process (ADR-0062). The m
 | `main` | reads stdin line by line, writes replies to stdout; exits when stdin closes |
 | `server::serve` | the loop: one request line in, one reply line out; garbage is answered with `input.invalid` and the loop goes on |
 | `NiriSocket` | `$NIRI_SOCKET`, else the first `niri.*.sock` (by name) in `$XDG_RUNTIME_DIR`; one connection per request, so a restarted niri is found again; an error reply of niri is `internal.error` |
-| `NiriCompositor` | `version`, `workspaces`, `windows`, `outputs` over the socket |
+| `NiriCompositor` | `version`, `workspaces`, `windows`, `outputs` over the socket; `focus`, `window_action`, `set_outputs` as niri requests answered with `Handled` |
+| `actions` | pure functions model -> niri requests (table below); `always_on_top`, `pip`, `scratchpad` are code 6 |
 | `events::Translator` | niri events -> `WmEvent`; remembers windows, workspaces and focus, so opened is told from changed (table in the module doc) |
 | `feed::run` | opens niri's `EventStream`, feeds the translator, opens it again after 500 ms when the socket is lost; niri resends its state, the translator tells only the difference |
 | `map` | pure functions niri-ipc -> model. Transform is mapped by name, never assumed identity (winit reports `Flipped180`). A disabled output keeps its preferred mode as `current`, `enabled: false`. Window geometry is the tile in the workspace view, rounded; the window's output is that of its workspace. niri-ipc 26.4.0 has no fullscreen flag on a window, so `fullscreen` is always `false` |
 
 `niri-ipc` is pinned `=26.4.0`, the crate of Arch's niri 26.04.
 
+## Actions
+
+| Model | niri-ipc request |
+|---|---|
+| `focus` window / workspace / output | `Action::FocusWindow{id}` / `FocusWorkspace{reference: Id}` / `FocusMonitor{output}` |
+| `window_action` close | `Action::CloseWindow{id}` |
+| `window_action` move_to_workspace | `Action::MoveWindowToWorkspace{window_id, reference: Id, focus: true}` (niri's default: focus follows a focused window) |
+| `window_action` fullscreen | `Action::FullscreenWindow{id}` (a toggle) |
+| `window_action` float | `Action::ToggleWindowFloating{id}` (a toggle) |
+| `window_action` always_on_top, pip, scratchpad | none: code 6 (`module.unsupported`) |
+| `set_outputs` | per output, in this order, what is set: `Output{On}`, `Mode`, `Scale`, `Transform`, `Position`, `Off`. These are niri's temporary changes, not saved in its config |
+| `set_keymap` | none: niri sets keyboard layouts only in its config file; code 6, `wm.keymap` not declared |
+
+`Fullscreen` and `Float` toggle in the model too, so they map one to one; no "make it fullscreen" is built on
+top, because niri-ipc 26.4.0 has no fullscreen state to compare with (see gaps). A mode wider than 65535 is
+`input.invalid` before anything is sent. `set_outputs` is not atomic: a refusal in the middle leaves the earlier
+requests applied. A refusal of niri (`Reply::Err`) is `internal.error` with `niri refused: <niri's words>`. niri
+answers an action on a window that is not there with `Handled`, not an error (gap, below).
+
 ## Protocol
 
-JSON lines, defined in `rachi_wm::bridge::protocol`: `{"id":N,"method":"version"|"workspaces"|"windows"|"outputs","params":{}}`
+JSON lines, defined in `rachi_wm::bridge::protocol`: `{"id":N,"method":"version"|"workspaces"|"windows"|"outputs"|"focus"|"window_action"|"set_outputs","params":{}}`
 answered by `{"id":N,"result":...}` or `{"id":N,"error":{code,id,message,details}}`. After `{"id":N,"method":"subscribe"}`
 (answered with `true`) the bridge pushes one `WmEvent` per line, `{"event":"window_closed","id":3}`; a line with an
 `"event"` key is never a reply. The state niri starts with (`WorkspacesChanged`, `WindowsChanged`) is the first
@@ -30,7 +50,8 @@ events. Only the first `subscribe` starts the feed; a later one is answered and 
 
 ## IPC gaps found (niri-ipc 26.4.0)
 
-- A window has no fullscreen flag: `fullscreen` is always `false`.
+- A window has no fullscreen flag: `fullscreen` is always `false`, and the fullscreen action can only toggle.
+- No request sets the keyboard layouts, so `set_keymap` is code 6.
 - No output event: `OutputsChanged` is never pushed; outputs are read on request only.
 - No layout mode in niri: `LayoutChanged` is not niri's to report (layoutd's, M8 T21+).
 - No event for a deleted workspace (`WorkspacesChanged` replaces the list); the model has no event for it either.

@@ -6,8 +6,9 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use rachi_agent::AgentError;
-use rachi_wm::bridge::protocol::{Method, Request, Response, event_line};
+use rachi_wm::bridge::protocol::{Method, Request, Response, WindowActionParams, event_line};
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use crate::NiriCompositor;
@@ -72,11 +73,24 @@ fn answer(request: &Request, compositor: &NiriCompositor) -> Response {
         Method::Windows => compositor.windows().and_then(encode),
         Method::Outputs => compositor.outputs().and_then(encode),
         Method::Subscribe => Ok(Value::Bool(true)),
+        Method::Focus => act(request, |target| compositor.focus(&target)),
+        Method::WindowAction => act(request, |params: WindowActionParams| {
+            compositor.window_action(params.window, &params.action)
+        }),
+        Method::SetOutputs => act(request, |config| compositor.set_outputs(&config)),
     };
     match result {
         Ok(value) => Response::ok(request.id, value),
         Err(error) => Response::failed(request.id, &error),
     }
+}
+
+/// Decodes the params, performs, answers `true`.
+fn act<Params: DeserializeOwned>(
+    request: &Request,
+    perform: impl FnOnce(Params) -> Result<(), AgentError>,
+) -> Result<Value, AgentError> {
+    perform(request.decode_params()?).map(|()| Value::Bool(true))
 }
 
 fn encode(value: impl Serialize) -> Result<Value, AgentError> {

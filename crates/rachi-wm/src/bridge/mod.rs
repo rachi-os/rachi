@@ -12,7 +12,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 
 use rachi_agent::{AgentError, ids};
-use rachi_caps::CapSet;
+use rachi_caps::{CapSet, wm};
+use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::compositor::{CONTRACT_VERSION, Caps, Compositor, EventStream, Result};
@@ -25,12 +26,21 @@ use crate::setup::{
     GeneratedConfig, Issue, KeymapConfig, OutputsConfig, SessionHandle, SessionOpts, WmToml,
 };
 use connection::Connection;
-use protocol::Method;
+use protocol::{Method, WindowActionParams};
 
 /// Names the bridge binary; overrides the place beside this program.
 pub const BRIDGE_PROGRAM_ENV: &str = "RACHI_NIRI_BRIDGE";
 /// The file name of the bridge binary.
 pub const BRIDGE_PROGRAM: &str = "rachi-niri-bridge";
+
+/// What niri does through its IPC, and so what `caps()` claims: window
+/// actions (close, move, fullscreen and float toggles) and the outputs
+/// config. Not claimed: `wm.keymap` (niri sets the keyboard layouts only in
+/// its config file), `wm.always_on_top`, `wm.pip`, `wm.scratchpad` (niri has
+/// none of them, decision 5), `wm.session_restore` (not built yet). The list
+/// is fixed here, not asked of the bridge: the two ship together and a
+/// question to the bridge would be one more way to fail.
+pub const CAPS: [rachi_caps::Cap; 2] = [wm::WINDOW_ACTIONS, wm::OUTPUTS_CONFIG];
 
 /// A bridge process and the conversation with it.
 struct Link {
@@ -47,8 +57,9 @@ impl Link {
     }
 }
 
-/// niri behind the bridge. For now the reads and the events; every other
-/// method is refused with code 6.
+/// niri behind the bridge: reads, events, focus, window actions and the
+/// outputs config. Every other method is refused with code 6, and so is
+/// what niri cannot do (see [`CAPS`]).
 ///
 /// A bridge that was started by [`BridgeCompositor::spawn`] and has exited is
 /// started again by the next call, which then reads state afresh (every read
@@ -101,6 +112,19 @@ impl BridgeCompositor {
     /// One exchange with the bridge. A bridge found dead is started again
     /// first; one that dies during the exchange is started again and the
     /// exchange is made once more (the exchanges are reads).
+    /// An exchange that changes state. A dead bridge is started again first,
+    /// but an exchange that dies halfway is not repeated: a toggle made twice
+    /// is a toggle undone.
+    fn act(&self, method: Method, params: &impl Serialize) -> Result<()> {
+        let mut link = self.link.lock().expect("the bridge link");
+        if !link.connection.is_alive() {
+            self.restart(&mut link)?;
+        }
+        link.connection
+            .ask_with::<serde_json::Value>(method, params)
+            .map(drop)
+    }
+
     fn converse<T>(&self, exchange: impl Fn(&mut Connection) -> Result<T>) -> Result<T> {
         let mut link = self.link.lock().expect("the bridge link");
         if !link.connection.is_alive() {
@@ -180,7 +204,7 @@ impl Compositor for BridgeCompositor {
     }
 
     fn caps(&self) -> Caps {
-        CapSet::new()
+        CapSet::of(&CAPS)
     }
 
     fn contract(&self) -> u32 {
@@ -203,12 +227,21 @@ impl Compositor for BridgeCompositor {
         self.converse(Connection::subscribe)
     }
 
-    fn focus(&self, _target: FocusTarget) -> Result<()> {
-        self.unsupported("focus")
+    fn focus(&self, target: FocusTarget) -> Result<()> {
+        self.act(Method::Focus, &target)
     }
 
-    fn window_action(&self, _window: WindowId, _action: WindowAction) -> Result<()> {
-        self.unsupported("window actions")
+    fn window_action(&self, window: WindowId, action: WindowAction) -> Result<()> {
+        match action {
+            WindowAction::AlwaysOnTop => self.require(wm::ALWAYS_ON_TOP)?,
+            WindowAction::Pip => self.require(wm::PIP)?,
+            WindowAction::Scratchpad => self.require(wm::SCRATCHPAD)?,
+            WindowAction::Close
+            | WindowAction::MoveToWorkspace { .. }
+            | WindowAction::Fullscreen
+            | WindowAction::Float => self.require(wm::WINDOW_ACTIONS)?,
+        }
+        self.act(Method::WindowAction, &WindowActionParams { window, action })
     }
 
     fn apply_layout(
@@ -220,8 +253,9 @@ impl Compositor for BridgeCompositor {
         self.unsupported("layouts")
     }
 
-    fn set_outputs(&self, _config: &OutputsConfig) -> Result<()> {
-        self.unsupported("outputs config")
+    fn set_outputs(&self, config: &OutputsConfig) -> Result<()> {
+        self.require(wm::OUTPUTS_CONFIG)?;
+        self.act(Method::SetOutputs, config)
     }
 
     fn set_keymap(&self, _config: &KeymapConfig) -> Result<()> {
