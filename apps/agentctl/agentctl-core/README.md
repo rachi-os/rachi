@@ -109,3 +109,71 @@ answers on the session bus; gnome-keyring must run in the session) and
 `keys.locked` (the keyring stayed locked or the unlock prompt was dismissed).
 Tests never touch a real keyring: the bus-less case runs in a child process
 whose `DBUS_SESSION_BUS_ADDRESS` points at a missing socket.
+
+## `usage`
+
+The provider-neutral limit model. Times are epoch milliseconds (`i64`), shares
+`0.0..=1.0`. Parsing a provider's own payload belongs to its adapter; HTTP is
+not here.
+
+- `Limit { kind: WindowKind, label, used, resets_at_ms, aged }`;
+  `WindowKind::{Session, Weekly, Scoped}`.
+- `age(limits, now_ms)`: a window whose reset time has passed is empty again
+  (`used = 0`, reset unknown, `aged = true`). Every reader ages first.
+- `window(limits, kind)`, `peak(limits)` (the fullest window, `0.0` for none).
+- `number(&Value)` (a number or text such as `"37%"`), `normalize(&Value,
+  percent_scale)` (a share, `None` for missing/negative/unreadable; above 1 is
+  read as percents).
+- `parse_time(text)` (ISO 8601: `Z`, offsets, fractions, date alone, no zone is
+  UTC), `format_time(ms)` (`2026-10-23T14:00:00+00:00`), `reset_time(&Value)`
+  (digits are an epoch, seconds or milliseconds from 10^12; else ISO text).
+
+## `policy`
+
+When to switch and to whom. Autoswitch stays inside one provider; another
+provider is a target only through `fallback` (ADR of 10.1).
+
+- `decide(provider, active, accounts, &Policy, limit_hit, now_ms) -> Decision`
+  is pure. `accounts: HashMap<AccountId, AccountSnapshot>` may hold every
+  provider; only `provider` and `policy.fallback` are considered, as targets
+  and as the account to wait for. `Decision { action: Stay | Switch | Wait,
+  target, until_ms, reason }`.
+- Rules: the active account stays while its aged peak is below `switch_at`
+  (unless `limit_hit`, expired sign-in, or turned off). Candidates are usable,
+  have limits and are not exhausted; order: live token before a stale one
+  (expiry within 5 minutes), lowest weekly share (the peak when no weekly
+  window), lowest peak, then name. No candidate: `Wait` for the account whose
+  last exhausted window resets first.
+- `AccountSnapshot { limits, login_expired, disabled, expires_at_ms }`;
+  `exhausted(limits, switch_at)`.
+- `Policy` (keys of `policy.toml`, snake_case): `auto_switch`, `dry_run`,
+  `switch_at` (0.95; 50..100 %, a value above 1 is percents),
+  `continue_message`, `interactive_mode` (`ask|restart|off`),
+  `on_all_exhausted` (`wait|notify`), `collect_interval_sec` (300),
+  `watch_interval_sec` (30), `keep_logins_fresh`, `renew_interval_sec`
+  (21600), `fallback` (list of `provider/name`, empty). Intervals are at least
+  10 seconds.
+- `Policy::load(path)` (missing file is the defaults), `from_toml(text)`,
+  `set(key, text)`: one validation home; a bad value, a bad TOML or an unknown
+  key is `input.invalid`.
+
+## `migrate`
+
+`migrate_ccswitch(&CcswitchDir, &Store, &dyn KeySource, &dyn CcswitchKeyOpener, dry_run)`
+copies the accounts of ccswitch (`accounts/<name>.enc`, AAD `account:<name>`) into
+`claude-code/<name>` (AAD `claude-code/<name>`) and returns a `MigrationReport` (names and
+statuses only: `migrated`, `unchanged`, `conflict`; key `stored` or `same`).
+
+- `CcswitchDir::from_env(&env, home)`: `CCSWITCH_HOME/data` or `XDG_DATA_HOME/ccswitch`; read only.
+- `CcswitchKeyOpener`: opens `master.cred`. `CredOpener` is the real one (`pkexec systemd-creds
+  decrypt`; a `PLAIN` test file only with `AGENTCTL_INSECURE_PLAIN_KEY=1`). Tests use a fake.
+- Order: open the key, verify it against ccswitch's `check.enc`, unseal every account, only then
+  write (key, store check, logins, meta, active, history). A failure before that writes nothing.
+- The key's value is kept (decision 1): stored when the key source has none, refused when it holds
+  another key and a store exists.
+- Idempotent: same login (compared without `savedAt`) is `unchanged`, another is a `conflict` and
+  stays. `active` is set only when agentctl names none. History entries get `"from": "ccswitch"` and
+  are not added twice.
+
+Error ids (`migrate::ERRORS`): `migrate.no_source`, `migrate.key_unavailable` (exit 3),
+`migrate.plain_key_refused` (2), `migrate.key_rejected`, `migrate.key_conflict`.

@@ -4,6 +4,9 @@
 pub mod crypto;
 pub mod fsutil;
 pub mod keys;
+pub mod migrate;
 pub mod paths;
+pub mod policy;
 pub mod provider;
 pub mod store;
+pub mod usage;
