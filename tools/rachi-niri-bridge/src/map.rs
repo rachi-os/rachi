@@ -151,8 +151,61 @@ pub fn window(niri: &ipc::Window, workspaces: &[ipc::Workspace]) -> Window {
 }
 
 /// The windows, sorted by id.
+///
+/// niri gives no view position for a tiled window, only its column and row
+/// in the scrolling strip and its tile size. Such a window gets a place in
+/// the strip instead: columns side by side in their order, each as wide as
+/// its widest tile, tiles stacked in their row order, counted from the
+/// strip's start. That keeps "same column", "above" and "wider" comparable
+/// across windows of one workspace, which is what the layout code reads.
 pub fn windows(niri: &[ipc::Window], workspaces: &[ipc::Workspace]) -> Vec<Window> {
-    let mut all: Vec<Window> = niri.iter().map(|each| window(each, workspaces)).collect();
+    let mut all: Vec<Window> = niri
+        .iter()
+        .map(|each| {
+            let mut mapped = window(each, workspaces);
+            if mapped.geometry.is_none() {
+                mapped.geometry = strip_place(each, niri);
+            }
+            mapped
+        })
+        .collect();
     all.sort_by_key(|each| each.id);
     all
+}
+
+/// The place of a tiled window in its workspace's strip, from the columns
+/// and rows of every tiled window on that workspace.
+fn strip_place(target: &ipc::Window, niri: &[ipc::Window]) -> Option<Rect> {
+    let (column, row) = target.layout.pos_in_scrolling_layout?;
+    let neighbours: Vec<&ipc::Window> = niri
+        .iter()
+        .filter(|other| other.workspace_id == target.workspace_id)
+        .filter(|other| other.layout.pos_in_scrolling_layout.is_some())
+        .collect();
+    let column_width = |wanted: usize| {
+        neighbours
+            .iter()
+            .filter(|other| {
+                other.layout.pos_in_scrolling_layout.map(|place| place.0) == Some(wanted)
+            })
+            .map(|other| other.layout.tile_size.0)
+            .fold(0.0_f64, f64::max)
+    };
+    let left: f64 = (1..column).map(column_width).sum();
+    let top: f64 = neighbours
+        .iter()
+        .filter(|other| {
+            other
+                .layout
+                .pos_in_scrolling_layout
+                .is_some_and(|place| place.0 == column && place.1 < row)
+        })
+        .map(|other| other.layout.tile_size.1)
+        .sum();
+    Some(Rect {
+        x: left.round() as i32,
+        y: top.round() as i32,
+        width: target.layout.tile_size.0.round() as u32,
+        height: target.layout.tile_size.1.round() as u32,
+    })
 }

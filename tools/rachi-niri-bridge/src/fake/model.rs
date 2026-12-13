@@ -478,14 +478,15 @@ fn moved(change: &PositionChange, old: f64, working_area_start: f64) -> f64 {
     }
 }
 
-/// A tile in the strip: 1-based column and tile as niri reports them.
+/// A tile in the strip: 1-based column and tile as niri reports them, and,
+/// as niri does, no position in the view for a tiled window.
 fn tiled_layout(place: rachi_wm::Rect, column: usize, tile: usize) -> WindowLayout {
     let size = (f64::from(place.width), f64::from(place.height));
     WindowLayout {
         pos_in_scrolling_layout: Some((column + 1, tile + 1)),
         tile_size: size,
         window_size: (place.width as i32, place.height as i32),
-        tile_pos_in_workspace_view: Some((f64::from(place.x), f64::from(place.y))),
+        tile_pos_in_workspace_view: None,
         window_offset_in_tile: (0.0, 0.0),
     }
 }

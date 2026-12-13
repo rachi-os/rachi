@@ -334,7 +334,7 @@ fn save_screenshot(agent: &mut Agent, session: &Session, mode: Mode) {
         COMMAND_LIMIT,
     );
     let started = Instant::now();
-    while ask(agent, &format!("test -s {guest_file} && echo ready")) != "ready" {
+    while ask(agent, &format!("test -s {guest_file} && echo ready; true")) != "ready" {
         assert!(
             started.elapsed() < Duration::from_secs(20),
             "the screenshot {guest_file} was not made:\n{taken}"
