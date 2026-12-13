@@ -84,6 +84,10 @@ pub const CASES: &[(&str, Case)] = &[
         caps::window_action_without_cap_is_code_6_or_applies,
     ),
     (
+        "move_floating_moves_a_floating_window",
+        caps::move_floating_moves_a_floating_window,
+    ),
+    (
         "session_save_restore_without_titles",
         caps::session_save_restore_without_titles,
     ),

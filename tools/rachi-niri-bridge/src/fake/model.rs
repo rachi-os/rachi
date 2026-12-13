@@ -5,8 +5,8 @@ use std::sync::mpsc::{self, Receiver, Sender};
 
 use niri_ipc::{
     Action, ConfiguredMode, Event, LogicalOutput, Mode, ModeToSet, Output, OutputAction,
-    OutputConfigChanged, PositionToSet, Reply, Request, Response, ScaleToSet, Transform, Window,
-    WindowLayout, Workspace, WorkspaceReferenceArg,
+    OutputConfigChanged, PositionChange, PositionToSet, Reply, Request, Response, ScaleToSet,
+    Transform, Window, WindowLayout, Workspace, WorkspaceReferenceArg,
 };
 
 pub(super) const OUTPUT: &str = "FAKE-1";
@@ -144,6 +144,7 @@ impl Model {
                 focus,
             } => self.move_window(window_id, &reference, focus)?,
             Action::ToggleWindowFloating { id } => self.toggle_floating(id),
+            Action::MoveFloatingWindow { id, x, y } => self.move_floating(id, &x, &y),
             Action::FullscreenWindow { .. } => {}
             Action::LoadConfigFile { .. } => self.broadcast(Event::ConfigLoaded { failed: false }),
             other => return Err(format!("the fake niri does not do {other:?}")),
@@ -176,6 +177,25 @@ impl Model {
         window.layout = self.layout_on(&window, window.workspace_id.unwrap_or_default());
         self.windows[index] = window.clone();
         self.broadcast(Event::WindowOpenedOrChanged { window });
+    }
+
+    /// niri moves floating windows only; a tiled window stays as it is.
+    fn move_floating(&mut self, id: Option<u64>, x: &PositionChange, y: &PositionChange) {
+        let Some(id) = id.or_else(|| self.focused()) else {
+            return;
+        };
+        let Some(window) = self
+            .windows
+            .iter_mut()
+            .find(|window| window.id == id && window.is_floating)
+        else {
+            return;
+        };
+        let (old_x, old_y) = window.layout.tile_pos_in_workspace_view.unwrap_or_default();
+        window.layout.tile_pos_in_workspace_view =
+            Some((fixed(x).unwrap_or(old_x), fixed(y).unwrap_or(old_y)));
+        let changed = window.clone();
+        self.broadcast(Event::WindowOpenedOrChanged { window: changed });
     }
 
     fn move_window(
@@ -347,6 +367,14 @@ fn workspace(id: u64, idx: u8, active: bool) -> Workspace {
         is_active: active,
         is_focused: active,
         active_window_id: None,
+    }
+}
+
+/// Only the fixed position is modelled; the fake niri is asked for nothing else.
+fn fixed(change: &PositionChange) -> Option<f64> {
+    match change {
+        PositionChange::SetFixed(value) => Some(*value),
+        _ => None,
     }
 }
 

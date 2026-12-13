@@ -104,6 +104,46 @@ pub(super) fn unsupported_layout_opts_are_code_6(fixture: &dyn Fixture) {
 /// as it was; with it, `float` toggles and toggles back. An action that needs
 /// a capability of its own (always-on-top, pip, scratchpad) is code 6 where
 /// that capability is not claimed and is accepted where it is.
+/// A floating window moves to the asked position; a tiled one is
+/// `input.invalid`; without `wm.window_actions` it is code 6.
+pub(super) fn move_floating_moves_a_floating_window(fixture: &dyn Fixture) {
+    let case = "move_floating_moves_a_floating_window";
+    let compositor = fixture.compositor();
+    let id = fixture.spawn_window(APP, "moved");
+    let target = WindowAction::MoveFloating { x: 40, y: 60 };
+    if !fixture.has(wm::WINDOW_ACTIONS) {
+        assert_code_6(compositor.window_action(id, target), case);
+        fixture.close_window(id);
+        return;
+    }
+    let floating = |wanted: bool| {
+        let current = window_now(fixture, id, case).map(|window| window.state.floating);
+        if current != Some(wanted) {
+            compositor
+                .window_action(id, WindowAction::Float)
+                .unwrap_or_else(|error| panic!("{case}: float toggles: {error:?}"));
+        }
+    };
+    floating(false);
+    let refused = compositor
+        .window_action(id, target.clone())
+        .expect_err("a tiled window does not move");
+    assert_eq!(refused.id(), "input.invalid", "{case}: {refused:?}");
+    floating(true);
+    compositor
+        .window_action(id, target)
+        .unwrap_or_else(|error| panic!("{case}: a floating window moves: {error:?}"));
+    let place = window_now(fixture, id, case)
+        .and_then(|window| window.geometry)
+        .map(|rect| (rect.x, rect.y));
+    assert_eq!(
+        place,
+        Some((40, 60)),
+        "{case}: the window is where it was sent"
+    );
+    fixture.close_window(id);
+}
+
 pub(super) fn window_action_without_cap_is_code_6_or_applies(fixture: &dyn Fixture) {
     let case = "window_action_without_cap_is_code_6_or_applies";
     let compositor = fixture.compositor();

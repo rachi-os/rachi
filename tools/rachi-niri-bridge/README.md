@@ -30,6 +30,7 @@ dependency), and `rachi-wm` reaches it only as a child process (ADR-0062). The m
 | `window_action` move_to_workspace | `Action::MoveWindowToWorkspace{window_id, reference: Id, focus: true}` (niri's default: focus follows a focused window) |
 | `window_action` fullscreen | `Action::FullscreenWindow{id}` (a toggle) |
 | `window_action` float | `Action::ToggleWindowFloating{id}` (a toggle) |
+| `window_action` move_floating | `Action::MoveFloatingWindow{id, x: SetFixed, y: SetFixed}`; a tiled window is refused first (niri would answer Handled) |
 | `window_action` always_on_top, pip, scratchpad | none: code 6 (`module.unsupported`) |
 | `reload` | `Action::LoadConfigFile { path: None }`: niri reloads its current config file now instead of waiting for its watcher |
 | `validate_config` | no niri request: the files of `params` go to a private temp directory and `niri validate -c <entry>` runs on them (`$RACHI_NIRI`, else `niri` on the `PATH`); exit 0 answers `[]`, else one `error` issue with niri's output; a file name with a directory is `input.invalid` |

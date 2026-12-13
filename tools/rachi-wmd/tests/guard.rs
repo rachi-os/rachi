@@ -56,7 +56,7 @@ fn system_with_niri(contract: u32) -> (TempDir, SystemPaths) {
 fn wmd(paths: &SystemPaths, socket: &Path) -> Command {
     let mut command = Command::new(TOOL);
     command
-        .args(["--json", "--root"])
+        .args(["--json", "--no-layoutd", "--root"])
         .arg(paths.root())
         .arg("--socket")
         .arg(socket);

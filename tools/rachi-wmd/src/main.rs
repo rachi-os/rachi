@@ -13,8 +13,10 @@ use rachi_ipc::server::{Options, Server};
 use rachi_paths::SystemPaths;
 use rachi_paths::UserPaths;
 use rachi_wmd::choice::{DevCompositor, choose};
+use rachi_wmd::layoutd;
 use rachi_wmd::relay::Timing;
 use rachi_wmd::service::Wmd;
+use rachi_wmd::supervise::Supervisor;
 use rachi_wmd::topics::SERVICE;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -40,6 +42,9 @@ struct Cli {
     /// Stop when the compositor has not answered for this many seconds
     #[arg(long, value_name = "SECONDS", default_value_t = 30)]
     gone_after: u64,
+    /// Do not start and supervise `rachi-layoutd` (tests)
+    #[arg(long)]
+    no_layoutd: bool,
 }
 
 fn run(cli: &Cli) -> Result<(), AgentError> {
@@ -66,6 +71,10 @@ fn run(cli: &Cli) -> Result<(), AgentError> {
         let stopper = server.stopper();
         move || stopper.stop()
     })?;
+    let _layoutd = (!cli.no_layoutd)
+        .then(|| layoutd::plan(cli.root.as_deref(), cli.dev_compositor))
+        .flatten()
+        .map(|plan| Supervisor::start("rachi-layoutd", plan));
     let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(AgentError::internal)?;
     let stopper = server.stopper();
     thread::spawn(move || {

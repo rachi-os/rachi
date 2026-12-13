@@ -1106,6 +1106,29 @@ expression: "topics::schemas()"
         "type": "object"
       },
       {
+        "description": "Moves a floating window to `x`, `y` (absolute, logical pixels on its\noutput); a tiled window is `input.invalid`.",
+        "properties": {
+          "action": {
+            "const": "move_floating",
+            "type": "string"
+          },
+          "x": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      {
         "properties": {
           "action": {
             "const": "always_on_top",

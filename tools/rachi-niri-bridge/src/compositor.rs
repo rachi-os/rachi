@@ -80,6 +80,9 @@ impl NiriCompositor {
     pub fn window_action(&self, window: WindowId, action: &WindowAction) -> Result<()> {
         let request = actions::window_action(window, action)?;
         self.require_window(window)?;
+        if matches!(action, WindowAction::MoveFloating { .. }) {
+            self.require_floating(window)?;
+        }
         self.perform(request)
     }
 
@@ -122,6 +125,22 @@ impl NiriCompositor {
                 AgentError::invalid_input(format!("niri has no output {name}")),
             ),
             other => Err(unexpected("an output request", &other)),
+        }
+    }
+
+    /// niri's `MoveFloatingWindow` does nothing to a tiled window and says `Handled`.
+    fn require_floating(&self, window: WindowId) -> Result<()> {
+        let floating = self
+            .niri_windows()?
+            .iter()
+            .any(|known| known.id == window.0 && known.is_floating);
+        if floating {
+            Ok(())
+        } else {
+            Err(AgentError::invalid_input(format!(
+                "window {} is tiled: only a floating window moves",
+                window.0
+            )))
         }
     }
 

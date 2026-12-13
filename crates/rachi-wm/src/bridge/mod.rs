@@ -252,7 +252,8 @@ impl Compositor for BridgeCompositor {
             WindowAction::Close
             | WindowAction::MoveToWorkspace { .. }
             | WindowAction::Fullscreen
-            | WindowAction::Float => self.require(wm::WINDOW_ACTIONS)?,
+            | WindowAction::Float
+            | WindowAction::MoveFloating { .. } => self.require(wm::WINDOW_ACTIONS)?,
         }
         self.act(Method::WindowAction, &WindowActionParams { window, action })
     }

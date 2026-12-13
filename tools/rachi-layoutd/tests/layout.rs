@@ -176,6 +176,14 @@ fn the_journal_over_ipc_names_the_event_and_the_reason() {
     assert_eq!(lines[0].event, "window-opened");
     assert!(matches!(lines[0].action, ActionData::MoveFloating { window: id, .. } if id == window));
     assert!(lines[0].reason.contains("cascade"), "{}", lines[0].reason);
+    let ActionData::MoveFloating { x, y, .. } = lines[0].action else {
+        panic!("a move was journaled");
+    };
+    waits_for("the window is where the model put it", || {
+        mem.windows().unwrap().iter().any(|listed| {
+            listed.id == window && listed.geometry.map(|rect| (rect.x, rect.y)) == Some((x, y))
+        })
+    });
     let all: Vec<JournalLine> =
         serde_json::from_value(client.request(topics::JOURNAL, json!({})).unwrap()).unwrap();
     assert_eq!(all.len(), 2);

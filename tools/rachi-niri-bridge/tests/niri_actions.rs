@@ -15,7 +15,7 @@ fn wire(request: &Request) -> Value {
 #[test]
 fn niri_actions_map_to_ipc() {
     let window = WindowId(7);
-    let table: [(&str, Request, Value); 8] = [
+    let table: [(&str, Request, Value); 9] = [
         (
             "focus window",
             actions::focus(&FocusTarget::Window(WindowId(3))),
@@ -58,6 +58,13 @@ fn niri_actions_map_to_ipc() {
             "float toggles",
             actions::window_action(window, &WindowAction::Float).unwrap(),
             json!({"Action": {"ToggleWindowFloating": {"id": 7}}}),
+        ),
+        (
+            "move floating sets a fixed position",
+            actions::window_action(window, &WindowAction::MoveFloating { x: 40, y: -5 }).unwrap(),
+            json!({"Action": {"MoveFloatingWindow": {
+                "id": 7, "x": {"SetFixed": 40.0}, "y": {"SetFixed": -5.0}
+            }}}),
         ),
         (
             "an output switched off",

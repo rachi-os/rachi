@@ -72,6 +72,14 @@ Tests: `tests/guard.rs` runs the daemon as a process on a temporary system root 
 `rachi-fake-niri` and the bridge as programs (built with cargo when not beside the test binary):
 `wmd_refuses_unknown_contract`, `wmd_survives_niri_restart`, SIGTERM and gone-for-good.
 
+## The layout daemon (`supervise.rs`, `layoutd.rs`)
+
+wmd starts `rachi-layoutd` (`$RACHI_LAYOUTD`, else the program beside wmd) with its own `--root` and
+`--dev-compositor`, restarts it when it dies or exits non-zero (backoff 100 ms doubling to 5 s, reset after a run
+of 10 s), leaves it alone after a clean exit 0, and stops it with SIGTERM, then a kill after 3 s, when wmd stops.
+`--no-layoutd` turns this off. A wmd killed with SIGKILL leaves layoutd to stop on its own once the compositor is
+gone (`--gone-after`).
+
 ## Run
 
     rachi-wmd [--root DIR] [--socket PATH] [--gone-after SECONDS]

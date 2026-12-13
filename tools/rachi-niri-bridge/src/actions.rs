@@ -8,7 +8,7 @@
 
 use niri_ipc::WorkspaceReferenceArg;
 use niri_ipc::{Action, ConfiguredMode, ConfiguredPosition, ModeToSet, OutputAction};
-use niri_ipc::{PositionToSet, Request, ScaleToSet, Transform as NiriTransform};
+use niri_ipc::{PositionChange, PositionToSet, Request, ScaleToSet, Transform as NiriTransform};
 use rachi_agent::{AgentError, ids};
 use rachi_wm::{
     FocusTarget, Mode, OutputSetting, OutputsConfig, Transform, WindowAction, WindowId,
@@ -45,6 +45,11 @@ pub fn window_action(window: WindowId, action: &WindowAction) -> Result<Request>
         },
         WindowAction::Fullscreen => Action::FullscreenWindow { id },
         WindowAction::Float => Action::ToggleWindowFloating { id },
+        WindowAction::MoveFloating { x, y } => Action::MoveFloatingWindow {
+            id,
+            x: PositionChange::SetFixed(f64::from(*x)),
+            y: PositionChange::SetFixed(f64::from(*y)),
+        },
         WindowAction::AlwaysOnTop => return unsupported("always_on_top"),
         WindowAction::Pip => return unsupported("pip"),
         WindowAction::Scratchpad => return unsupported("scratchpad"),

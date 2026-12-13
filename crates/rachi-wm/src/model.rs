@@ -142,9 +142,17 @@ pub enum FocusTarget {
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum WindowAction {
     Close,
-    MoveToWorkspace { workspace: WorkspaceId },
+    MoveToWorkspace {
+        workspace: WorkspaceId,
+    },
     Fullscreen,
     Float,
+    /// Moves a floating window to `x`, `y` (absolute, logical pixels on its
+    /// output); a tiled window is `input.invalid`.
+    MoveFloating {
+        x: i32,
+        y: i32,
+    },
     AlwaysOnTop,
     Pip,
     Scratchpad,

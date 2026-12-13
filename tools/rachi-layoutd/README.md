@@ -21,9 +21,8 @@ compositor is chosen as `rachi-wmd` does (`rachi_wm_runtime::choice`: the enable
 
 - `SetFloating`: `window_action(Float)`, which toggles, so it is sent only when the window is not
   already in the wanted state (the window is read first).
-- `MoveFloating`: **no request in the `Compositor` trait.** niri-ipc has `MoveFloatingWindow`, the
-  `wm.*` contract does not, so it is refused with code 6 and reported on stderr; the decision stays in
-  the journal. Closing this needs a `WindowAction::MoveFloating` (contract change, bridge mapping).
+- `MoveFloating`: `window_action(MoveFloating { x, y })`, an absolute position in logical pixels, so
+  it is safe to repeat (niri: `MoveFloatingWindow` with `SetFixed`).
 
 ## What is kept
 

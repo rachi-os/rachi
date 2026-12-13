@@ -9,8 +9,8 @@ use rachi_caps::{Cap, wm};
 
 use crate::compositor::{Caps, Result};
 use crate::model::{
-    FocusTarget, LayoutMode, LayoutOpts, Mode, Output, Point, Transform, Window, WindowAction,
-    WindowId, WindowState, WmEvent, Workspace, WorkspaceId,
+    FocusTarget, LayoutMode, LayoutOpts, Mode, Output, Point, Rect, Transform, Window,
+    WindowAction, WindowId, WindowState, WmEvent, Workspace, WorkspaceId,
 };
 use crate::setup::GeneratedConfig;
 
@@ -244,6 +244,24 @@ impl State {
             WindowAction::Float => {
                 let state = &mut self.windows[index].state;
                 state.floating = !state.floating;
+            }
+            WindowAction::MoveFloating { x, y } => {
+                let window = &mut self.windows[index];
+                if !window.state.floating {
+                    return Err(AgentError::invalid_input(format!(
+                        "window {} is tiled: only a floating window moves",
+                        id.0
+                    )));
+                }
+                let (width, height) = window
+                    .geometry
+                    .map_or((0, 0), |rect| (rect.width, rect.height));
+                window.geometry = Some(Rect {
+                    x,
+                    y,
+                    width,
+                    height,
+                });
             }
             WindowAction::AlwaysOnTop => return self.optional_action(wm::ALWAYS_ON_TOP),
             WindowAction::Pip => return self.optional_action(wm::PIP),
