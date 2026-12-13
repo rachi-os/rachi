@@ -14,7 +14,9 @@ downloads. It is the only wallpaper crate that may reach the network; the offlin
 | `quota` | the "download allowance used up" page marker and `quota.json` |
 | `robots` | a minimal `robots.txt` reader (`User-agent`, `Allow`, `Disallow`, longest match) |
 | `http` | `Http` over `ureq` (rustls with ring): user agent `rachi-wallpapers/<version> (+<repo url>)`, 30 s timeout, 60 MB download cap, backoff 10/30/90 s, `Retry-After`, per-run download cap, files through `.part` and sha256 |
-| `github` | `GithubReleases`: `ReleaseSource` over the GitHub REST API (base URL injectable) |
+| `github` | `GithubReleases`: release by tag with assets, digests and download URLs, `catalog.json` of the latest `set-YYYY.MM`, `ReleaseSource` (base URL injectable) |
+| `token` | `TokenSource`/`TokenVault`, `TokenResolver` (keyring, then `gh auth token`; `remember` stores a `gh` token; none = `auth.required` 3), `SecretServiceVault` (`service=rachi-wallpapers`, `repo=<owner/name>`), `GhToken`; the token is never printed |
+| `testing` (feature) | `FakeGithub` (local REST fake that records uploads and repo creation), `FakeTokenVault`, `FakeTokenSource` |
 | `source_hasher` | `HttpSourceHasher`: `SourceHasher` that hashes the bytes behind a source address |
 
 Tests run against a local `TcpListener`; nothing in the tests reaches a real host.

@@ -10,10 +10,14 @@ pub mod retry_after;
 pub mod robots;
 pub mod source_hasher;
 pub mod throttle;
+pub mod token;
+
+#[cfg(feature = "testing")]
+pub mod testing;
 
 pub use clock::{Clock, SystemClock};
 pub use error::{ErrorKind, FetchError, HttpError};
-pub use github::{API_BASE, GithubReleases};
+pub use github::{API_BASE, GithubReleases, Release, RemoteAsset};
 pub use http::{Downloaded, Http, HttpOptions, Response, default_user_agent};
 pub use quota::{QUOTA_PAUSE_SECONDS, quota_exhausted, read_quota, write_quota};
 pub use retry_after::{MAX_RETRY_AFTER, parse_retry_after};
