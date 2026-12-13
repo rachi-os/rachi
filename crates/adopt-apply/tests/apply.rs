@@ -445,20 +445,18 @@ fn files_the_plan_did_not_know_are_not_in_the_index_unless_laid() {
 
 #[test]
 fn pacman_runs_with_the_initramfs_hook_turned_off_and_the_hooks_of_the_administrator() {
+    let administrator = paths().package_manager_user_hooks_dir();
     let mut host = full_machine();
+    host.tree_mut(|tree| tree.put_dir(&administrator));
     let record = run(&mut host).unwrap();
     let mask = record.dir().join("pacman-hooks");
-    let call = host
-        .transcript()
-        .into_iter()
-        .find(|line| line.contains("pacman --sync"))
-        .unwrap();
-    let administrator = format!(
+    let call = pacman_sync_call(&host);
+    let directories = format!(
         "--hookdir {}/ --hookdir {}/",
-        paths().package_manager_user_hooks_dir().display(),
+        administrator.display(),
         mask.display()
     );
-    assert!(call.contains(&administrator), "{call}");
+    assert!(call.contains(&directories), "{call}");
     let link = host
         .transcript()
         .into_iter()
@@ -472,4 +470,28 @@ fn pacman_runs_with_the_initramfs_hook_turned_off_and_the_hooks_of_the_administr
         )),
         "{link}"
     );
+}
+
+#[test]
+fn a_missing_hook_directory_of_the_administrator_is_not_passed() {
+    let mut host = full_machine();
+    let record = run(&mut host).unwrap();
+    let call = pacman_sync_call(&host);
+    let administrator = paths().package_manager_user_hooks_dir();
+    assert!(
+        !call.contains(&administrator.display().to_string()),
+        "{call}"
+    );
+    let mask = record.dir().join("pacman-hooks");
+    assert!(
+        call.contains(&format!("--hookdir {}/", mask.display())),
+        "{call}"
+    );
+}
+
+fn pacman_sync_call(host: &FakeHost) -> String {
+    host.transcript()
+        .into_iter()
+        .find(|line| line.contains("pacman --sync"))
+        .unwrap()
 }

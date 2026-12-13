@@ -18,10 +18,11 @@ pub const INITRAMFS_HOOK: &str = "90-mkinitcpio-install.hook";
 
 const MASK_DIR: &str = "pacman-hooks";
 
-/// The arguments that give the package manager the administrator's hooks
-/// and, after them, a directory of the record where the initramfs hook is a
-/// link to the null device: a later directory wins over the system's. The
-/// directory is made when it is not there yet.
+/// The arguments that give the package manager the administrator's hooks,
+/// when that directory is there (the package manager refuses one that is
+/// not, and a fresh Arch has none), and after them a directory of the record
+/// where the initramfs hook is a link to the null device: a later directory
+/// wins over the system's. That directory is made when it is not there yet.
 pub(crate) fn hook_arguments(
     host: &mut dyn Host,
     record: &Record,
@@ -41,12 +42,13 @@ pub(crate) fn hook_arguments(
         ];
         host.run(&argv, None)?.checked(&argv)?;
     }
-    Ok(vec![
-        "--hookdir".to_owned(),
-        directory(&paths.package_manager_user_hooks_dir()),
-        "--hookdir".to_owned(),
-        directory(&mask),
-    ])
+    let mut arguments = Vec::new();
+    let administrator = paths.package_manager_user_hooks_dir();
+    if host.exists(&administrator)? {
+        arguments.extend(["--hookdir".to_owned(), directory(&administrator)]);
+    }
+    arguments.extend(["--hookdir".to_owned(), directory(&mask)]);
+    Ok(arguments)
 }
 
 /// The package manager takes a hook directory with its trailing slash.
