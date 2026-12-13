@@ -20,6 +20,13 @@ pub struct SessionRow {
     pub queued: bool,
 }
 
+impl SessionRow {
+    /// The few fields a client of the daemon (and `status.json`) shows of a conversation.
+    pub fn brief(&self) -> Value {
+        session_brief(self)
+    }
+}
+
 /// What `open_session` found and did.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Opened {

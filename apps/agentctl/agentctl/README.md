@@ -21,8 +21,80 @@ directories (see `agentctl-core`).
   over HTTPS (`ureq`, rustls). `AGENTCTL_ANTHROPIC_URL` replaces the base URL (tests use a local
   server). A failed or refused request is no command failure: it is the account's `usageStatus`
   in the status (`sign-in expired or revoked`, `no connection: ...`).
-- The daemon (task T13) brings the real plan runner, login renewer and compositor windows; a
-  one-shot command has none of them and notifications go to stderr.
+- The daemon (`agentctl daemon`, below) brings the real plan runner, login renewer and
+  notifications; a one-shot command has none of them and notifications go to stderr. Neither
+  of them knows the compositor's windows yet (`wm.focus` comes with the window manager), so a
+  conversation is always opened in a new terminal.
+
+## `agentctl daemon`
+
+The long-running part, started by the user unit `agentctld.service` (next to this README; it is
+not packaged or enabled yet). It holds the service, and so the master key (in memory only),
+behind one lock; answers the methods below on a unix socket; and runs the timer.
+
+One binary, no second one: `agentctl daemon` shares the wiring of the command line, and the
+tests start it in-process. The specification's name `agentctld` is the unit's.
+
+- Socket: `AGENTCTL_SOCKET`, else `$XDG_RUNTIME_DIR/rachi/agentctl.sock`; with `AGENTCTL_HOME`
+  or `AGENTCTL_RUNTIME_DIR` set (a sandbox) it is `<runtime dir>/agentctl.sock`. The folder is
+  0700, the socket 0600, a peer of another user is closed. A socket nobody listens on is replaced;
+  one somebody answers on is `daemon.already_running`; a file that is not a socket is never
+  removed. `status.json` is `<runtime dir>/status.json` (0600, no history, no token); it is
+  removed when the daemon stops.
+- Timer: after the first poll (2 s), then every `collect_interval_sec` it syncs the active
+  account and collects limits (an account is probed at most once a minute), and every
+  `watch_interval_sec` it runs `tick` (notes, renewals, the auto switch, conversations kept
+  running). Both are read from `policy.toml` each time. The service makes its network calls
+  inside its methods, so the lock is held while limits are collected: a request that needs it
+  waits (up to 15 s per account) and the others (status of another connection) wait with it.
+- The key is read from the key source at the start. If that fails (the keyring is not open) the
+  daemon runs locked: it answers `service.locked` where a key is needed, and asks the key source
+  again at every poll until it opens (or on `unlock`). SIGTERM and SIGINT stop it cleanly (the
+  key is wiped, the socket and `status.json` removed).
+- Seams: plans run as processes (no shell; programs are looked up on the daemon's `PATH`;
+  `Run` waits and a failure is `daemon.step_failed`, `Spawn` is detached, `Terminate` is
+  SIGTERM, `WaitExit` waits 30 s; `FocusWindow` is `module.unsupported` until `wm.focus`).
+  Notifications go through `notify-send` (buttons are `--action`, and the choice is handed to
+  `follow_up`; a `notify-send` without buttons shows the text alone). Inactive logins are
+  renewed with `claude auth status --json` in the throwaway config folder, 30 s at most.
+
+`agentctl status --daemon` asks the running daemon (its last collection, no network call here;
+`daemon.not_running`, 1, when nobody answers). The other commands stay direct: they work with
+the daemon stopped, and a change they make reaches the daemon's `status.json` at its next
+tick.
+
+### The protocol
+
+`rachi-ipc` (one JSON document per line; `hello` first, topics below). A request is
+`{"v":1,"id":"1","kind":"request","topic":"agentctl.use","data":{...}}`; the answer carries the
+method's JSON in `data`; a refusal carries the error envelope of the command line
+(`{"error":{code,id,message,details}}`: same ids, same exit codes). `data` may be omitted for a
+method without arguments. A change is also sent as the event `agentctl.status` (the status
+without history) to whoever subscribed with `sub`. Names are camel-case, as in the status. Every
+method but `status`, `list`, `sessions`, `lock` and `unlock` needs the key: locked is
+`service.locked` (1). Each example gives `data` of the request, then of the answer.
+
+| Topic | Request `data` | Answer |
+|---|---|---|
+| `agentctl.status` | `{}` | the status (as `agentctl status --json`, no fresh limits) |
+| `agentctl.list` | `{}` | `{"active":"alice","accounts":[{"name","active","email","plan","disabled"}]}` |
+| `agentctl.use` | `{"name":"alice","reason":"by hand"}` (`reason` optional) | the status |
+| `agentctl.add` | `{"name":"alice","replace":false}` | the status |
+| `agentctl.remove` | `{"name":"alice"}` | the status |
+| `agentctl.set_enabled` | `{"name":"bob","on":false}` | the status |
+| `agentctl.collect` | `{"names":["alice"],"force":true}` (both optional: all accounts, not forced) | the status |
+| `agentctl.sessions` | `{}` | `{"sessions":[{"sessionId","name","kind","live","activity","gist","lastActiveAt","queued"}]}` |
+| `agentctl.continue` | `{"sessionId":"s1","message":"go on"}` (`message` optional) | `{"sessionId","name"}` |
+| `agentctl.open` | `{"sessionId":"s1","newWindow":false}` | `{"sessionId","name","focused"}` |
+| `agentctl.resume` | `{"sessionId":"s1","on":true,"message":""}` (keep it running after limit stops) | the conversation, as in `sessions` |
+| `agentctl.config` | `{"changes":{"switch_at":0.9}}` (none: just the status) | the status; its `config` is the policy |
+| `agentctl.follow_up` | `{"action":"continue","sessionId":"s1"}` or `{"action":"sign_in"}` | `{"done":true}` |
+| `agentctl.lock` | `{}` | the status (`locked: true`) |
+| `agentctl.unlock` | `{}` (the key comes from the key source, never over the socket) | the status |
+
+An unknown topic is refused by the protocol (`ipc.unknown_topic`); data that does not fit a
+method is `input.invalid` (2); an unknown account is `store.not_found` (2), a conversation
+`service.no_session` (2).
 
 ## `agentctl providers`
 

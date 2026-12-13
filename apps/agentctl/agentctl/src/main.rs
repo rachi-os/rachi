@@ -3,6 +3,7 @@
 
 mod accounts;
 mod context;
+mod daemon;
 mod errors;
 mod init;
 mod migrate;
@@ -19,7 +20,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use context::Context;
 use providers::ProviderFlag;
 use rachi_agent::{AgentError, OutputFlags, Report, emit};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 #[derive(Parser)]
 #[command(name = "agentctl", version, about = "Accounts and limits of AI agents")]
@@ -65,6 +66,9 @@ enum Command {
     },
     /// Accounts with their limits and subscription
     Status {
+        /// Ask the running daemon instead of reading the limits here
+        #[arg(long)]
+        daemon: bool,
         #[command(flatten)]
         provider: ProviderFlag,
     },
@@ -75,6 +79,8 @@ enum Command {
         #[command(flatten)]
         provider: ProviderFlag,
     },
+    /// Run the daemon: holds the key, answers on a socket, collects limits and switches accounts
+    Daemon,
     /// Run a command under an account: <provider>/<account> -- <command>
     Run {
         /// `<provider>/<account>`
@@ -117,7 +123,12 @@ fn execute(command: &Command) -> Result<Report<Value>, AgentError> {
         Command::Add { name, replace, .. } => accounts::add(&context, name, *replace),
         Command::Remove { name, .. } => accounts::remove(&context, name),
         Command::Use { name, .. } => accounts::use_account(&context, name),
+        Command::Status { daemon: true, .. } => accounts::status_from_daemon(&context),
         Command::Status { .. } => accounts::status(&context),
+        Command::Daemon => {
+            daemon::run(&context)?;
+            Ok(Report::ok(json!({ "stopped": true }), "stopped"))
+        }
         Command::Config { key, value, .. } => {
             accounts::config(&context, key.as_deref(), value.as_deref())
         }

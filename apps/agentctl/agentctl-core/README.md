@@ -199,3 +199,9 @@ statuses only: `migrated`, `unchanged`, `conflict`; key `stored` or `same`).
 
 Error ids (`migrate::ERRORS`): `migrate.no_source`, `migrate.key_unavailable` (exit 3),
 `migrate.plain_key_refused` (2), `migrate.key_rejected`, `migrate.key_conflict`.
+
+## `daemon`
+
+The error ids of the daemon and its client: `daemon.not_running`, `daemon.already_running`,
+`daemon.step_failed`. They are here so that every layer's ids are listed together
+(`agentctl schema errors`).

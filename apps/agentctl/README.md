@@ -11,11 +11,12 @@ path with a version.
 |---|---|
 | [`agentctl-core`](agentctl-core/README.md) | what every provider shares |
 | [`agentctl-providers`](agentctl-providers/README.md) | the adapters, one feature per provider |
-| [`agentctl`](agentctl/README.md) | the command line |
+| [`agentctl`](agentctl/README.md) | the command line and the daemon |
 
 Works now: the command line (accounts, status with limits, config, migration from ccswitch)
-over the encrypted store and the Claude Code adapter. Not yet: the daemon (`agentctld`, socket,
-`status.json` for the bar), so nothing switches accounts on its own. Building needs `cmake`
+over the encrypted store and the Claude Code adapter, and the daemon (`agentctl daemon`, socket,
+`status.json` for the bar, the auto switch; its user unit is `agentctld.service` here, not
+packaged yet). Not yet: windows of the compositor (`wm.focus`). Building needs `cmake`
 and a C compiler: the TLS library behind the HTTP client (aws-lc) is built from source.
 
 ## Check

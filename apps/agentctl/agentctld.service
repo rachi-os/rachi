@@ -1,0 +1,19 @@
+[Unit]
+Description=Keeps the accounts of AI agents and switches them when a limit is near
+Documentation=https://github.com/Reckeck/Rachi
+# The master key is in gnome-keyring, which a login session starts.
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/agentctl daemon
+Restart=on-failure
+RestartSec=5
+# Only the daemon hears the stop: the terminals it opened for the conversations it
+# continued are not its children to kill.
+KillMode=process
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

@@ -92,6 +92,13 @@ fn the_token_is_revoked(world: &World) {
     assert_json_ok(&world.agentctl(&["add", "alice"]), ExitCode::Ok);
 }
 
+/// Something that is not a socket where the daemon would make its own: it must not be removed.
+fn a_file_in_the_socket_place(world: &World) {
+    let run = world.data.parent().unwrap().join("run");
+    std::fs::create_dir_all(&run).unwrap();
+    std::fs::write(run.join("agentctl.sock"), "not a socket").unwrap();
+}
+
 const TABLE: &[Row] = &[
     gives(&["providers"], 0),
     refuses(&["providers", "--no-such-flag"], 2, "input.invalid"),
@@ -120,6 +127,8 @@ const TABLE: &[Row] = &[
     gives(&["status"], 0).on(alice_saved),
     gives(&["status"], 0).on(the_token_is_revoked),
     refuses(&["status"], 1, "store.not_initialized"),
+    refuses(&["status", "--daemon"], 1, "daemon.not_running"),
+    refuses(&["daemon"], 1, "internal.error").on(a_file_in_the_socket_place),
     gives(&["config"], 0),
     gives(&["config", "switch_at"], 0),
     gives(&["config", "switch_at", "0.9"], 0),
@@ -141,11 +150,12 @@ const TABLE: &[Row] = &[
 ];
 
 /// `run` is unsupported for the one provider there is, `share` waits for the dev-mode store; `migrate` succeeds only with a
-/// credential opened by `systemd-creds` (its own test is `tests/migrate.rs`).
-const ONLY_REFUSED: [&str; 3] = ["run", "migrate", "share"];
+/// credential opened by `systemd-creds` (its own test is `tests/migrate.rs`); `daemon` runs until it is stopped, so
+/// the table only meets it refusing (it is tested running in `src/daemon/tests`).
+const ONLY_REFUSED: [&str; 4] = ["daemon", "run", "migrate", "share"];
 
 fn catalog() -> ErrorCatalog {
-    use agentctl_core::{crypto, keys, migrate, paths, provider, store};
+    use agentctl_core::{crypto, daemon, keys, migrate, paths, provider, store};
     ErrorCatalog::core()
         .with(crypto::errors::ALL)
         .with(store::errors::ALL)
@@ -154,6 +164,7 @@ fn catalog() -> ErrorCatalog {
         .with(migrate::ERRORS)
         .with(provider::errors::ALL)
         .with(SERVICE_ERRORS)
+        .with(daemon::errors::ALL)
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -257,6 +268,9 @@ fn the_error_schema_lists_the_ids_of_every_layer() {
         "provider.not_signed_in",
         "service.locked",
         "service.no_session",
+        "daemon.not_running",
+        "daemon.already_running",
+        "daemon.step_failed",
     ] {
         assert!(ids.contains(id), "{id} is missing from `schema errors`");
     }
