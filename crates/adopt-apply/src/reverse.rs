@@ -11,6 +11,7 @@ use crate::aside::{carry, home_users, make_parents};
 use crate::change::{Change, LinkMade};
 use crate::error::{ApplyError, Result};
 use crate::files::ReplacedFile;
+use crate::packages::PackagesBefore;
 use crate::record::Record;
 use crate::verify::file_differences;
 
@@ -35,7 +36,7 @@ impl Machine<'_> {
     pub fn reverse(&self, host: &mut dyn Host, change: &Change) -> Result<Outcome> {
         match change {
             Change::MovedAside(moved) => self.move_back(host, moved),
-            Change::AddedPackages(names) => remove_packages(host, names),
+            Change::AddedPackages(names) => remove_packages(host, self.record, names),
             Change::LaidFile { path } => remove_file(host, path, "file laid by the run"),
             Change::DefaultsLink(link) => remove_link(host, link),
             Change::EnabledService(unit) => disable(host, unit),
@@ -145,26 +146,37 @@ fn disable(host: &mut dyn Host, unit: &str) -> Result<Outcome> {
     Ok(Outcome::Reversed(format!("disabled {unit}")))
 }
 
-/// One call with exactly the packages that are installed of those the run
-/// added. When the package manager refuses (something else needs them now)
-/// the error names the packages and the machine is left as it is.
-fn remove_packages(host: &mut dyn Host, names: &[String]) -> Result<Outcome> {
-    let installed = host
-        .query(&["pacman", "--query"])?
-        .checked(&["pacman", "--query"])?;
-    let installed = installed.stdout_text();
-    let present: Vec<&str> = names
+/// One call with the packages the run added that are still installed and
+/// the dependencies they brought: installed as dependencies now, absent from
+/// the list taken before the run. Removing the added packages alone is
+/// refused when a dependency they brought needs one of them back. When the
+/// package manager refuses anyway (something else needs them now) the error
+/// names the packages and the machine is left as it is.
+fn remove_packages(host: &mut dyn Host, record: &Record, names: &[String]) -> Result<Outcome> {
+    let now = PackagesBefore::read(host)?;
+    let installed_now = package_names(&now.installed);
+    let mut present: Vec<&str> = names
         .iter()
         .map(String::as_str)
-        .filter(|name| {
-            installed
-                .lines()
-                .any(|line| line.split_whitespace().next() == Some(name))
-        })
+        .filter(|name| installed_now.contains(name))
         .collect();
     if present.is_empty() {
         return Ok(Outcome::Nothing);
     }
+    if host.exists(&record.packages_path())? {
+        let before = record.packages_before(host)?;
+        let before = package_names(&before.installed);
+        let explicit_now = package_names(&now.explicit);
+        present.extend(
+            installed_now
+                .iter()
+                .copied()
+                .filter(|name| !explicit_now.contains(name) && !before.contains(name))
+                .filter(|name| !names.iter().any(|added| added == name)),
+        );
+    }
+    present.sort_unstable();
+    present.dedup();
     let mut argv = vec!["pacman", "--remove", "--nosave", "--noconfirm"];
     argv.extend(present.iter().copied());
     let output = host.run(&argv, None)?;
@@ -178,4 +190,11 @@ fn remove_packages(host: &mut dyn Host, names: &[String]) -> Result<Outcome> {
         "removed the packages {}",
         present.join(", ")
     )))
+}
+
+fn package_names(lines: &[String]) -> Vec<&str> {
+    lines
+        .iter()
+        .filter_map(|line| line.split_whitespace().next())
+        .collect()
 }

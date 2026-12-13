@@ -13,6 +13,9 @@ use rachi_paths::SystemPaths;
 use super::{ENABLED_SERVICE, replaced_absent, replaced_present};
 
 const VERSION: &str = "1.0-1";
+/// Comes in as a dependency of `waybar` and needs it back, as
+/// `xdg-desktop-portal` needs `pipewire`: removing `waybar` alone is refused.
+pub const WAYBAR_DEPENDENCY: &str = "waybar-portal";
 const PASSWD: &str = "root:x:0:0::/root:/bin/bash\n\
 alice:x:1000:1000::/home/alice:/bin/bash\n\
 bob:x:1001:1001::/home/bob:/bin/bash\n";
@@ -187,6 +190,11 @@ fn stat(state: &State, tree: &rachi_host::FakeTree, path: &str) -> Output {
 fn install(state: &mut State, tree: &mut rachi_host::FakeTree, name: &str) {
     state.installed.insert(name.to_owned(), VERSION.to_owned());
     state.explicit.insert(name.to_owned());
+    if name == "waybar" {
+        state
+            .installed
+            .insert(WAYBAR_DEPENDENCY.to_owned(), VERSION.to_owned());
+    }
     if name == "rachi" {
         tree.put_file(replaced_present(), "new hook\n", 0o644);
         tree.put_file(replaced_absent(), "modules\n", 0o644);
@@ -195,6 +203,16 @@ fn install(state: &mut State, tree: &mut rachi_host::FakeTree, name: &str) {
 }
 
 fn remove(state: &mut State, tree: &mut rachi_host::FakeTree, names: &[&str]) -> Output {
+    let dependency_stays =
+        state.installed.contains_key(WAYBAR_DEPENDENCY) && !names.contains(&WAYBAR_DEPENDENCY);
+    if dependency_stays && names.contains(&"waybar") {
+        return Output::failed(
+            1,
+            format!(
+                "error: failed to prepare transaction: waybar is required by {WAYBAR_DEPENDENCY}"
+            ),
+        );
+    }
     if let Some(blocked) = names.iter().find(|name| state.refused.contains(**name)) {
         return Output::failed(
             1,
