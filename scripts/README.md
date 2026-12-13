@@ -1,0 +1,64 @@
+# scripts
+
+Shell and Python helpers of the repository: the push gate (`push.sh`), the VM test runners
+(`vmtest*.sh`, `vm.sh`), fixtures (`*-fixtures.sh`), the release and image builders, and the
+public bootstrap `adopt.sh`. Each script starts with a comment that says what it does.
+
+## adopt.sh
+
+The one-line bootstrap of `rachi adopt` (turn an installed Arch system, or CachyOS later, into
+RachiOS in place). POSIX `sh`, meant to be piped:
+
+    curl -fsSL <address>/adopt.sh | sh -s -- --repo <url> --fingerprint <fingerprint>
+
+The repository address is not fixed yet, so it is an argument; without `--repo` the script exits
+with a usage message. It does four things in order and nothing else:
+
+1. adds the signed repository and its key, after the fingerprint of the downloaded key equals
+   `--fingerprint` and the person confirms it;
+2. installs the package `rachi` (`pacman -Syu --needed rachi`);
+3. runs `rachi adopt --dry-run`;
+4. asks whether to continue and on yes runs `rachi adopt`.
+
+Flags: `--yes` asks nothing (VMs, agents; the fingerprint must still match), `--dry-run-only`
+stops after step 3, `--key-url <url>` (default: `<repo without a trailing /$arch>/rachi.gpg`).
+Questions are read from `/dev/tty`, also through a pipe; without a terminal and without `--yes`
+it refuses. It checks, before changing anything, that `/etc/os-release` is Arch (the refusals for
+other systems use the words of `rachi adopt`) and that `pacman` exists. It runs `pacman`,
+`pacman-key` and the writes to `/etc` through `sudo` when not root and says so.
+
+| Exit | Meaning |
+|---|---|
+| 0 | done |
+| 1 | refused or declined |
+| 2 | usage |
+| 3 | unsupported system |
+| 4 | network, or the key does not match the fingerprint |
+
+The same path by hand (as root, or with `sudo`):
+
+1. Download the key and compare its fingerprint with the published one:
+   `curl -fsSL <repo>/rachi.gpg -o rachi.gpg && gpg --show-keys --fingerprint rachi.gpg`.
+2. Write `/etc/pacman.d/rachi-repository.conf`:
+
+       [rachi]
+       SigLevel = Required DatabaseOptional
+       Server = <repo>
+
+   and add the line `Include = /etc/pacman.d/rachi-repository.conf` to `/etc/pacman.conf`.
+3. `pacman-key --add rachi.gpg` and `pacman-key --lsign-key <fingerprint>`.
+4. `pacman -Syu --needed rachi`.
+5. `rachi adopt --dry-run`, read the plan, then `rachi adopt`. `rachi adopt --undo` goes back.
+
+The repository file and the include line stay after an undo: they are the system's package
+source, not part of the adoption record.
+
+## Tests
+
+`scripts/tests/run.sh` (also `mise run scripts`, part of `mise run check` and `push.sh`) runs
+`shellcheck` when it is installed and `scripts/tests/adopt-sh-test.sh`. The test runs `adopt.sh`
+against a fake root with fake `pacman`, `pacman-key`, `sudo`, `curl`, `gpg`, `id` and `rachi`: it
+touches nothing on the machine. It covers the refusals, the fingerprint mismatch (no change made),
+`--yes` without a terminal, the refusal without a terminal, the questions answered from a file
+and the order of the calls. The VM scenarios do not run `adopt.sh`: the repository image of the
+adopt fixtures is unsigned and has no key.

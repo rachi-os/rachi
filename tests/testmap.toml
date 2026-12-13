@@ -26,3 +26,7 @@ tests = ["vm:bootcount_fallback", "vm:bootcount_hung_boot", "vm:bootcount_resume
 [[map]]
 paths = ["scripts/vmtest-pkg.sh", "scripts/pkg-fixtures.sh", "distributions/arch/packaging/**", "distributions/arch/hooks/**"]
 tests = ["vm:pkg_pacman_tx", "vm:pkg_sync_idempotent", "vm:polkit_pkg_denied", "vm:pkg_backend_crash_mid_install", "vm:pkg_reboot_guard", "vm:pkg_module_disabled_sync", "vm:module_enable_tx", "vm:pkg_all_backends"]
+
+[[map]]
+paths = ["scripts/adopt.sh", "scripts/tests/**", "scripts/README.md", "scripts/push.sh", "mise.toml"]
+tests = ["task:scripts"]

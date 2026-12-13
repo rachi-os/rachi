@@ -21,6 +21,10 @@ run = "cargo run -q -p rachi-dev -- lint"
 description = "Relative links in the documents resolve"
 run = "python3 -I scripts/check-links.py ."
 
+[tasks.scripts]
+description = "Shell scripts: shellcheck (when installed) and the tests of scripts/adopt.sh"
+run = "scripts/tests/run.sh"
+
 [tasks.test]
 description = "All tests of the workspace"
 run = "cargo test --workspace"
@@ -33,6 +37,7 @@ run = [
     "cargo run -q -p rachi-dev -- deps",
     "cargo run -q -p rachi-dev -- lint",
     "python3 -I scripts/check-links.py .",
+    "scripts/tests/run.sh",
     "cargo test --workspace",
 ]
 

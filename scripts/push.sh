@@ -64,6 +64,9 @@ cargo run -q -p rachi-dev -- lint
 step "links"
 python3 -I scripts/check-links.py .
 
+step "shell scripts"
+scripts/tests/run.sh
+
 step "tests of the affected packages"
 filter="$(cargo run -q -p rachi-dev -- affected --base "$base" --json \
     | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["nextest_filter"])')"
