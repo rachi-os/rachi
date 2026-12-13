@@ -9,7 +9,7 @@ machine was installed, what the root is, which units failed. It is what `rachi s
 |---|---|
 | `collect(host, paths, user)` | takes the snapshot through `rachi-host`; only reads, never fails; `user` (the user's paths, when a home is known) is where the user's files are looked for |
 | `SystemState` | the document: `schema`, `versions`, `hardware`, `install`, `boot`, `root`, `units`, `modules`, `packages`, `unavailable` |
-| `installed_boot(host, paths)`, `InstalledBoot` | how the installed system starts, as a `rachi_boot::BootLayout`: `Known`, `NotOurs` (no install record) or `Unclear` with the reason; for callers that go on to read the boot partition (`rachi-doctor`) |
+| `installed_boot(host, paths)`, `InstalledBoot` | how the installed system starts, as a `rachi_boot::BootLayout`: `Known`, `NotOurs` (no install record, or `mode = "adopted"`: the boot loader is the system's own, so no `boot.uki` and no counter caps) or `Unclear` with the reason; for callers that go on to read the boot partition (`rachi-doctor`) |
 | `Modules`, `EnabledModule`, `Packages`, `BackendPackages` | the parts `modules` (each enabled module, whose list it is in, the contract version of its installed manifest) and `packages` (per backend: how many packages the manifest wants, how many the record of what was applied holds) |
 | `Boot` | `scheme` (`uefi`, `bios`) and `caps` of a known layout |
 | `Install` | the shape of the system from the install record, read leniently: a record of a newer schema keeps what is still understood |
@@ -21,7 +21,7 @@ machine was installed, what the root is, which units failed. It is what `rachi s
 |---|---|
 | `versions` | the os-release file, the kernel's own release file, the version of this crate |
 | `hardware` | the kernel's processor and memory tables, `lspci -mm -n`, the presence of the EFI interface; parsed by `hwprobe` |
-| `install` | the install record; `null` on a machine RachiOS's installer did not set up |
+| `install` | the install record (`mode` is `disk`, `usb-full`, `usb-persist` or `adopted`; `Install::is_adopted`, `installed_record` for a caller that only needs the record); `null` on a machine RachiOS's installer did not set up |
 | `boot` | the install record and the kernel preset, see "How the system starts"; `null` without a record |
 | `root` | `findmnt --json --output FSTYPE,OPTIONS <root>`, the snapshot-boot and reboot-pending flags |
 | `units` | `systemctl --failed --output=json --no-pager` |

@@ -107,6 +107,11 @@ pub fn validate(config: &InstallConfig, modules: &Modules) -> Vec<Issue> {
                 "installing to a USB stick is not available in this version",
             ));
         }
+        Mode::Adopted => issues.push(Issue::invalid(
+            "mode",
+            "`adopted` is the record of a system taken over in place by `rachi adopt`; the \
+             installer does not produce it and does not install over a running system",
+        )),
         Mode::Disk => {}
     }
     if !is_locale(&config.locale) {
@@ -376,6 +381,21 @@ admin = true
                 (IssueKind::Invalid, "session.wm".into())
             ]
         );
+    }
+
+    #[test]
+    fn adopted_mode_is_invalid_in_an_answer_file() {
+        let mut config = minimal();
+        config.mode = Mode::Adopted;
+        assert_eq!(fields(&config), vec![(IssueKind::Invalid, "mode".into())]);
+    }
+
+    #[test]
+    fn adopted_mode_is_written_as_adopted() {
+        let record = "schema = 1\nmode = \"adopted\"\n";
+        let value: toml::Table = toml::from_str(record).unwrap();
+        let parsed: Mode = value["mode"].clone().try_into().unwrap();
+        assert_eq!(parsed, Mode::Adopted);
     }
 
     #[test]

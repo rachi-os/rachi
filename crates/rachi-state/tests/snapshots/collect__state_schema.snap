@@ -235,7 +235,7 @@ expression: "rachi_state::schema()"
           ]
         },
         "mode": {
-          "description": "`disk`, `usb-full` or `usb-persist`.",
+          "description": "`disk`, `usb-full`, `usb-persist` or `adopted` (a system someone else\ninstalled that `rachi adopt` took over in place).",
           "type": "string"
         },
         "scenario": {

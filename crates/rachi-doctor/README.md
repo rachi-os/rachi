@@ -46,6 +46,9 @@ and, where there is one, a fix. It is what `rachi doctor` runs.
 | `pkg.db_locked` | warning | the lock of the package database exists and no process of the package manager runs; while one runs, neither this nor `pkg.db_damaged` is said | no |
 | `pkg.db_damaged` | critical | the database check of the package manager reports an entry as damaged (`error: '<entry>': <problem>`, a package recorded as installed whose files are missing, what a killed package manager leaves); one finding per line. Dependency problems it also reports are not damage and not a finding | no |
 | `pkg.guard_hook_missing` | info | the hook that stops the package manager while the system waits for a restart, or the script it runs, is not where `rachi-paths` says. Nothing installs them yet, so this is true on every system today; it is `info` and not a warning for that reason, and becomes a warning when a package installs them | no |
+| `adopt.no_encryption` | warning | the system was adopted (`mode = "adopted"` in the install record) and the root is not on an encrypted device (`lsblk --inverse` of the root's source lists no `crypt`): "the root is not encrypted; adopt does not encrypt a running root". A warning, never critical: the guarantee was never promised on such a system | no |
+| `adopt.no_root_snapshots` | info | adopted, and the root is not btrfs with the subvolume `@` and a snapshot configuration `root`: the root is not snapshotted and cannot be rolled back; packages and configuration are rolled back from the adopt record | no |
+| `adopt.foreign_bootloader` | info | adopted: the boot loader stays the system's own, so the boot counter and the last good entry are off and the boot partition is not checked | no |
 | `doctor.check_failed` | warning | a check could not look (its command failed or answered nonsense) | no |
 | `doctor.fix_failed` | warning | an automatic repair was tried and did not work; the original finding stays | no |
 
@@ -68,6 +71,14 @@ needs root and is a `doctor.check_failed` of its own saying so, beside the other
 tool that fails to compute it is told the same way. Never run on a real system: the check as
 a whole (the reader of the `.cmdline` section was tried on images made by the tests only; a
 unified image it cannot read gives no finding about the offset).
+
+On an adopted system (`rachi_state::installed_record` says `mode = "adopted"`) `checks::Adopted`
+reports the three `adopt.*` facts above, and the checks that assume the installer's layout stand
+aside instead of failing: `BootPartition` (`installed_boot` says `NotOurs`), and, while the
+snapshot layer has no configuration `root`, `SnapshotConfig` (`snapshots.no_config`),
+`StrayImage`, `RootRollback` and `Transaction`. With a root configuration they run as on any
+system. A snapshot layer that cannot answer counts as having none on an adopted system. A system
+that was not adopted is judged as before, so a missing configuration there is still critical.
 
 The three `pkg.*` findings about the manifest come from `checks::PackageManifest` and need the
 user's paths: without a home directory (`Context::with_user`) it says nothing. It reads the
@@ -95,5 +106,5 @@ cargo test -p rachi-doctor
 ```
 
 The checks run against `FakeHost` and `MemSnapshotFs`, one test per finding (`tests/checks.rs`; the packages and modules in `tests/pkg.rs`;
-the boot partition of a UEFI and of a BIOS installation in `tests/boot.rs`); the schemas of a finding and of the report are snapshots in
+the boot partition of a UEFI and of a BIOS installation in `tests/boot.rs`; the adopted system in `tests/adopt.rs`); the schemas of a finding and of the report are snapshots in
 `tests/snapshots`.

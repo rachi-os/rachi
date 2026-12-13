@@ -1,6 +1,7 @@
 use rachi_snap::ConfigId;
 use serde_json::Value;
 
+use super::adopt::adopted_without_snapshots;
 use crate::{Check, CheckError, Context, Finding, Fix, Severity};
 
 pub const NO_CONFIG: &str = "snapshots.no_config";
@@ -23,7 +24,7 @@ impl Check for SnapshotConfig {
 
     fn run(&self, context: &mut Context) -> Result<Vec<Finding>, CheckError> {
         let root = ConfigId::root();
-        if context.fs.configs()?.contains(&root) {
+        if context.fs.configs()?.contains(&root) || adopted_without_snapshots(context)? {
             return Ok(Vec::new());
         }
         Ok(vec![Finding {
@@ -96,6 +97,9 @@ impl Check for StrayImage {
     }
 
     fn run(&self, context: &mut Context) -> Result<Vec<Finding>, CheckError> {
+        if adopted_without_snapshots(context)? {
+            return Ok(Vec::new());
+        }
         let litter = context.fs.litter()?;
         let findings = litter.iter().map(|file| Finding {
             id: ROLLBACK_STRAY_IMAGE,
@@ -140,6 +144,9 @@ impl Check for RootRollback {
     }
 
     fn run(&self, context: &mut Context) -> Result<Vec<Finding>, CheckError> {
+        if adopted_without_snapshots(context)? {
+            return Ok(Vec::new());
+        }
         let mut findings = Vec::new();
         if context.fs.unsettled()? {
             findings.push(Finding {

@@ -2,6 +2,7 @@ use rachi_snap::{ConfigId, SnapKind, SnapshotId};
 use rachi_tx::{Condition, META_TX, TxState};
 use serde_json::Value;
 
+use super::adopt::adopted_without_snapshots;
 use crate::{Check, CheckError, Context, Finding, Fix, Severity};
 
 pub const OPEN_STALE: &str = "tx.open_stale";
@@ -92,6 +93,9 @@ impl Check for Transaction {
     }
 
     fn run(&self, context: &mut Context) -> Result<Vec<Finding>, CheckError> {
+        if adopted_without_snapshots(context)? {
+            return Ok(Vec::new());
+        }
         let transactions = context.transactions();
         let condition = transactions.condition()?;
         let debt = transactions.commit_debt()?;

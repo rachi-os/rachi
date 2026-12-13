@@ -51,7 +51,9 @@ impl Boot {
 pub enum InstalledBoot {
     /// The record and the preset agree.
     Known(BootLayout),
-    /// RachiOS's installer left no record: nothing is assumed.
+    /// RachiOS's installer left no record, or the record says the system was
+    /// adopted and keeps the boot loader it had: nothing is assumed, so
+    /// there is no `boot.uki` and no boot counter unless they are found.
     NotOurs,
     /// There is a record, and the reason why it decides nothing.
     Unclear(String),
@@ -76,6 +78,9 @@ pub fn installed_boot(host: &mut dyn Host, paths: &SystemPaths) -> InstalledBoot
             return InstalledBoot::Unclear(format!("{}: {reason}", record_path.display()));
         }
     };
+    if install.is_adopted() {
+        return InstalledBoot::NotOurs;
+    }
     let recorded = match install.firmware.as_deref() {
         None | Some(RECORDED_AUTO) => None,
         Some(RECORDED_UEFI) => Some(BootScheme::Uefi),

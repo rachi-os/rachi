@@ -1,5 +1,6 @@
 //! The checks themselves, one file each.
 
+mod adopt;
 mod boot;
 mod journal;
 mod pkg;
@@ -9,6 +10,10 @@ mod space;
 mod tx;
 mod units;
 
+pub use adopt::{
+    Adopted, FOREIGN_BOOTLOADER, NO_ENCRYPTION, NO_ROOT_SNAPSHOTS, adopted_without_snapshots,
+    is_adopted,
+};
 pub use boot::{
     BootPartition, FALLBACK_CONFIG, LOADER_CONFIG, NO_GOOD_SNAPSHOT, NO_WATCHDOG, RESUME_OFFSET,
     SPARE_ENTRY,
@@ -36,6 +41,7 @@ use crate::Check;
 pub fn all() -> Vec<Box<dyn Check>> {
     vec![
         Box::new(SystemFlags),
+        Box::new(Adopted),
         Box::new(SnapshotConfig),
         Box::new(RootRollback),
         Box::new(StrayImage),

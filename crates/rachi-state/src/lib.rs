@@ -19,7 +19,7 @@ use serde_json::Value;
 pub use rachi_snap::started::{Flag, Reason};
 
 pub use boot::{Boot, InstalledBoot, installed_boot};
-pub use install::Install;
+pub use install::{Install, MODE_ADOPTED, installed_record};
 pub use packages::{BackendPackages, EnabledModule, Modules, Packages};
 
 /// The version of this document's shape; it grows only when a field is

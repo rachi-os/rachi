@@ -46,6 +46,12 @@ pub enum Mode {
     UsbFull,
     UsbPersist,
     Disk,
+    /// An Arch system someone else installed that `rachi adopt` took over in
+    /// place. It is only ever written into `/etc/rachi/install.toml` by the
+    /// adopt command; the installer never produces it and rejects an answer
+    /// file that names it, because an installer partitions and encrypts a
+    /// disk and an adopted system keeps the disk as it was.
+    Adopted,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

@@ -323,3 +323,34 @@ fn a_record_and_a_preset_that_disagree_decide_nothing_and_are_named() {
 fn state_schema() {
     insta::assert_json_snapshot!(rachi_state::schema());
 }
+
+/// A stock Arch system `rachi adopt` took over: a foreign boot loader whose
+/// preset builds an initramfs and a unified image nobody asked for, and no
+/// encrypted root.
+fn adopted_machine() -> FakeHost {
+    let listing = r#"{"filesystems":[{"fstype":"ext4","options":"rw,relatime"}]}"#;
+    installed_machine()
+        .with_file(paths().install_record(), "schema = 1\nmode = \"adopted\"\n")
+        .with_file(paths().kernel_preset(), fixture!("preset-uefi"))
+        .with_reply("findmnt", Output::ok(listing))
+}
+
+#[test]
+fn an_adopted_system_shows_its_mode_and_has_no_boot_capabilities_it_was_not_found_with() {
+    let state = state_of(&adopted_machine());
+    let install = state.install.expect("the record was read");
+    assert_eq!(install.mode, "adopted");
+    assert!(install.is_adopted());
+    assert_eq!(state.boot, None, "no boot.uki and no boot counter");
+    assert_eq!(state.unavailable, [], "an adopted system is not a gap");
+    assert_eq!(state.root.fstype.as_deref(), Some("ext4"));
+}
+
+#[test]
+fn an_adopted_record_that_is_all_there_is_needs_no_preset() {
+    let host = adopted_machine();
+    host.tree_mut(|tree| tree.remove(&paths().kernel_preset()));
+    let state = state_of(&host);
+    assert_eq!(state.boot, None);
+    assert_eq!(state.unavailable, []);
+}

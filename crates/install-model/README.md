@@ -15,6 +15,9 @@ here can be tested without a disk.
 | `DiskLayout::number_mounted_at` | the partition number of a mount point, so nothing else counts partitions |
 | `to_sfdisk`, `from_sfdisk` | the partition table as an `sfdisk` script, and back |
 
+`Mode::Adopted` (`mode = "adopted"`) is the record of a system `rachi adopt` took over in place. The installer never
+produces it, and `validate` rejects an answer file that names it.
+
 Secrets are never part of the model: the answer file holds paths to the files with them.
 
 ## Check

@@ -1,3 +1,5 @@
+use rachi_host::Host;
+use rachi_paths::SystemPaths;
 use schemars::JsonSchema;
 use serde::Serialize;
 use toml::{Table, Value};
@@ -9,7 +11,8 @@ use toml::{Table, Value};
 pub struct Install {
     /// The schema of the record itself.
     pub schema: u32,
-    /// `disk`, `usb-full` or `usb-persist`.
+    /// `disk`, `usb-full`, `usb-persist` or `adopted` (a system someone else
+    /// installed that `rachi adopt` took over in place).
     pub mode: String,
     pub firmware: Option<String>,
     pub source: Option<String>,
@@ -25,7 +28,17 @@ pub struct Install {
     pub keymap: Vec<String>,
 }
 
+/// The `mode` of a record written by `rachi adopt`.
+pub const MODE_ADOPTED: &str = "adopted";
+
 impl Install {
+    /// Whether the system was taken over in place and not installed by us:
+    /// its disk layout and boot loader are not ours, so the guarantees that
+    /// rest on them are not promised.
+    pub fn is_adopted(&self) -> bool {
+        self.mode == MODE_ADOPTED
+    }
+
     /// Reads a record of any schema: what this version understands is kept,
     /// the rest is ignored. Only `schema` and `mode` have to be there.
     pub fn from_toml(text: &str) -> Result<Self, String> {
@@ -76,4 +89,12 @@ fn texts_at(record: &Table, keys: &[&str]) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Reads the install record of the system under `paths`. `None` when there
+/// is none, or when it cannot be read or understood: a caller that needs to
+/// know why asks [`crate::collect`], which names the gap.
+pub fn installed_record(host: &mut dyn Host, paths: &SystemPaths) -> Option<Install> {
+    let content = host.read(&paths.install_record()).ok()??;
+    Install::from_toml(&String::from_utf8_lossy(&content)).ok()
 }
