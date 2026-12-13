@@ -9,17 +9,27 @@
 //! The record is what the next steps stand on: the apply writes its steps to
 //! the same journal, and undo reads the record from any point of it.
 
+mod apply;
 mod aside;
 mod error;
 mod files;
 mod journal;
+mod logged;
+mod names;
 mod packages;
 mod protect;
 mod record;
 mod snapshot;
 mod stamp;
 mod stat;
+mod step_defaults;
+mod step_install_toml;
+mod step_packages;
+mod step_run;
+mod step_services;
+mod step_session;
 
+pub use apply::apply;
 pub use aside::{HomeUser, MovedAside, home_users};
 pub use error::{ApplyError, Result};
 pub use files::ReplacedFile;
@@ -30,3 +40,4 @@ pub use record::{JournalEntryAt, Record};
 pub use snapshot::{SnapshotMethod, SnapshotRecord, TakenSnapshot};
 pub use stamp::stamp;
 pub use stat::{Ownership, ownership_of};
+pub use step_packages::ApplyOptions;

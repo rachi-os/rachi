@@ -57,6 +57,40 @@ impl Record {
         })
     }
 
+    /// Adds one file to the record after the index was written: the copy is
+    /// made now, so the file must not have been changed yet. Used for a file
+    /// that only a later step touches.
+    pub fn keep_extra(&self, host: &mut dyn Host, path: &str) -> Result<ReplacedFile> {
+        let kept = self.keep_file(host, path)?;
+        self.add_to_index(host, kept.clone())?;
+        Ok(kept)
+    }
+
+    /// Notes that a step laid `path`, which was not there before: undo
+    /// removes it. A path the index already has is left as it is.
+    pub fn note_laid(&self, host: &mut dyn Host, path: &str) -> Result<()> {
+        let entry = ReplacedFile {
+            path: path.to_owned(),
+            existed: false,
+            ownership: None,
+        };
+        self.add_to_index(host, entry)
+    }
+
+    fn add_to_index(&self, host: &mut dyn Host, entry: ReplacedFile) -> Result<()> {
+        let mut index = self.replaced_files(host)?;
+        if index.iter().any(|known| known.path == entry.path) {
+            return Ok(());
+        }
+        index.push(entry);
+        host.write_atomic(
+            &self.files_index_path(),
+            &serde_json::to_vec_pretty(&index)?,
+            0o600,
+        )?;
+        Ok(())
+    }
+
     /// The index of the copies: what was kept and what did not exist.
     pub fn replaced_files(&self, host: &mut dyn Host) -> Result<Vec<ReplacedFile>> {
         let bytes = self.read(host, &self.files_index_path())?;

@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+adopt-apply = { workspace = true }
 adopt-plan = { workspace = true }
 rachi-agent = { workspace = true }
 rachi-caps = { workspace = true }

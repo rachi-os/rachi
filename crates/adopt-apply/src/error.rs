@@ -18,6 +18,17 @@ pub enum ApplyError {
     NothingToProtect,
     /// A record for this moment is already there; the first is never replaced.
     RecordExists(String),
+    /// The latest record is of a run that was cut off or failed and was not
+    /// undone: a second run on top of it would take the half-changed
+    /// machine for the original.
+    Interrupted { record: String },
+    /// A step of the apply stopped. `record` is the directory of the run, in
+    /// which the journal has a `failed` line for it.
+    Step {
+        step: &'static str,
+        record: String,
+        cause: Box<ApplyError>,
+    },
 }
 
 impl fmt::Display for ApplyError {
@@ -30,6 +41,11 @@ impl fmt::Display for ApplyError {
             Self::RecordExists(name) => {
                 write!(formatter, "the record {name} is already there")
             }
+            Self::Interrupted { record } => write!(
+                formatter,
+                "the run {record} did not finish; take it back with `rachi adopt --undo` first"
+            ),
+            Self::Step { step, cause, .. } => write!(formatter, "step {step} failed: {cause}"),
         }
     }
 }

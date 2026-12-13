@@ -37,6 +37,18 @@ expression: schema
       "summary": "CachyOS waits for the answer on the order of the repositories"
     },
     {
+      "code": 1,
+      "details": [
+        {
+          "description": "The directory of the run that did not finish",
+          "name": "record",
+          "required": true
+        }
+      ],
+      "id": "adopt.interrupted",
+      "summary": "An earlier run did not finish; take it back with `rachi adopt --undo` first"
+    },
+    {
       "code": 6,
       "details": [
         {
@@ -52,13 +64,35 @@ expression: schema
       "code": 6,
       "details": [
         {
-          "description": "`apply` or `undo`: what was asked",
+          "description": "`undo`: what was asked",
           "name": "action",
           "required": true
         }
       ],
       "id": "adopt.not_ready",
-      "summary": "The application of the plan and its undo are not available yet; only --dry-run is"
+      "summary": "The undo is not available yet"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The journal name of the step that failed",
+          "name": "step",
+          "required": true
+        },
+        {
+          "description": "The directory of the run",
+          "name": "record",
+          "required": true
+        },
+        {
+          "description": "What stopped the step",
+          "name": "cause",
+          "required": false
+        }
+      ],
+      "id": "adopt.step_failed",
+      "summary": "A step of the apply failed; the record is kept for `rachi adopt --undo`"
     },
     {
       "code": 6,

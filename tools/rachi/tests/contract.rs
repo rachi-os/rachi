@@ -100,6 +100,13 @@ const fn refuses(command: &'static str, code: u8, id: &'static str) -> Row {
 
 fn untouched(_sandbox: &Sandbox) {}
 
+/// The sandbox runs no command that changes the machine, so the first apply
+/// stops at the package step and leaves a record that was not finished.
+fn an_arch_machine_that_was_adopted_in_part(sandbox: &Sandbox) {
+    sandbox.an_arch_machine();
+    sandbox.rachi(&["adopt"]);
+}
+
 fn the_manifest_is_broken(world: &World) {
     world.write_manifest("[pacman");
 }
@@ -470,7 +477,9 @@ const TABLE: &[Row] = &[
     refuses("adopt", 6, "adopt.unsupported_distribution")
         .with(&["--dry-run"])
         .on(debian),
-    refuses("adopt", 6, "adopt.not_ready").on(an_arch_machine),
+    refuses("adopt", 1, "adopt.step_failed").on(an_arch_machine),
+    refuses("adopt", 1, "adopt.interrupted").on(an_arch_machine_that_was_adopted_in_part),
+    refuses("adopt", 2, "input.invalid").with(&["--dry-run", "--repository", "/srv/repo"]),
     refuses("adopt", 6, "adopt.not_ready")
         .with(&["--undo"])
         .on(an_arch_machine),

@@ -1,12 +1,15 @@
 //! `rachi adopt`: turns an Arch system someone else installed into RachiOS
-//! in place. For now only the plan is available: `--dry-run` reads the
-//! machine, prints what would be done and changes nothing. Applying the plan
-//! and `--undo` refuse with `adopt.not_ready` until their steps land.
+//! in place. `--dry-run` reads the machine, prints what would be done and
+//! changes nothing; without it the plan is applied (`apply`). `--undo`
+//! refuses with `adopt.not_ready` until its steps land.
 
+mod apply;
 pub mod errors;
 mod render;
 
-use adopt_plan::{AdoptPlan, AdoptWanted, RefusalId};
+use std::path::PathBuf;
+
+use adopt_plan::{AdoptPlan, AdoptWanted, Refusal, RefusalId};
 use clap::Args;
 use rachi_agent::{AgentError, ErrorSpec, Report, ids, output_schema};
 use rachi_host::HostError;
@@ -22,6 +25,9 @@ pub struct Arguments {
     /// Take back the last adopt
     #[arg(long)]
     pub undo: bool,
+    /// Install the packages from this local repository too (offline use and tests)
+    #[arg(long, value_name = "DIR", conflicts_with_all = ["dry_run", "undo"])]
+    pub repository: Option<PathBuf>,
 }
 
 /// The error of a refusal of the plan: the id the plan gave it, with the
@@ -33,6 +39,12 @@ fn refusal_spec(id: RefusalId) -> ErrorSpec {
         RefusalId::UnsupportedDistribution => errors::UNSUPPORTED_DISTRIBUTION,
         RefusalId::AlreadyRachios => errors::ALREADY_RACHIOS,
     }
+}
+
+/// A refusal of the plan as the error of the command.
+fn refusal_error(refusal: Refusal) -> AgentError {
+    AgentError::new(refusal_spec(refusal.id), refusal.reason.clone())
+        .detail("reason", refusal.reason)
 }
 
 fn from_host(error: HostError) -> AgentError {
@@ -51,11 +63,7 @@ fn dry_run(environment: &Environment) -> Result<Report<AdoptPlan>, AgentError> {
     let wanted = AdoptWanted::arch(&environment.system);
     let facts = adopt_plan::probe(&mut *host, &environment.system, &wanted).map_err(from_host)?;
     match adopt_plan::plan(&facts, &wanted) {
-        AdoptPlan::Refused(refusal) => Err(AgentError::new(
-            refusal_spec(refusal.id),
-            refusal.reason.clone(),
-        )
-        .detail("reason", refusal.reason)),
+        AdoptPlan::Refused(refusal) => Err(refusal_error(refusal)),
         plan => {
             let text = render::plan(&plan);
             Ok(Report::ok(plan, text))
@@ -78,24 +86,34 @@ fn require_root(environment: &Environment, action: &str) -> Result<(), AgentErro
 fn not_ready(action: &str) -> AgentError {
     AgentError::new(
         errors::NOT_READY,
-        "only `rachi adopt --dry-run` is available yet; applying the plan and `--undo` come later",
+        "`rachi adopt --undo` is not available yet; the record of the run is what it will use",
     )
     .detail("action", action)
 }
 
-pub fn run(
-    arguments: &Arguments,
-    environment: &Environment,
-) -> Result<Report<AdoptPlan>, AgentError> {
+pub fn run(arguments: &Arguments, environment: &Environment) -> Result<Report<Value>, AgentError> {
     if arguments.dry_run {
-        return dry_run(environment);
+        return dry_run(environment).and_then(into_value);
     }
-    let action = if arguments.undo { "undo" } else { "apply" };
-    require_root(environment, action)?;
-    Err(not_ready(action))
+    if arguments.undo {
+        require_root(environment, "undo")?;
+        return Err(not_ready("undo"));
+    }
+    require_root(environment, "apply")?;
+    apply::run(environment, arguments.repository.clone()).and_then(into_value)
 }
 
-/// The schema of what `--dry-run --json` prints and the ids the command
+/// The data of any report as JSON, so that the two outcomes share one type.
+fn into_value<Data: serde::Serialize>(report: Report<Data>) -> Result<Report<Value>, AgentError> {
+    let data = serde_json::to_value(report.data).map_err(AgentError::internal)?;
+    Ok(Report {
+        data,
+        text: report.text,
+        code: report.code,
+    })
+}
+
+/// The schema of what `--dry-run --json` and a run print and the ids the command
 /// raises, with the fields of their `details`.
 pub fn schema() -> Result<Value, AgentError> {
     let ids: Vec<Value> = errors::ALL
@@ -121,7 +139,10 @@ pub fn schema() -> Result<Value, AgentError> {
         })
         .collect();
     Ok(json!({
-        "commands": { "adopt": output_schema::<AdoptPlan>() },
+        "commands": {
+            "adopt": output_schema::<AdoptPlan>(),
+            "adopt_apply": output_schema::<apply::Applied>(),
+        },
         "errors": ids,
     }))
 }

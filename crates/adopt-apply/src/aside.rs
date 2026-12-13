@@ -116,7 +116,7 @@ impl Record {
 
 /// Makes the directories above `target` that are not there and gives them
 /// to the user, so root does not leave its own directories in a home.
-fn make_parents(host: &mut dyn Host, user: &HomeUser, target: &Path) -> Result<()> {
+pub(crate) fn make_parents(host: &mut dyn Host, user: &HomeUser, target: &Path) -> Result<()> {
     let mut missing = Vec::new();
     let mut directory = target.parent();
     while let Some(candidate) = directory {

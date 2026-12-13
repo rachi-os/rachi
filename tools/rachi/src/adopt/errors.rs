@@ -45,15 +45,38 @@ pub const ALREADY_RACHIOS: ErrorSpec = ErrorSpec {
     details: &[REASON],
 };
 
-/// Like `module.deferred`: the plan is there, the application of it is not.
+/// The code 1, as for `already_rachios`: an earlier run left the machine
+/// half changed, which is a state the command cannot start from. Not 5:
+/// that code is "booted from a snapshot" (ADR-0031).
+pub const INTERRUPTED: ErrorSpec = ErrorSpec {
+    id: "adopt.interrupted",
+    code: ExitCode::Failure,
+    summary: "An earlier run did not finish; take it back with `rachi adopt --undo` first",
+    details: &[DetailField::required(
+        "record",
+        "The directory of the run that did not finish",
+    )],
+};
+
+/// The code 1: the command ran and a step of it failed. The journal of the
+/// record has a `failed` line for the step, and `--undo` takes the run back.
+pub const STEP_FAILED: ErrorSpec = ErrorSpec {
+    id: "adopt.step_failed",
+    code: ExitCode::Failure,
+    summary: "A step of the apply failed; the record is kept for `rachi adopt --undo`",
+    details: &[
+        DetailField::required("step", "The journal name of the step that failed"),
+        DetailField::required("record", "The directory of the run"),
+        DetailField::optional("cause", "What stopped the step"),
+    ],
+};
+
+/// Like `module.deferred`: the undo is not there yet.
 pub const NOT_READY: ErrorSpec = ErrorSpec {
     id: "adopt.not_ready",
     code: ExitCode::Unsupported,
-    summary: "The application of the plan and its undo are not available yet; only --dry-run is",
-    details: &[DetailField::required(
-        "action",
-        "`apply` or `undo`: what was asked",
-    )],
+    summary: "The undo is not available yet",
+    details: &[DetailField::required("action", "`undo`: what was asked")],
 };
 
 /// Every id of `rachi adopt`, in the order they are published.
@@ -62,5 +85,7 @@ pub const ALL: &[ErrorSpec] = &[
     CACHYOS_WAITS,
     UNSUPPORTED_DISTRIBUTION,
     ALREADY_RACHIOS,
+    INTERRUPTED,
+    STEP_FAILED,
     NOT_READY,
 ];

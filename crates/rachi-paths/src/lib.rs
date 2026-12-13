@@ -246,6 +246,11 @@ impl SystemPaths {
         self.root.join("etc/snapper/configs").join(name)
     }
 
+    /// The configuration of the package manager on the system itself.
+    pub fn package_manager_config(&self) -> PathBuf {
+        self.root.join("etc/pacman.conf")
+    }
+
     /// Where the records of `rachi adopt` are kept, one directory for every
     /// run, named by its time.
     pub fn adopt_records_dir(&self) -> PathBuf {

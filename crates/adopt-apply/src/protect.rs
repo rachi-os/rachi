@@ -8,9 +8,10 @@ use rachi_snap::{SnapshotFs, Timestamp};
 use serde_json::{Value, json};
 
 use crate::error::{ApplyError, Result};
-use crate::journal::StepState;
+use crate::logged::run_logged;
+use crate::names::{is_protection, step_name};
 use crate::packages::PackagesBefore;
-use crate::record::{JournalEntryAt, Record};
+use crate::record::Record;
 use crate::stamp::stamp;
 
 /// Runs the protection steps of `plan`, in the order the plan has them:
@@ -32,6 +33,18 @@ pub fn protect(
     plan: &AdoptPlan,
     clock: fn() -> Timestamp,
 ) -> Result<Record> {
+    protect_steps(host, snapshots, paths, plan, clock).map(|(record, _)| record)
+}
+
+/// [`protect`] that also says how many steps of the plan it took, so that
+/// the apply goes on from the next one.
+pub(crate) fn protect_steps(
+    host: &mut dyn Host,
+    snapshots: &dyn SnapshotFs,
+    paths: &SystemPaths,
+    plan: &AdoptPlan,
+    clock: fn() -> Timestamp,
+) -> Result<(Record, usize)> {
     let AdoptPlan::Plan {
         files_to_replace,
         steps,
@@ -43,47 +56,31 @@ pub fn protect(
     let started = clock();
     let plan_json = serde_json::to_value(plan)?;
     let record = Record::create(host, paths, &stamp(started), &plan_json)?;
+    let mut taken = 0;
     for (index, step) in steps.iter().enumerate() {
-        let Some(name) = protection_name(step) else {
+        if !is_protection(step) {
             break;
-        };
-        let entry = |state| JournalEntryAt {
-            index,
-            step: name,
-            state,
-            at: clock(),
-        };
-        record.log(host, entry(StepState::Started), None)?;
-        let outcome = match step {
-            AdoptStep::WriteRecord => write_record(&record, host, files_to_replace),
-            AdoptStep::TakeSnapshot { kind } => record
-                .take_snapshots(host, snapshots, paths, *kind, started)
-                .and_then(|taken| Ok(serde_json::to_value(taken)?)),
-            AdoptStep::MoveUserConfigs { paths: configs } => record
-                .move_user_configs(host, paths, index, configs, clock)
-                .map(|moved| json!({ "moved": moved.len() })),
-            _ => unreachable!("only protection steps get here"),
-        };
-        match outcome {
-            Ok(detail) => record.log(host, entry(StepState::Done), Some(detail))?,
-            Err(error) => {
-                let detail = json!({ "error": error.to_string() });
-                record.log(host, entry(StepState::Failed), Some(detail))?;
-                return Err(error);
-            }
         }
+        let record_ref = &record;
+        run_logged(
+            host,
+            &record,
+            (index, step_name(step)),
+            clock,
+            |host| match step {
+                AdoptStep::WriteRecord => write_record(record_ref, host, files_to_replace),
+                AdoptStep::TakeSnapshot { kind } => record_ref
+                    .take_snapshots(host, snapshots, paths, *kind, started)
+                    .and_then(|done| Ok(serde_json::to_value(done)?)),
+                AdoptStep::MoveUserConfigs { paths: configs } => record_ref
+                    .move_user_configs(host, paths, index, configs, clock)
+                    .map(|moved| json!({ "moved": moved.len() })),
+                _ => unreachable!("only protection steps get here"),
+            },
+        )?;
+        taken += 1;
     }
-    Ok(record)
-}
-
-/// The tag the plan gives a protection step; `None` for any other step.
-fn protection_name(step: &AdoptStep) -> Option<&'static str> {
-    match step {
-        AdoptStep::WriteRecord => Some("write_record"),
-        AdoptStep::TakeSnapshot { .. } => Some("take_snapshot"),
-        AdoptStep::MoveUserConfigs { .. } => Some("move_user_configs"),
-        _ => None,
-    }
+    Ok((record, taken))
 }
 
 fn write_record(record: &Record, host: &mut dyn Host, replaced: &[String]) -> Result<Value> {

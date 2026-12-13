@@ -1,10 +1,13 @@
 # adopt-apply
 
-Protection before `rachi adopt` changes a machine someone else installed (the first half of the
-apply; the steps that change the system follow in the same journal). Pure library over `Host` and
-`SnapshotFs`, so every test runs on `FakeHost` and `MemSnapshotFs`.
+The apply of `rachi adopt` on a machine someone else installed: first the protection, then the steps
+that change the system, all in one journal. Pure library over `Host` and `SnapshotFs`, so every test
+runs on `FakeHost` and `MemSnapshotFs`.
 
 ## What it does
+
+`apply(host, snapshots, paths, plan, clock, options)` runs `protect` and then the other steps of the plan in
+its order (below). `protect` alone is still public.
 
 `protect(host, snapshots, paths, plan, clock)` walks the protection steps of an `AdoptPlan` in the
 plan's order: `write_record`, `take_snapshot`, `move_user_configs`. The first step of another kind
@@ -51,3 +54,29 @@ For every local user with a home (uid 1000..60000) and every path of the step th
 it: `~/.local/share/rachi/adopt-<stamp>/<relative path>`. Missing parents are made and given to
 the user. A rename; across file systems `cp --archive` then `rm`. A `progress` line with
 `moved_aside {user, from, to, uid, gid}` is written before each move.
+
+## The apply
+
+Each step is journaled `started`, then `progress` lines (one per change, written before it, with what
+undo needs), then `done` or `failed`. A failed step stops the run: later steps do not run, the record
+stays, the error is `ApplyError::Step { step, record, cause }`.
+
+| Step | What it does | What it records for undo |
+|---|---|---|
+| `install_packages` | `pacman --sync --needed --noconfirm [--config <conf>] [--overwrite <file>...] <packages>` for the packages not in `packages-before.txt`; `--overwrite` names the plan's `files_to_replace`, which `write_record` has copied already | `progress {"added_packages": [...]}` before pacman: undo removes exactly these |
+| `add_session` | checks that `usr/share/wayland-sessions/niri.desktop` (what the `niri` package installs) is there; if so it lays nothing and records nothing. Otherwise it lays our own `rachi.desktop` (`Exec=niri-session`) | the own file only: `progress {"laid_file": {path, existed: false}}` and an `existed: false` entry in `files/index.json` |
+| `lay_defaults` | spec 08: for every user (uid 1000..60000) with a home, `~/.config/rachi/defaults` links to `/usr/share/rachi/defaults` (made with `ln`, given to the user). A path that is already there is the user's and stays. System files of the plan that the packages laid and that were not there before are noted. Checks first that every copy the record promises is there | `progress {"defaults_link": {user, link, target, uid, gid}}` per link; `laid_file` per new system file (also `existed: false` in the index) |
+| `enable_services` | `systemctl enable <unit>` for the units that `systemctl is-enabled` says are not | `progress {"enabled_service": unit}` per unit: undo disables these |
+| `write_install_toml` | `/etc/rachi/install.toml` with `schema = 1` and `mode = "adopted"`; a file that is already there is copied into the record first (`Record::keep_extra`) | `progress {"written_file": {path, existed}}` |
+
+`ApplyOptions::repository` (`rachi adopt --repository <dir>`) adds `--config` with a `pacman-repository.conf` kept in
+the record: `Include = /etc/pacman.conf` and a `[rachi-adopt]` section with `Server = file://<dir>` and
+`SigLevel = Optional TrustAll`. It is for offline use and tests (the VM tests install from the local repository
+image) and is never added without the option: it turns signature checks off for that repository.
+
+## A run that did not finish
+
+`apply` refuses with `ApplyError::Interrupted { record }` when the latest record has neither a done
+`write_install_toml` nor a done step named `undo`: the machine still carries half of that run, and a new run
+would take it for the original. Resuming is not attempted (every step would have to be repeatable); the way
+out is `rachi adopt --undo`, which must end by journaling a step `undo` as `done` on that record (T5).

@@ -2,9 +2,9 @@
 
 mod common;
 
-use common::Sandbox;
+use common::{Sandbox, catalog};
 use rachi_agent::ExitCode;
-use rachi_agent::testing::assert_json_ok;
+use rachi_agent::testing::{assert_json_error, assert_json_ok};
 
 #[test]
 fn the_plan_of_an_arch_machine_lists_packages_steps_and_guarantees() {
@@ -60,11 +60,7 @@ fn dry_run_changes_nothing_on_the_system() {
     let sandbox = Sandbox::new();
     sandbox.an_arch_machine();
     let before = sandbox.files();
-    for arguments in [
-        &["adopt", "--dry-run"][..],
-        &["adopt"],
-        &["adopt", "--undo"],
-    ] {
+    for arguments in [&["adopt", "--dry-run"][..], &["adopt", "--undo"]] {
         sandbox.rachi(arguments);
     }
     assert_eq!(sandbox.files(), before);
@@ -84,4 +80,34 @@ fn schema_adopt_snapshot() {
     let sandbox = Sandbox::new();
     let schema = assert_json_ok(&sandbox.rachi(&["schema", "adopt"]), ExitCode::Ok);
     insta::assert_json_snapshot!("schema_adopt", schema);
+}
+
+#[test]
+fn applying_in_the_sandbox_stops_at_the_first_command_and_keeps_the_record() {
+    let sandbox = Sandbox::new();
+    sandbox.an_arch_machine();
+    let output = sandbox.rachi(&["adopt"]);
+    let error = assert_json_error(&output, &catalog(), "adopt.step_failed").error;
+    assert_eq!(error.details["step"], "install_packages");
+    let record = error.details["record"].as_str().unwrap();
+    let journal = std::fs::read_to_string(format!("{record}/journal.jsonl")).unwrap();
+    assert!(journal.contains("\"step\":\"install_packages\",\"state\":\"failed\""));
+    assert!(!sandbox.root().join("etc/rachi/install.toml").exists());
+}
+
+#[test]
+fn a_second_apply_over_an_unfinished_one_is_refused_with_the_record() {
+    let sandbox = Sandbox::new();
+    sandbox.an_arch_machine();
+    sandbox.rachi(&["adopt"]);
+    let before = sandbox.files();
+    let output = sandbox.rachi(&["adopt"]);
+    let error = assert_json_error(&output, &catalog(), "adopt.interrupted").error;
+    assert!(
+        error.details["record"]
+            .as_str()
+            .unwrap()
+            .contains("var/lib/rachi/adopt/")
+    );
+    assert_eq!(sandbox.files(), before);
 }

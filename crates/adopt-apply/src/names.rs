@@ -1,0 +1,27 @@
+//! The tag of each step as the journal writes it: the same words the plan
+//! prints in its `step` field, so one name finds a step in both.
+
+use adopt_plan::AdoptStep;
+
+/// The journal name of `step`.
+pub(crate) fn step_name(step: &AdoptStep) -> &'static str {
+    match step {
+        AdoptStep::TakeSnapshot { .. } => "take_snapshot",
+        AdoptStep::WriteRecord => "write_record",
+        AdoptStep::MoveUserConfigs { .. } => "move_user_configs",
+        AdoptStep::InstallPackages { .. } => "install_packages",
+        AdoptStep::AddSession => "add_session",
+        AdoptStep::LayDefaults { .. } => "lay_defaults",
+        AdoptStep::EnableServices { .. } => "enable_services",
+        AdoptStep::WriteInstallToml => "write_install_toml",
+    }
+}
+
+/// The steps that keep the machine as it was and make undo possible; the
+/// rest change it.
+pub(crate) fn is_protection(step: &AdoptStep) -> bool {
+    matches!(
+        step,
+        AdoptStep::TakeSnapshot { .. } | AdoptStep::WriteRecord | AdoptStep::MoveUserConfigs { .. }
+    )
+}
