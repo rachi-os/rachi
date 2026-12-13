@@ -1,0 +1,46 @@
+# Does the bridge still build and pass against the newest niri-ipc? The bridge
+# pins niri-ipc exactly (ADR-0062); this job tries the newest release in a
+# throw-away checkout, so a niri update shows up here and not in a pull request
+# that touched nothing of the kind. It changes no file of the repository.
+name: bridge-niri-ipc-latest
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  # By hand, and in the pull requests that touch the bridge.
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/rachi-niri-bridge/**"
+      - ".github/workflows/bridge-niri-ipc-latest.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bridge-niri-ipc-latest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bridge:
+    name: bridge against the newest niri-ipc
+    runs-on: ubuntu-latest
+    container: archlinux/archlinux:base-devel
+    steps:
+      - name: Toolchain
+        run: pacman -Syu --noconfirm --needed rust git cargo-nextest cmake
+      # Plain git instead of actions/checkout, as in ci.yml (SHA-256 objects).
+      - name: Checkout
+        run: |
+          git init --quiet --object-format=sha256 .
+          git config --global --add safe.directory "$PWD"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF" '+refs/heads/*:refs/remotes/origin/*'
+          git checkout --quiet --detach FETCH_HEAD
+      - name: Let niri-ipc float to its newest release
+        run: |
+          sed -i 's/^niri-ipc = .*/niri-ipc = { version = "*", default-features = false }/' tools/rachi-niri-bridge/Cargo.toml
+          cargo update -p niri-ipc
+          cargo tree -p rachi-niri-bridge -i niri-ipc --depth 0
+      - name: Build and test the bridge
+        run: cargo nextest run -p rachi-niri-bridge

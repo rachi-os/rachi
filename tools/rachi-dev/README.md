@@ -6,7 +6,7 @@ Developer tooling of the monorepo: the checks that keep its structure honest.
 
 | Command | Does |
 |---|---|
-| `rachi-dev deps` | checks the dependency rule: libraries in `crates/` never depend on binaries in `tools/`, a binary never on a binary; nothing at all on `rachi-niri-bridge`, the repository's only GPL code (ADR-0062) |
+| `rachi-dev deps` | checks the dependency rule: libraries in `crates/` never depend on binaries in `tools/`, a binary never on a binary; nothing at all on `rachi-niri-bridge`, the repository's only GPL code (ADR-0062); `niri-ipc` only in that bridge |
 | `rachi-dev lint [--root <dir>]` | the isolation lint: literal system paths only in the platform crates |
 | `rachi-dev affected [--base <rev>] [--files …]` | which packages and tests a change touches, for running only those |
 | `rachi-dev schema <errors\|deps\|lint\|affected>` | the JSON Schema of a command's output, or the error table |

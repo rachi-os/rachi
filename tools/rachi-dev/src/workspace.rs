@@ -42,6 +42,8 @@ pub struct WorkspacePackage {
     pub kind: PackageKind,
     /// Names of workspace members this package depends on (normal, build, dev).
     pub dependencies: BTreeSet<String>,
+    /// Names of crates from outside the workspace this package depends on.
+    pub external_dependencies: BTreeSet<String>,
 }
 
 #[cfg(test)]
@@ -53,7 +55,14 @@ impl WorkspacePackage {
             dir: dir.to_owned(),
             kind: PackageKind::of_dir(dir),
             dependencies: dependencies.iter().map(|name| (*name).to_owned()).collect(),
+            external_dependencies: BTreeSet::new(),
         }
+    }
+
+    /// The same package with crates from outside the workspace.
+    pub fn with_external(mut self, external: &[&str]) -> Self {
+        self.external_dependencies = external.iter().map(|name| (*name).to_owned()).collect();
+        self
     }
 }
 
@@ -114,6 +123,12 @@ pub fn load(manifest_path: Option<&Path>) -> Result<WorkspaceGraph, AgentError> 
                     .iter()
                     .map(|dependency| dependency.name.clone())
                     .filter(|name| members.contains(name))
+                    .collect(),
+                external_dependencies: package
+                    .dependencies
+                    .iter()
+                    .map(|dependency| dependency.name.clone())
+                    .filter(|name| !members.contains(name))
                     .collect(),
             }
         })

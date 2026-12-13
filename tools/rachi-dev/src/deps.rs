@@ -22,10 +22,14 @@ pub enum Rule {
     CrateDependsOnTool,
     ToolDependsOnTool,
     DependsOnGplBridge,
+    NiriIpcOutsideBridge,
 }
 
 /// The one package under the GPL; nothing may link it.
 pub const GPL_BRIDGE: &str = "rachi-niri-bridge";
+
+/// The GPL crate that only the bridge may use.
+pub const NIRI_IPC: &str = "niri-ipc";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 pub struct Violation {
@@ -45,6 +49,13 @@ pub struct DepsOutput {
 pub fn find_violations(graph: &WorkspaceGraph) -> Vec<Violation> {
     let mut violations = Vec::new();
     for package in &graph.packages {
+        if package.name != GPL_BRIDGE && package.external_dependencies.contains(NIRI_IPC) {
+            violations.push(Violation {
+                from: package.name.clone(),
+                to: NIRI_IPC.to_owned(),
+                rule: Rule::NiriIpcOutsideBridge,
+            });
+        }
         for target_name in &package.dependencies {
             let Some(target) = graph.package(target_name) else {
                 continue;
@@ -94,6 +105,12 @@ pub fn check(graph: &WorkspaceGraph) -> Report<DepsOutput> {
             Rule::ToolDependsOnTool => {
                 format!(
                     "{} (tool) depends on {} (tool)",
+                    violation.from, violation.to
+                )
+            }
+            Rule::NiriIpcOutsideBridge => {
+                format!(
+                    "{} depends on {} (GPL): only {GPL_BRIDGE} may",
                     violation.from, violation.to
                 )
             }
@@ -231,5 +248,29 @@ mod tests {
             WorkspacePackage::new("rachi-niri-bridge", "tools/rachi-niri-bridge", &["lib-a"]),
         ]));
         assert!(violations.is_empty());
+    }
+
+    #[test]
+    fn niri_ipc_is_allowed_only_in_the_bridge() {
+        let report = check(&graph(vec![
+            WorkspacePackage::new("rachi-niri-bridge", "tools/rachi-niri-bridge", &[])
+                .with_external(&["niri-ipc", "serde"]),
+            WorkspacePackage::new("fake-crate", "crates/fake", &[]).with_external(&["niri-ipc"]),
+            WorkspacePackage::new("fine", "crates/fine", &[]).with_external(&["serde"]),
+        ]));
+        assert_eq!(report.code, ExitCode::ProblemsFound);
+        assert_eq!(
+            report.data.violations,
+            [Violation {
+                from: "fake-crate".into(),
+                to: "niri-ipc".into(),
+                rule: Rule::NiriIpcOutsideBridge
+            }]
+        );
+        assert!(
+            report
+                .text
+                .contains("fake-crate depends on niri-ipc (GPL): only rachi-niri-bridge may")
+        );
     }
 }
