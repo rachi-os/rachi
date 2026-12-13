@@ -92,10 +92,21 @@ fn a_kind_nobody_knows_is_a_finding_and_its_capabilities_are_not_judged() {
 
 #[test]
 fn a_kind_whose_capabilities_are_not_registered_may_declare_none() {
-    let text = "id = \"niri\"\nkind = \"wm\"\ncontract = 1\ncaps = [\"layout.scrolling\"]\n";
+    let text = "id = \"mem\"\nkind = \"hw\"\ncontract = 1\ncaps = [\"layout.scrolling\"]\n";
     assert_eq!(
         ids(&manifest(text).check()),
         [(FindingId::UnknownCap, "layout.scrolling")]
+    );
+}
+
+#[test]
+fn a_compositor_may_declare_the_window_manager_capabilities() {
+    let text = "id = \"niri\"\nkind = \"wm\"\ncontract = 1\ncaps = [\"layout.scrolling\", \"layout.dwindle\", \"wm.pip\"]\n";
+    assert_eq!(manifest(text).check(), []);
+    let other = text.replace("wm.pip", "pkg.search");
+    assert_eq!(
+        ids(&manifest(&other).check()),
+        [(FindingId::UnknownCap, "pkg.search")]
     );
 }
 

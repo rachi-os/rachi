@@ -1,0 +1,843 @@
+---
+source: crates/rachi-wm/tests/model.rs
+expression: "serde_json::json!({\n    \"window\": schema_for!(Window), \"output\": schema_for!(Output), \"event\":\n    schema_for!(WmEvent), \"layout_opts\": schema_for!(LayoutOpts), \"session\":\n    schema_for!(WindowSession),\n})"
+---
+{
+  "event": {
+    "$defs": {
+      "LayoutMode": {
+        "description": "How the windows of a workspace are arranged (04.2).",
+        "enum": [
+          "scrolling",
+          "tiling",
+          "floating"
+        ],
+        "type": "string"
+      },
+      "Mode": {
+        "description": "A video mode of an output; the refresh rate in millihertz.",
+        "properties": {
+          "height": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "refresh_millihertz": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "width": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "refresh_millihertz"
+        ],
+        "type": "object"
+      },
+      "Output": {
+        "properties": {
+          "current": {
+            "$ref": "#/$defs/Mode"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "modes": {
+            "items": {
+              "$ref": "#/$defs/Mode"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "$ref": "#/$defs/Point"
+          },
+          "scale": {
+            "format": "double",
+            "type": "number"
+          },
+          "transform": {
+            "$ref": "#/$defs/Transform"
+          }
+        },
+        "required": [
+          "name",
+          "make",
+          "model",
+          "modes",
+          "current",
+          "scale",
+          "transform",
+          "position",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "Point": {
+        "properties": {
+          "x": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "Rect": {
+        "description": "A rectangle in logical pixels.",
+        "properties": {
+          "height": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "width": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "x": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "Transform": {
+        "enum": [
+          "normal",
+          "rotate90",
+          "rotate180",
+          "rotate270",
+          "flipped",
+          "flipped_rotate90",
+          "flipped_rotate180",
+          "flipped_rotate270"
+        ],
+        "type": "string"
+      },
+      "Window": {
+        "properties": {
+          "app_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Rect"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/$defs/WindowId"
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pid": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/$defs/WindowState"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WorkspaceId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "type": "object"
+      },
+      "WindowId": {
+        "description": "The id of a window, given by the compositor and valid while it runs.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "WindowState": {
+        "properties": {
+          "floating": {
+            "type": "boolean"
+          },
+          "focused": {
+            "type": "boolean"
+          },
+          "fullscreen": {
+            "type": "boolean"
+          },
+          "urgent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "focused",
+          "fullscreen",
+          "floating",
+          "urgent"
+        ],
+        "type": "object"
+      },
+      "Workspace": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "id": {
+            "$ref": "#/$defs/WorkspaceId"
+          },
+          "name": {
+            "description": "Absent for a workspace nobody named.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/$defs/WindowId"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "active",
+          "windows"
+        ],
+        "type": "object"
+      },
+      "WorkspaceId": {
+        "description": "The id of a workspace, given by the compositor.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "What a compositor announces. The first thing on a subscription is the\nstate (ADR-0033); these are the changes after it.",
+    "oneOf": [
+      {
+        "properties": {
+          "event": {
+            "const": "workspace_changed",
+            "type": "string"
+          },
+          "workspace": {
+            "$ref": "#/$defs/Workspace"
+          }
+        },
+        "required": [
+          "event",
+          "workspace"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "event": {
+            "const": "window_opened",
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/$defs/Window"
+          }
+        },
+        "required": [
+          "event",
+          "window"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "event": {
+            "const": "window_closed",
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/$defs/WindowId"
+          }
+        },
+        "required": [
+          "event",
+          "id"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "event": {
+            "const": "window_focused",
+            "type": "string"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/WindowId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "event": {
+            "const": "window_moved",
+            "type": "string"
+          },
+          "window": {
+            "$ref": "#/$defs/Window"
+          }
+        },
+        "required": [
+          "event",
+          "window"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "event": {
+            "const": "outputs_changed",
+            "type": "string"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/$defs/Output"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "event",
+          "outputs"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "event": {
+            "const": "layout_changed",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/$defs/LayoutMode"
+          },
+          "workspace": {
+            "$ref": "#/$defs/WorkspaceId"
+          }
+        },
+        "required": [
+          "event",
+          "workspace",
+          "mode"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "event": {
+            "const": "config_reloaded",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "WmEvent"
+  },
+  "layout_opts": {
+    "$defs": {
+      "TilingVariant": {
+        "description": "The variant of the tiling mode (spec 04.2): master-stack everywhere,\ndwindle only with the cap `layout.dwindle`.",
+        "enum": [
+          "master-stack",
+          "dwindle"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "Options of a layout. A field the compositor does not support is refused\nwith `module.unsupported` (exit code 6), not ignored.",
+    "properties": {
+      "borders": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "columns": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "gaps": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "master_count": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "ratio": {
+        "description": "The share of the master, strictly between 0 and 1.",
+        "format": "double",
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "variant": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/TilingVariant"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Only for the tiling mode."
+      }
+    },
+    "title": "LayoutOpts",
+    "type": "object"
+  },
+  "output": {
+    "$defs": {
+      "Mode": {
+        "description": "A video mode of an output; the refresh rate in millihertz.",
+        "properties": {
+          "height": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "refresh_millihertz": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "width": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "refresh_millihertz"
+        ],
+        "type": "object"
+      },
+      "Point": {
+        "properties": {
+          "x": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "Transform": {
+        "enum": [
+          "normal",
+          "rotate90",
+          "rotate180",
+          "rotate270",
+          "flipped",
+          "flipped_rotate90",
+          "flipped_rotate180",
+          "flipped_rotate270"
+        ],
+        "type": "string"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "current": {
+        "$ref": "#/$defs/Mode"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "make": {
+        "type": "string"
+      },
+      "model": {
+        "type": "string"
+      },
+      "modes": {
+        "items": {
+          "$ref": "#/$defs/Mode"
+        },
+        "type": "array"
+      },
+      "name": {
+        "type": "string"
+      },
+      "position": {
+        "$ref": "#/$defs/Point"
+      },
+      "scale": {
+        "format": "double",
+        "type": "number"
+      },
+      "transform": {
+        "$ref": "#/$defs/Transform"
+      }
+    },
+    "required": [
+      "name",
+      "make",
+      "model",
+      "modes",
+      "current",
+      "scale",
+      "transform",
+      "position",
+      "enabled"
+    ],
+    "title": "Output",
+    "type": "object"
+  },
+  "session": {
+    "$defs": {
+      "LayoutMode": {
+        "description": "How the windows of a workspace are arranged (04.2).",
+        "enum": [
+          "scrolling",
+          "tiling",
+          "floating"
+        ],
+        "type": "string"
+      },
+      "Rect": {
+        "description": "A rectangle in logical pixels.",
+        "properties": {
+          "height": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "width": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "x": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "SessionWindow": {
+        "properties": {
+          "app_id": {
+            "type": "string"
+          },
+          "command": {
+            "description": "How to start it again, from its `.desktop` file; absent when none is known.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Rect"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for a floating window."
+          },
+          "mode": {
+            "$ref": "#/$defs/LayoutMode"
+          },
+          "output": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspace": {
+            "description": "The workspace by name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "app_id",
+          "mode"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "schemaVersion": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "windows": {
+        "items": {
+          "$ref": "#/$defs/SessionWindow"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "schemaVersion",
+      "windows"
+    ],
+    "title": "WindowSession",
+    "type": "object"
+  },
+  "window": {
+    "$defs": {
+      "Rect": {
+        "description": "A rectangle in logical pixels.",
+        "properties": {
+          "height": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "width": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "x": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "y": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
+      "WindowId": {
+        "description": "The id of a window, given by the compositor and valid while it runs.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "WindowState": {
+        "properties": {
+          "floating": {
+            "type": "boolean"
+          },
+          "focused": {
+            "type": "boolean"
+          },
+          "fullscreen": {
+            "type": "boolean"
+          },
+          "urgent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "focused",
+          "fullscreen",
+          "floating",
+          "urgent"
+        ],
+        "type": "object"
+      },
+      "WorkspaceId": {
+        "description": "The id of a workspace, given by the compositor.",
+        "format": "uint64",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "app_id": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "geometry": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Rect"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "id": {
+        "$ref": "#/$defs/WindowId"
+      },
+      "output": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "pid": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "state": {
+        "$ref": "#/$defs/WindowState"
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "workspace": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/WorkspaceId"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "required": [
+      "id",
+      "state"
+    ],
+    "title": "Window",
+    "type": "object"
+  }
+}

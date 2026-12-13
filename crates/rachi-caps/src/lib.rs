@@ -196,6 +196,55 @@ pub mod pkg {
     pub const ALL: [Cap; 2] = [ROLLBACK, SEARCH];
 }
 
+/// Capabilities of the modules of kind `wm`: the compositors.
+pub mod wm {
+    use super::Cap;
+
+    /// An endless strip of columns.
+    pub const LAYOUT_SCROLLING: Cap = Cap::new("layout.scrolling");
+    /// Tiling by halving the free space.
+    pub const LAYOUT_DWINDLE: Cap = Cap::new("layout.dwindle");
+    /// A master column and a stack beside it.
+    pub const LAYOUT_TILING: Cap = Cap::new("layout.tiling");
+    /// Free windows over each other.
+    pub const LAYOUT_FLOATING: Cap = Cap::new("layout.floating");
+    /// Layer-shell surfaces can be blurred.
+    pub const BLUR_LAYER: Cap = Cap::new("blur.layer");
+    /// A window can be closed, moved to a workspace, made fullscreen.
+    pub const WINDOW_ACTIONS: Cap = Cap::new("wm.window_actions");
+    /// The monitors can be configured.
+    pub const OUTPUTS_CONFIG: Cap = Cap::new("wm.outputs_config");
+    /// Keyboard layouts are set through the compositor.
+    pub const KEYMAP: Cap = Cap::new("wm.keymap");
+    /// A window can stay over all others, tiles included.
+    pub const ALWAYS_ON_TOP: Cap = Cap::new("wm.always_on_top");
+    /// A small floating window on every workspace, over the rest.
+    pub const PIP: Cap = Cap::new("wm.pip");
+    /// A window that a key hides and shows.
+    pub const SCRATCHPAD: Cap = Cap::new("wm.scratchpad");
+    /// The set of windows can be saved and restored after a login.
+    pub const SESSION_RESTORE: Cap = Cap::new("wm.session_restore");
+    /// Zones that floating windows snap to.
+    pub const SNAP_ZONES: Cap = Cap::new("layout.snap_zones");
+
+    /// Every capability of the kind, in the order of the registry.
+    pub const ALL: [Cap; 13] = [
+        LAYOUT_SCROLLING,
+        LAYOUT_DWINDLE,
+        LAYOUT_TILING,
+        LAYOUT_FLOATING,
+        BLUR_LAYER,
+        WINDOW_ACTIONS,
+        OUTPUTS_CONFIG,
+        KEYMAP,
+        ALWAYS_ON_TOP,
+        PIP,
+        SCRATCHPAD,
+        SESSION_RESTORE,
+        SNAP_ZONES,
+    ];
+}
+
 #[cfg(test)]
 mod tests {
     use rachi_agent::ExitCode;
@@ -258,6 +307,29 @@ mod tests {
     fn the_package_capabilities_are_the_two_of_the_registry() {
         let names: Vec<&str> = pkg::ALL.iter().map(|cap| cap.name()).collect();
         assert_eq!(names, ["pkg.rollback", "pkg.search"]);
+    }
+
+    #[test]
+    fn wm_caps_equal_registry_rows() {
+        let names: Vec<&str> = wm::ALL.iter().map(|cap| cap.name()).collect();
+        assert_eq!(
+            names,
+            [
+                "layout.scrolling",
+                "layout.dwindle",
+                "layout.tiling",
+                "layout.floating",
+                "blur.layer",
+                "wm.window_actions",
+                "wm.outputs_config",
+                "wm.keymap",
+                "wm.always_on_top",
+                "wm.pip",
+                "wm.scratchpad",
+                "wm.session_restore",
+                "layout.snap_zones",
+            ]
+        );
     }
 
     #[test]

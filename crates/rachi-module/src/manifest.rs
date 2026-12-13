@@ -56,7 +56,8 @@ impl Kind {
         match self {
             Kind::Fs => &rachi_caps::fs::ALL,
             Kind::Pkg => &rachi_caps::pkg::ALL,
-            Kind::Wm | Kind::Locale | Kind::Hw | Kind::Shell => &[],
+            Kind::Wm => &rachi_caps::wm::ALL,
+            Kind::Locale | Kind::Hw | Kind::Shell => &[],
         }
     }
 }
