@@ -119,9 +119,9 @@ The workflow (`.github/workflows/iso.yml`, started by hand) runs every scenario 
 |---|---|
 | `plan` | `scripts/ci-shards.py` reads the `#[ignore]` tests of `tests/*.rs` and prints the matrix: at most 17 shards (`SHARDS`, the free plan runs 20 jobs at once), balanced by the times measured in CI; a shard installs once and runs its scenarios with exact filters, so none runs twice |
 | `devshell` | builds the development container once; the image is cached across runs (key: its `Containerfile`) and handed on as an artifact; every other job loads it instead of building it (`DEV_SHELL_NO_BUILD=1`) |
-| `image` | builds the live image (`scripts/ci-build-image.sh`) unless the cache holds it (key: the week and a hash of the layer, the sources, the lock files and the scripts that assemble the image, not of `tests/`), and uploads it as an artifact either way: the shards never read the cache, which may evict an entry mid-run |
+| `image` | builds the live image (`scripts/ci-build-image.sh`) unless the cache holds it (key: the week and a hash of the layer, the sources, the lock files and the scripts that assemble the image, not of `tests/`), and uploads it as an artifact either way: the shards never read the cache, which may evict an entry mid-run; on a miss its crates come from sccache (`~/ci/sccache`, key `sccache-image-<sha>`, restore `sccache-image-`) |
 | `fixtures` | `scripts/pkg-fixtures.sh`, cached across runs by week and the hash of the script, handed on as an artifact |
-| `build` | `scripts/vmtest-prebuild.sh` in the development container: the release programs, the contract test and the test binaries, once, uploaded as an artifact |
+| `build` | `scripts/vmtest-prebuild.sh` in the development container: the release programs, the contract test and the test binaries, once, uploaded as an artifact; compiled crates come from sccache (`~/ci/sccache`, key `sccache-build-<sha>`, restore `sccache-build-`; by content, so the workspace's own crates hit too), cargo's downloads from `~/ci/dev-cache` (the target directory is no longer cached, it is `/tmp/target` in the container) |
 | `vm` | one job per shard: the image, the container and the artifact come in, `VMTEST_PREBUILT=out/prebuilt` makes the script build nothing |
 
 A scenario that is left out on purpose (a firmware it is not about, `VMTEST_OTHER_KERNEL` unset) is listed with its reason in

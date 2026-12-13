@@ -20,9 +20,17 @@ jobs:
     name: format, lints, rules, tests
     runs-on: ubuntu-latest
     container: archlinux/archlinux:base-devel
+    # sccache keys a compiled crate by its content, not its mtime: a fresh
+    # checkout makes every file new, so a plain target cache would miss on the
+    # workspace's own crates; this does not.
+    env:
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: /root/.cache/sccache
+      SCCACHE_CACHE_SIZE: 2G
+      CARGO_INCREMENTAL: "0"
     steps:
       - name: Toolchain
-        run: pacman -Syu --noconfirm --needed rust git python cargo-nextest gitleaks cmake
+        run: pacman -Syu --noconfirm --needed rust git python cargo-nextest gitleaks cmake sccache
       # Plain git instead of actions/checkout: the repository uses SHA-256
       # object names, and that action initialises a SHA-1 one and fails to fetch.
       - name: Checkout
@@ -32,6 +40,21 @@ jobs:
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch --quiet origin "$GITHUB_REF" '+refs/heads/*:refs/remotes/origin/*'
           git checkout --quiet --detach FETCH_HEAD
+      # Best effort: a miss only means a cold build.
+      - name: Crates of earlier runs
+        uses: actions/cache@v4
+        with:
+          path: |
+            /root/.cargo/registry
+            /root/.cargo/git
+          key: cargo-check-${{ hashFiles('Cargo.lock', 'apps/*/Cargo.lock') }}
+          restore-keys: cargo-check-
+      - name: Compiled crates of earlier runs
+        uses: actions/cache@v4
+        with:
+          path: /root/.cache/sccache
+          key: sccache-check-${{ github.sha }}
+          restore-keys: sccache-check-
       - name: Secret scan
         run: gitleaks git --no-banner --redact
       - run: cargo fmt --all --check
@@ -52,6 +75,9 @@ jobs:
             cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings
             cargo nextest run --manifest-path "$manifest" --workspace --no-tests=pass
           done
+      - name: Cache statistics
+        if: always()
+        run: sccache --show-stats || true
 
   # The reason GitHub is the source of truth: hosted runners of public
   # repositories expose /dev/kvm. This job is the proof, and the gate of the
@@ -99,8 +125,15 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Compiled crates of earlier runs
+        uses: actions/cache@v4
+        with:
+          path: ~/ci/sccache
+          key: sccache-vmtest-${{ github.sha }}
+          restore-keys: sccache-vmtest-
       - name: Run the scenario in the development container
-        run: DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest.sh
+        run: DEV_SHELL_TTY= DEV_SHELL_SCCACHE="$HOME/ci/sccache" scripts/dev-shell.sh scripts/vmtest.sh
+
 
   pacman:
     name: package helper over a real pacman

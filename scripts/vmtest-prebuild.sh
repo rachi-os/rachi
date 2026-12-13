@@ -29,3 +29,5 @@ CARGO_PROFILE_DEV_DEBUG=line-tables-only \
     cargo test --message-format=json -p rachi-vmtest --no-run \
     | python3 -I scripts/cargo-artifacts.py "$out_dir/tests"
 ls -lh "$out_dir"/*
+# What the cache saved, when the container has one (DEV_SHELL_SCCACHE); not a reason to fail.
+if [ -n "${RUSTC_WRAPPER-}" ]; then "$RUSTC_WRAPPER" --show-stats || true; fi

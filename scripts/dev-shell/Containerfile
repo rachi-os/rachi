@@ -7,7 +7,7 @@
 FROM docker.io/archlinux/archlinux:base-devel
 
 RUN pacman -Syu --noconfirm --needed \
-        rust jujutsu git python gitleaks cargo-nextest \
+        rust jujutsu git python gitleaks cargo-nextest sccache \
         qemu-desktop edk2-ovmf linux busybox kmod cpio zstd \
         openssh swtpm \
     && pacman -Scc --noconfirm

@@ -112,15 +112,26 @@ jobs:
             ~/ci/cargo
           key: image-deps-${{ hashFiles('Cargo.lock', 'apps/agentctl/Cargo.lock') }}
           restore-keys: image-deps-
+      # By content, not mtime: a fresh checkout does not make the workspace's own
+      # crates miss, as it would with a cached target directory.
+      - name: Compiled crates of earlier runs
+        if: steps.iso.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/ci/sccache
+          key: sccache-image-${{ github.sha }}
+          restore-keys: sccache-image-
       # mkarchiso needs real root: a rootless container cannot mount devtmpfs
       # for its chroot. The root Docker daemon of the runner can.
       - name: Build the test image
         if: steps.iso.outputs.cache-hit != 'true'
         run: |
-          mkdir -p ~/ci/pacman ~/ci/cargo
+          mkdir -p ~/ci/pacman ~/ci/cargo ~/ci/sccache
           docker run --rm --privileged -v "$PWD":/work -w /work \
             -v ~/ci/pacman:/var/cache/pacman/pkg \
             -v ~/ci/cargo:/cargo -e CARGO_HOME=/cargo \
+            -v ~/ci/sccache:/sccache -e SCCACHE_DIR=/sccache -e SCCACHE_CACHE_SIZE=2G \
+            -e RUSTC_WRAPPER=sccache -e CARGO_INCREMENTAL=0 \
             archlinux/archlinux:base-devel scripts/ci-build-image.sh out
           # What the root container wrote must be readable to the cache.
           sudo chown -R "$(id -u):$(id -g)" out ~/ci
@@ -187,18 +198,28 @@ jobs:
           git checkout --quiet --detach FETCH_HEAD
       - name: Fetch the development container
         uses: ./.github/actions/dev-container
-      - name: Build files of earlier runs
+      # Only cargo's downloads are kept here; the compiled crates are in sccache
+      # (by content, so the workspace's own crates hit too), and the target
+      # directory is thrown away with the container (/tmp/target below).
+      - name: Downloaded crates of earlier runs
         uses: actions/cache@v4
         with:
           path: ~/ci/dev-cache
           key: vm-build-${{ hashFiles('Cargo.lock') }}
           restore-keys: vm-build-
+      - name: Compiled crates of earlier runs
+        uses: actions/cache@v4
+        with:
+          path: ~/ci/sccache
+          key: sccache-build-${{ github.sha }}
+          restore-keys: sccache-build-
       # Nothing here needs KVM. The build runs in the container the shards run
       # in: what it makes is run there.
       - name: Build
         run: |
           mkdir -p ~/ci/dev-cache/home
           DEV_SHELL_TTY= DEV_SHELL_KVM= DEV_SHELL_NO_BUILD=1 DEV_SHELL_CACHE="$HOME/ci/dev-cache" \
+            DEV_SHELL_SCCACHE="$HOME/ci/sccache" DEV_SHELL_ARGS="--env CARGO_TARGET_DIR=/tmp/target" \
             scripts/dev-shell.sh scripts/vmtest-prebuild.sh out/prebuilt
       - name: Keep the build
         uses: actions/upload-artifact@v4
