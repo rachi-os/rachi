@@ -40,9 +40,9 @@ if [ -n "${VMTEST_INSTALLER-}" ]; then
     export VMTEST_INSTALLER="$VMTEST_RELEASE_DIR/rachi-install"
 fi
 # `rachi` is no package yet: the BIOS scenarios put this one into the system.
-# The two test-only programs of the window manager contract go into the guest
-# of wm_contract_niri.
-vmtest_release -p rachi -p rachi-wm-contract -p rachi-niri-bridge
+# The test-only programs of the window manager contract and the daemons of the layout go into the guest
+# of wm_contract_niri and layout_modes.
+vmtest_release -p rachi -p rachi-wm-contract -p rachi-niri-bridge -p rachi-wmd -p rachi-layoutd
 export VMTEST_RACHI="$VMTEST_RELEASE_DIR/rachi" VMTEST_PROGRAMS="$VMTEST_RELEASE_DIR"
 for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
     echo "== the live image on $firmware"

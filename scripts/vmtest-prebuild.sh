@@ -21,7 +21,7 @@ mkdir -p "$out_dir"
 # The release build: it has none of the hidden test switches.
 cargo build --release --message-format=json -p rachi -p rachi-snapboot -p rachi-pkgd \
     -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci -p rachi-pkg-backend-mem \
-    -p rachi-wm-contract -p rachi-niri-bridge \
+    -p rachi-wm-contract -p rachi-niri-bridge -p rachi-wmd -p rachi-layoutd \
     | python3 -I scripts/cargo-artifacts.py "$out_dir/release"
 cargo test --release --message-format=json -p rachi-snap --test contract_btrfs --no-run \
     | python3 -I scripts/cargo-artifacts.py "$out_dir/contract"

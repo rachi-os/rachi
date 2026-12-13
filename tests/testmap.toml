@@ -37,4 +37,4 @@ tests = ["vm:adopt_arch_dry_run", "vm:adopt_arch", "vm:adopt_arch_ext4", "vm:ado
 
 [[map]]
 paths = ["scripts/vmtest-live.sh", "scripts/vmtest-prebuild.sh", "tools/rachi-wm-contract/**", "distributions/arch/packaging/modules/wm/**"]
-tests = ["vm:wm_contract_niri"]
+tests = ["vm:wm_contract_niri", "vm:layout_modes"]
