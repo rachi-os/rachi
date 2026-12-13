@@ -9,14 +9,13 @@
 use rachi_agent::{AgentError, Report, ids};
 use rachi_module::enabled::Scope;
 use rachi_module::ops::{self, Change, DisableOptions, MANAGE_ACTION, Plan, Step};
-use rachi_snap::ConfigId;
-use rachi_tx::{Condition, Transactions};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
 use super::{Modules, load, printed, require_address};
 use crate::Environment;
+use crate::system_change::guard_system;
 
 /// What `rachi module enable` and `rachi module disable` print.
 #[derive(Serialize, JsonSchema)]
@@ -84,21 +83,9 @@ fn check_rights(plan: &Plan, modules: &Modules, address: &str, uid: u32) -> Resu
     Ok(())
 }
 
-/// The system's list is changed under the guard of the transactions, and joins
-/// the open one, so that a rollback takes the change back.
-fn guard_system(environment: &Environment) -> Result<(), AgentError> {
-    let snapshots = environment.snapshots()?;
-    let transactions = Transactions::new(&*snapshots, environment.host()?, &environment.system);
-    transactions.guard_mutation()?;
-    if matches!(transactions.condition()?, Condition::Open(_)) {
-        transactions.track(&ConfigId::root(), &[environment.system.modules_config()])?;
-    }
-    Ok(())
-}
-
 fn write(plan: &Plan, mut modules: Modules, environment: &Environment) -> Result<(), AgentError> {
     if plan.needs_system() {
-        guard_system(environment)?;
+        guard_system(environment, &environment.system.modules_config())?;
     }
     let mut host = environment.host()?;
     for scope in [Scope::System, Scope::User] {

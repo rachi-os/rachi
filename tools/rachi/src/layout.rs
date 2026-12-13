@@ -6,8 +6,6 @@
 
 use clap::{Args, Subcommand};
 use rachi_agent::{AgentError, DryRunFlag, ExitCode, Report, ids, output_schema};
-use rachi_ipc::client::{Client, ClientError};
-use rachi_paths::UserPaths;
 use rachi_wm::layout::topics::{self, GetData, SetData, WorkspaceMode};
 use rachi_wm::{LayoutMode, WorkspaceId};
 use schemars::JsonSchema;
@@ -16,6 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use crate::Environment;
+use crate::daemon::Connection;
 
 const PROGRAM: &str = "rachi-layoutd";
 
@@ -110,31 +109,11 @@ impl From<WorkspaceMode> for Current {
     }
 }
 
-struct Daemon(Client);
+struct Daemon(Connection);
 
 impl Daemon {
     fn reach(environment: &Environment) -> Result<Self, AgentError> {
-        if environment.relocated {
-            return Err(AgentError::invalid_input(
-                "rachi layout asks the layout daemon, which works on the running session: \
-                 --root cannot move it",
-            )
-            .detail("argument", "--root"));
-        }
-        let socket = UserPaths::from_env()
-            .and_then(|user| user.socket(topics::SERVICE))
-            .ok_or_else(|| {
-                AgentError::internal(format!("{PROGRAM} is not running: there is no session"))
-            })?;
-        Client::connect(&socket)
-            .map(Self)
-            .map_err(|error| match error {
-                ClientError::Connection(cause) => AgentError::internal(format!(
-                    "{PROGRAM} is not running ({}): {cause}",
-                    socket.display()
-                )),
-                other => refusal(other),
-            })
+        Connection::reach(environment, topics::SERVICE, PROGRAM).map(Self)
     }
 
     fn ask<Answer: DeserializeOwned>(
@@ -142,9 +121,7 @@ impl Daemon {
         topic: &str,
         data: impl Serialize,
     ) -> Result<Answer, AgentError> {
-        let data = serde_json::to_value(data).map_err(AgentError::internal)?;
-        let answer = self.0.request(topic, data).map_err(refusal)?;
-        serde_json::from_value(answer).map_err(AgentError::internal)
+        self.0.ask(topic, data)
     }
 
     fn get(&mut self, scope: &Scope) -> Result<WorkspaceMode, AgentError> {
@@ -168,20 +145,6 @@ impl Daemon {
             dry_run,
         };
         self.ask(topics::SET, data)
-    }
-}
-
-fn refusal(error: ClientError) -> AgentError {
-    match error {
-        ClientError::Refused(body) => AgentError::from_envelope(
-            rachi_agent::ErrorEnvelope { error: body },
-            &crate::errors::catalog(),
-        ),
-        ClientError::Protocol(error) => error,
-        ClientError::Closed => AgentError::internal(format!("{PROGRAM} ended before it answered")),
-        ClientError::Connection(cause) => {
-            AgentError::internal(format!("the connection to {PROGRAM} broke: {cause}"))
-        }
     }
 }
 

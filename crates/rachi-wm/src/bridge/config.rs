@@ -10,6 +10,7 @@ use std::fmt::Write;
 
 use rachi_agent::AgentError;
 use rachi_caps::{CapSet, wm};
+use schemars::JsonSchema;
 use serde::Deserialize;
 
 use crate::compositor::Result;
@@ -35,12 +36,15 @@ pub const MODE_CHORDS: [(&str, &str); 3] = [
 
 /// The keys of `wm.toml` this generator reads; everything else in the file
 /// (hotkeys, window rules, `[niri]`) is the business of other generators.
-#[derive(Debug, Default, Deserialize)]
-struct WmKeys {
-    gaps: Option<u32>,
-    borders: Option<u32>,
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+pub struct WmKeys {
+    /// The gap between windows, in logical pixels.
+    pub gaps: Option<u32>,
+    /// The width of the window border, in logical pixels.
+    pub borders: Option<u32>,
+    /// Blur layer-shell surfaces; refused with code 6 where the compositor cannot.
     #[serde(default)]
-    blur: bool,
+    pub blur: bool,
 }
 
 /// The kdl for `source`; `caps` are those of the compositor, and an option

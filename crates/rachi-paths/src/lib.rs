@@ -49,6 +49,11 @@ impl SystemPaths {
         self.config_dir().join("modules.toml")
     }
 
+    /// The greeter's settings, among them the compositor of the session.
+    pub fn greeter_toml(&self) -> PathBuf {
+        self.config_dir().join("greeter.toml")
+    }
+
     /// Read-only data shipped by packages.
     pub fn data_dir(&self) -> PathBuf {
         self.root.join("usr/share/rachi")

@@ -12,6 +12,7 @@ use std::process::{Command, Output};
 
 use common::daemon::World;
 use common::layout::World as LayoutWorld;
+use common::wm::World as WmWorld;
 use common::{ROOT_UID, Sandbox, USER_UID, catalog, clone_of_fixture};
 use rachi_agent::ExitCode;
 use rachi_agent::testing::{assert_json_error, assert_json_ok};
@@ -35,6 +36,7 @@ struct Row {
     home_known: bool,
     packages: fn(&World),
     window_actions: bool,
+    daemon: bool,
     clone: fn(&Path),
 }
 
@@ -58,6 +60,12 @@ impl Row {
     /// The layout daemon serves a compositor that claims no capability.
     const fn on_a_bare_compositor(mut self) -> Self {
         self.window_actions = false;
+        self
+    }
+
+    /// No `rachi-wmd` runs in the session.
+    const fn without_daemon(mut self) -> Self {
+        self.daemon = false;
         self
     }
 
@@ -112,6 +120,14 @@ impl Row {
             };
             return world.rachi(&arguments[1..]);
         }
+        if arguments.starts_with(&["wm", "state"]) {
+            let world = if self.daemon {
+                WmWorld::new()
+            } else {
+                WmWorld::without_daemon()
+            };
+            return world.rachi(&arguments[1..]);
+        }
         let mut command = sandbox.command(self.uid, &arguments);
         if !self.home_known {
             command.env_remove("HOME").env_remove("XDG_CONFIG_HOME");
@@ -137,6 +153,7 @@ const fn row(command: &'static str, code: u8, answer: Answer) -> Row {
         home_known: true,
         packages: |_| {},
         window_actions: true,
+        daemon: true,
         clone: |_| {},
     }
 }
@@ -203,6 +220,17 @@ fn the_next_change_fails(world: &World) {
 fn a_change_needs_a_person(world: &World) {
     a_package_is_installed(world);
     world.need_confirmation();
+}
+
+fn niri_is_installed(sandbox: &Sandbox) {
+    sandbox.put(
+        "usr/share/rachi/modules/wm/niri.toml",
+        "id = \"niri\"\nkind = \"wm\"\ncontract = 1\ncaps = [\"layout.scrolling\"]\n",
+    );
+}
+
+fn a_greeter_toml_nobody_can_read(sandbox: &Sandbox) {
+    sandbox.put("etc/rachi/greeter.toml", "wm = [");
 }
 
 fn a_module_is_installed(sandbox: &Sandbox) {
@@ -505,6 +533,28 @@ const TABLE: &[Row] = &[
         .on_a_bare_compositor(),
     gives("layout next", 0),
     refuses("layout next", 2, "input.invalid").with(&["--workspace", "99"]),
+    gives("wm list", 0),
+    refuses("wm list", 2, "input.invalid").with(&["everything"]),
+    gives("wm info", 0).with(&["niri"]).on(niri_is_installed),
+    refuses("wm info", 2, "input.invalid").with(&["sway"]),
+    refuses("wm info", 2, "module.not_installed").with(&["niri"]),
+    refuses("wm info", 6, "module.deferred").with(&["hyprland"]),
+    gives("wm caps", 0).on(niri_is_installed),
+    refuses("wm caps", 2, "input.invalid").with(&["everything"]),
+    refuses("wm caps", 2, "module.not_installed"),
+    gives("wm state", 0),
+    refuses("wm state", 1, "internal.error").without_daemon(),
+    refuses("wm state", 2, "input.invalid").with(&["everything"]),
+    gives("wm set-default", 0).with(&["niri"]),
+    gives("wm set-default", 0).with(&["niri", "--dry-run"]),
+    refuses("wm set-default", 2, "input.invalid").with(&["sway"]),
+    refuses("wm set-default", 3, "auth.required")
+        .with(&["niri"])
+        .as_user(),
+    refuses("wm set-default", 4, "module.config_invalid")
+        .with(&["niri"])
+        .on(a_greeter_toml_nobody_can_read),
+    refuses("wm set-default", 6, "module.deferred").with(&["hyprland"]),
     gives("wallpaper repo verify", 0)
         .with(&["--licences"])
         .on_clone(a_clone_without_findings),

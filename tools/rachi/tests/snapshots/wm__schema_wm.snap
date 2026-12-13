@@ -1,0 +1,523 @@
+---
+source: tools/rachi/tests/wm.rs
+expression: document
+---
+{
+  "commands": {
+    "caps": {
+      "$defs": {
+        "Source": {
+          "enum": [
+            "daemon",
+            "registry"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi wm caps` prints.",
+      "properties": {
+        "caps": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "contract": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "$ref": "#/$defs/Source",
+          "description": "`daemon`: the running compositor said so; `registry`: its manifest."
+        },
+        "wm": {
+          "description": "The address of the compositor, `wm.<id>`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "wm",
+        "contract",
+        "caps",
+        "source"
+      ],
+      "title": "Capabilities",
+      "type": "object"
+    },
+    "info": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "A compositor, as `rachi wm list` and `rachi wm info` print it.",
+      "properties": {
+        "address": {
+          "description": "`wm.<id>`",
+          "type": "string"
+        },
+        "caps": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "contract": {
+          "description": "The version of the `wm.*` contract it speaks.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "default": {
+          "description": "Whether the session starts it.",
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "path": {
+          "description": "The manifest's file, relative to the modules directory.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "address",
+        "path",
+        "contract",
+        "caps",
+        "default"
+      ],
+      "title": "Compositor",
+      "type": "object"
+    },
+    "list": {
+      "$defs": {
+        "Compositor": {
+          "description": "A compositor, as `rachi wm list` and `rachi wm info` print it.",
+          "properties": {
+            "address": {
+              "description": "`wm.<id>`",
+              "type": "string"
+            },
+            "caps": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "contract": {
+              "description": "The version of the `wm.*` contract it speaks.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "default": {
+              "description": "Whether the session starts it.",
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "path": {
+              "description": "The manifest's file, relative to the modules directory.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "address",
+            "path",
+            "contract",
+            "caps",
+            "default"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi wm list` prints.",
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "wms": {
+          "items": {
+            "$ref": "#/$defs/Compositor"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "default",
+        "wms"
+      ],
+      "title": "Listing",
+      "type": "object"
+    },
+    "set-default": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi wm set-default` prints.",
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "previous": {
+          "type": "string"
+        },
+        "wm": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "wm",
+        "previous",
+        "changed",
+        "dry_run"
+      ],
+      "title": "Chosen",
+      "type": "object"
+    },
+    "state": {
+      "$defs": {
+        "Mode": {
+          "description": "A video mode of an output; the refresh rate in millihertz.",
+          "properties": {
+            "height": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "refresh_millihertz": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "width": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "refresh_millihertz"
+          ],
+          "type": "object"
+        },
+        "Output": {
+          "properties": {
+            "current": {
+              "$ref": "#/$defs/Mode"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "make": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "modes": {
+              "items": {
+                "$ref": "#/$defs/Mode"
+              },
+              "type": "array"
+            },
+            "name": {
+              "type": "string"
+            },
+            "position": {
+              "$ref": "#/$defs/Point"
+            },
+            "scale": {
+              "format": "double",
+              "type": "number"
+            },
+            "transform": {
+              "$ref": "#/$defs/Transform"
+            }
+          },
+          "required": [
+            "name",
+            "make",
+            "model",
+            "modes",
+            "current",
+            "scale",
+            "transform",
+            "position",
+            "enabled"
+          ],
+          "type": "object"
+        },
+        "Point": {
+          "properties": {
+            "x": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "y": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "Rect": {
+          "description": "A rectangle in logical pixels.",
+          "properties": {
+            "height": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "width": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "x": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "y": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "type": "object"
+        },
+        "Transform": {
+          "enum": [
+            "normal",
+            "rotate90",
+            "rotate180",
+            "rotate270",
+            "flipped",
+            "flipped_rotate90",
+            "flipped_rotate180",
+            "flipped_rotate270"
+          ],
+          "type": "string"
+        },
+        "Window": {
+          "properties": {
+            "app_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "geometry": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Rect"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "id": {
+              "$ref": "#/$defs/WindowId"
+            },
+            "output": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pid": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "state": {
+              "$ref": "#/$defs/WindowState"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "workspace": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WorkspaceId"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "state"
+          ],
+          "type": "object"
+        },
+        "WindowId": {
+          "description": "The id of a window, given by the compositor and valid while it runs.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "WindowState": {
+          "properties": {
+            "floating": {
+              "type": "boolean"
+            },
+            "focused": {
+              "type": "boolean"
+            },
+            "fullscreen": {
+              "type": "boolean"
+            },
+            "urgent": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "focused",
+            "fullscreen",
+            "floating",
+            "urgent"
+          ],
+          "type": "object"
+        },
+        "Workspace": {
+          "properties": {
+            "active": {
+              "type": "boolean"
+            },
+            "id": {
+              "$ref": "#/$defs/WorkspaceId"
+            },
+            "name": {
+              "description": "Absent for a workspace nobody named.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "output": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "windows": {
+              "items": {
+                "$ref": "#/$defs/WindowId"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "active",
+            "windows"
+          ],
+          "type": "object"
+        },
+        "WorkspaceId": {
+          "description": "The id of a workspace, given by the compositor.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi wm state` prints.",
+      "properties": {
+        "contract": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/Output"
+          },
+          "type": "array"
+        },
+        "windows": {
+          "items": {
+            "$ref": "#/$defs/Window"
+          },
+          "type": "array"
+        },
+        "wm": {
+          "type": "string"
+        },
+        "workspaces": {
+          "items": {
+            "$ref": "#/$defs/Workspace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "wm",
+        "contract",
+        "workspaces",
+        "windows",
+        "outputs"
+      ],
+      "title": "State",
+      "type": "object"
+    }
+  },
+  "files": {
+    "wm": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The keys of `wm.toml` this generator reads; everything else in the file\n(hotkeys, window rules, `[niri]`) is the business of other generators.",
+      "properties": {
+        "blur": {
+          "default": false,
+          "description": "Blur layer-shell surfaces; refused with code 6 where the compositor cannot.",
+          "type": "boolean"
+        },
+        "borders": {
+          "description": "The width of the window border, in logical pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "gaps": {
+          "description": "The gap between windows, in logical pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "title": "WmKeys",
+      "type": "object"
+    }
+  }
+}

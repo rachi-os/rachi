@@ -5,6 +5,7 @@
 
 pub mod daemon;
 pub mod layout;
+pub mod wm;
 
 #[path = "../../../../crates/rachi-wallpaper-net/tests/support/server.rs"]
 pub mod server;

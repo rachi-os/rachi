@@ -7,7 +7,7 @@ mod config;
 mod connection;
 pub mod protocol;
 
-pub use config::{CONFIG_FILE, MODE_CHORDS, NEXT_CHORD};
+pub use config::{CONFIG_FILE, MODE_CHORDS, NEXT_CHORD, WmKeys};
 
 use std::io::BufReader;
 use std::path::{Path, PathBuf};

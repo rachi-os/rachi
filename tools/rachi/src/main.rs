@@ -2,6 +2,7 @@
 
 mod adopt;
 mod config;
+mod daemon;
 mod doctor;
 mod errors;
 mod layout;
@@ -11,8 +12,10 @@ mod pkg;
 mod sandbox;
 mod snap;
 mod state;
+mod system_change;
 mod tx;
 mod wallpaper;
+mod wm;
 
 #[cfg(debug_assertions)]
 use std::path::PathBuf;
@@ -172,6 +175,11 @@ enum Command {
         #[command(subcommand)]
         command: layout::Command,
     },
+    /// The compositors: which are installed, which starts the session, what each can do
+    Wm {
+        #[command(subcommand)]
+        command: wm::Command,
+    },
     /// Check wallpaper repositories
     Wallpaper {
         #[command(subcommand)]
@@ -200,6 +208,7 @@ enum SchemaName {
     Layout,
     Layouts,
     Wallpaper,
+    Wm,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -216,6 +225,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Layout => layout::schema(),
         SchemaName::Layouts => layout::file_schema(),
         SchemaName::Wallpaper => wallpaper::schema(),
+        SchemaName::Wm => wm::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -236,6 +246,7 @@ fn main() -> ExitCode {
         Command::Pkg { command } => emit(pkg::run(command, &environment, json), json),
         Command::Module { command } => emit(module::run(command, &environment), json),
         Command::Layout { command } => emit(layout::run(command, &environment), json),
+        Command::Wm { command } => emit(wm::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command), json),
         Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {
