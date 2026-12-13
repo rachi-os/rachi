@@ -2,11 +2,14 @@
 //! `.credentials.json` and `.claude.json`.
 
 mod files;
+mod oauth;
 mod paths;
 mod plan;
 pub mod profile;
+pub mod sessions;
 #[cfg(test)]
 mod tests;
+pub mod usage;
 
 use std::collections::HashMap;
 use std::path::Path;
