@@ -217,6 +217,41 @@ impl SystemPaths {
         self.hooks_dir().join("pacman-guard")
     }
 
+    /// Where the boot partition may be mounted on a system someone else
+    /// installed, most specific first: `rachi adopt` takes the first one
+    /// that holds an `EFI` directory.
+    pub fn esp_candidates(&self) -> [PathBuf; 3] {
+        [
+            self.root.join("efi"),
+            self.root.join("boot/efi"),
+            self.root.join("boot"),
+        ]
+    }
+
+    /// The directory GRUB keeps its files in; on a machine without UEFI it is
+    /// the only trace of the boot loader that can be read.
+    pub fn grub_dir(&self) -> PathBuf {
+        self.root.join("boot/grub")
+    }
+
+    /// The configuration snapper keeps for the root file system, when the
+    /// administrator set snapshots of it up.
+    pub fn snapper_root_config(&self) -> PathBuf {
+        self.root.join("etc/snapper/configs/root")
+    }
+
+    /// One `.desktop` file for every Wayland session a display manager offers.
+    pub fn wayland_sessions_dir(&self) -> PathBuf {
+        self.root.join("usr/share/wayland-sessions")
+    }
+
+    /// The firmware variable that says whether Secure Boot is on: four bytes
+    /// of attributes, then one byte, 1 for on.
+    pub fn secure_boot_variable(&self) -> PathBuf {
+        self.efi_interface()
+            .join("efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c")
+    }
+
     /// The directory of the package database; it holds the lock.
     pub fn package_db_dir(&self) -> PathBuf {
         self.root.join("var/lib/pacman")
