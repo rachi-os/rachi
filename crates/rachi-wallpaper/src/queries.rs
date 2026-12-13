@@ -26,6 +26,13 @@ pub struct Query {
     pub ai_art: bool,
 }
 
+impl Query {
+    /// What `state.json` calls this query: `genre/source/q`.
+    pub fn key(&self) -> String {
+        format!("{}/{}/{}", self.genre, self.source, self.q)
+    }
+}
+
 #[derive(Deserialize)]
 struct RawQuery {
     genre: Option<String>,

@@ -121,21 +121,28 @@ fn pexels_candidates(
 }
 
 impl<Network: Web, Tool: Imaging> Fetcher<Network, Tool> {
-    /// Fetches one search result: what the index or the owner's rejections already settle costs no request.
+    /// Why a search result needs no request: the index or the owner's rejections already settle it.
+    pub(super) fn settled(&self, candidate: &Candidate) -> Option<&'static str> {
+        if matches!(
+            self.lookup(&candidate.key),
+            Some(Known::Entry { .. } | Known::Skipped(_))
+        ) {
+            return Some("already known");
+        }
+        self.rejected
+            .has_slug(&candidate.source, &candidate.slug)
+            .then_some("rejected")
+    }
+
+    /// Fetches one search result: what the index or the rejections already settle costs no request.
     pub fn fetch_candidate(
         &mut self,
         candidate: &Candidate,
         options: &FetchOptions,
     ) -> FetchResult {
         let own = FetchResult::for_candidate(&candidate.source, &candidate.slug);
-        if matches!(
-            self.lookup(&candidate.key),
-            Some(Known::Entry { .. } | Known::Skipped(_))
-        ) {
-            return own.skipped("already known");
-        }
-        if self.rejected.has_slug(&candidate.source, &candidate.slug) {
-            return own.skipped("rejected");
+        if let Some(reason) = self.settled(candidate) {
+            return own.skipped(reason);
         }
         match candidate.resolve(&mut self.web) {
             Ok(item) => self.fetch_item(&item, options),

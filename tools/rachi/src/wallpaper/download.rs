@@ -103,9 +103,9 @@ pub struct DownloadReport {
     notes: Vec<String>,
 }
 
-type RealFetcher = Fetcher<Rebased<Http>, Magick>;
+pub type RealFetcher = Fetcher<Rebased<Http>, Magick>;
 
-fn fetcher(root: &Path, pace: &Pace) -> Result<RealFetcher, AgentError> {
+pub fn fetcher(root: &Path, pace: &Pace) -> Result<RealFetcher, AgentError> {
     let options = WebOptions {
         slow: pace.slow,
         max_downloads: pace.max_downloads,

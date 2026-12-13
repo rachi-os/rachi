@@ -4,6 +4,7 @@ mod add;
 mod download;
 mod maint;
 mod network;
+mod pull;
 mod repo;
 
 use clap::Subcommand;

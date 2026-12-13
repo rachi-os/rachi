@@ -183,6 +183,21 @@ fn a_clone_that_knows_a_wallhaven_picture(clone: &Path) {
     .expect("an index");
 }
 
+fn a_clone_with_a_query(clone: &Path, limit: u32) {
+    let text = format!(
+        "[[query]]\ngenre = \"landscape\"\nsource = \"wallhaven\"\nq = \"forest\"\nlimit = {limit}\n"
+    );
+    std::fs::write(clone.join("queries.toml"), text).expect("a queries file");
+}
+
+fn a_clone_with_a_query_that_asks_for_nothing(clone: &Path) {
+    a_clone_with_a_query(clone, 0);
+}
+
+fn a_clone_with_a_query_nobody_answers(clone: &Path) {
+    a_clone_with_a_query(clone, 1);
+}
+
 fn a_clone_with_a_private_store(clone: &Path) {
     let stores = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../crates/rachi-wallpaper/tests/fixtures/stores-private.toml");
@@ -616,6 +631,16 @@ const TABLE: &[Row] = &[
         .with(&["forest"])
         .on_clone(not_a_clone),
     refuses("wallpaper maint search pexels", 3, "auth.required").with(&["forest"]),
+    gives("wallpaper maint pull", 0).on_clone(a_clone_with_a_query_that_asks_for_nothing),
+    gives("wallpaper maint pull", 0)
+        .with(&["--dry-run", "--limit", "0"])
+        .on_clone(a_clone_with_a_query_nobody_answers),
+    gives("wallpaper maint pull", 1).on_clone(a_clone_with_a_query_nobody_answers),
+    refuses("wallpaper maint pull", 2, "input.invalid"),
+    refuses("wallpaper maint pull", 2, "input.invalid")
+        .with(&["--genre", "nothing"])
+        .on_clone(a_clone_with_a_query_nobody_answers),
+    refuses("wallpaper maint pull", 2, "input.invalid").on_clone(not_a_clone),
     gives("module list", 0),
     gives("module list", 0).on(a_module_is_installed),
     refuses("module list", 2, "input.invalid").with(&["everything"]),

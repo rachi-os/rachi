@@ -5,6 +5,7 @@
 mod blocked;
 mod download;
 mod entry;
+mod pull;
 mod rebased;
 mod resolve;
 mod result;
@@ -21,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::sources::{Item, classify_url, item_key, normalise_url, url_key};
 
+pub use pull::{GenreSummary, PullOptions, PullSummary};
 pub use rebased::Rebased;
 pub use resolve::resolve;
 pub use result::{FetchResult, Status};

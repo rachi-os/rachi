@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 
 use super::add::{self, AddArgs};
 use super::download::{self, DownloadReport, FetchArgs, SearchArgs};
+use super::pull::{self, PullArgs, PullReport};
 
 const BYTES_PER_MEGABYTE: f64 = 1_048_576.0;
 const CLONE_MARKERS: [&str; 2] = ["wall.toml", "sources.toml"];
@@ -79,6 +80,11 @@ pub enum Command {
     /// Same exit code as `fetch`; a search that cannot run (no `PEXELS_API_KEY`, an unreachable API) is an
     /// error of its own.
     Search(SearchArgs),
+    /// Run the searches of `queries.toml` into the inbox, resumable (reads the network)
+    ///
+    /// Progress is `local/state.json`; a finished query is not run again without `--again`. Exit code 1 when
+    /// something failed and nothing new came, otherwise 0.
+    Pull(Box<PullArgs>),
 }
 
 /// The clone is a wallpaper clone when it has `wall.toml` or `sources.toml`.
@@ -125,6 +131,7 @@ pub fn run(arguments: &Maint) -> Result<Report<Value>, AgentError> {
         Command::Add(arguments) => add::run(&root, arguments),
         Command::Fetch(arguments) => download::fetch(&root, arguments),
         Command::Search(arguments) => download::search(&root, arguments),
+        Command::Pull(arguments) => pull::run(&root, arguments),
         Command::Review => {
             let report = build_review(&root)?;
             let text = format!("wrote {} ({} images)", report.path, report.images);
@@ -237,5 +244,6 @@ pub fn schema() -> Value {
         "maint add --all-inbox": output_schema::<BulkReport>(),
         "maint fetch": output_schema::<DownloadReport>(),
         "maint search": output_schema::<DownloadReport>(),
+        "maint pull": output_schema::<PullReport>(),
     })
 }

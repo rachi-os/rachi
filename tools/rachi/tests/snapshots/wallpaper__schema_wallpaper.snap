@@ -1,6 +1,5 @@
 ---
 source: tools/rachi/tests/wallpaper.rs
-assertion_line: 184
 expression: document
 ---
 {
@@ -227,6 +226,35 @@ expression: document
         "warnings"
       ],
       "title": "LibraryReport",
+      "type": "object"
+    },
+    "maint pull": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The output of `maint pull`.",
+      "properties": {
+        "genres": {
+          "description": "Per genre: `new`, `skipped` and `failed`, each a list of rows with an `id` (`<source>/<slug>`, or the\nquery key for a query that could not run) and a `reason` or an `error` and `code`."
+        },
+        "notes": {
+          "description": "Queries skipped as finished, the Pexels key missing, the download cap, what the throttle said.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "review": {
+          "description": "The review page written at the end; absent with `--dry-run`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "genres",
+        "notes"
+      ],
+      "title": "PullReport",
       "type": "object"
     },
     "maint reject": {
