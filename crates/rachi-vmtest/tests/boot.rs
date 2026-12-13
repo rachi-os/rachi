@@ -273,6 +273,33 @@ fn bootcount_resume_not_counted() {
     power_off(&mut scenario, agent);
 }
 
+/// A system started from a snapshot does not sleep on the disk: its memory
+/// would come back over another root.
+#[test]
+#[ignore = "installs a system in a VM"]
+fn disk_hibernate_from_snapshot_denied() {
+    let (mut scenario, mut agent) = counted_machine();
+    assert_eq!(settled(&mut agent), "active");
+    agent = fall_back(&mut scenario, agent);
+    let boot_id = "cat /proc/sys/kernel/random/boot_id";
+    let before = ask(&mut agent, boot_id);
+    let (code, printed) = shell(
+        &mut agent,
+        "systemctl hibernate; sleep 20; \
+         journalctl -b --no-pager --output=cat -u systemd-hibernate.service",
+        Duration::from_secs(120),
+    );
+    println!("{printed}");
+    assert_eq!(code, Some(0));
+    assert!(
+        printed.contains("hibernation refused: the system runs from a snapshot"),
+        "the reason is not in the journal"
+    );
+    assert_eq!(ask(&mut agent, boot_id), before, "the machine slept");
+    assert_eq!(root_kind(&mut agent), "overlay");
+    power_off(&mut scenario, agent);
+}
+
 /// The way forward from a snapshot: it becomes the usual system, and the one
 /// that did not come up is kept beside it.
 #[test]

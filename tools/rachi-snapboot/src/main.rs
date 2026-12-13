@@ -33,6 +33,8 @@ enum Command {
     Bless,
     /// While the system is installed: the image of the last good system, of the kernel on the disk
     FirstImage,
+    /// Before the system sleeps on the disk: refused while it runs from a snapshot
+    MayHibernate,
 }
 
 fn say(text: impl std::fmt::Display) {
@@ -137,6 +139,26 @@ fn keep(host: &mut RealHost, paths: &SystemPaths) -> bool {
     }
 }
 
+/// Exit code 1 makes systemd leave the unit out instead of failing it.
+fn may_hibernate(host: &mut RealHost, paths: &SystemPaths) -> ExitCode {
+    match host.exists(&paths.snapboot_flag()) {
+        Ok(false) => ExitCode::SUCCESS,
+        Ok(true) => {
+            say(
+                "hibernation refused: the system runs from a snapshot, and its memory would come \
+                 back over another root; `rachi snap confirm` or `rachi snap cancel` first",
+            );
+            ExitCode::FAILURE
+        }
+        Err(cause) => {
+            say(format!(
+                "hibernation refused: whether the system runs from a snapshot is unknown: {cause}"
+            ));
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let paths = SystemPaths::default();
@@ -144,6 +166,7 @@ fn main() -> ExitCode {
     match cli.command {
         Command::Initrd => initrd(&mut host, &paths),
         Command::Bless => bless(&mut host, &paths),
+        Command::MayHibernate => may_hibernate(&mut host, &paths),
         Command::FirstImage => match last_image::renew(&mut host, &paths, Kernel::Installed) {
             Ok(Renewed::KernelReplaced) => {
                 say("the kernel, its modules and the initramfs on the disk do not belong together");

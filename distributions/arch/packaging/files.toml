@@ -104,3 +104,18 @@ mode = "644"
 from = "packaging/snapboot/rachi-boot-disarm.service"
 to = "/usr/lib/systemd/system/rachi-boot-disarm.service"
 mode = "644"
+
+[[file]]
+from = "packaging/snapboot/no-hibernation.conf"
+to = "/usr/lib/systemd/system/systemd-hibernate.service.d/rachi-snapboot.conf"
+mode = "644"
+
+[[file]]
+from = "packaging/snapboot/no-hibernation.conf"
+to = "/usr/lib/systemd/system/systemd-hybrid-sleep.service.d/rachi-snapboot.conf"
+mode = "644"
+
+[[file]]
+from = "packaging/snapboot/no-hibernation.conf"
+to = "/usr/lib/systemd/system/systemd-suspend-then-hibernate.service.d/rachi-snapboot.conf"
+mode = "644"

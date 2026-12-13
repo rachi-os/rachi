@@ -8,6 +8,7 @@ its place. Units run it, people do not; what it did is in the journal.
 | `initrd` | in the initramfs, after the disk is open and after the attempt to resume, before the root is mounted | counts the start, chooses the root, starts the watchdog. Always exits with 0: when something fails, the usual root is mounted |
 | `disarm` | once people can log in | stops the watchdog |
 | `bless` | after `boot-complete.target` | puts the counter back; keeps the system as the last good one when `rachi doctor` has nothing critical. In a system started from a snapshot it does nothing |
+| `may-hibernate` | by `systemd-hibernate`, `systemd-hybrid-sleep` and `systemd-suspend-then-hibernate` (`ExecCondition`, `no-hibernation.conf`) | exits with 1, so that the system does not sleep on the disk, while it runs from a snapshot: the memory would come back over another root. The reason goes to the journal |
 | `first-image` | by the installer, in the new system | makes the image of the menu entry "last good system" of the kernel on the disk, so that the entry names a file that is there from the beginning |
 
 ## How a start goes
