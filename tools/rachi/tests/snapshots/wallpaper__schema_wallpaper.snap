@@ -1,0 +1,274 @@
+---
+source: tools/rachi/tests/wallpaper.rs
+expression: document
+---
+{
+  "commands": {
+    "repo verify": {
+      "$defs": {
+        "Finding": {
+          "description": "One problem found in one entry.",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "problem": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "problem"
+          ],
+          "type": "object"
+        },
+        "LicenceReport": {
+          "properties": {
+            "checked": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "forbidden": {
+              "items": {
+                "$ref": "#/$defs/Finding"
+              },
+              "type": "array"
+            },
+            "owner_exceptions": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "checked",
+            "forbidden",
+            "owner_exceptions"
+          ],
+          "type": "object"
+        },
+        "MissingAsset": {
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "release": {
+              "type": "string"
+            },
+            "sha256": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "release",
+            "sha256"
+          ],
+          "type": "object"
+        },
+        "ReleaseMismatch": {
+          "anyOf": [
+            {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "problem": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "problem"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "asset": {
+                  "type": "string"
+                },
+                "digest": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expected": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "release": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "release",
+                "asset",
+                "expected"
+              ],
+              "type": "object"
+            }
+          ],
+          "description": "An entry whose asset cannot vouch for it; the keys follow `verify.py`."
+        },
+        "ReleaseReport": {
+          "properties": {
+            "checked": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mismatched": {
+              "items": {
+                "$ref": "#/$defs/ReleaseMismatch"
+              },
+              "type": "array"
+            },
+            "missing": {
+              "items": {
+                "$ref": "#/$defs/MissingAsset"
+              },
+              "type": "array"
+            },
+            "ok": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "checked",
+            "ok",
+            "missing",
+            "mismatched"
+          ],
+          "type": "object"
+        },
+        "SampleFailure": {
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "error"
+          ],
+          "type": "object"
+        },
+        "SampleMismatch": {
+          "properties": {
+            "actual": {
+              "type": "string"
+            },
+            "expected": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "source",
+            "expected",
+            "actual"
+          ],
+          "type": "object"
+        },
+        "SampleReport": {
+          "properties": {
+            "checked": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "failed": {
+              "items": {
+                "$ref": "#/$defs/SampleFailure"
+              },
+              "type": "array"
+            },
+            "matched": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mismatched": {
+              "items": {
+                "$ref": "#/$defs/SampleMismatch"
+              },
+              "type": "array"
+            },
+            "requested": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "requested",
+            "checked",
+            "matched",
+            "mismatched",
+            "failed"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "The parts that were asked for, then `ok`; the key order is the one of the Python tool.",
+      "properties": {
+        "licences": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LicenceReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "releases": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReleaseReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sample": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SampleReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "title": "VerifyReport",
+      "type": "object"
+    }
+  }
+}

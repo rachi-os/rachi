@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 
 use rachi_agent::ExitCode;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::licences::LicenceReport;
@@ -10,7 +11,7 @@ use crate::releases::{ReleaseMismatch, ReleaseReport};
 use crate::sample::SampleReport;
 
 /// The parts that were asked for, then `ok`; the key order is the one of the Python tool.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct VerifyReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub licences: Option<LicenceReport>,

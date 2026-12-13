@@ -187,4 +187,28 @@ pub fn catalog() -> ErrorCatalog {
         .with(rachi_module::errors::ALL)
         .with(rachi_pkg_core::errors::ALL)
         .with(adopt_errors::ALL)
+        .with(rachi_wallpaper::ERRORS)
+}
+
+/// A copy of the fixture repository of `rachi-wallpaper`, which a `rachi wallpaper` command reads.
+pub fn clone_of_fixture() -> (TempDir, PathBuf) {
+    let guard = TempDir::new().unwrap();
+    let root = guard.path().to_path_buf();
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../crates/rachi-wallpaper/tests/fixtures/repo");
+    copy_tree(&fixture, &root);
+    (guard, root)
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir_all(to).unwrap();
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
 }

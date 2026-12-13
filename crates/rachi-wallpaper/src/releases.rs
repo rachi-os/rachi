@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use rachi_agent::AgentError;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::licences::label;
@@ -29,7 +30,7 @@ pub fn release_tag(sha: &str) -> String {
     format!("objects-{}", sha.get(..1).unwrap_or(""))
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct MissingAsset {
     pub id: String,
     pub release: String,
@@ -37,7 +38,7 @@ pub struct MissingAsset {
 }
 
 /// An entry whose asset cannot vouch for it; the keys follow `verify.py`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(untagged)]
 pub enum ReleaseMismatch {
     NoSha {
@@ -53,7 +54,7 @@ pub enum ReleaseMismatch {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct ReleaseReport {
     pub checked: usize,
     pub ok: usize,

@@ -433,6 +433,23 @@ expression: schema
       "summary": "The module is disabled, not installed or lacks the capability"
     },
     {
+      "code": 1,
+      "details": [
+        {
+          "description": "The address that failed",
+          "name": "url",
+          "required": false
+        },
+        {
+          "description": "What went wrong, not localised",
+          "name": "reason",
+          "required": false
+        }
+      ],
+      "id": "net.unavailable",
+      "summary": "The network or the remote service could not be reached; trying again later may help"
+    },
+    {
       "code": 4,
       "details": [
         {
@@ -692,6 +709,40 @@ expression: schema
       ],
       "id": "tx.unknown",
       "summary": "No transaction with this id has a snapshot to roll back to"
+    },
+    {
+      "code": 4,
+      "details": [
+        {
+          "description": "How many problems were found",
+          "name": "count",
+          "required": false
+        }
+      ],
+      "id": "wallpaper.finding",
+      "summary": "The check ran and found problems in the wallpaper repository"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The file that was rejected",
+          "name": "path",
+          "required": true
+        },
+        {
+          "description": "The sha256 the catalogue promised",
+          "name": "expected",
+          "required": true
+        },
+        {
+          "description": "The sha256 of what arrived",
+          "name": "actual",
+          "required": true
+        }
+      ],
+      "id": "wallpaper.hash_mismatch",
+      "summary": "A downloaded file does not match its sha256 and was thrown away"
     }
   ],
   "exit_codes": [

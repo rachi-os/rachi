@@ -7,6 +7,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rachi_agent::AgentError;
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::licences::label;
@@ -17,7 +18,7 @@ pub trait SourceHasher {
     fn sha256_of_source(&self, source: &str) -> Result<String, AgentError>;
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SampleMismatch {
     pub id: String,
     pub source: String,
@@ -25,13 +26,13 @@ pub struct SampleMismatch {
     pub actual: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SampleFailure {
     pub id: String,
     pub error: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct SampleReport {
     pub requested: usize,
     pub checked: usize,

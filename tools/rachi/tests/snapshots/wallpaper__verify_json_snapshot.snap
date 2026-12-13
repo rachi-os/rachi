@@ -1,0 +1,17 @@
+---
+source: tools/rachi/tests/wallpaper.rs
+expression: document
+---
+{
+  "licences": {
+    "checked": 5,
+    "forbidden": [
+      {
+        "id": "street-001",
+        "problem": "licence 'unknown' needs exception = \"owner\" with exception_date"
+      }
+    ],
+    "owner_exceptions": 1
+  },
+  "ok": false
+}

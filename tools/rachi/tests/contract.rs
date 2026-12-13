@@ -7,11 +7,12 @@
 mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::process::{Command, Output};
 
 use common::daemon::World;
 use common::layout::World as LayoutWorld;
-use common::{ROOT_UID, Sandbox, USER_UID, catalog};
+use common::{ROOT_UID, Sandbox, USER_UID, catalog, clone_of_fixture};
 use rachi_agent::ExitCode;
 use rachi_agent::testing::{assert_json_error, assert_json_ok};
 
@@ -34,6 +35,7 @@ struct Row {
     home_known: bool,
     packages: fn(&World),
     window_actions: bool,
+    clone: fn(&Path),
 }
 
 impl Row {
@@ -59,6 +61,20 @@ impl Row {
         self
     }
 
+    /// What the clone of a `wallpaper` command is like, from the fixture repository.
+    const fn on_clone(mut self, clone: fn(&Path)) -> Self {
+        self.clone = clone;
+        self
+    }
+
+    fn run_on_a_clone(&self, arguments: &[&str]) -> Output {
+        let (_guard, clone) = clone_of_fixture();
+        (self.clone)(&clone);
+        let mut command = Command::new(env!("CARGO_BIN_EXE_rachi"));
+        command.args(arguments).arg("--clone").arg(&clone);
+        command.arg("--json").output().expect("rachi starts")
+    }
+
     const fn as_user(mut self) -> Self {
         self.uid = USER_UID;
         self
@@ -76,6 +92,9 @@ impl Row {
             let world = World::new();
             (self.packages)(&world);
             return world.rachi(&arguments[1..]);
+        }
+        if arguments[0] == "wallpaper" {
+            return self.run_on_a_clone(&arguments);
         }
         if arguments[0] == "layout" {
             let world = if self.window_actions {
@@ -104,6 +123,7 @@ const fn row(command: &'static str, code: u8, answer: Answer) -> Row {
         home_known: true,
         packages: |_| {},
         window_actions: true,
+        clone: |_| {},
     }
 }
 
@@ -116,6 +136,13 @@ const fn refuses(command: &'static str, code: u8, id: &'static str) -> Row {
 }
 
 fn untouched(_sandbox: &Sandbox) {}
+
+/// The fixture repository keeps its one open entry: nothing for `verify --licences` to find.
+fn a_clone_without_findings(clone: &Path) {
+    let entry = "[[image]]\nid = \"landscape-001\"\nlicence = \"CC0-1.0\"\nauthor = \"Rachi Studio\"\n\
+                 sha256 = \"a598658d18f21dd9c884ab0fab193f392f901588aa5220d36d1907d998c84edd\"\n";
+    std::fs::write(clone.join("sources.toml"), entry).expect("the sources of the clone");
+}
 
 /// The sandbox runs no command that changes the machine, so the first apply
 /// stops at the package step and leaves a record that was not finished.
@@ -444,6 +471,12 @@ const TABLE: &[Row] = &[
         .on_a_bare_compositor(),
     gives("layout next", 0),
     refuses("layout next", 2, "input.invalid").with(&["--workspace", "99"]),
+    gives("wallpaper repo verify", 0)
+        .with(&["--licences"])
+        .on_clone(a_clone_without_findings),
+    gives("wallpaper repo verify", 4).with(&["--licences"]),
+    refuses("wallpaper repo verify", 2, "input.invalid"),
+    refuses("wallpaper repo verify", 1, "net.unavailable").with(&["--releases"]),
     gives("module list", 0),
     gives("module list", 0).on(a_module_is_installed),
     refuses("module list", 2, "input.invalid").with(&["everything"]),

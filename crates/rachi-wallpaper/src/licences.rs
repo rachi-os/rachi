@@ -1,5 +1,6 @@
 //! The licence rules of `wall verify --licences`, as data: a finding per entry that breaks them.
 
+use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::sources::Image;
@@ -7,13 +8,13 @@ use crate::sources::Image;
 const OPEN_LICENCES: [&str; 2] = ["CC0-1.0", "PDM-1.0"];
 
 /// One problem found in one entry.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Finding {
     pub id: String,
     pub problem: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct LicenceReport {
     pub checked: usize,
     pub forbidden: Vec<Finding>,

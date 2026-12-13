@@ -770,6 +770,7 @@ dependencies = [
  "rachi-snapboot-core",
  "rachi-state",
  "rachi-tx",
+ "rachi-wallpaper",
  "rachi-wm",
  "rachi-wm-runtime",
  "schemars",
@@ -1211,6 +1212,7 @@ name = "rachi-wallpaper"
 version = "0.0.0"
 dependencies = [
  "rachi-agent",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",
