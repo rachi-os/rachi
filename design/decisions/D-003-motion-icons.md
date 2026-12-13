@@ -26,8 +26,8 @@ Motion — **option B, restrained**. Icons — **option A, Lucide**, as the prim
 
 ### Motion
 - Durations: 0, 120, 200, 320 ms. 320 is the ceiling: nothing in the interface animates for longer.
-- Easings: `standard` by default, `decelerate` on entry, `accelerate` on exit, `emphasized` when a large layer appears, `linear` for endless loops.
-- Springs only under direct manipulation: a slider, dragging a bar module, a swipe. Overshoot in the interface is forbidden.
+- Easings: `standard` by default, `decelerate` on entry, `accelerate` on exit, `linear` for the busy indicator. (`emphasized` and the `gentle` spring were dropped on 2026-12-13: fewer animations, a closed list of what animates, and themes no longer set motion.)
+- One spring (`snappy`), only for gestures with finger velocity: a swipe, dragging a bar module. Overshoot in the interface is forbidden.
 - Show and hide delays for transient elements (tooltip, busy indicator, OSD) come from the `motion.delay` tokens rather than being picked on the spot — otherwise elements flicker.
 - The `ui.motion = reduced` level removes movement and scaling, leaving opacity.
 
