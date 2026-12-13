@@ -5,60 +5,17 @@ use std::path::Path;
 use std::rc::Rc;
 
 use adopt_apply::{ApplyError, ApplyOptions, Record, StepState, apply, unfinished};
-use adopt_plan::{AdoptPlan, AdoptStep, SnapshotKind};
+use adopt_plan::AdoptPlan;
 use common::{
-    PowerCut, first_moment, journal_of, machine, plan_with, record_dir, replaced_absent,
-    replaced_present, second_moment,
+    ENABLED_SERVICE, PowerCut, SERVICE, first_moment, full_plan, journal_of, machine, record_dir,
+    replaced_absent, replaced_present, second_moment,
 };
 use rachi_host::{FakeHost, Host, Output};
 use rachi_paths::SystemPaths;
 use rachi_snap::MemSnapshotFs;
 
-const SERVICE: &str = "rachi-pkg-helper.service";
-const ENABLED_SERVICE: &str = "fstrim.timer";
-
 fn paths() -> SystemPaths {
     SystemPaths::default()
-}
-
-fn full_plan() -> AdoptPlan {
-    let AdoptPlan::Plan {
-        files_to_replace,
-        user_configs_to_move,
-        snapshot,
-        guarantees,
-        ..
-    } = plan_with(SnapshotKind::SnapperRoot)
-    else {
-        unreachable!()
-    };
-    let packages = vec!["niri".to_owned(), "rachi".to_owned(), "waybar".to_owned()];
-    let steps = vec![
-        AdoptStep::TakeSnapshot { kind: snapshot },
-        AdoptStep::WriteRecord,
-        AdoptStep::MoveUserConfigs {
-            paths: user_configs_to_move.clone(),
-        },
-        AdoptStep::InstallPackages {
-            packages: packages.clone(),
-        },
-        AdoptStep::AddSession,
-        AdoptStep::LayDefaults {
-            files: files_to_replace.clone(),
-        },
-        AdoptStep::EnableServices {
-            units: vec![SERVICE.to_owned(), ENABLED_SERVICE.to_owned()],
-        },
-        AdoptStep::WriteInstallToml,
-    ];
-    AdoptPlan::Plan {
-        packages_to_add: vec!["rachi".to_owned(), "waybar".to_owned()],
-        files_to_replace,
-        user_configs_to_move,
-        snapshot,
-        guarantees,
-        steps,
-    }
 }
 
 /// The machine of the protection tests with the answers the later steps ask.

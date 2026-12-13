@@ -138,7 +138,7 @@ pub(crate) fn make_parents(host: &mut dyn Host, user: &HomeUser, target: &Path) 
 /// A rename; where the two sides are on different file systems, a copy that
 /// keeps owner and mode and then the removal of the original. The target is
 /// never replaced.
-fn carry(host: &mut dyn Host, from: &Path, to: &Path) -> Result<()> {
+pub(crate) fn carry(host: &mut dyn Host, from: &Path, to: &Path) -> Result<()> {
     if host.exists(to)? {
         return Err(HostError::new(
             format!("move {}", from.display()),

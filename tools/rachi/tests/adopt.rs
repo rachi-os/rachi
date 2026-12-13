@@ -111,3 +111,26 @@ fn a_second_apply_over_an_unfinished_one_is_refused_with_the_record() {
     );
     assert_eq!(sandbox.files(), before);
 }
+
+#[test]
+fn undo_without_a_record_says_so_and_changes_nothing() {
+    let sandbox = Sandbox::new();
+    sandbox.an_arch_machine();
+    let before = sandbox.files();
+    let output = sandbox.rachi(&["adopt", "--undo"]);
+    assert_json_error(&output, &catalog(), "adopt.no_record");
+    assert_eq!(sandbox.files(), before);
+}
+
+#[test]
+fn undo_takes_back_a_run_that_stopped_and_journals_itself() {
+    let sandbox = Sandbox::new();
+    sandbox.an_arch_machine();
+    sandbox.rachi(&["adopt"]);
+    let undone = assert_json_ok(&sandbox.rachi(&["adopt", "--undo"]), ExitCode::Ok);
+    assert_eq!(undone["method"], "record");
+    assert_eq!(undone["reboot_required"], false);
+    let record = undone["record"].as_str().unwrap();
+    let journal = std::fs::read_to_string(format!("{record}/journal.jsonl")).unwrap();
+    assert!(journal.contains("\"step\":\"undo\",\"state\":\"done\""));
+}

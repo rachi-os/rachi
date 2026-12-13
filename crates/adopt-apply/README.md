@@ -79,4 +79,40 @@ image) and is never added without the option: it turns signature checks off for 
 `apply` refuses with `ApplyError::Interrupted { record }` when the latest record has neither a done
 `write_install_toml` nor a done step named `undo`: the machine still carries half of that run, and a new run
 would take it for the original. Resuming is not attempted (every step would have to be repeatable); the way
-out is `rachi adopt --undo`, which must end by journaling a step `undo` as `done` on that record (T5).
+out is `rachi adopt --undo`, which ends by journaling a step `undo` as `done` on that record.
+
+## Undo
+
+`undo(host, snapshots, paths, record, clock, &UndoOptions)` takes a run back and journals itself in the same
+record: a step `undo` (index: after the plan's steps, the same on a second run) with `started`, one `progress`
+line `{"reversing": <the line of the change>}` before each reversal, then `done` (the report) or `failed`
+(the error). The `done` line is what lets `apply` run again. It works from any journal point: a `progress` line is
+written before its change, so each reversal first looks at what is there and does nothing when the change was
+never made. Running it again after a cut finishes the job.
+
+**From the record** (the default), changes newest first:
+
+| `progress` detail | Reversal |
+|---|---|
+| `enabled_service` | `systemctl disable` when `is-enabled` says it is on |
+| `defaults_link` | the link is removed while `readlink` still gives our target; another target stays (reported in `left`) |
+| `laid_file` / `written_file {existed: false}` | the file is removed when present |
+| `written_file {existed: true}` | restored from `files/` (bytes, mode, `chown`) |
+| `added_packages` | one `pacman --remove --nosave --noconfirm` with exactly the ones still installed; a refusal is `ApplyError::PackagesInUse` naming them, the undo is `failed` and the record intact |
+| `moved_aside` | `to` moved back to `from` when `from` is free; if `from` exists again both stay (reported in `left`); `to` missing means nothing to do |
+
+After the walk every file of `files/index.json` is settled: a copy that differs from the file (bytes, mode, owner) is
+written back with its mode and owner, a file that did not exist is removed. This is what puts back a file the
+packages overwrote. Empty directories that the run made (`~/.config/rachi`, the `adopt-<stamp>` folder of the
+set-aside configs) are left; they hold nothing.
+
+**From the snapshot** (`UndoOptions::from_snapshot`): only when `snapshots.json` says `our_btrfs` and has a `root`
+snapshot, `SnapshotFs::rollback` (the call of `rachi snap` and `rachi tx rollback`) makes it the root of the next
+start; the running root is not touched and `reboot_required` is true when the layer says so. The caller holds the
+lock of the system. A `snapper_root` snapshot or none is `ApplyError::SnapshotUndoUnavailable`: snapper's rollback
+depends on the administrator's layout of subvolumes, so the record way is the one there.
+
+`verify(host, record)` is the acceptance check: `pacman --query` (all and `--explicit`) against
+`packages-before.txt` by name and version, and every file of the index against its copy (content, mode, owner) or,
+for a file that did not exist, its absence. It lists `Difference {what, subject, expected, found}`; a part the run
+never reached (no package list, no index) is skipped. The CLI runs it after every undo from the record.

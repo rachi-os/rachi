@@ -1,11 +1,12 @@
 //! `rachi adopt`: turns an Arch system someone else installed into RachiOS
 //! in place. `--dry-run` reads the machine, prints what would be done and
 //! changes nothing; without it the plan is applied (`apply`). `--undo`
-//! refuses with `adopt.not_ready` until its steps land.
+//! takes the latest run back (`undo`).
 
 mod apply;
 pub mod errors;
 mod render;
+mod undo;
 
 use std::path::PathBuf;
 
@@ -25,6 +26,9 @@ pub struct Arguments {
     /// Take back the last adopt
     #[arg(long)]
     pub undo: bool,
+    /// With --undo: go back to the snapshot taken before the run (needs a restart)
+    #[arg(long, requires = "undo")]
+    pub from_snapshot: bool,
     /// Install the packages from this local repository too (offline use and tests)
     #[arg(long, value_name = "DIR", conflicts_with_all = ["dry_run", "undo"])]
     pub repository: Option<PathBuf>,
@@ -83,21 +87,13 @@ fn require_root(environment: &Environment, action: &str) -> Result<(), AgentErro
     )
 }
 
-fn not_ready(action: &str) -> AgentError {
-    AgentError::new(
-        errors::NOT_READY,
-        "`rachi adopt --undo` is not available yet; the record of the run is what it will use",
-    )
-    .detail("action", action)
-}
-
 pub fn run(arguments: &Arguments, environment: &Environment) -> Result<Report<Value>, AgentError> {
     if arguments.dry_run {
         return dry_run(environment).and_then(into_value);
     }
     if arguments.undo {
         require_root(environment, "undo")?;
-        return Err(not_ready("undo"));
+        return undo::run(environment, arguments.from_snapshot).and_then(into_value);
     }
     require_root(environment, "apply")?;
     apply::run(environment, arguments.repository.clone()).and_then(into_value)
@@ -142,6 +138,7 @@ pub fn schema() -> Result<Value, AgentError> {
         "commands": {
             "adopt": output_schema::<AdoptPlan>(),
             "adopt_apply": output_schema::<apply::Applied>(),
+            "adopt_undo": output_schema::<undo::Undone>(),
         },
         "errors": ids,
     }))

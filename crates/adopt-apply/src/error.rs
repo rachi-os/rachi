@@ -22,6 +22,16 @@ pub enum ApplyError {
     /// undone: a second run on top of it would take the half-changed
     /// machine for the original.
     Interrupted { record: String },
+    /// The package manager would not remove the packages the run added,
+    /// most likely because something installed since depends on them. The
+    /// record is intact and `--undo` can be run again once that is settled.
+    PackagesInUse {
+        packages: Vec<String>,
+        cause: String,
+    },
+    /// `--from-snapshot` cannot be done with what the record holds, or the
+    /// way the snapshots were taken has no rollback this crate may start.
+    SnapshotUndoUnavailable(String),
     /// A step of the apply stopped. `record` is the directory of the run, in
     /// which the journal has a `failed` line for it.
     Step {
@@ -45,6 +55,12 @@ impl fmt::Display for ApplyError {
                 formatter,
                 "the run {record} did not finish; take it back with `rachi adopt --undo` first"
             ),
+            Self::PackagesInUse { packages, cause } => write!(
+                formatter,
+                "the package manager refuses to remove {}: {cause}",
+                packages.join(", ")
+            ),
+            Self::SnapshotUndoUnavailable(why) => formatter.write_str(why),
             Self::Step { step, cause, .. } => write!(formatter, "step {step} failed: {cause}"),
         }
     }

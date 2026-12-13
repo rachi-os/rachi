@@ -1,5 +1,10 @@
 #![allow(dead_code)]
 
+mod model;
+
+#[allow(unused_imports)]
+pub use model::{Arch, HOOK_MODE, HOOK_OWNER};
+
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -51,6 +56,55 @@ pub fn plan_with(snapshot: SnapshotKind) -> AdoptPlan {
             },
         ],
     }
+}
+
+pub const SERVICE: &str = "rachi-pkg-helper.service";
+pub const ENABLED_SERVICE: &str = "fstrim.timer";
+
+/// The plan of a whole adopt: protection, packages, session, defaults,
+/// services and the install record.
+pub fn full_plan_with(snapshot_kind: SnapshotKind) -> AdoptPlan {
+    let AdoptPlan::Plan {
+        files_to_replace,
+        user_configs_to_move,
+        snapshot,
+        guarantees,
+        ..
+    } = plan_with(snapshot_kind)
+    else {
+        unreachable!()
+    };
+    let packages = vec!["niri".to_owned(), "rachi".to_owned(), "waybar".to_owned()];
+    let steps = vec![
+        AdoptStep::TakeSnapshot { kind: snapshot },
+        AdoptStep::WriteRecord,
+        AdoptStep::MoveUserConfigs {
+            paths: user_configs_to_move.clone(),
+        },
+        AdoptStep::InstallPackages {
+            packages: packages.clone(),
+        },
+        AdoptStep::AddSession,
+        AdoptStep::LayDefaults {
+            files: files_to_replace.clone(),
+        },
+        AdoptStep::EnableServices {
+            units: vec![SERVICE.to_owned(), ENABLED_SERVICE.to_owned()],
+        },
+        AdoptStep::WriteInstallToml,
+    ];
+    AdoptPlan::Plan {
+        packages_to_add: vec!["rachi".to_owned(), "waybar".to_owned()],
+        files_to_replace,
+        user_configs_to_move,
+        snapshot,
+        guarantees,
+        steps,
+    }
+}
+
+pub fn full_plan() -> AdoptPlan {
+    full_plan_with(SnapshotKind::SnapperRoot)
 }
 
 const PASSWD: &str = "root:x:0:0::/root:/bin/bash\n\

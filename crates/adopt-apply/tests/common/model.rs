@@ -1,0 +1,218 @@
+//! A model of an Arch machine that keeps state: the package database, the
+//! enabled units, who owns which file, the links. The tests of undo need it
+//! because undo is judged by what the machine looks like afterwards.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::rc::Rc;
+
+use rachi_host::{FakeHost, Output};
+use rachi_paths::SystemPaths;
+
+use super::{ENABLED_SERVICE, replaced_absent, replaced_present};
+
+const VERSION: &str = "1.0-1";
+const PASSWD: &str = "root:x:0:0::/root:/bin/bash\n\
+alice:x:1000:1000::/home/alice:/bin/bash\n\
+bob:x:1001:1001::/home/bob:/bin/bash\n";
+
+/// The owner of the hook before the run: not root's usual one, so that a
+/// restore that forgets the owner is seen.
+pub const HOOK_OWNER: (u32, u32) = (0, 5);
+pub const HOOK_MODE: u32 = 0o640;
+
+#[derive(Default)]
+struct State {
+    installed: BTreeMap<String, String>,
+    explicit: BTreeSet<String>,
+    enabled: BTreeSet<String>,
+    owners: BTreeMap<String, (u32, u32)>,
+    refused: BTreeSet<String>,
+    removals: Vec<Vec<String>>,
+}
+
+/// The machine and a handle on its state.
+pub struct Arch {
+    pub host: FakeHost,
+    state: Rc<RefCell<State>>,
+}
+
+impl Arch {
+    pub fn new() -> Self {
+        let state = Rc::new(RefCell::new(State::default()));
+        {
+            let mut inner = state.borrow_mut();
+            for (name, version) in [("glibc", "2.42-1"), ("base", "3-1"), ("niri", "25.8-1")] {
+                inner.installed.insert(name.to_owned(), version.to_owned());
+            }
+            inner
+                .explicit
+                .extend(["base".to_owned(), "niri".to_owned()]);
+            inner.enabled.insert(ENABLED_SERVICE.to_owned());
+            inner.owners.insert(replaced_present(), HOOK_OWNER);
+        }
+        let host = FakeHost::new()
+            .with_file(SystemPaths::default().user_database(), PASSWD)
+            .with_file("/home/alice/.config/niri/config.kdl", "alice's niri\n")
+            .with_file("/home/alice/.config/other/keep", "untouched\n")
+            .with_dir("/home/bob");
+        host.tree_mut(|tree| tree.put_file(replaced_present(), "old hook\n", HOOK_MODE));
+        let shared = Rc::clone(&state);
+        host.handle(Box::new(move |tree, argv, _| {
+            let mut inner = shared.borrow_mut();
+            let words: Vec<&str> = argv.to_vec();
+            match words.as_slice() {
+                ["stat", "--format", _, path] => Some(stat(&inner, tree, path)),
+                ["snapper", "--config", config, ..] => Some(Output::ok(match *config {
+                    "root" => "17\n",
+                    _ => "18\n",
+                })),
+                ["chown", rest @ ..] => {
+                    let (owner, path) = (rest[rest.len() - 2], rest[rest.len() - 1]);
+                    let (uid, gid) = owner.split_once(':')?;
+                    inner
+                        .owners
+                        .insert(path.to_owned(), (uid.parse().ok()?, gid.parse().ok()?));
+                    Some(Output::ok(""))
+                }
+                ["ln", .., target, link] => {
+                    tree.put_file(*link, target.as_bytes().to_vec(), 0o777);
+                    Some(Output::ok(""))
+                }
+                ["readlink", link] => Some(match tree.file(Path::new(link)) {
+                    Some(target) => Output::ok(target.to_vec()),
+                    None => Output::failed(1, ""),
+                }),
+                ["systemctl", "is-enabled", unit] => Some(if inner.enabled.contains(*unit) {
+                    Output::ok("enabled\n")
+                } else {
+                    Output::failed(1, "disabled")
+                }),
+                ["systemctl", "enable", unit] => {
+                    inner.enabled.insert((*unit).to_owned());
+                    Some(Output::ok(""))
+                }
+                ["systemctl", "disable", unit] => {
+                    inner.enabled.remove(*unit);
+                    Some(Output::ok(""))
+                }
+                ["pacman", "--query", "--explicit"] => {
+                    Some(Output::ok(listing(&inner.installed, Some(&inner.explicit))))
+                }
+                ["pacman", "--query"] => Some(Output::ok(listing(&inner.installed, None))),
+                ["pacman", "--sync", rest @ ..] => {
+                    for name in names_of(rest) {
+                        install(&mut inner, tree, name);
+                    }
+                    Some(Output::ok(""))
+                }
+                ["pacman", "--remove", _, _, names @ ..] => Some(remove(&mut inner, tree, names)),
+                _ => None,
+            }
+        }));
+        Self { host, state }
+    }
+
+    /// `name version` lines, sorted, as `pacman --query` prints them.
+    pub fn installed(&self) -> Vec<String> {
+        let inner = self.state.borrow();
+        listing(&inner.installed, None)
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    pub fn enabled(&self, unit: &str) -> bool {
+        self.state.borrow().enabled.contains(unit)
+    }
+
+    pub fn owner_of(&self, path: &str) -> Option<(u32, u32)> {
+        self.state.borrow().owners.get(path).copied()
+    }
+
+    /// From now on removing `name` is refused, as when something depends on it.
+    pub fn refuse_removal_of(&self, name: &str) {
+        self.state.borrow_mut().refused.insert(name.to_owned());
+    }
+
+    pub fn allow_removals(&self) {
+        self.state.borrow_mut().refused.clear();
+    }
+
+    /// The package lists of every removal call that succeeded.
+    pub fn removals(&self) -> Vec<Vec<String>> {
+        self.state.borrow().removals.clone()
+    }
+}
+
+/// The package names of a `pacman --sync` call: what is not a flag or the
+/// value of `--overwrite` and `--config`.
+fn names_of<'call>(arguments: &[&'call str]) -> Vec<&'call str> {
+    let mut names = Vec::new();
+    let mut skip_next = false;
+    for word in arguments {
+        if skip_next {
+            skip_next = false;
+        } else if matches!(*word, "--overwrite" | "--config") {
+            skip_next = true;
+        } else if !word.starts_with("--") {
+            names.push(*word);
+        }
+    }
+    names
+}
+
+fn listing(installed: &BTreeMap<String, String>, only: Option<&BTreeSet<String>>) -> String {
+    installed
+        .iter()
+        .filter(|(name, _)| only.is_none_or(|set| set.contains(*name)))
+        .map(|(name, version)| format!("{name} {version}\n"))
+        .collect()
+}
+
+fn stat(state: &State, tree: &rachi_host::FakeTree, path: &str) -> Output {
+    if !tree.exists(Path::new(path)) {
+        return Output::failed(1, "no such file");
+    }
+    let mode = tree.mode(Path::new(path)).unwrap_or(0o755);
+    let home = path.starts_with("/home/alice");
+    let default = if home { (1000, 1000) } else { (0, 0) };
+    let (uid, gid) = state.owners.get(path).copied().unwrap_or(default);
+    Output::ok(format!("{mode:o} {uid} {gid}\n"))
+}
+
+/// The package `rachi` brings its own copy of the hook (over the old one)
+/// and the modules config.
+fn install(state: &mut State, tree: &mut rachi_host::FakeTree, name: &str) {
+    state.installed.insert(name.to_owned(), VERSION.to_owned());
+    state.explicit.insert(name.to_owned());
+    if name == "rachi" {
+        tree.put_file(replaced_present(), "new hook\n", 0o644);
+        tree.put_file(replaced_absent(), "modules\n", 0o644);
+        state.owners.insert(replaced_present(), (0, 0));
+    }
+}
+
+fn remove(state: &mut State, tree: &mut rachi_host::FakeTree, names: &[&str]) -> Output {
+    if let Some(blocked) = names.iter().find(|name| state.refused.contains(**name)) {
+        return Output::failed(
+            1,
+            format!(
+                "error: failed to prepare transaction: {blocked} is required by nothing-we-know"
+            ),
+        );
+    }
+    for name in names {
+        state.installed.remove(*name);
+        state.explicit.remove(*name);
+        if *name == "rachi" {
+            tree.remove(Path::new(&replaced_present()));
+            tree.remove(Path::new(&replaced_absent()));
+        }
+    }
+    state
+        .removals
+        .push(names.iter().map(|name| (*name).to_owned()).collect());
+    Output::ok("")
+}

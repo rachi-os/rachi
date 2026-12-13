@@ -61,16 +61,22 @@ expression: schema
       "summary": "NixOS is declarative and is not converted in place"
     },
     {
+      "code": 1,
+      "details": [],
+      "id": "adopt.no_record",
+      "summary": "No run of `rachi adopt` is recorded, so there is nothing to undo"
+    },
+    {
       "code": 6,
       "details": [
         {
-          "description": "`undo`: what was asked",
-          "name": "action",
+          "description": "Why the snapshot cannot be used",
+          "name": "reason",
           "required": true
         }
       ],
-      "id": "adopt.not_ready",
-      "summary": "The undo is not available yet"
+      "id": "adopt.snapshot_undo_unavailable",
+      "summary": "The undo cannot go back to the snapshot of this run; undo from the record"
     },
     {
       "code": 1,
@@ -93,6 +99,45 @@ expression: schema
       ],
       "id": "adopt.step_failed",
       "summary": "A step of the apply failed; the record is kept for `rachi adopt --undo`"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The directory of the run",
+          "name": "record",
+          "required": true
+        },
+        {
+          "description": "What stopped the undo",
+          "name": "cause",
+          "required": false
+        },
+        {
+          "description": "The packages the package manager refused to remove, when that is the cause",
+          "name": "packages",
+          "required": false
+        }
+      ],
+      "id": "adopt.undo_failed",
+      "summary": "The undo stopped; the record is intact and `rachi adopt --undo` can be run again"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The directory of the run",
+          "name": "record",
+          "required": true
+        },
+        {
+          "description": "One line per package or file that differs",
+          "name": "differences",
+          "required": true
+        }
+      ],
+      "id": "adopt.undo_incomplete",
+      "summary": "The undo finished but the machine differs from the record"
     },
     {
       "code": 6,

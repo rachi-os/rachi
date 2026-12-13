@@ -480,9 +480,19 @@ const TABLE: &[Row] = &[
     refuses("adopt", 1, "adopt.step_failed").on(an_arch_machine),
     refuses("adopt", 1, "adopt.interrupted").on(an_arch_machine_that_was_adopted_in_part),
     refuses("adopt", 2, "input.invalid").with(&["--dry-run", "--repository", "/srv/repo"]),
-    refuses("adopt", 6, "adopt.not_ready")
+    refuses("adopt", 1, "adopt.no_record")
         .with(&["--undo"])
         .on(an_arch_machine),
+    refuses("adopt", 2, "input.invalid").with(&["--from-snapshot"]),
+    refuses("adopt", 3, "auth.required")
+        .with(&["--undo", "--from-snapshot"])
+        .as_user(),
+    gives("adopt", 0)
+        .with(&["--undo"])
+        .on(an_arch_machine_that_was_adopted_in_part),
+    gives("adopt", 0)
+        .with(&["--undo", "--from-snapshot"])
+        .on(an_arch_machine_that_was_adopted_in_part),
     gives("schema", 0).with(&["errors"]),
     gives("schema", 0).with(&["adopt"]),
     refuses("schema", 2, "input.invalid").with(&["nothing"]),

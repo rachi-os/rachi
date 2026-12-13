@@ -71,12 +71,53 @@ pub const STEP_FAILED: ErrorSpec = ErrorSpec {
     ],
 };
 
-/// Like `module.deferred`: the undo is not there yet.
-pub const NOT_READY: ErrorSpec = ErrorSpec {
-    id: "adopt.not_ready",
+/// The code 1: there is nothing to take back, the machine was never adopted
+/// by this tool (or its records were removed).
+pub const NO_RECORD: ErrorSpec = ErrorSpec {
+    id: "adopt.no_record",
+    code: ExitCode::Failure,
+    summary: "No run of `rachi adopt` is recorded, so there is nothing to undo",
+    details: &[],
+};
+
+/// The code 1: a reversal failed. The journal has a failed `undo` line and
+/// the record is intact, so the undo can be run again.
+pub const UNDO_FAILED: ErrorSpec = ErrorSpec {
+    id: "adopt.undo_failed",
+    code: ExitCode::Failure,
+    summary: "The undo stopped; the record is intact and `rachi adopt --undo` can be run again",
+    details: &[
+        DetailField::required("record", "The directory of the run"),
+        DetailField::optional("cause", "What stopped the undo"),
+        DetailField::optional(
+            "packages",
+            "The packages the package manager refused to remove, when that is the cause",
+        ),
+    ],
+};
+
+/// The code 1: the undo ran and the machine is still not what the record
+/// says it was. Not 5: that code is the snapshot boot (ADR-0031).
+pub const UNDO_INCOMPLETE: ErrorSpec = ErrorSpec {
+    id: "adopt.undo_incomplete",
+    code: ExitCode::Failure,
+    summary: "The undo finished but the machine differs from the record",
+    details: &[
+        DetailField::required("record", "The directory of the run"),
+        DetailField::required("differences", "One line per package or file that differs"),
+    ],
+};
+
+/// The code 6, as for the refusals of the plan: known, but not available
+/// here, and retrying will not help. The way from the record stays.
+pub const SNAPSHOT_UNDO_UNAVAILABLE: ErrorSpec = ErrorSpec {
+    id: "adopt.snapshot_undo_unavailable",
     code: ExitCode::Unsupported,
-    summary: "The undo is not available yet",
-    details: &[DetailField::required("action", "`undo`: what was asked")],
+    summary: "The undo cannot go back to the snapshot of this run; undo from the record",
+    details: &[DetailField::required(
+        "reason",
+        "Why the snapshot cannot be used",
+    )],
 };
 
 /// Every id of `rachi adopt`, in the order they are published.
@@ -87,5 +128,8 @@ pub const ALL: &[ErrorSpec] = &[
     ALREADY_RACHIOS,
     INTERRUPTED,
     STEP_FAILED,
-    NOT_READY,
+    NO_RECORD,
+    UNDO_FAILED,
+    UNDO_INCOMPLETE,
+    SNAPSHOT_UNDO_UNAVAILABLE,
 ];
