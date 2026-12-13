@@ -2,7 +2,8 @@
 
 use proptest::prelude::*;
 use rachi_wm::layout::{
-    Action, CASCADE_ORIGIN, CASCADE_STEP, DEFAULT_WINDOW_SIZE, State, on_event,
+    Action, CASCADE_ORIGIN, CASCADE_STEP, DEFAULT_WINDOW_SIZE, Decision, JOURNAL_CAPACITY, State,
+    on_event,
 };
 use rachi_wm::{
     LayoutMode, Mode, Output, Point, Rect, Transform, Window, WindowId, WindowState, WmEvent,
@@ -51,10 +52,10 @@ fn output(width: u32, height: u32) -> WmEvent {
     }
 }
 
-fn moves(actions: &[Action]) -> Vec<(u64, i32, i32)> {
-    actions
+fn moves(decisions: &[Decision]) -> Vec<(u64, i32, i32)> {
+    decisions
         .iter()
-        .filter_map(|action| match action {
+        .filter_map(|decision| match &decision.action {
             Action::MoveFloating { window, x, y } => Some((window.0, *x, *y)),
             Action::SetFloating { .. } => None,
         })
@@ -136,6 +137,87 @@ fn remembered_position_wins_over_cascade() {
 }
 
 #[test]
+fn journal_names_the_event_for_each_action() {
+    let mut state = State::new(LayoutMode::Floating);
+    let first = on_event(&mut state, opened(1, None));
+    on_event(&mut state, opened(2, None));
+    let mut dragged = window(3, Some("foot"));
+    dragged.state.floating = true;
+    dragged.geometry = Some(Rect {
+        x: 10,
+        y: 20,
+        width: 100,
+        height: 100,
+    });
+    on_event(&mut state, WmEvent::WindowMoved { window: dragged });
+    on_event(&mut state, opened(4, Some("foot")));
+
+    let entries: Vec<_> = state.journal().entries().collect();
+    assert_eq!(
+        entries.len(),
+        6,
+        "float + move for two cascaded, float + move for foot"
+    );
+    assert!(entries.iter().all(|entry| entry.event == "window-opened"));
+    assert_eq!(
+        entries
+            .iter()
+            .map(|entry| entry.sequence)
+            .collect::<Vec<_>>(),
+        (0..6).collect::<Vec<_>>()
+    );
+    assert_eq!(first[1].reason, entries[1].decision.reason);
+    assert_eq!(
+        entries[1].decision.reason,
+        "window 1 opened on workspace 1 in floating: cascade step 0"
+    );
+    assert!(entries[3].decision.reason.ends_with("cascade step 1"));
+    assert!(
+        entries[5]
+            .decision
+            .reason
+            .ends_with("remembered position for app_id foot")
+    );
+    assert!(entries[0].decision.reason.contains("window 1"));
+}
+
+#[test]
+fn the_journal_is_bounded() {
+    let mut state = State::new(LayoutMode::Floating);
+    for id in 1..=(JOURNAL_CAPACITY as u64 + 50) {
+        on_event(&mut state, opened(id, None));
+    }
+    assert_eq!(state.journal().len(), JOURNAL_CAPACITY);
+    let oldest = state.journal().entries().next().unwrap();
+    assert!(oldest.sequence > 0, "the oldest entries dropped first");
+}
+
+#[test]
+fn a_moved_window_marks_the_positions_changed_once() {
+    let mut state = State::new(LayoutMode::Floating);
+    let mut dragged = window(1, Some("foot"));
+    dragged.state.floating = true;
+    dragged.geometry = Some(Rect {
+        x: 5,
+        y: 6,
+        width: 1,
+        height: 1,
+    });
+    on_event(
+        &mut state,
+        WmEvent::WindowMoved {
+            window: dragged.clone(),
+        },
+    );
+    assert!(state.take_positions_changed());
+    on_event(&mut state, WmEvent::WindowMoved { window: dragged });
+    assert!(
+        !state.take_positions_changed(),
+        "the same place is no change"
+    );
+}
+
+#[test]
 fn a_window_seen_twice_is_placed_once() {
     let mut state = State::new(LayoutMode::Floating);
     assert!(!on_event(&mut state, opened(1, None)).is_empty());
@@ -181,7 +263,7 @@ proptest! {
             let actions = on_event(&mut state, event);
             if let Some(id) = fresh {
                 let floated = Action::SetFloating { window: id, floating: true };
-                prop_assert!(actions.contains(&floated));
+                prop_assert!(actions.iter().any(|decision| decision.action == floated));
                 prop_assert_eq!(moves(&actions).len(), 1);
             } else {
                 prop_assert!(actions.is_empty());

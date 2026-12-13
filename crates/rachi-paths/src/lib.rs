@@ -410,6 +410,11 @@ impl UserPaths {
         self.state_home.join("rachi")
     }
 
+    /// The floating positions the layout daemon remembers by `app_id`.
+    pub fn layout_positions(&self) -> PathBuf {
+        self.state_dir().join("layout-positions.json")
+    }
+
     /// Data installed by the user (themes, plugins).
     pub fn data_dir(&self) -> PathBuf {
         self.data_home.join("rachi")
@@ -569,6 +574,19 @@ mod tests {
         );
         assert_eq!(user.cache_dir(), home.join(".cache/rachi"));
         assert_eq!(user.pkg_build_dir(), home.join(".cache/rachi/pkg/build"));
+    }
+
+    #[test]
+    fn the_layout_positions_live_in_the_user_state() {
+        let user = UserPaths::from_lookup(lookup(&[
+            ("HOME", "/home/test"),
+            ("XDG_STATE_HOME", "/state"),
+        ]))
+        .unwrap();
+        assert_eq!(
+            user.layout_positions(),
+            Path::new("/state/rachi/layout-positions.json")
+        );
     }
 
     #[test]

@@ -1150,6 +1150,7 @@ dependencies = [
  "proptest",
  "rachi-agent",
  "rachi-caps",
+ "rachi-host",
  "schemars",
  "serde",
  "serde_json",

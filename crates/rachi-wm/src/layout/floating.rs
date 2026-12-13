@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use super::journal::{Decision, Journal};
 use crate::model::{LayoutMode, Output, Point, Window, WindowId, WmEvent, WorkspaceId};
 
 /// Where the first cascaded window goes. Owner question 4 is open: the
@@ -36,6 +37,8 @@ pub struct State {
     areas: BTreeMap<String, (i32, i32)>,
     next_cascade: BTreeMap<WorkspaceId, Point>,
     remembered: BTreeMap<String, Point>,
+    positions_changed: bool,
+    journal: Journal,
 }
 
 impl State {
@@ -47,7 +50,20 @@ impl State {
             areas: BTreeMap::new(),
             next_cascade: BTreeMap::new(),
             remembered: BTreeMap::new(),
+            positions_changed: false,
+            journal: Journal::default(),
         }
+    }
+
+    /// The recent decisions with their reasons, oldest first.
+    pub fn journal(&self) -> &Journal {
+        &self.journal
+    }
+
+    /// Whether a remembered position changed since the last call; the
+    /// runtime saves the positions file when this is true.
+    pub fn take_positions_changed(&mut self) -> bool {
+        std::mem::take(&mut self.positions_changed)
     }
 
     /// The positions kept by `app_id` (loaded at start by the runtime).
@@ -81,34 +97,51 @@ impl State {
             .collect();
     }
 
-    fn open(&mut self, window: &Window) -> Vec<Action> {
+    fn open(&mut self, window: &Window) -> Vec<Decision> {
         if !self.known.insert(window.id) || self.mode_of(window.workspace) != LayoutMode::Floating {
             return Vec::new();
         }
-        let place = match window
+        let remembered = window
             .app_id
             .as_ref()
-            .and_then(|app_id| self.remembered.get(app_id))
-        {
-            Some(point) => *point,
-            None => self.cascade(window),
+            .and_then(|app_id| self.remembered.get(app_id).map(|point| (app_id, *point)));
+        let (place, rule) = match remembered {
+            Some((app_id, point)) => (point, format!("remembered position for app_id {app_id}")),
+            None => {
+                let (point, step) = self.cascade(window);
+                (point, format!("cascade step {step}"))
+            }
         };
-        let mut actions = Vec::new();
+        let workspace = window
+            .workspace
+            .map_or_else(|| "none".to_owned(), |id| id.0.to_string());
+        let because = format!(
+            "window {} opened on workspace {workspace} in floating",
+            window.id.0
+        );
+        let mut decisions = Vec::new();
         if !window.state.floating {
-            actions.push(Action::SetFloating {
-                window: window.id,
-                floating: true,
+            decisions.push(Decision {
+                action: Action::SetFloating {
+                    window: window.id,
+                    floating: true,
+                },
+                reason: format!("{because}: the mode floats new windows"),
             });
         }
-        actions.push(Action::MoveFloating {
-            window: window.id,
-            x: place.x,
-            y: place.y,
+        decisions.push(Decision {
+            action: Action::MoveFloating {
+                window: window.id,
+                x: place.x,
+                y: place.y,
+            },
+            reason: format!("{because}: {rule}"),
         });
-        actions
+        decisions
     }
 
-    fn cascade(&mut self, window: &Window) -> Point {
+    /// The next cascade place and its step number (0 at the origin).
+    fn cascade(&mut self, window: &Window) -> (Point, i32) {
         let workspace = window.workspace.unwrap_or(WorkspaceId(0));
         let (area_width, area_height) = self.area_of(window);
         let place = self
@@ -124,20 +157,20 @@ impl State {
             && following.y + DEFAULT_WINDOW_SIZE.1 <= area_height;
         self.next_cascade
             .insert(workspace, if fits { following } else { CASCADE_ORIGIN });
-        place
+        (place, (place.x - CASCADE_ORIGIN.x) / CASCADE_STEP.x)
     }
 
     fn remember(&mut self, window: &Window) {
         if let (Some(app_id), Some(geometry), true) =
             (&window.app_id, window.geometry, window.state.floating)
         {
-            self.remembered.insert(
-                app_id.clone(),
-                Point {
-                    x: geometry.x,
-                    y: geometry.y,
-                },
-            );
+            let point = Point {
+                x: geometry.x,
+                y: geometry.y,
+            };
+            if self.remembered.insert(app_id.clone(), point) != Some(point) {
+                self.positions_changed = true;
+            }
         }
     }
 }
@@ -152,9 +185,11 @@ fn logical_size(output: &Output) -> (i32, i32) {
     (scaled(output.current.width), scaled(output.current.height))
 }
 
-/// Feeds one event to the model and returns what must be done.
-pub fn on_event(state: &mut State, event: WmEvent) -> Vec<Action> {
-    match event {
+/// Feeds one event to the model and returns what must be done, each action
+/// with its reason; the decisions are also kept in the state's journal.
+pub fn on_event(state: &mut State, event: WmEvent) -> Vec<Decision> {
+    let name = event_name(&event);
+    let decisions = match event {
         WmEvent::WindowOpened { window } => state.open(&window),
         WmEvent::WindowMoved { window } => {
             state.remember(&window);
@@ -175,5 +210,22 @@ pub fn on_event(state: &mut State, event: WmEvent) -> Vec<Action> {
         WmEvent::WorkspaceChanged { .. }
         | WmEvent::WindowFocused { .. }
         | WmEvent::ConfigReloaded => Vec::new(),
+    };
+    for decision in &decisions {
+        state.journal.record(name, decision.clone());
+    }
+    decisions
+}
+
+fn event_name(event: &WmEvent) -> &'static str {
+    match event {
+        WmEvent::WindowOpened { .. } => "window-opened",
+        WmEvent::WindowMoved { .. } => "window-moved",
+        WmEvent::WindowClosed { .. } => "window-closed",
+        WmEvent::LayoutChanged { .. } => "layout-changed",
+        WmEvent::OutputsChanged { .. } => "outputs-changed",
+        WmEvent::WorkspaceChanged { .. } => "workspace-changed",
+        WmEvent::WindowFocused { .. } => "window-focused",
+        WmEvent::ConfigReloaded => "config-reloaded",
     }
 }
