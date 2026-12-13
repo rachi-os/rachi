@@ -53,6 +53,10 @@ pub(crate) enum Change {
         existed: bool,
         made_directories: Vec<String>,
     },
+    /// The boot entry of ours, created in the firmware.
+    BootEntry,
+    /// The boot order was changed; the record has the one it was.
+    BootOrder,
 }
 
 /// A change with the line it came from, so that undo can journal the same
@@ -84,6 +88,12 @@ impl Change {
         }
         if let Some(value) = field("enabled_service") {
             return serde_json::from_value(value).ok().map(Self::EnabledService);
+        }
+        if field("boot_entry").is_some() {
+            return Some(Self::BootEntry);
+        }
+        if field("boot_order_changed").is_some() {
+            return Some(Self::BootOrder);
         }
         let written: WrittenFile = serde_json::from_value(field("written_file")?).ok()?;
         Some(Self::WrittenFile {
@@ -125,6 +135,8 @@ mod tests {
             json!({ "written_file": { "path": "/y", "existed": true } }),
             json!({ "defaults_link": {
                 "user": "a", "link": "/l", "target": "/t", "uid": 1, "gid": 2 } }),
+            json!({ "boot_entry": { "label": "RachiOS" } }),
+            json!({ "boot_order_changed": { "before": ["0000"] } }),
             json!({ "moved_aside": {
                 "user": "a", "from": "/f", "to": "/t", "uid": 1, "gid": 2 } }),
         ];

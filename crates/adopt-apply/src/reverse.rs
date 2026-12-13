@@ -16,6 +16,7 @@ use crate::journal::StepState;
 use crate::names::INSTALL_PACKAGES;
 use crate::packages::PackagesBefore;
 use crate::record::Record;
+use crate::takeover;
 use crate::verify::file_differences;
 
 /// What reversing one change came to.
@@ -43,6 +44,8 @@ impl Machine<'_> {
             Change::LaidFile { path } => remove_file(host, path, "file laid by the run"),
             Change::DefaultsLink(link) => remove_link(host, link),
             Change::EnabledService(unit) => disable(host, unit),
+            Change::BootEntry => takeover::reverse::delete_entries(host, self.record),
+            Change::BootOrder => takeover::reverse::restore_order(host, self.record),
             Change::WrittenFile { path, existed, .. } if *existed => {
                 self.restore_recorded(host, path)
             }

@@ -58,8 +58,9 @@ layout), `OurBtrfs` on our subvolume names, `None` otherwise.
 | free at least `FREE_BYTES_NEEDED` (512 MiB): the UKI, the last good UKI and the copy kept during a rollback (ADR-0050), 3 x 150 MiB, and Limine | estimate of this crate, not an installer number |
 
 An unknown loader does not stop a takeover: ours is added beside theirs and nothing of theirs is
-edited. `AdoptWanted::bootloader_takeover` is `false` until the apply of the takeover exists (T11b);
-while it is, the plan keeps theirs and says that this version does not take the loader over yet.
+edited. `AdoptWanted::bootloader_takeover` is `true` for Arch since the apply of the takeover exists
+(`adopt-apply`, T11b); a build whose wish has it `false` keeps theirs and says that it does not take the
+loader over yet.
 
 ## The steps
 

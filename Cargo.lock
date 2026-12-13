@@ -7,9 +7,11 @@ name = "adopt-apply"
 version = "0.0.0"
 dependencies = [
  "adopt-plan",
+ "rachi-boot",
  "rachi-host",
  "rachi-paths",
  "rachi-snap",
+ "rachi-snapboot-core",
  "serde",
  "serde_json",
  "tempfile",

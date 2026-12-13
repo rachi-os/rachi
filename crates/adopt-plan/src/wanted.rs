@@ -33,9 +33,9 @@ pub struct AdoptWanted {
     pub system_files: Vec<String>,
     pub user_configs: Vec<String>,
     pub services: Vec<String>,
-    /// Whether this build can apply the bootloader takeover. While it cannot
-    /// (T11b), the plan keeps their loader whatever the boot partition allows,
-    /// and says so.
+    /// Whether this build can apply the bootloader takeover. When it cannot,
+    /// the plan keeps their loader whatever the boot partition allows, and
+    /// says so.
     pub bootloader_takeover: bool,
 }
 
@@ -51,6 +51,8 @@ impl AdoptWanted {
                 .collect(),
             user_configs: owned(USER_CONFIGS),
             services: owned(SERVICES),
+            // Off until adopt installs limine, systemd-ukify and efibootmgr and
+            // the VM scenarios of the takeover are green (M7.5 T11c).
             bootloader_takeover: false,
         }
     }

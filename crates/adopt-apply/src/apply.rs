@@ -1,6 +1,8 @@
 //! The apply: the protection first, then every step that changes the system,
 //! each one journaled before it runs.
 
+use std::path::Path;
+
 use adopt_plan::{AdoptPlan, AdoptStep};
 use rachi_host::Host;
 use rachi_paths::SystemPaths;
@@ -14,7 +16,9 @@ use crate::protect::protect_steps;
 use crate::record::Record;
 use crate::step_packages::ApplyOptions;
 use crate::step_run::StepRun;
-use crate::{step_defaults, step_install_toml, step_packages, step_services, step_session};
+use crate::{
+    step_defaults, step_install_toml, step_packages, step_services, step_session, takeover,
+};
 
 const FINAL_STEP: &str = "write_install_toml";
 const UNDO_STEP: &str = "undo";
@@ -65,6 +69,20 @@ pub fn apply(
             AdoptStep::LayDefaults { files } => step_defaults::run(host, &run, files),
             AdoptStep::EnableServices { units } => step_services::run(host, &run, units),
             AdoptStep::WriteInstallToml => step_install_toml::run(host, &run),
+            AdoptStep::KeepTheirLoaderEntry { loader } => {
+                takeover::keep_their_loader_entry(host, &run, *loader)
+            }
+            AdoptStep::InstallLimine { esp_mount } => {
+                takeover::install_limine(host, &run, Path::new(esp_mount))
+            }
+            AdoptStep::BuildUki => takeover::build_uki(host, &run, &takeover::esp_root(steps)?),
+            AdoptStep::EnableBootCounter => {
+                takeover::enable_boot_counter(host, &run, &takeover::esp_root(steps)?)
+            }
+            AdoptStep::WriteLastGoodEntry => {
+                takeover::write_last_good_entry(host, &run, &takeover::esp_root(steps)?)
+            }
+            AdoptStep::PutOursFirst => takeover::put_ours_first(host, &run),
             _ => unreachable!("protection steps were taken before"),
         })?;
     }

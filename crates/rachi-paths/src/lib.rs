@@ -286,6 +286,11 @@ impl SystemPaths {
         self.root.join("var/lib/pacman")
     }
 
+    /// The boot loader's EFI program as the `limine` package installs it.
+    pub fn limine_loader(&self) -> PathBuf {
+        self.root.join("usr/share/limine/BOOTX64.EFI")
+    }
+
     /// Present while the package manager changes its database, and left
     /// behind when it was killed.
     pub fn package_db_lock(&self) -> PathBuf {

@@ -10,6 +10,7 @@ use std::rc::Rc;
 use rachi_host::{FakeHost, Output};
 use rachi_paths::SystemPaths;
 
+use super::firmware::{Firmware, lay_boot_files};
 use super::{ENABLED_SERVICE, replaced_absent, replaced_present};
 
 const VERSION: &str = "1.0-1";
@@ -34,6 +35,7 @@ struct State {
     refused: BTreeSet<String>,
     cut: Vec<String>,
     removals: Vec<Vec<String>>,
+    firmware: Option<Firmware>,
 }
 
 /// The machine and a handle on its state.
@@ -141,10 +143,29 @@ impl Arch {
                 ["pacman", "--remove", rest @ ..] => {
                     Some(remove(&mut inner, tree, &names_of(rest)))
                 }
-                _ => None,
+                _ => inner
+                    .firmware
+                    .as_mut()
+                    .and_then(|firmware| firmware.answer(tree, &words)),
             }
         }));
         Self { host, state }
+    }
+
+    /// The machine has the firmware menu of a GRUB install on UEFI and the
+    /// files the takeover reads.
+    pub fn with_uefi_grub(self) -> Self {
+        self.state.borrow_mut().firmware = Some(Firmware::theirs());
+        self.host.tree_mut(lay_boot_files);
+        self
+    }
+
+    pub fn firmware(&self) -> Firmware {
+        self.state
+            .borrow()
+            .firmware
+            .clone()
+            .expect("a UEFI machine")
     }
 
     /// `name version` lines, sorted, as `pacman --query` prints them.

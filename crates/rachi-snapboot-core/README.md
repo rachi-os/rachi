@@ -12,7 +12,7 @@ goes; `rachi snap` uses it too.
 | `replace` | the last good snapshot and the overlay in place of the root; the flag `/run/rachi/snapboot` (`Flag`: the snapshot and the reason) |
 | `watchdog` | the deadline of a start |
 | `bless` | the confirmation, what keeps a system from being good, the mark of a good one |
-| `last_image` | the kernel and the initramfs of the last good start, for the menu entry "last good system" |
+| `last_image` | the kernel and the initramfs of the last good start, for the menu entry "last good system". `renew_on` and `build_usual` take the boot partition's mount as a parameter (an adopted machine has it at `/boot`); without a `/etc/kernel/cmdline` the command line is the one the machine started with, minus `BOOT_IMAGE=` and `initrd=` |
 
 `rachi-snap::btrfs::good` finds the last good snapshot by the files snapper leaves beside each one:
 in the initramfs there is no snapper.

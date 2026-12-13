@@ -101,12 +101,23 @@ fn too_little_free_room_keeps_theirs_and_the_edge_passes() {
 fn a_build_that_cannot_apply_the_takeover_keeps_theirs_whatever_the_esp_says() {
     let AdoptPlan::Plan {
         bootloader, steps, ..
-    } = plan(&arch_btrfs(), &wanted())
+    } = plan(
+        &arch_btrfs(),
+        &AdoptWanted {
+            bootloader_takeover: false,
+            ..wanted()
+        },
+    )
     else {
         panic!("expected a plan");
     };
     assert!(reason_of(bootloader).contains("does not take the boot loader over yet"));
     assert!(!steps.contains(&AdoptStep::BuildUki));
+}
+
+#[test]
+fn the_wish_for_arch_keeps_their_loader_until_the_takeover_is_proven() {
+    assert!(!wanted().bootloader_takeover);
 }
 
 #[test]

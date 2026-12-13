@@ -127,10 +127,22 @@ pub fn renew<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths, of: Kernel) ->
             "the kernel preset does not tell how this system starts",
         )
     })?;
+    let partition = paths.root().join(layout.mount);
+    renew_on(host, paths, of, &layout, &partition)
+}
+
+/// [`renew`] for a boot partition that is mounted at `partition` whatever
+/// the layout says: a system someone else installed has it at `/boot`.
+pub fn renew_on<H: Host + ?Sized>(
+    host: &mut H,
+    paths: &SystemPaths,
+    of: Kernel,
+    layout: &BootLayout,
+    partition: &Path,
+) -> Result<Renewed> {
     let Some(sources) = sources(host, paths, of)? else {
         return Ok(Renewed::KernelReplaced);
     };
-    let partition = paths.root().join(layout.mount);
     let kept = layout.last_good().image;
 
     let mut made_of = format!(
@@ -139,7 +151,7 @@ pub fn renew<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths, of: Kernel) ->
         checksum(host, &sources.initramfs)?
     );
     let unified = match &kept {
-        BootImage::Uki(_) => Some(Unified::of(host, paths, &partition, &layout)?),
+        BootImage::Uki(_) => Some(Unified::of(host, paths, partition, layout, true)?),
         BootImage::Pair { .. } => None,
     };
     if let Some(unified) = &unified {
@@ -187,6 +199,67 @@ pub fn renew<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths, of: Kernel) ->
     Ok(Renewed::Yes)
 }
 
+/// The path of the record `renew_on` keeps beside the counter, relative to
+/// the boot partition.
+pub const RECORD_FILE: &str = RECORD;
+
+/// The suffix of the file an image is built under before it takes its place.
+pub const SIDE_FILE_SUFFIX: &str = SIDE_SUFFIX;
+
+/// Builds the usual unified image of `layout` on the boot partition at
+/// `partition`, from the kernel that is installed. The image takes its place
+/// by one rename; a failed build leaves nothing of itself. A layout that
+/// starts a pair of files has no unified image: that is an error.
+pub fn build_usual<H: Host + ?Sized>(
+    host: &mut H,
+    paths: &SystemPaths,
+    of: Kernel,
+    layout: &BootLayout,
+    partition: &Path,
+) -> Result<()> {
+    let BootImage::Uki(image) = &layout.image else {
+        return Err(HostError::new(
+            "build the unified image",
+            "this layout starts a kernel and an initramfs",
+        ));
+    };
+    let sources = sources(host, paths, of)?.ok_or_else(|| {
+        HostError::new(
+            "build the unified image",
+            "the kernel files on the disk are not the ones that run",
+        )
+    })?;
+    let unified = Unified::of(host, paths, partition, layout, false)?;
+    let image = partition.join(image);
+    let side = PathBuf::from(format!("{}{SIDE_SUFFIX}", text(&image)));
+    remove_if_there(host, &side)?;
+    let built = unified.build(host, paths, &sources, &side);
+    if built.is_err() {
+        let _ = remove_if_there(host, &side);
+    }
+    built?;
+    host.rename(&side, &image)?;
+    host.sync(&image)
+}
+
+/// The words of the kernel command line the usual system starts with: the
+/// file the installer writes, or, on a system someone else installed, the
+/// line it was started with minus what the boot loader added.
+fn command_line_words<H: Host + ?Sized>(host: &mut H, paths: &SystemPaths) -> Result<Vec<String>> {
+    let written = host.read(&paths.root().join(COMMAND_LINE))?;
+    let (bytes, from_boot_loader) = match written {
+        Some(bytes) => (bytes, false),
+        None => (needed(host, &paths.kernel_command_line())?, true),
+    };
+    Ok(String::from_utf8_lossy(&bytes)
+        .split_whitespace()
+        .filter(|word| {
+            !(from_boot_loader && (word.starts_with("BOOT_IMAGE=") || word.starts_with("initrd=")))
+        })
+        .map(str::to_owned)
+        .collect())
+}
+
 /// What a unified image needs beside the two files.
 struct Unified {
     command_line: String,
@@ -200,10 +273,9 @@ impl Unified {
         paths: &SystemPaths,
         partition: &Path,
         layout: &BootLayout,
+        last_good: bool,
     ) -> Result<Self> {
-        let usual = needed(host, &paths.root().join(COMMAND_LINE))?;
-        let usual = String::from_utf8_lossy(&usual);
-        let words: Vec<&str> = usual.split_whitespace().collect();
+        let words = command_line_words(host, paths)?;
         let certificate = host
             .read(&paths.root().join(SIGNING_CERTIFICATE))?
             .and_then(|pem| signature::certificate_bytes(&pem));
@@ -216,7 +288,11 @@ impl Unified {
             _ => None,
         };
         Ok(Self {
-            command_line: format!("{} {LAST_GOOD}", words.join(" ")),
+            command_line: if last_good {
+                format!("{} {LAST_GOOD}", words.join(" "))
+            } else {
+                words.join(" ")
+            },
             certificate,
         })
     }

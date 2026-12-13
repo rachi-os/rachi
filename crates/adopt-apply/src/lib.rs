@@ -32,6 +32,7 @@ mod step_packages;
 mod step_run;
 mod step_services;
 mod step_session;
+mod takeover;
 mod undo;
 mod undo_snapshot;
 mod verify;

@@ -1,7 +1,10 @@
 #![allow(dead_code)]
 
+mod firmware;
 mod model;
 
+#[allow(unused_imports)]
+pub use firmware::{Firmware, KERNEL_COMMAND_LINE, esp, their_loader, their_menu};
 #[allow(unused_imports)]
 pub use model::{Arch, HOOK_MODE, HOOK_OWNER};
 
@@ -104,6 +107,46 @@ pub fn full_plan_with(snapshot_kind: SnapshotKind) -> AdoptPlan {
         bootloader: BootDecision::KeepTheirs {
             reason: "a test".to_owned(),
         },
+        guarantees,
+        steps,
+    }
+}
+
+/// The plan of a whole adopt with the takeover of the boot loader: the
+/// boot partition is mounted at `/boot`.
+pub fn takeover_plan() -> AdoptPlan {
+    let AdoptPlan::Plan {
+        packages_to_add,
+        files_to_replace,
+        user_configs_to_move,
+        snapshot,
+        guarantees,
+        mut steps,
+        ..
+    } = full_plan()
+    else {
+        unreachable!()
+    };
+    let last = steps.pop().expect("the install record is the last step");
+    steps.extend([
+        AdoptStep::KeepTheirLoaderEntry {
+            loader: adopt_plan::Bootloader::Grub,
+        },
+        AdoptStep::InstallLimine {
+            esp_mount: esp().to_string_lossy().into_owned(),
+        },
+        AdoptStep::BuildUki,
+        AdoptStep::EnableBootCounter,
+        AdoptStep::WriteLastGoodEntry,
+        AdoptStep::PutOursFirst,
+        last,
+    ]);
+    AdoptPlan::Plan {
+        packages_to_add,
+        files_to_replace,
+        user_configs_to_move,
+        snapshot,
+        bootloader: BootDecision::Takeover,
         guarantees,
         steps,
     }
