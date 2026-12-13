@@ -11,7 +11,7 @@ use common::{
     Arch, ENABLED_SERVICE, HOOK_MODE, HOOK_OWNER, PowerCut, SERVICE, first_moment, full_plan,
     full_plan_with, replaced_absent, replaced_present, second_moment,
 };
-use rachi_host::{FakeHost, Host};
+use rachi_host::{FakeHost, Host, Output};
 use rachi_paths::SystemPaths;
 use rachi_snap::{ConfigId, MemSnapshotFs};
 
@@ -373,8 +373,36 @@ fn after_a_cut_package_step_everything_it_brought_goes_explicit_or_not() {
     adopt(&mut host).unwrap_err();
     assert_ne!(machine.installed(), before);
 
-    take_back(&mut host).unwrap();
+    let lock = paths().package_db_lock();
+    assert!(host.tree().exists(&lock), "the cut left the lock");
+
+    let report = take_back(&mut host).unwrap();
 
     assert_eq!(machine.removals(), [["fontconfig", "libxcb"]]);
     assert_eq!(machine.installed(), before);
+    assert!(!host.tree().exists(&lock));
+    assert!(
+        report
+            .reversed
+            .iter()
+            .any(|line| line.contains("removed the lock")),
+        "{:?}",
+        report.reversed
+    );
+}
+
+#[test]
+fn the_lock_stays_while_a_package_manager_runs() {
+    let machine = Arch::new();
+    let mut host = machine.host.clone();
+    machine.cut_the_next_install(&["libxcb"]);
+    adopt(&mut host).unwrap_err();
+    host.handle(Box::new(|_, argv, _| {
+        (argv == ["pgrep", "--exact", "pacman"]).then(|| Output::ok("4242\n"))
+    }));
+
+    take_back(&mut host).unwrap_err();
+
+    assert!(host.tree().exists(&paths().package_db_lock()));
+    assert!(machine.removals().is_empty());
 }

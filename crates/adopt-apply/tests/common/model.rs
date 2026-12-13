@@ -115,7 +115,17 @@ impl Arch {
                     Some(Output::ok(listing(&inner.installed, Some(&inner.explicit))))
                 }
                 ["pacman", "--query"] => Some(Output::ok(listing(&inner.installed, None))),
+                ["pgrep", "--exact", "pacman"] => Some(Output::failed(1, "")),
+                ["pacman", "--remove", ..]
+                    if tree.exists(&SystemPaths::default().package_db_lock()) =>
+                {
+                    Some(Output::failed(
+                        1,
+                        "error: could not lock database: File exists",
+                    ))
+                }
                 ["pacman", "--sync", ..] if !inner.cut.is_empty() => {
+                    tree.put_file(SystemPaths::default().package_db_lock(), "", 0o644);
                     for name in std::mem::take(&mut inner.cut) {
                         inner.installed.insert(name.clone(), VERSION.to_owned());
                         inner.explicit.insert(name);

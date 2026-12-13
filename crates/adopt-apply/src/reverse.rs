@@ -218,6 +218,7 @@ fn remove_packages(
     if present.is_empty() {
         return Ok(Outcome::Nothing);
     }
+    let unlocked = remove_lock_of_a_cut_run(host, record, paths)?;
     present.sort_unstable();
     present.dedup();
     let hooks = hook_arguments(host, record, paths)?;
@@ -231,10 +232,32 @@ fn remove_packages(
             cause: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         });
     }
-    Ok(Outcome::Reversed(format!(
-        "removed the packages {}",
-        present.join(", ")
-    )))
+    let removed = format!("removed the packages {}", present.join(", "));
+    Ok(Outcome::Reversed(if unlocked {
+        format!("removed the lock the cut run left; {removed}")
+    } else {
+        removed
+    }))
+}
+
+/// A run whose package step never finished may have died holding the lock
+/// of the package database (a power cut leaves the file behind), and every
+/// removal refuses while it is there. It goes when no package manager runs:
+/// then nobody holds it. `true` when it was removed.
+fn remove_lock_of_a_cut_run(
+    host: &mut dyn Host,
+    record: &Record,
+    paths: &SystemPaths,
+) -> Result<bool> {
+    let lock = paths.package_db_lock();
+    if install_finished(host, record)? || !host.exists(&lock)? {
+        return Ok(false);
+    }
+    if host.query(&["pgrep", "--exact", "pacman"])?.success() {
+        return Ok(false);
+    }
+    host.remove(&lock)?;
+    Ok(true)
 }
 
 fn package_names(lines: &[String]) -> Vec<&str> {
