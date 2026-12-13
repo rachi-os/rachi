@@ -3,6 +3,7 @@
 
 pub mod address;
 pub mod classify;
+pub mod direct;
 pub mod item;
 pub mod keys;
 pub mod page_scan;
@@ -12,6 +13,7 @@ pub mod wallhaven;
 pub mod zastavok;
 
 pub use classify::{SourceKind, classify_url};
+pub use direct::parse_direct;
 pub use item::{Item, not_found, slugify};
 pub use keys::{item_key, normalise_url, url_key};
 pub use pexels::{
