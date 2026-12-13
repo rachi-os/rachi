@@ -3,13 +3,16 @@
 
 use adopt_plan::AdoptStep;
 
+/// The journal name of the step that installs the packages.
+pub(crate) const INSTALL_PACKAGES: &str = "install_packages";
+
 /// The journal name of `step`.
 pub(crate) fn step_name(step: &AdoptStep) -> &'static str {
     match step {
         AdoptStep::TakeSnapshot { .. } => "take_snapshot",
         AdoptStep::WriteRecord => "write_record",
         AdoptStep::MoveUserConfigs { .. } => "move_user_configs",
-        AdoptStep::InstallPackages { .. } => "install_packages",
+        AdoptStep::InstallPackages { .. } => INSTALL_PACKAGES,
         AdoptStep::AddSession => "add_session",
         AdoptStep::LayDefaults { .. } => "lay_defaults",
         AdoptStep::EnableServices { .. } => "enable_services",

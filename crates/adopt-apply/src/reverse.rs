@@ -12,6 +12,8 @@ use crate::change::{Change, LinkMade};
 use crate::error::{ApplyError, Result};
 use crate::files::ReplacedFile;
 use crate::hooks::hook_arguments;
+use crate::journal::StepState;
+use crate::names::INSTALL_PACKAGES;
 use crate::packages::PackagesBefore;
 use crate::record::Record;
 use crate::verify::file_differences;
@@ -178,7 +180,11 @@ fn disable(host: &mut dyn Host, unit: &str) -> Result<Outcome> {
 
 /// One call with the packages the run added that are still installed and
 /// the dependencies they brought: installed as dependencies now, absent from
-/// the list taken before the run. Removing the added packages alone is
+/// the list taken before the run. When the package step never finished (the
+/// power was cut or pacman failed) everything absent from that list goes,
+/// explicit or not: a pacman that was cut leaves dependencies marked as
+/// explicit (seen in the VM scenario), and nobody could install anything between the cut and the undo,
+/// because a new run refuses while this one is unfinished. Removing the added packages alone is
 /// refused when a dependency they brought needs one of them back. When the
 /// package manager refuses anyway (something else needs them now) the error
 /// names the packages and the machine is left as it is.
@@ -195,20 +201,22 @@ fn remove_packages(
         .map(String::as_str)
         .filter(|name| installed_now.contains(name))
         .collect();
-    if present.is_empty() {
-        return Ok(Outcome::Nothing);
-    }
     if host.exists(&record.packages_path())? {
         let before = record.packages_before(host)?;
         let before = package_names(&before.installed);
         let explicit_now = package_names(&now.explicit);
+        let finished = install_finished(host, record)?;
         present.extend(
             installed_now
                 .iter()
                 .copied()
-                .filter(|name| !explicit_now.contains(name) && !before.contains(name))
+                .filter(|name| !before.contains(name))
+                .filter(|name| !finished || !explicit_now.contains(name))
                 .filter(|name| !names.iter().any(|added| added == name)),
         );
+    }
+    if present.is_empty() {
+        return Ok(Outcome::Nothing);
     }
     present.sort_unstable();
     present.dedup();
@@ -234,4 +242,12 @@ fn package_names(lines: &[String]) -> Vec<&str> {
         .iter()
         .filter_map(|line| line.split_whitespace().next())
         .collect()
+}
+
+/// Whether the journal has the package step as `done`.
+fn install_finished(host: &mut dyn Host, record: &Record) -> Result<bool> {
+    Ok(record
+        .journal(host)?
+        .iter()
+        .any(|entry| entry.step == INSTALL_PACKAGES && entry.state == StepState::Done))
 }

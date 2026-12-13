@@ -32,6 +32,7 @@ struct State {
     enabled: BTreeSet<String>,
     owners: BTreeMap<String, (u32, u32)>,
     refused: BTreeSet<String>,
+    cut: Vec<String>,
     removals: Vec<Vec<String>>,
 }
 
@@ -114,6 +115,13 @@ impl Arch {
                     Some(Output::ok(listing(&inner.installed, Some(&inner.explicit))))
                 }
                 ["pacman", "--query"] => Some(Output::ok(listing(&inner.installed, None))),
+                ["pacman", "--sync", ..] if !inner.cut.is_empty() => {
+                    for name in std::mem::take(&mut inner.cut) {
+                        inner.installed.insert(name.clone(), VERSION.to_owned());
+                        inner.explicit.insert(name);
+                    }
+                    Some(Output::failed(1, "the power went"))
+                }
                 ["pacman", "--sync", rest @ ..] => {
                     for name in names_of(rest) {
                         install(&mut inner, tree, name);
@@ -149,6 +157,12 @@ impl Arch {
     /// From now on removing `name` is refused, as when something depends on it.
     pub fn refuse_removal_of(&self, name: &str) {
         self.state.borrow_mut().refused.insert(name.to_owned());
+    }
+
+    /// The next install stops half way: only `arrived` is installed, each
+    /// marked explicit, as a pacman that lost its power leaves it.
+    pub fn cut_the_next_install(&self, arrived: &[&str]) {
+        self.state.borrow_mut().cut = arrived.iter().map(|name| (*name).to_owned()).collect();
     }
 
     pub fn allow_removals(&self) {

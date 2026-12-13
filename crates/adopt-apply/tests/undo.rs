@@ -363,3 +363,18 @@ fn the_removal_runs_with_the_initramfs_hook_turned_off() {
         "undo lays the mask again when it is gone"
     );
 }
+
+#[test]
+fn after_a_cut_package_step_everything_it_brought_goes_explicit_or_not() {
+    let machine = Arch::new();
+    let before = machine.installed();
+    let mut host = machine.host.clone();
+    machine.cut_the_next_install(&["libxcb", "fontconfig"]);
+    adopt(&mut host).unwrap_err();
+    assert_ne!(machine.installed(), before);
+
+    take_back(&mut host).unwrap();
+
+    assert_eq!(machine.removals(), [["fontconfig", "libxcb"]]);
+    assert_eq!(machine.installed(), before);
+}
