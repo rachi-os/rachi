@@ -4,7 +4,7 @@
 //! carries a real end date and is exact.
 
 use super::Snapshot;
-use super::moment::Moment;
+use agentctl_core::time::Moment;
 
 /// Statuses that mean the subscription will not renew.
 const ENDED_STATUSES: [&str; 5] = ["canceled", "cancelled", "ended", "expired", "non_renewing"];

@@ -112,7 +112,7 @@ whose `DBUS_SESSION_BUS_ADDRESS` points at a missing socket.
 
 ## `usage`
 
-The provider-neutral limit model. Times are epoch milliseconds (`i64`), shares
+The provider-neutral limit model. Times are epoch milliseconds (`i64`, see `time`), shares
 `0.0..=1.0`. Parsing a provider's own payload belongs to its adapter; HTTP is
 not here.
 
@@ -124,9 +124,21 @@ not here.
 - `number(&Value)` (a number or text such as `"37%"`), `normalize(&Value,
   percent_scale)` (a share, `None` for missing/negative/unreadable; above 1 is
   read as percents).
-- `parse_time(text)` (ISO 8601: `Z`, offsets, fractions, date alone, no zone is
-  UTC), `format_time(ms)` (`2026-10-23T14:00:00+00:00`), `reset_time(&Value)`
-  (digits are an epoch, seconds or milliseconds from 10^12; else ISO text).
+- `reset_time(&Value)`: a provider's reset time as epoch milliseconds (digits are an epoch,
+  seconds or milliseconds from 10^12; else ISO text), via `time::Moment`.
+
+## `time`
+
+The one time type of agentctl: `Moment`, a UTC instant in epoch milliseconds (no date crate).
+
+- `Moment::parse(text)`: ISO 8601 (`Z`/`z`, `+HH:MM`/`+HHMM`/`+HH`, fractions cut to
+  milliseconds, date alone, space for `T`; no zone is UTC); `None` for unreadable text and for
+  impossible days (`2026-02-30`). `Display` prints `2026-10-23T14:00:00+00:00` (`.mmm` when not
+  zero).
+- `Moment::new(y, m, d, h, mi, s)`, `now()`, `from_millis`/`millis`,
+  `from_unix_seconds`/`unix_seconds`, `from_epoch(n)` (from 10^12 milliseconds, else seconds),
+  `year()`, `month()`, `add_months(n)` (day clamped to the shorter month's end). `Ord` is
+  chronological.
 
 ## `policy`
 

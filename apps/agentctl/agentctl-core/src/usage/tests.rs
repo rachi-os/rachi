@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use super::*;
+use crate::time::Moment;
 
 pub(crate) const NOW: i64 = 1_792_756_800_000; // 2026-10-23T12:00:00Z
 const HOUR: i64 = 3_600_000;
@@ -49,26 +50,15 @@ fn peak_is_the_fullest_window_and_zero_without_windows() {
 }
 
 #[test]
-fn iso_text_round_trips_and_offsets_count() {
-    assert_eq!(parse_time("2026-10-23T12:00:00Z"), Some(NOW));
-    assert_eq!(parse_time("2026-10-23T14:00:00+02:00"), Some(NOW));
-    assert_eq!(parse_time("2026-10-23T12:00:00"), Some(NOW));
-    assert_eq!(parse_time("2026-10-23 12:00:00.250Z"), Some(NOW + 250));
-    assert_eq!(parse_time("2026-10-23"), Some(NOW - 12 * HOUR));
-    assert_eq!(format_time(NOW), "2026-10-23T12:00:00+00:00");
-    assert_eq!(parse_time(&format_time(NOW + 250)), Some(NOW + 250));
-    assert_eq!(parse_time("1969-12-31T23:59:59Z"), Some(-1000));
-    for bad in ["", "soon", "2026-13-01T00:00:00Z", "2026-10-23T25:00:00Z"] {
-        assert_eq!(parse_time(bad), None, "{bad:?}");
-    }
-}
-
-#[test]
 fn reset_time_reads_epochs_in_seconds_and_milliseconds() {
     assert_eq!(reset_time(&json!(1_792_800_000)), Some(1_792_800_000_000));
     assert_eq!(reset_time(&json!("1792800000000")), Some(1_792_800_000_000));
     assert_eq!(reset_time(&json!("2026-10-23T12:00:00Z")), Some(NOW));
-    assert!(format_time(reset_time(&json!(1_792_800_000)).unwrap()).starts_with("2026-10-"));
+    assert!(
+        Moment::from_millis(reset_time(&json!(1_792_800_000)).unwrap())
+            .to_string()
+            .starts_with("2026-10-")
+    );
     for missing in [
         json!(null),
         json!(""),

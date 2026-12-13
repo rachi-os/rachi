@@ -4,6 +4,7 @@
 use serde_json::Value;
 
 use super::Snapshot;
+use crate::claude_code::oauth::oauth_headers;
 
 pub const PROFILE_URL: &str = "https://api.anthropic.com/api/oauth/profile";
 
@@ -16,15 +17,9 @@ pub struct ProfileRequest {
 
 impl ProfileRequest {
     pub fn new(access_token: &str) -> Self {
-        let header = |name: &str, value: &str| (name.to_string(), value.to_string());
         Self {
             url: PROFILE_URL.to_string(),
-            headers: vec![
-                header("Authorization", &format!("Bearer {access_token}")),
-                header("anthropic-beta", "oauth-2025-04-20"),
-                header("Accept", "application/json"),
-                header("User-Agent", "agentctl"),
-            ],
+            headers: oauth_headers(access_token),
         }
     }
 }
@@ -46,6 +41,20 @@ pub enum FetchError {
     Http(u16),
     /// No connection, a timeout, or a body that is not JSON.
     Unreachable(String),
+}
+
+impl FetchError {
+    /// Whether the token is the problem (`true` for 401 and 403: expired or
+    /// revoked) and the text to show the user. One home for every endpoint
+    /// that answers to an OAuth token.
+    pub fn explain(&self) -> (bool, String) {
+        match self {
+            Self::Http(401 | 403) => (true, "sign-in expired or revoked".to_string()),
+            Self::Http(429) => (false, "the server asks to wait (429)".to_string()),
+            Self::Http(code) => (false, format!("server answered {code}")),
+            Self::Unreachable(reason) => (false, format!("no connection: {reason}")),
+        }
+    }
 }
 
 /// Sends a `ProfileRequest` and returns the JSON body. Any closure of the
@@ -78,15 +87,14 @@ pub enum Probe {
 pub fn probe(access_token: &str, fetcher: &dyn ProfileFetch) -> Probe {
     let payload = match fetcher.fetch(&ProfileRequest::new(access_token)) {
         Ok(payload) => payload,
-        Err(FetchError::Http(401 | 403)) => return failed(true, "вход истёк или отозван"),
-        Err(FetchError::Http(code)) => return failed(false, &format!("сервер ответил {code}")),
-        Err(FetchError::Unreachable(reason)) => {
-            return failed(false, &format!("нет связи: {reason}"));
+        Err(error) => {
+            let (auth, text) = error.explain();
+            return failed(auth, &text);
         }
     };
     let snapshot = Snapshot::parse(&payload);
     if snapshot.plan.is_empty() && snapshot.started_at.is_empty() {
-        return failed(false, "сервер не вернул сведений о подписке");
+        return failed(false, "the server returned no subscription details");
     }
     Probe::Found(Box::new(snapshot))
 }

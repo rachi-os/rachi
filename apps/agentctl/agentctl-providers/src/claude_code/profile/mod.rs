@@ -5,17 +5,16 @@
 
 mod ends;
 mod fetch;
-mod moment;
 #[cfg(test)]
 mod tests;
 
+use agentctl_core::time::Moment;
 use serde_json::Value;
 
 use super::plan::plan_label;
 
 pub use ends::{EndKind, Ending, Period, ends};
 pub use fetch::{FetchError, PROFILE_URL, Probe, ProfileFetch, ProfileRequest, probe};
-pub use moment::Moment;
 
 const FREE_ORG_TYPES: [&str; 2] = ["claude_free", "free"];
 /// Billing values that mean "nothing is paid", not a payment method.
@@ -171,9 +170,9 @@ impl Snapshot {
         match lower.as_str() {
             "apple_subscription" => "Apple".to_string(),
             "google_play_subscription" => "Google Play".to_string(),
-            "stripe" | "stripe_subscription" => "карта".to_string(),
-            "invoice" => "по счёту".to_string(),
-            "manual" => "вручную".to_string(),
+            "stripe" | "stripe_subscription" => "card".to_string(),
+            "invoice" => "invoice".to_string(),
+            "manual" => "manual".to_string(),
             _ => billing.replace('_', " "),
         }
     }

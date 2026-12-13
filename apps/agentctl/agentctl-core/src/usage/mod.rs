@@ -3,13 +3,13 @@
 //! `five_hour`, `seven_day`, ...) belongs to its adapter; here is only what
 //! the policy and the status output need.
 //!
-//! Times are milliseconds since the Unix epoch (`i64`), shares are `0.0..=1.0`.
+//! Times are milliseconds since the Unix epoch (`i64`, see `crate::time::Moment`), shares are `0.0..=1.0`.
 
-mod time;
+mod reset;
 
 use serde_json::Value;
 
-pub use time::{format_time, parse_time, reset_time};
+pub use reset::reset_time;
 
 /// What a window limits. Providers map their own windows onto these kinds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

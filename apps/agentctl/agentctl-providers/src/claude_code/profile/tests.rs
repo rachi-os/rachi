@@ -2,11 +2,10 @@
 //! The `fmt` assertions of `test_human_text` and the login-expiry test belong
 //! to the presentation layer and are not part of this module.
 
+use agentctl_core::time::Moment;
 use serde_json::{Value, json};
 
-use super::{
-    EndKind, Ending, FetchError, Moment, Period, Probe, ProfileRequest, Snapshot, ends, probe,
-};
+use super::{EndKind, Ending, FetchError, Period, Probe, ProfileRequest, Snapshot, ends, probe};
 use crate::claude_code::plan::plan_label;
 
 fn now() -> Moment {
@@ -151,7 +150,7 @@ fn probe_errors() {
         probe("t", &unauthorized),
         Probe::Failed {
             auth: true,
-            error: "вход истёк или отозван".to_string()
+            error: "sign-in expired or revoked".to_string()
         }
     );
     let empty = |_: &ProfileRequest| Ok(json!({}));
@@ -186,12 +185,12 @@ fn probe_sends_the_documented_request_and_names_other_failures() {
         panic!("a 500 is a failure");
     };
     assert!(!auth);
-    assert_eq!(error, "сервер ответил 500");
+    assert_eq!(error, "server answered 500");
     let offline = |_: &ProfileRequest| Err(FetchError::Unreachable("timeout".to_string()));
     let Probe::Failed { error, .. } = probe("t", &offline) else {
         panic!("offline is a failure");
     };
-    assert_eq!(error, "нет связи: timeout");
+    assert_eq!(error, "no connection: timeout");
 }
 
 #[test]
