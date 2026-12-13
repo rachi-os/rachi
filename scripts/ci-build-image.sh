@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the test image from the working copy: the programs, the `rachi` package
-# and the live image around them. Runs as root in an Arch container with the
+# Builds the test image from the working copy: the programs, the `rachi` and
+# `rachi-mod-wm-niri` packages and the live image around them. Runs as root in an Arch container with the
 # repository mounted, which is what the `iso` workflow makes of it: mkarchiso
 # needs real root, because a rootless container cannot mount devtmpfs for its
 # chroot.
@@ -24,7 +24,8 @@ packages="$(mktemp -d)"
 pacman -Syu --noconfirm --needed rust archiso cmake sccache
 cargo build --release -p rachi-testagent -p rachi-install \
     -p rachi -p rachi-snapboot -p rachi-pkgd \
-    -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci
+    -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci \
+    -p rachi-niri-bridge
 cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl
 scripts/build-package.sh "$target/release" "$packages"
 scripts/iso-build.sh rachios "$out_dir" \

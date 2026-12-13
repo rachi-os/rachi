@@ -1,0 +1,22 @@
+# The niri module of RachiOS as its own package: the bridge to niri, which is
+# GPL-3.0-or-later (ADR-0062), and the manifest that tells `rachi module` about
+# it. Apart from `rachi`, whose licence list is MIT and Apache-2.0. Run by
+# scripts/build-package.sh, which says where the program, the layer and the
+# sources are; it builds nothing itself.
+# shellcheck shell=bash disable=SC2034,SC2154
+pkgname=rachi-mod-wm-niri
+pkgver="$RACHI_VERSION"
+pkgrel=1
+pkgdesc="The niri window manager module of RachiOS: the bridge to niri"
+arch=(x86_64)
+url="https://github.com/Reckeck/Rachi"
+license=(GPL-3.0-or-later)
+depends=(rachi niri)
+# The release profile decides what stays in the program.
+options=(!strip !debug)
+
+package() {
+    install -D -m 755 "$RACHI_PROGRAMS/rachi-niri-bridge" "$pkgdir/usr/bin/rachi-niri-bridge"
+    install -D -m 644 "$RACHI_LAYER/packaging/modules/wm/niri.toml" "$pkgdir/usr/share/rachi/modules/wm/niri.toml"
+    install -D -m 644 "$RACHI_SOURCES/tools/rachi-niri-bridge/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

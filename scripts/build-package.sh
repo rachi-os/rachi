@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Makes the `rachi` package of programs that are built already.
+# Makes the packages `rachi` and `rachi-mod-wm-niri` of programs that are built already.
 #
 #   build-package.sh <programs-dir> <out-dir>
 #
@@ -14,26 +14,37 @@ cd "$(dirname "$0")/.."
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-mkdir -p "$out_dir" "$work/out" "$work/build"
+mkdir -p "$out_dir" "$work/out"
 # A copy: `nobody` may not be allowed into the repository or the build directory.
 cp -r distributions/arch "$work/layer"
-install -D -m 644 distributions/arch/packaging/rachi/PKGBUILD "$work/build/PKGBUILD"
-mkdir "$work/programs"
+mkdir "$work/programs" "$work/sources"
 while read -r program; do
     cp "$programs/$program" "$work/programs/"
 done < <(awk '/^\[\[/ { inside = ($0 == "[[program]]") } inside && $1 == "name" { gsub(/"/, "", $3); print $3 }' \
     distributions/arch/packaging/files.toml)
+cp "$programs/rachi-niri-bridge" "$work/programs/"
+install -D -m 644 tools/rachi-niri-bridge/LICENSE "$work/sources/tools/rachi-niri-bridge/LICENSE"
 version="$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)"
 
-# --nodeps: what the package needs belongs to the installed system.
-command=(env HOME="$work" RACHI_VERSION="$version" RACHI_LAYER="$work/layer" RACHI_PROGRAMS="$work/programs"
-    PKGDEST="$work/out" PKGEXT=.pkg.tar.zst makepkg --nodeps --force)
-if [ "$(id -u)" = "0" ]; then
-    chown -R nobody "$work"
-    chmod 755 "$work"
-    (cd "$work/build" && setpriv --reuid=nobody --clear-groups "${command[@]}")
-else
-    (cd "$work/build" && "${command[@]}")
-fi
+# --nodeps: what a package needs belongs to the installed system.
+build() {
+    local package="$1"
+    local -a command=(env HOME="$work" RACHI_VERSION="$version" RACHI_LAYER="$work/layer"
+        RACHI_PROGRAMS="$work/programs" RACHI_SOURCES="$work/sources"
+        PKGDEST="$work/out" PKGEXT=.pkg.tar.zst makepkg --nodeps --force)
+    rm -rf "$work/build"
+    mkdir "$work/build"
+    install -D -m 644 "distributions/arch/packaging/$package/PKGBUILD" "$work/build/PKGBUILD"
+    if [ "$(id -u)" = "0" ]; then
+        chown -R nobody "$work"
+        chmod 755 "$work"
+        (cd "$work/build" && setpriv --reuid=nobody --clear-groups "${command[@]}")
+    else
+        (cd "$work/build" && "${command[@]}")
+    fi
+}
+for package in rachi rachi-mod-wm-niri; do
+    build "$package"
+done
 cp "$work"/out/rachi-*.pkg.tar.zst "$out_dir/"
 ls "$out_dir"

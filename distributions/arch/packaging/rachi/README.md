@@ -1,6 +1,6 @@
 # The `rachi` package
 
-One package with every program and file of RachiOS an installed system needs. The live image carries
+One package (the niri module is [its own](../rachi-mod-wm-niri/README.md): GPL) with every program and file of RachiOS an installed system needs. The live image carries
 it in its offline repository and the installer puts it on the disk.
 
 | File | What it is |
@@ -19,10 +19,11 @@ was not set up by it must not start counting its starts.
 
 ```
 cargo build --release -p rachi -p rachi-snapboot -p rachi-pkgd \
-    -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci
+    -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci \
+    -p rachi-niri-bridge
 cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl
 scripts/build-package.sh "$CARGO_TARGET_DIR/release" /tmp/packages
-pacman -Qlp /tmp/packages/rachi-*.pkg.tar.zst
+pacman -Qlp /tmp/packages/rachi-*.pkg.tar.zst   # rachi and rachi-mod-wm-niri
 ```
 
 The package is not signed yet and is in no repository on the network.

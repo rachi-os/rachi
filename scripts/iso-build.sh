@@ -10,7 +10,7 @@
 # repository holding everything an installation needs, so installing works
 # without a network. The list of packages is asked of the installer itself.
 # --packages names a directory with those of them that are no package of the
-# distribution: the `rachi` package of scripts/build-package.sh.
+# distribution: the packages `rachi` and `rachi-mod-wm-niri` of scripts/build-package.sh.
 #
 # --test-agent makes the test image: it also carries the guest agent of the
 # VM harness, logs to the serial console, and has answers with known
