@@ -8,6 +8,7 @@ mod file;
 mod floating;
 mod journal;
 mod positions;
+mod tiling;
 
 pub mod topics;
 
@@ -17,3 +18,4 @@ pub use floating::{
 };
 pub use journal::{Decision, JOURNAL_CAPACITY, Journal, JournalEntry};
 pub use positions::{LoadedPositions, POSITIONS_SCHEMA_VERSION, load_positions, save_positions};
+pub use tiling::{DEFAULT_MASTER_RATIO, MasterStack, TilingAction};

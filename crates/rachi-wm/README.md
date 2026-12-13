@@ -100,3 +100,12 @@ through the bridge (`reload` request). Neither writes to the host's configuratio
 `State` + `on_event(&mut State, WmEvent) -> Vec<Action>` for `rachi-layoutd`. `floating` makes every new window
 floating and cascades it (the step is a placeholder, M8 owner question 4), remembering the position by `app_id`;
 `scrolling` never acts. No compositor type here; the runtime maps `Action` to its compositor.
+
+`tiling` is the master-stack model, pure like the rest: `MasterStack::open` / `close(WindowId) -> Vec<TilingAction>`.
+One master column of `master_ratio` (placeholder 0.6, owner question 3; a bad ratio falls back to it), every other
+window in one stack column with equal heights; the master alone takes the full width (04.3 is silent, this is the
+choice); a new window joins the stack, closing the master promotes the first of the stack, closing a stack window
+only removes it. `TilingAction` is niri-level (`ConsumeOrExpelLeft`, `SetColumnWidth`, `SetWindowHeight`, proportions
+of the output); it is not a `WindowAction`, the contract has no such actions yet. The model assumes a new window
+opens in its own column at the right end; a column simulator with `proptest` checks the invariants (all windows on
+the strip, widths sum <= 1, one master, equal stack heights).
