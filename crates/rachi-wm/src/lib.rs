@@ -3,6 +3,7 @@
 //! Callers are written against [`Compositor`]; which compositor stands behind
 //! it is the business of the module that implements it.
 
+pub mod bridge;
 mod compositor;
 pub mod contract;
 mod mem;

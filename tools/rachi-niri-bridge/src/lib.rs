@@ -1,0 +1,10 @@
+//! The bridge between niri and `rachi-wm`: the only code of the repository
+//! under the GPL (it links `niri-ipc`). Nothing depends on this crate.
+
+pub mod compositor;
+pub mod map;
+pub mod server;
+pub mod socket;
+
+pub use compositor::NiriCompositor;
+pub use socket::NiriSocket;

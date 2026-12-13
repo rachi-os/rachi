@@ -43,4 +43,4 @@ See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for the workflow and [SECURITY.
 
 ## Licence
 
-`MIT OR Apache-2.0`, at your choice: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE). Borrowed code is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+`MIT OR Apache-2.0`, at your choice: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE). Borrowed code is listed in [THIRD-PARTY.md](THIRD-PARTY.md). One exception: [tools/rachi-niri-bridge](tools/rachi-niri-bridge) is `GPL-3.0-or-later`, because it links niri's GPL IPC crate; it is a separate process, and nothing else in the repository depends on it.

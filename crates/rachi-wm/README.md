@@ -2,8 +2,8 @@
 
 The window-manager layer (kind `wm`): the `Compositor` trait that shell, launcher, OSD and settings
 are written against, the data model of that trait, and the check of a compositor's capabilities and
-contract version. Nothing here knows a compositor by name; the niri implementation joins this crate
-in a later task of M8.
+contract version. Nothing in the trait layer knows a compositor by name; niri is reached through the bridge process
+(module `bridge`), built task by task in M8.
 
 ## What is inside
 
@@ -49,6 +49,24 @@ subscription opened before the state is read (ADR-0033, rule 5: state first, the
 limit, so a compositor whose `events()` carries only the changes after the subscription passes as well as
 one that replays its state. `tests/contract_mem.rs` runs the suite on `MemCompositor` with all its caps and
 with few of them.
+
+## niri through the bridge (`rachi_wm::bridge`)
+
+niri is read by a separate process, `rachi-niri-bridge` (`tools/rachi-niri-bridge`), because `niri-ipc` is
+GPL-3.0-or-later and this crate is `MIT OR Apache-2.0` (ADR-0062). This crate has no dependency on
+`niri-ipc` or on the bridge (`cargo tree -p rachi-wm` shows no `niri-ipc`; `rachi-dev deps` refuses any
+dependency on the bridge); the two meet only in the protocol.
+
+- `bridge::protocol`: the protocol, JSON lines on the bridge's stdin and stdout. `Request` is
+  `{"id":N,"method":"version"|"workspaces"|"windows"|"outputs","params":{}}`; `Response` is
+  `{"id":N,"result":...}` or `{"id":N,"error":{code,id,message,details}}` (the error body of rachi-agent).
+  Lines with an `"event"` key are reserved for pushed events (T9); `is_event_line` lets a reader skip them.
+- `BridgeCompositor`: `spawn(program)` starts the bridge and talks over its pipes (`over(reader, writer)` takes
+  any pipe pair, which is how the tests use a fake bridge). `workspaces`, `windows`, `outputs` and `version`
+  are reads through the protocol; every other method of `Compositor` is `module.unsupported`, code 6, for now.
+  A reply to another question, a garbled line or a bridge that ended is `internal.error`, never a panic.
+- `bridge_program()`: `$RACHI_NIRI_BRIDGE`, else `rachi-niri-bridge` beside the running program.
+- Tests: `tests/bridge.rs` against a fake bridge on a socket pair; the real mapping is tested in the bridge.
 
 ## Check
 

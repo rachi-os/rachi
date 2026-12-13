@@ -47,7 +47,7 @@ Plain git works too — CI runs the same checks either way.
 - The repository on gitlab.com is a read-only mirror; changes are not accepted there.
 
 ## Licence and provenance
-The project's code is `MIT OR Apache-2.0`, at the recipient's choice. By submitting a contribution you certify the [Developer Certificate of Origin](https://developercertificate.org) with a `Signed-off-by` line. Code under GPL/AGPL and other copyleft licences is not accepted; borrowings under MIT/Apache/BSD are accepted with attribution in `THIRD-PARTY.md`.
+The project's code is `MIT OR Apache-2.0`, at the recipient's choice. By submitting a contribution you certify the [Developer Certificate of Origin](https://developercertificate.org) with a `Signed-off-by` line. Code under GPL/AGPL and other copyleft licences is not accepted, with one exception: the separate process `tools/rachi-niri-bridge` (`GPL-3.0-or-later`), the only code that links niri's IPC crate, and on which no other crate may depend (`rachi-dev deps`); borrowings under MIT/Apache/BSD are accepted with attribution in `THIRD-PARTY.md`.
 
 ## Security
 Vulnerabilities do not go in public issues — see [SECURITY.md](../SECURITY.md).

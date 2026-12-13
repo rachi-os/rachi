@@ -3,6 +3,10 @@
 //! Why: a library that needs a binary, or a binary that needs another binary,
 //! means shared code is hiding in the wrong place. Shared code belongs in a
 //! library crate.
+//!
+//! One more rule is about licences: `rachi-niri-bridge` is the repository's
+//! only GPL code (ADR-0062), so no package of any kind may depend on it; it
+//! is reached only as a separate process.
 
 use std::path::Path;
 
@@ -17,7 +21,11 @@ use crate::workspace::{PackageKind, WorkspaceGraph, load};
 pub enum Rule {
     CrateDependsOnTool,
     ToolDependsOnTool,
+    DependsOnGplBridge,
 }
+
+/// The one package under the GPL; nothing may link it.
+pub const GPL_BRIDGE: &str = "rachi-niri-bridge";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
 pub struct Violation {
@@ -42,6 +50,7 @@ pub fn find_violations(graph: &WorkspaceGraph) -> Vec<Violation> {
                 continue;
             };
             let rule = match (package.kind, target.kind) {
+                _ if target.name == GPL_BRIDGE => Rule::DependsOnGplBridge,
                 (PackageKind::Library, PackageKind::Tool) => Rule::CrateDependsOnTool,
                 (PackageKind::Tool, PackageKind::Tool) => Rule::ToolDependsOnTool,
                 _ => continue,
@@ -82,6 +91,12 @@ pub fn check(graph: &WorkspaceGraph) -> Report<DepsOutput> {
             Rule::ToolDependsOnTool => {
                 format!(
                     "{} (tool) depends on {} (tool)",
+                    violation.from, violation.to
+                )
+            }
+            Rule::DependsOnGplBridge => {
+                format!(
+                    "{} depends on {} (GPL): reach it only as a process",
                     violation.from, violation.to
                 )
             }
@@ -162,6 +177,45 @@ mod tests {
             WorkspacePackage::new("lib-a", "crates/a", &[]),
             WorkspacePackage::new("tool-b", "tools/b", &["lib-a"]),
             WorkspacePackage::new("app-c", "apps/c", &["tool-b"]),
+        ]));
+        assert!(violations.is_empty());
+    }
+
+    #[test]
+    fn nothing_may_depend_on_the_gpl_bridge() {
+        let report = check(&graph(vec![
+            WorkspacePackage::new("rachi-niri-bridge", "tools/rachi-niri-bridge", &["lib-a"]),
+            WorkspacePackage::new("lib-a", "crates/a", &["rachi-niri-bridge"]),
+            WorkspacePackage::new("tool-b", "tools/b", &["rachi-niri-bridge"]),
+            WorkspacePackage::new("app-c", "apps/c", &["rachi-niri-bridge"]),
+        ]));
+        assert_eq!(report.code, ExitCode::ProblemsFound);
+        let broken: Vec<_> = report
+            .data
+            .violations
+            .iter()
+            .map(|violation| (violation.from.as_str(), violation.rule))
+            .collect();
+        assert_eq!(
+            broken,
+            [
+                ("app-c", Rule::DependsOnGplBridge),
+                ("lib-a", Rule::DependsOnGplBridge),
+                ("tool-b", Rule::DependsOnGplBridge),
+            ]
+        );
+        assert!(
+            report
+                .text
+                .contains("lib-a depends on rachi-niri-bridge (GPL)")
+        );
+    }
+
+    #[test]
+    fn the_bridge_itself_may_use_libraries() {
+        let violations = find_violations(&graph(vec![
+            WorkspacePackage::new("lib-a", "crates/a", &[]),
+            WorkspacePackage::new("rachi-niri-bridge", "tools/rachi-niri-bridge", &["lib-a"]),
         ]));
         assert!(violations.is_empty());
     }

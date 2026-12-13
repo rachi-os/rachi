@@ -1,9 +1,9 @@
 //! Which compositor stands behind the daemon.
 //!
 //! Now only the one in memory, and only when it is asked for by name: it is
-//! a test and development switch, not a product choice. The niri adapter
-//! (`rachi_wm::niri`) joins here as a second variant when its licence
-//! question is answered; the module registry then picks it (T19).
+//! a test and development switch, not a product choice. niri
+//! (`rachi_wm::bridge::BridgeCompositor`) joins here as a second variant
+//! once it does more than read; the module registry then picks it (T19).
 
 use clap::ValueEnum;
 use rachi_agent::{AgentError, ids};

@@ -1,0 +1,31 @@
+[package]
+name = "rachi-niri-bridge"
+description = "The one GPL process of RachiOS: reads niri through niri-ipc and speaks JSON lines to rachi-wm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# Not the licence of the workspace: niri-ipc is GPL-3.0-or-later (ADR-0062).
+license = "GPL-3.0-or-later"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "rachi_niri_bridge"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rachi-niri-bridge"
+path = "src/main.rs"
+
+[dependencies]
+rachi-agent = { workspace = true }
+rachi-wm = { workspace = true }
+serde = "1.0.229"
+serde_json = "1.0.154"
+# Pinned to the niri of the image (Arch niri 26.04); GPL-3.0-or-later, see README.
+niri-ipc = { version = "=26.4.0", default-features = false }
+
+[dev-dependencies]
+tempfile = "3.27.0"

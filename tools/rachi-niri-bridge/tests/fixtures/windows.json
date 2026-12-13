@@ -1,0 +1,17 @@
+{"Ok":{"Windows":[
+  {"id":11,"title":"notes","app_id":"org.example.notes","pid":4242,"workspace_id":1,"is_focused":false,
+   "is_floating":true,"is_urgent":true,
+   "layout":{"pos_in_scrolling_layout":null,"tile_size":[400.0,300.4],"window_size":[400,300],
+     "tile_pos_in_workspace_view":[100.4,50.6],"window_offset_in_tile":[0.0,0.0]},
+   "focus_timestamp":null},
+  {"id":10,"title":"shell","app_id":"Alacritty","pid":4100,"workspace_id":1,"is_focused":true,
+   "is_floating":false,"is_urgent":false,
+   "layout":{"pos_in_scrolling_layout":[1,1],"tile_size":[640.0,800.0],"window_size":[636,796],
+     "tile_pos_in_workspace_view":[0.0,0.0],"window_offset_in_tile":[2.0,2.0]},
+   "focus_timestamp":{"secs":5,"nanos":1}},
+  {"id":12,"title":null,"app_id":null,"pid":null,"workspace_id":null,"is_focused":false,
+   "is_floating":false,"is_urgent":false,
+   "layout":{"pos_in_scrolling_layout":null,"tile_size":[10.0,10.0],"window_size":[10,10],
+     "tile_pos_in_workspace_view":null,"window_offset_in_tile":[0.0,0.0]},
+   "focus_timestamp":null}
+]}}
