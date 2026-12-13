@@ -45,15 +45,36 @@ pub fn window_action(window: WindowId, action: &WindowAction) -> Result<Request>
         },
         WindowAction::Fullscreen => Action::FullscreenWindow { id },
         WindowAction::Float => Action::ToggleWindowFloating { id },
-        WindowAction::MoveFloating { x, y } => Action::MoveFloatingWindow {
-            id,
-            x: PositionChange::SetFixed(f64::from(*x)),
-            y: PositionChange::SetFixed(f64::from(*y)),
-        },
+        WindowAction::MoveFloating { x, y } => return Ok(move_floating(window, None, (*x, *y))),
         WindowAction::AlwaysOnTop => return unsupported("always_on_top"),
         WindowAction::Pip => return unsupported("pip"),
         WindowAction::Scratchpad => return unsupported("scratchpad"),
     }))
+}
+
+/// niri's `SetFixed` counts from the output's working area (the output less
+/// the bars' exclusive zones), while the window's reported
+/// `tile_pos_in_workspace_view` counts from the output's corner. When the
+/// window's place is known the move is the difference (`AdjustFixed`), so it
+/// ends where it was sent in the coordinates it is read in; only an unknown
+/// place falls back to `SetFixed`.
+pub fn move_floating(window: WindowId, from: Option<(f64, f64)>, to: (i32, i32)) -> Request {
+    let (target_x, target_y) = (f64::from(to.0), f64::from(to.1));
+    let (x, y) = match from {
+        Some((from_x, from_y)) => (
+            PositionChange::AdjustFixed(target_x - from_x),
+            PositionChange::AdjustFixed(target_y - from_y),
+        ),
+        None => (
+            PositionChange::SetFixed(target_x),
+            PositionChange::SetFixed(target_y),
+        ),
+    };
+    Request::Action(Action::MoveFloatingWindow {
+        id: Some(window.0),
+        x,
+        y,
+    })
 }
 
 fn unsupported(what: &str) -> Result<Request> {

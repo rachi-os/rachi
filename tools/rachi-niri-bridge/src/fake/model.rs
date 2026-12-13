@@ -192,8 +192,10 @@ impl Model {
             return;
         };
         let (old_x, old_y) = window.layout.tile_pos_in_workspace_view.unwrap_or_default();
-        window.layout.tile_pos_in_workspace_view =
-            Some((fixed(x).unwrap_or(old_x), fixed(y).unwrap_or(old_y)));
+        window.layout.tile_pos_in_workspace_view = Some((
+            moved(x, old_x, WORKING_AREA.0),
+            moved(y, old_y, WORKING_AREA.1),
+        ));
         let changed = window.clone();
         self.broadcast(Event::WindowOpenedOrChanged { window: changed });
     }
@@ -370,11 +372,18 @@ fn workspace(id: u64, idx: u8, active: bool) -> Workspace {
     }
 }
 
-/// Only the fixed position is modelled; the fake niri is asked for nothing else.
-fn fixed(change: &PositionChange) -> Option<f64> {
+/// Where the fake output's working area starts: a bar's exclusive zone on top,
+/// as in the live image. `SetFixed` counts from it, the reported tile place
+/// from the output's corner, as real niri does.
+const WORKING_AREA: (f64, f64) = (0.0, 30.0);
+
+/// The fixed and the adjusted position are modelled; the fake niri is asked
+/// for nothing else.
+fn moved(change: &PositionChange, old: f64, working_area_start: f64) -> f64 {
     match change {
-        PositionChange::SetFixed(value) => Some(*value),
-        _ => None,
+        PositionChange::SetFixed(value) => working_area_start + value,
+        PositionChange::AdjustFixed(delta) => old + delta,
+        _ => old,
     }
 }
 

@@ -78,10 +78,11 @@ impl NiriCompositor {
     }
 
     pub fn window_action(&self, window: WindowId, action: &WindowAction) -> Result<()> {
-        let request = actions::window_action(window, action)?;
+        let mut request = actions::window_action(window, action)?;
         self.require_window(window)?;
-        if matches!(action, WindowAction::MoveFloating { .. }) {
-            self.require_floating(window)?;
+        if let WindowAction::MoveFloating { x, y } = action {
+            let from = self.require_floating(window)?;
+            request = actions::move_floating(window, from, (*x, *y));
         }
         self.perform(request)
     }
@@ -129,13 +130,14 @@ impl NiriCompositor {
     }
 
     /// niri's `MoveFloatingWindow` does nothing to a tiled window and says `Handled`.
-    fn require_floating(&self, window: WindowId) -> Result<()> {
+    /// The floating window's place as niri reports it, if it reports one.
+    fn require_floating(&self, window: WindowId) -> Result<Option<(f64, f64)>> {
         let floating = self
             .niri_windows()?
-            .iter()
-            .any(|known| known.id == window.0 && known.is_floating);
-        if floating {
-            Ok(())
+            .into_iter()
+            .find(|known| known.id == window.0 && known.is_floating);
+        if let Some(known) = floating {
+            Ok(known.layout.tile_pos_in_workspace_view)
         } else {
             Err(AgentError::invalid_input(format!(
                 "window {} is tiled: only a floating window moves",
