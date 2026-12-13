@@ -240,6 +240,18 @@ impl SystemPaths {
         self.root.join("etc/snapper/configs/root")
     }
 
+    /// The configuration snapper keeps for the file system called `name`
+    /// (`root`, `home`), when the administrator set snapshots of it up.
+    pub fn snapper_config(&self, name: &str) -> PathBuf {
+        self.root.join("etc/snapper/configs").join(name)
+    }
+
+    /// Where the records of `rachi adopt` are kept, one directory for every
+    /// run, named by its time.
+    pub fn adopt_records_dir(&self) -> PathBuf {
+        self.state_dir().join("adopt")
+    }
+
     /// One `.desktop` file for every Wayland session a display manager offers.
     pub fn wayland_sessions_dir(&self) -> PathBuf {
         self.root.join("usr/share/wayland-sessions")
@@ -262,6 +274,13 @@ impl SystemPaths {
     pub fn package_db_lock(&self) -> PathBuf {
         self.package_db_dir().join("db.lck")
     }
+}
+
+/// Where `rachi adopt` sets a user's own configuration aside, inside their
+/// `home`: one directory for every run, named by its time.
+pub fn adopt_aside_dir(home: &Path, stamp: &str) -> PathBuf {
+    home.join(".local/share/rachi")
+        .join(format!("adopt-{stamp}"))
 }
 
 /// The home directory the text of the local user database

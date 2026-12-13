@@ -34,6 +34,7 @@ install-sys = { path = "crates/install-sys", version = "0.0.0" }
 install-jobs = { path = "crates/install-jobs", version = "0.0.0" }
 install-plan = { path = "crates/install-plan", version = "0.0.0" }
 adopt-plan = { path = "crates/adopt-plan", version = "0.0.0" }
+adopt-apply = { path = "crates/adopt-apply", version = "0.0.0" }
 install-engine = { path = "crates/install-engine", version = "0.0.0" }
 
 [workspace.lints.rust]
