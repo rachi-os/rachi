@@ -1,13 +1,19 @@
 //! Which compositor stands behind the daemon.
 //!
-//! Now only the one in memory, and only when it is asked for by name: it is
-//! a test and development switch, not a product choice. niri
-//! (`rachi_wm::bridge::BridgeCompositor`) joins here as a second variant
-//! once it does more than read; the module registry then picks it (T19).
+//! The module registry chooses: the enabled `wm.*` module (`selection`),
+//! `wm.niri` being built as `BridgeCompositor`, which starts the bridge. The
+//! compositor in memory is a test and development switch asked for by name.
 
 use clap::ValueEnum;
 use rachi_agent::{AgentError, ids};
+use rachi_host::Host;
+use rachi_paths::SystemPaths;
+use rachi_wm::bridge::BridgeCompositor;
 use rachi_wm::{Compositor, MemCompositor};
+
+use crate::selection::enabled_wm;
+
+const NIRI: &str = "wm.niri";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum DevCompositor {
@@ -23,13 +29,28 @@ impl DevCompositor {
     }
 }
 
-/// The compositor to serve, or code 6 when none is asked for: there is no
-/// real one yet.
-pub fn choose(dev: Option<DevCompositor>) -> Result<Box<dyn Compositor>, AgentError> {
-    dev.map(DevCompositor::build).ok_or_else(|| {
-        AgentError::new(
-            ids::MODULE_UNSUPPORTED,
-            "no compositor is built in yet: name one with --dev-compositor",
-        )
-    })
+/// The compositor to serve: the one named for tests, else the one of the
+/// enabled module. A compositor whose own `contract()` is not this system's
+/// is refused with code 6 as well as a manifest that says so.
+pub fn choose(
+    dev: Option<DevCompositor>,
+    host: &mut impl Host,
+    paths: &SystemPaths,
+) -> Result<Box<dyn Compositor>, AgentError> {
+    if let Some(dev) = dev {
+        return Ok(dev.build());
+    }
+    let address = enabled_wm(host, paths)?;
+    let compositor: Box<dyn Compositor> = match address.as_str() {
+        NIRI => Box::new(BridgeCompositor::start()?),
+        other => {
+            return Err(AgentError::new(
+                ids::MODULE_UNSUPPORTED,
+                format!("{other} has no adapter in this daemon"),
+            )
+            .detail("module", other));
+        }
+    };
+    compositor.ensure_contract()?;
+    Ok(compositor)
 }

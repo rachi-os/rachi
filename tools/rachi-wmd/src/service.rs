@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::relay::{self, Timing};
 use crate::topics::{self, ApplyLayoutData, WindowActionData, WmCaps, WmState};
 
 /// The daemon as a service of `rachi-ipc`. Clones share one compositor.
@@ -40,18 +41,47 @@ impl Wmd {
     /// Sends the events of the compositor, as they come, to every subscriber
     /// of `wm.event`. The compositor is subscribed to before this returns, so
     /// nothing that happens after it is lost; nobody hears events before it
-    /// is called.
+    /// is called. A stream that ends is asked for again (see [`relay`]).
     pub fn publish_through(&self, publisher: &Publisher) -> Result<(), AgentError> {
+        self.publish_with(publisher, Timing::default())
+    }
+
+    /// [`Wmd::publish_through`] with the pauses given.
+    pub fn publish_with(&self, publisher: &Publisher, timing: Timing) -> Result<(), AgentError> {
         let stream = self.compositor.events()?;
-        let publisher = publisher.clone();
+        let (publisher, compositor) = (publisher.clone(), Arc::clone(&self.compositor));
         thread::Builder::new()
             .name("wm-events".to_owned())
             .spawn(move || {
-                for event in stream.flatten() {
-                    if let Ok(data) = serde_json::to_value(event) {
-                        let _ = publisher.publish(topics::EVENT, data);
-                    }
-                }
+                relay::relay_events(
+                    stream,
+                    || compositor.events(),
+                    |event| match serde_json::to_value(event) {
+                        Ok(data) => {
+                            let _ = publisher.publish(topics::EVENT, data);
+                            true
+                        }
+                        Err(_) => true,
+                    },
+                    timing,
+                );
+            })
+            .map(drop)
+            .map_err(AgentError::internal)
+    }
+
+    /// Calls `on_gone` once when the compositor has not answered a read for
+    /// `timing.gone_after`: its session is over for good.
+    pub fn stop_when_gone(
+        &self,
+        timing: Timing,
+        on_gone: impl FnOnce() + Send + 'static,
+    ) -> Result<(), AgentError> {
+        let compositor = Arc::clone(&self.compositor);
+        thread::Builder::new()
+            .name("wm-presence".to_owned())
+            .spawn(move || {
+                relay::watch_presence(|| compositor.workspaces().is_ok(), on_gone, timing);
             })
             .map(drop)
             .map_err(AgentError::internal)

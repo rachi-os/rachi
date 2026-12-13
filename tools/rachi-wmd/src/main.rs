@@ -4,12 +4,16 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::thread;
+use std::time::Duration;
 
 use clap::Parser;
 use rachi_agent::{AgentError, OutputFlags, emit};
+use rachi_host::RealHost;
 use rachi_ipc::server::{Options, Server};
+use rachi_paths::SystemPaths;
 use rachi_paths::UserPaths;
 use rachi_wmd::choice::{DevCompositor, choose};
+use rachi_wmd::relay::Timing;
 use rachi_wmd::service::Wmd;
 use rachi_wmd::topics::SERVICE;
 use signal_hook::consts::{SIGINT, SIGTERM};
@@ -30,10 +34,20 @@ struct Cli {
     /// Serve this compositor of tests and development
     #[arg(long, value_enum, value_name = "NAME")]
     dev_compositor: Option<DevCompositor>,
+    /// Read the module lists under this root instead of the system's (tests)
+    #[arg(long, value_name = "DIR")]
+    root: Option<PathBuf>,
+    /// Stop when the compositor has not answered for this many seconds
+    #[arg(long, value_name = "SECONDS", default_value_t = 30)]
+    gone_after: u64,
 }
 
 fn run(cli: &Cli) -> Result<(), AgentError> {
-    let compositor = choose(cli.dev_compositor)?;
+    let system = cli
+        .root
+        .as_ref()
+        .map_or_else(SystemPaths::default, SystemPaths::new);
+    let compositor = choose(cli.dev_compositor, &mut RealHost, &system)?;
     let path = match &cli.socket {
         Some(path) => path.clone(),
         None => UserPaths::from_env()
@@ -48,6 +62,10 @@ fn run(cli: &Cli) -> Result<(), AgentError> {
     let server = Server::bind(&path, Arc::new(wmd.clone()), Options::default())
         .map_err(|cause| AgentError::internal(format!("{}: {cause}", path.display())))?;
     wmd.publish_through(&server.publisher())?;
+    wmd.stop_when_gone(Timing::gone_after(Duration::from_secs(cli.gone_after)), {
+        let stopper = server.stopper();
+        move || stopper.stop()
+    })?;
     let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(AgentError::internal)?;
     let stopper = server.stopper();
     thread::spawn(move || {

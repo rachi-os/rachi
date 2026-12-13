@@ -4,5 +4,7 @@
 //! stands behind the `Compositor` trait; nothing here knows which.
 
 pub mod choice;
+pub mod relay;
+pub mod selection;
 pub mod service;
 pub mod topics;

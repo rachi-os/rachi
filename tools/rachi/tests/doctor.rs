@@ -276,3 +276,25 @@ fn a_package_database_with_its_guard_in_place_is_clean() {
     let report = assert_json_ok(&sandbox.rachi_as(USER_UID, &["doctor"]), ExitCode::Ok);
     assert_eq!(report["findings"], json!([]));
 }
+
+#[test]
+fn a_wm_module_of_another_contract_is_a_warning_in_the_report() {
+    let sandbox = Sandbox::new();
+    let system = rachi_paths::SystemPaths::new("/");
+    let relative = |path: std::path::PathBuf| path.strip_prefix("/").unwrap().display().to_string();
+    sandbox.put(
+        &relative(system.modules_config()),
+        "schema = 1\nenabled = [\"wm.niri\"]\n",
+    );
+    sandbox.put(
+        &relative(system.modules_dir().join("wm/niri.toml")),
+        "id = \"niri\"\nkind = \"wm\"\ncontract = 99\ncaps = []\n",
+    );
+    sandbox.put("var/lib/pacman/local/.keep", "");
+    sandbox.put("usr/share/libalpm/hooks/00-rachi-guard.hook", "");
+    sandbox.put("usr/share/rachi/hooks/pacman-guard", "");
+    sandbox.reply("pgrep", "");
+    sandbox.reply("pacman", "");
+    let report = assert_json_ok(&sandbox.rachi(&["doctor"]), ExitCode::ProblemsFound);
+    assert_eq!(ids(&report, "findings"), ["wm.contract_mismatch"]);
+}

@@ -35,10 +35,44 @@ request is answered from a thread of its own.
 
 ## Which compositor
 
-Only `--dev-compositor mem` (the in-memory one, for tests and development). Without it the daemon
-refuses with code 6. The niri adapter is not built in (blocked on a licence question); it joins in
-`choice.rs` as a second variant, and the module registry will choose (T19).
+The module registry chooses (`selection.rs`, `choice.rs`): the daemon reads the system's
+`modules.toml` and the installed manifests (`rachi-module`, `Enabled::system_only`, `Registry`) and
+serves the one enabled `wm.*` module. `wm.niri` becomes `rachi_wm::bridge::BridgeCompositor::start()`,
+which starts the GPL bridge process (`$RACHI_NIRI_BRIDGE`, else beside the daemon; the daemon links
+nothing GPL). A module without an adapter here (`wm.hyprland`) is refused.
+
+`--dev-compositor mem` (the in-memory one) stays as the test and development switch and skips the
+registry. `--root DIR` reads the module lists under another system root (tests).
+
+Refused with **code 6** (`module.unsupported`), before any socket is made:
+
+- no `wm.*` module enabled, or more than one;
+- the module is enabled and not installed, or has no adapter;
+- its manifest `contract` differs from `rachi_wm::CONTRACT_VERSION`;
+- the built compositor's own `contract()` differs (`Compositor::ensure_contract`).
+
+`rachi doctor` tells the user why: the check `WindowManager` (`rachi-doctor`) reads the same module
+lists and reports `wm.contract_mismatch` for a manifest of another contract. The daemon writes no
+file for it. A mismatch found only at runtime is the daemon's own refusal and its failed unit
+(`units.failed`).
+
+## Restarts and the end of the session (`relay.rs`)
+
+- niri restarts: the bridge re-opens its link to niri every 500 ms and the translator turns niri's
+  fresh state into the difference, so events resume on the same stream; reads fail until niri is
+  back (they are errors, not hangs).
+- the bridge dies: the event stream ends; the relay asks `Compositor::events()` again (which starts
+  the bridge) after 100 ms, doubling up to 2 s while that fails. Events between the end and the new
+  stream are not replayed.
+- niri gone for good: the compositor is read (`workspaces`) every 2 s; when no read has succeeded for
+  30 s (`--gone-after SECONDS`) the daemon stops its server and exits with code 0.
+- SIGTERM and SIGINT stop the server and exit with code 0.
+
+Tests: `tests/guard.rs` runs the daemon as a process on a temporary system root with
+`rachi-fake-niri` and the bridge as programs (built with cargo when not beside the test binary):
+`wmd_refuses_unknown_contract`, `wmd_survives_niri_restart`, SIGTERM and gone-for-good.
 
 ## Run
 
+    rachi-wmd [--root DIR] [--socket PATH] [--gone-after SECONDS]
     rachi-wmd --dev-compositor mem [--socket PATH]

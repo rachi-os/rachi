@@ -9,6 +9,7 @@ mod snapshots;
 mod space;
 mod tx;
 mod units;
+mod wm;
 
 pub use adopt::{
     Adopted, FOREIGN_BOOTLOADER, NO_ENCRYPTION, NO_ROOT_SNAPSHOTS, adopted_without_snapshots,
@@ -31,6 +32,7 @@ pub use tx::{
     Transaction,
 };
 pub use units::{UNITS_FAILED, Units};
+pub use wm::{WM_CONTRACT_MISMATCH, WindowManager};
 
 use crate::Check;
 
@@ -54,5 +56,6 @@ pub fn all() -> Vec<Box<dyn Check>> {
         Box::new(PackageManifest),
         Box::new(PackageDatabase),
         Box::new(GuardHook),
+        Box::new(WindowManager),
     ]
 }
