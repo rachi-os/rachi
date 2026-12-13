@@ -2,12 +2,19 @@
 # Opens a shell in the development container with only this repository mounted.
 # Build caches live in a named volume, so they survive between runs and never
 # land in the repository.
+#
+#   DEV_SHELL_CACHE=<dir>  the cache is that host directory instead of the volume
+#                          (CI keeps it between runs)
+#   DEV_SHELL_NO_BUILD=1   use the image that is there, build it only if missing
+#                          (CI loads it from its own cache)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 image="localhost/rachios-dev:latest"
 
-podman build --quiet --tag "$image" scripts/dev-shell >/dev/null
+if [ -z "${DEV_SHELL_NO_BUILD-}" ] || ! podman image exists "$image"; then
+    podman build --quiet --tag "$image" scripts/dev-shell >/dev/null
+fi
 # A render node lets QEMU give a guest 3D graphics (virgl), which Wayland
 # compositors in VM scenarios need. Passed in only where the host has one.
 render_node=()
@@ -22,6 +29,6 @@ exec podman run --rm --interactive ${DEV_SHELL_TTY---tty} \
     "${render_node[@]}" \
     ${DEV_SHELL_ARGS-} \
     --volume "$PWD":/work \
-    --volume rachios-dev-cache:/cache \
+    --volume "${DEV_SHELL_CACHE:-rachios-dev-cache}":/cache \
     --env HOME=/cache/home \
     "$image" "$@"

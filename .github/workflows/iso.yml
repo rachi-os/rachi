@@ -1,5 +1,13 @@
 # Builds the live image, then boots and installs it in VMs. Started by hand: it
 # takes much longer than the pull request checks and downloads a whole system.
+#
+#   plan        the shards of the scenarios (scripts/ci-shards.py)
+#   devshell    the development container, built once (or from the cache) and handed on as an artifact
+#   image       the live image: built, or taken from the cache while what it is
+#               made of is unchanged; either way handed on as an artifact
+#   fixtures    the disk with packages for the package scenarios, made or cached, handed on as an artifact
+#   build       the programs and the test binaries, built once for every shard
+#   vm          one machine for each shard: installs the image, runs its scenarios
 name: iso
 
 on:
@@ -13,9 +21,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  image:
-    name: build the live image
+  plan:
+    name: shards of the scenarios
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       # Plain git instead of actions/checkout: the repository uses SHA-256
       # object names, and that action initialises a SHA-1 one and fails to fetch.
@@ -25,67 +35,188 @@ jobs:
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git fetch --quiet origin "$GITHUB_REF"
           git checkout --quiet --detach FETCH_HEAD
+      - name: Every scenario is in a shard
+        run: python3 -I scripts/ci-shards.py check
+      - name: The matrix
+        id: matrix
+        run: echo "matrix=$(python3 -I scripts/ci-shards.py matrix)" >> "$GITHUB_OUTPUT"
 
+  devshell:
+    name: development container
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+      - name: Image of an earlier run
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/ci/devshell.tar.zst
+          key: devshell-${{ hashFiles('scripts/dev-shell/Containerfile') }}
+      - name: Build the image
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/ci
+          podman build --quiet --tag localhost/rachios-dev:latest scripts/dev-shell
+          podman save localhost/rachios-dev:latest | zstd -T0 -3 -o ~/ci/devshell.tar.zst
+
+      # The jobs of this run take the image from here, not from the cache, which
+      # may drop an entry while the run needs it.
+      - name: Keep the image
+        uses: actions/upload-artifact@v4
+        with:
+          name: rachios-dev-container
+          path: ~/ci/devshell.tar.zst
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  image:
+    name: the live image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+
+      # Everything the image is made of: the layer and profile, every source and
+      # lock file that its programs and the `rachi` package are built from (the
+      # scenarios of crates/rachi-vmtest/tests are not), and the scripts that
+      # assemble it. The packages come from the mirrors of the day, so the image
+      # is made again each week whatever the files say.
+      - name: Key of the image
+        id: key
+        run: |
+          week="$(date -u +%G-%V)"
+          echo "key=rachios-iso-${week}-${{ hashFiles('distributions/arch/**', 'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', 'crates/**', 'tools/**', 'apps/**', '!crates/rachi-vmtest/tests/**', '!crates/rachi-vmtest/README.md', 'scripts/iso-build.sh', 'scripts/build-package.sh', 'scripts/ci-build-image.sh') }}" >> "$GITHUB_OUTPUT"
+      - name: Image of an earlier run
+        id: iso
+        uses: actions/cache@v4
+        with:
+          path: out/*.iso
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Packages and crates of earlier runs
+        if: steps.iso.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/ci/pacman
+            ~/ci/cargo
+          key: image-deps-${{ hashFiles('Cargo.lock', 'apps/agentctl/Cargo.lock') }}
+          restore-keys: image-deps-
       # mkarchiso needs real root: a rootless container cannot mount devtmpfs
       # for its chroot. The root Docker daemon of the runner can.
       - name: Build the test image
+        if: steps.iso.outputs.cache-hit != 'true'
         run: |
+          mkdir -p ~/ci/pacman ~/ci/cargo
           docker run --rm --privileged -v "$PWD":/work -w /work \
-            -e CARGO_TARGET_DIR=/tmp/target \
-            archlinux/archlinux:base-devel bash -euc '
-              pacman -Syu --noconfirm --needed rust archiso cmake
-              cargo build --release -p rachi-testagent -p rachi-install \
-                -p rachi -p rachi-snapboot -p rachi-pkgd \
-                -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci
-              cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl
-              scripts/build-package.sh /tmp/target/release /tmp/packages
-              scripts/iso-build.sh rachios out \
-                --installer /tmp/target/release/rachi-install --packages /tmp/packages \
-                --test-agent /tmp/target/release/rachi-testagent
-            '
-          sudo chown -R "$(id -u):$(id -g)" out
+            -v ~/ci/pacman:/var/cache/pacman/pkg \
+            -v ~/ci/cargo:/cargo -e CARGO_HOME=/cargo \
+            archlinux/archlinux:base-devel scripts/ci-build-image.sh out
+          # What the root container wrote must be readable to the cache.
+          sudo chown -R "$(id -u):$(id -g)" out ~/ci
           ls -lh out
 
+      # The shards take the image from here, not from the cache: the cache may
+      # drop an entry while the run still needs it. It only saves a build later.
       - name: Keep the image
         uses: actions/upload-artifact@v4
         with:
           name: rachios-test-iso
           path: out/*.iso
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 1
           compression-level: 0
 
-  # Machines side by side: one boots the image and tries every way to install
-  # from it, the others install once and work on what was installed, one for
-  # each firmware.
+  fixtures:
+    name: packages for the package scenarios
+    needs: devshell
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+      # The packages are whatever the mirrors serve: made again each week.
+      - name: Key of the disk
+        id: key
+        run: echo "key=pkg-fixtures-$(date -u +%G-%V)-${{ hashFiles('scripts/pkg-fixtures.sh', 'scripts/dev-shell/Containerfile') }}" >> "$GITHUB_OUTPUT"
+      - name: Disk of an earlier run
+        id: disk
+        uses: actions/cache@v4
+        with:
+          path: out/pkg-fixtures.img
+          key: ${{ steps.key.outputs.key }}
+      - name: Fetch the development container
+        if: steps.disk.outputs.cache-hit != 'true'
+        uses: ./.github/actions/dev-container
+      # On the runner itself: it starts containers of its own.
+      - name: Make the disk
+        if: steps.disk.outputs.cache-hit != 'true'
+        run: scripts/pkg-fixtures.sh
+      - name: Keep the disk
+        uses: actions/upload-artifact@v4
+        with:
+          name: rachios-pkg-fixtures
+          path: out/pkg-fixtures.img
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  build:
+    name: programs and test binaries
+    needs: devshell
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout --quiet --detach FETCH_HEAD
+      - name: Fetch the development container
+        uses: ./.github/actions/dev-container
+      - name: Build files of earlier runs
+        uses: actions/cache@v4
+        with:
+          path: ~/ci/dev-cache
+          key: vm-build-${{ hashFiles('Cargo.lock') }}
+          restore-keys: vm-build-
+      # Nothing here needs KVM. The build runs in the container the shards run
+      # in: what it makes is run there.
+      - name: Build
+        run: |
+          mkdir -p ~/ci/dev-cache/home
+          DEV_SHELL_TTY= DEV_SHELL_KVM= DEV_SHELL_NO_BUILD=1 DEV_SHELL_CACHE="$HOME/ci/dev-cache" \
+            scripts/dev-shell.sh scripts/vmtest-prebuild.sh out/prebuilt
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: rachios-vmtest-prebuilt
+          path: out/prebuilt
+          if-no-files-found: error
+          retention-days: 1
+
+  # Machines side by side, one for each shard of scripts/ci-shards.py: each
+  # installs the image on its own and runs its scenarios on it.
   vm:
     name: ${{ matrix.name }}
-    needs: image
+    needs: [plan, devshell, image, fixtures, build]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: boot the image and install from it
-            script: scripts/vmtest-live.sh out/*.iso out/screenshots
-            screenshots: screenshots
-          - name: rachi on an installed system
-            script: scripts/vmtest-core.sh out/*.iso
-          - name: rachi on an installed system that BIOS starts
-            script: >-
-              bash -euc '
-              VMTEST_FIRMWARE=bios scripts/vmtest-core.sh out/*.iso;
-              VMTEST_FIRMWARES= VMTEST_INSTALL_FIRMWARE=bios
-              scripts/vmtest-live.sh out/*.iso out/screenshots install_hibernate_resume'
-          - name: packages on an installed system
-            prepare: scripts/pkg-fixtures.sh
-            script: scripts/vmtest-pkg.sh out/*.iso out/pkg-fixtures.img
-          - name: agentctl on an installed system
-            script: scripts/vmtest-agentctl.sh out/*.iso
-          - name: the boot counter
-            script: scripts/vmtest-boot.sh out/*.iso
-          - name: the boot counter on a system that BIOS starts
-            script: env VMTEST_FIRMWARE=bios scripts/vmtest-boot.sh out/*.iso
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Checkout
         run: |
@@ -99,6 +230,22 @@ jobs:
         with:
           name: rachios-test-iso
           path: out
+      - name: Fetch the packages
+        if: matrix.fixtures
+        uses: actions/download-artifact@v4
+        with:
+          name: rachios-pkg-fixtures
+          path: out
+      - name: Fetch the programs and test binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: rachios-vmtest-prebuilt
+          path: out/prebuilt
+      # An artifact does not keep the permission to execute.
+      - name: Make them executable
+        run: chmod -R +x out/prebuilt
+      - name: Fetch the development container
+        uses: ./.github/actions/dev-container
 
       - name: Open /dev/kvm to the runner user
         run: |
@@ -115,20 +262,19 @@ jobs:
           sudo chmod 0666 /dev/dri/renderD*
           ls -l /dev/dri
 
-      # On the runner itself: it starts containers of its own.
-      - name: Make what the scenarios need
-        if: matrix.prepare
-        run: ${{ matrix.prepare }}
-
+      # The command is words and globs (out/*.iso) for the shell, as typed.
       - name: Run the scenarios
+        env:
+          COMMAND: ${{ matrix.command }}
         run: |
           df -h .
-          DEV_SHELL_TTY= scripts/dev-shell.sh ${{ matrix.script }}
+          # shellcheck disable=SC2086
+          DEV_SHELL_TTY= DEV_SHELL_NO_BUILD=1 scripts/dev-shell.sh $COMMAND
 
       - name: Keep the screenshots
         if: always() && matrix.screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.screenshots }}
+          name: screenshots-${{ matrix.id }}
           path: out/screenshots
           if-no-files-found: ignore

@@ -1,0 +1,17 @@
+# The development container (scripts/dev-shell/Containerfile) on the runner, from
+# the artifact the `devshell` job of the iso workflow uploads, instead of built again.
+# The repository must be checked out. Afterwards scripts/dev-shell.sh runs with
+# DEV_SHELL_NO_BUILD=1.
+name: development container
+description: Loads the development container image from the artifact of this run
+runs:
+  using: composite
+  steps:
+    - name: Fetch the container image
+      uses: actions/download-artifact@v4
+      with:
+        name: rachios-dev-container
+        path: ${{ runner.temp }}/dev-container
+    - name: Load the container image
+      shell: bash
+      run: zstd -dc "$RUNNER_TEMP/dev-container/devshell.tar.zst" | podman load

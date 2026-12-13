@@ -9,11 +9,15 @@
 #
 #   VMTEST_INSTALLED=<dir>  keep the installed machine there: the next run goes
 #                           back to its saved state instead of installing again
+#   VMTEST_PREBUILT=<dir>   build nothing: take the programs and the test binary
+#                           from what scripts/vmtest-prebuild.sh made there
 set -euo pipefail
 
 VMTEST_ISO="$(realpath "${1:?usage: vmtest-agentctl.sh <image.iso> [<test filter>...]}")"
 export VMTEST_ISO
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/vmtest-lib.sh
+source scripts/vmtest-lib.sh
 [ -w /dev/kvm ] || { echo "/dev/kvm is not writable, falling back to emulation (slow)" >&2; export VMTEST_NO_KVM=1; }
 
 ovmf_dir="${VMTEST_OVMF_DIR:-/usr/share/edk2/x64}"
@@ -24,4 +28,4 @@ if [ -z "${VMTEST_INSTALLED-}" ]; then
     trap 'rm -rf "$VMTEST_INSTALLED"' EXIT
 fi
 export VMTEST_INSTALLED
-cargo test -p rachi-vmtest --test agentctl -- --ignored --nocapture --test-threads=1 "${@:2}"
+vmtest_run agentctl --ignored --nocapture --test-threads=1 "${@:2}"

@@ -110,6 +110,26 @@ for that. The installer does not set the counter up yet, the scenario does.
 | `boot_last_good_entry` | with the kernel of the usual entry spoiled, the second menu entry starts the last good system with a kernel of its own; `rachi snap confirm` heals the first entry |
 | `esp_power_loss` | the power goes while the last good image is written: the usual system starts and makes the image whole |
 
+## In CI: the `iso` workflow
+
+The workflow (`.github/workflows/iso.yml`, started by hand) runs every scenario above, each firmware as
+`scripts/vmtest-*.sh` runs it, but as many machines side by side instead of one per test file:
+
+| Job | Does |
+|---|---|
+| `plan` | `scripts/ci-shards.py` reads the `#[ignore]` tests of `tests/*.rs` and prints the matrix: at most 17 shards (`SHARDS`, the free plan runs 20 jobs at once), balanced by the times measured in CI; a shard installs once and runs its scenarios with exact filters, so none runs twice |
+| `devshell` | builds the development container once; the image is cached across runs (key: its `Containerfile`) and handed on as an artifact; every other job loads it instead of building it (`DEV_SHELL_NO_BUILD=1`) |
+| `image` | builds the live image (`scripts/ci-build-image.sh`) unless the cache holds it (key: the week and a hash of the layer, the sources, the lock files and the scripts that assemble the image, not of `tests/`), and uploads it as an artifact either way: the shards never read the cache, which may evict an entry mid-run |
+| `fixtures` | `scripts/pkg-fixtures.sh`, cached across runs by week and the hash of the script, handed on as an artifact |
+| `build` | `scripts/vmtest-prebuild.sh` in the development container: the release programs, the contract test and the test binaries, once, uploaded as an artifact |
+| `vm` | one job per shard: the image, the container and the artifact come in, `VMTEST_PREBUILT=out/prebuilt` makes the script build nothing |
+
+A scenario that is left out on purpose (a firmware it is not about, `VMTEST_OTHER_KERNEL` unset) is listed with its reason in
+`LEFT_OUT` of `scripts/ci-shards.py`. `python3 scripts/ci-shards.py check` (also a step of `ci.yml`) fails when a
+scenario is in no shard or in two, when a test file has no script, when there are more than 17 shards, and when a list names a scenario that is gone.
+A new scenario has to be put into a shard of `SHARDS`. Locally, `scripts/vmtest-prebuild.sh <dir>` and `VMTEST_PREBUILT=<dir>` do the same
+as CI; without the variable the scripts build for themselves.
+
 ## Power cuts
 
 `tx_rollback_power_cut` stops `rachi tx rollback` between two steps from outside; the product
