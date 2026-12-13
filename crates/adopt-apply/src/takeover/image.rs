@@ -23,6 +23,7 @@ pub(crate) fn build_uki(host: &mut dyn Host, run: &StepRun<'_>, esp: &Path) -> R
     refuse_taken(host, &image)?;
     journal_new_file(host, run, &image, Some(esp))?;
     journal_new_file(host, run, &side_of(&image), None)?;
+    make_parent(host, &image)?;
     last_image::build_usual(host, run.paths, Kernel::Running, &layout, esp)?;
     Ok(json!({ "image": image }))
 }
@@ -40,6 +41,7 @@ pub(crate) fn write_last_good_entry(
     journal_new_file(host, run, &image, Some(esp))?;
     journal_new_file(host, run, &side_of(&image), None)?;
     journal_new_file(host, run, &record, None)?;
+    make_parent(host, &image)?;
     match last_image::renew_on(host, run.paths, Kernel::Running, &layout, esp)? {
         Renewed::Yes | Renewed::NotNeeded => Ok(json!({ "image": image })),
         Renewed::KernelReplaced => Err(failure(
@@ -47,6 +49,15 @@ pub(crate) fn write_last_good_entry(
             "the kernel files on the disk are not the ones that run",
         )),
     }
+}
+
+/// `ukify` writes the image itself and does not make its directory; the
+/// journal line before has recorded which directories are new.
+fn make_parent(host: &mut dyn Host, image: &Path) -> Result<()> {
+    if let Some(parent) = image.parent() {
+        host.create_dir(parent)?;
+    }
+    Ok(())
 }
 
 fn side_of(image: &Path) -> std::path::PathBuf {

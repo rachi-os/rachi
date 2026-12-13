@@ -83,6 +83,13 @@ impl Firmware {
                 let line = rest
                     .iter()
                     .find_map(|word| word.strip_prefix("--cmdline="))?;
+                let parent = std::path::Path::new(output).parent()?;
+                if !tree.is_dir(parent) {
+                    return Some(Output::failed(
+                        1,
+                        "FileNotFoundError: [Errno 2] No such file or directory",
+                    ));
+                }
                 self.ukify_command_lines.push(line.to_owned());
                 tree.put_file(output, b"unified image".to_vec(), 0o644);
                 Some(Output::ok(""))
