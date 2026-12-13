@@ -1,0 +1,74 @@
+{
+  "home": {
+    "claudeAiOauth": {
+      "accessToken": "sk-ant-oat-home-1",
+      "expiresAt": 9999999999999,
+      "rateLimitTier": "default_claude_ai",
+      "refreshToken": "sk-ant-ort-home-1",
+      "scopes": [
+        "user:inference"
+      ],
+      "subscriptionType": "pro"
+    },
+    "oauthAccount": {
+      "accountUuid": "uuid-home",
+      "billingType": "stripe",
+      "claudeCodeTrialEndsAt": null,
+      "displayName": "home",
+      "emailAddress": "home@example.com",
+      "hasExtraUsageEnabled": false,
+      "organizationName": "home org",
+      "organizationType": "claude_pro",
+      "subscriptionCreatedAt": "2026-02-03T08:00:00Z"
+    },
+    "savedAt": 1797136160565
+  },
+  "old.one": {
+    "claudeAiOauth": {
+      "accessToken": "sk-ant-oat-old.one-1",
+      "expiresAt": 1700000000000,
+      "rateLimitTier": "default_claude_ai",
+      "refreshToken": "sk-ant-ort-old.one-1",
+      "scopes": [
+        "user:inference"
+      ],
+      "subscriptionType": "pro"
+    },
+    "oauthAccount": {
+      "accountUuid": "uuid-old.one",
+      "billingType": "stripe",
+      "claudeCodeTrialEndsAt": null,
+      "displayName": "old.one",
+      "emailAddress": "old.one@example.com",
+      "hasExtraUsageEnabled": false,
+      "organizationName": "old.one org",
+      "organizationType": "claude_pro",
+      "subscriptionCreatedAt": "2026-02-03T08:00:00Z"
+    },
+    "savedAt": 1797136160565
+  },
+  "work": {
+    "claudeAiOauth": {
+      "accessToken": "sk-ant-oat-work-1",
+      "expiresAt": 9999999999999,
+      "rateLimitTier": "default_claude_ai",
+      "refreshToken": "sk-ant-ort-work-1",
+      "scopes": [
+        "user:inference"
+      ],
+      "subscriptionType": "pro"
+    },
+    "oauthAccount": {
+      "accountUuid": "uuid-work",
+      "billingType": "stripe",
+      "claudeCodeTrialEndsAt": null,
+      "displayName": "work",
+      "emailAddress": "work@example.com",
+      "hasExtraUsageEnabled": false,
+      "organizationName": "work org",
+      "organizationType": "claude_pro",
+      "subscriptionCreatedAt": "2026-02-03T08:00:00Z"
+    },
+    "savedAt": 1797136160565
+  }
+}

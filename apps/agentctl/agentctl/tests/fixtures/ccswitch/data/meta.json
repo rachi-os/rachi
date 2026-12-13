@@ -1,0 +1,20 @@
+{
+  "accounts": {
+    "work": {
+      "addedAt": 1760000000000,
+      "uuid": "uuid-work",
+      "email": "work@example.com"
+    },
+    "home": {
+      "addedAt": 1760000000001,
+      "uuid": "uuid-home",
+      "email": "home@example.com"
+    },
+    "old.one": {
+      "addedAt": 1760000000002,
+      "uuid": "uuid-old.one",
+      "email": "old.one@example.com",
+      "disabled": true
+    }
+  }
+}

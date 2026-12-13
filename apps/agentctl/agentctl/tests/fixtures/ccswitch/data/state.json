@@ -1,0 +1,36 @@
+{
+  "active": "home",
+  "history": [
+    {
+      "at": 1797136160566,
+      "kind": "add",
+      "text": "saved account work (work@example.com)"
+    },
+    {
+      "at": 1797136160566,
+      "kind": "add",
+      "text": "saved account home (home@example.com)"
+    },
+    {
+      "at": 1797136160566,
+      "kind": "add",
+      "text": "saved account old.one (old.one@example.com)"
+    },
+    {
+      "at": 1797136160566,
+      "kind": "disable",
+      "text": "account old.one disabled",
+      "account": "old.one"
+    },
+    {
+      "at": 1797136160566,
+      "kind": "switch",
+      "text": "work → home (manual)",
+      "source": "work",
+      "target": "home"
+    }
+  ],
+  "handled": {},
+  "resumeQueue": {},
+  "activeSince": 1760000100000
+}

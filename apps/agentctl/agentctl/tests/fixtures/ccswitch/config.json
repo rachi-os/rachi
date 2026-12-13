@@ -1,0 +1,12 @@
+{
+  "autoSwitch": true,
+  "dryRun": false,
+  "switchAt": 0.95,
+  "continueMessage": "продолжай",
+  "interactiveMode": "ask",
+  "onAllExhausted": "wait",
+  "collectIntervalSec": 300,
+  "watchIntervalSec": 30,
+  "keepLoginsFresh": false,
+  "renewIntervalSec": 21600
+}
