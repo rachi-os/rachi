@@ -2,8 +2,8 @@
 
 The window-manager layer (kind `wm`): the `Compositor` trait that shell, launcher, OSD and settings
 are written against, the data model of that trait, and the check of a compositor's capabilities and
-contract version. Nothing here knows a compositor by name; the niri implementation and the in-memory
-one join this crate in later tasks of M8.
+contract version. Nothing here knows a compositor by name; the niri implementation joins this crate
+in a later task of M8.
 
 ## What is inside
 
@@ -16,7 +16,27 @@ one join this crate in later tasks of M8.
 | `FocusTarget`, `WindowAction`, `LayoutMode`, `LayoutOpts` | what is asked; a `LayoutOpts` field the compositor lacks is refused with code 6, never ignored |
 | `WindowSession`, `RestoreReport` | the windows saved at logout and what a restore did; a session carries no window titles |
 
+| `MemCompositor` | the compositor in memory, for tests of the layers above and for the contract suite; see below |
+
 Every type has serde and a JSON schema (`schemars`).
+
+## MemCompositor
+
+`wm.mem`, blocking and without an async runtime. It differs from niri on purpose: caps are
+`layout.tiling`, `layout.floating`, `layout.dwindle`, `wm.window_actions`, `wm.outputs_config`, `wm.keymap`,
+`wm.session_restore` (no scrolling, blur, always-on-top, pip or scratchpad). `MemCompositor::with_caps` claims
+fewer, so the contract suite can run both branches of a capability.
+
+- State: workspaces `main` (active) and `second`, output `MEM-1`, windows opened by the test with
+  `spawn_window` / `spawn_window_on` / `close_window` (a new window takes the focus).
+- `events()` is a blocking iterator per subscriber; it carries the changes after the subscription, a
+  dropped subscriber is forgotten.
+- `apply_layout`: scrolling is code 6; `columns` is code 6 in every mode (it belongs to scrolling);
+  `gaps`, `borders`, `ratio` (strictly between 0 and 1), `master_count` are kept; `variant` only for
+  tiling, and `dwindle` only because `layout.dwindle` is declared. `always_on_top`, `pip`, `scratchpad`
+  actions are code 6.
+- Config: `key = value` lines of its own (`mem.conf`), no compositor's format. A session saves no title.
+- An unknown window, workspace, output or session is `input.invalid`.
 
 ## Check
 

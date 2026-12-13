@@ -4,11 +4,13 @@
 //! it is the business of the module that implements it.
 
 mod compositor;
+mod mem;
 mod model;
 mod session;
 mod setup;
 
 pub use compositor::{CONTRACT_VERSION, Caps, Compositor, EventStream, Result, check_contract};
+pub use mem::MemCompositor;
 pub use model::{
     FocusTarget, LayoutMode, LayoutOpts, Mode, Output, Point, Rect, TilingVariant, Transform,
     Window, WindowAction, WindowId, WindowState, WmEvent, Workspace, WorkspaceId,
