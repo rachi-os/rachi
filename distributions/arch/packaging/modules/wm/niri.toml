@@ -1,0 +1,4 @@
+id = "niri"
+kind = "wm"
+contract = 1
+caps = ["wm.window_actions", "wm.outputs_config"]
