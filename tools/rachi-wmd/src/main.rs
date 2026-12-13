@@ -1,0 +1,69 @@
+//! `rachi-wmd`: the window-manager daemon of a user.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::sync::Arc;
+use std::thread;
+
+use clap::Parser;
+use rachi_agent::{AgentError, OutputFlags, emit};
+use rachi_ipc::server::{Options, Server};
+use rachi_paths::UserPaths;
+use rachi_wmd::choice::{DevCompositor, choose};
+use rachi_wmd::service::Wmd;
+use rachi_wmd::topics::SERVICE;
+use signal_hook::consts::{SIGINT, SIGTERM};
+use signal_hook::iterator::Signals;
+
+#[derive(Parser)]
+#[command(
+    name = "rachi-wmd",
+    version,
+    about = "Answers the wm.* topics for the programs of one user"
+)]
+struct Cli {
+    #[command(flatten)]
+    output: OutputFlags,
+    /// Make the socket here instead of in the runtime directory of the user
+    #[arg(long, value_name = "PATH")]
+    socket: Option<PathBuf>,
+    /// Serve this compositor of tests and development
+    #[arg(long, value_enum, value_name = "NAME")]
+    dev_compositor: Option<DevCompositor>,
+}
+
+fn run(cli: &Cli) -> Result<(), AgentError> {
+    let compositor = choose(cli.dev_compositor)?;
+    let path = match &cli.socket {
+        Some(path) => path.clone(),
+        None => UserPaths::from_env()
+            .and_then(|user| user.socket(SERVICE))
+            .ok_or_else(|| {
+                AgentError::invalid_input(
+                    "there is no runtime directory (XDG_RUNTIME_DIR): name the socket with --socket",
+                )
+            })?,
+    };
+    let server = Server::bind(&path, Arc::new(Wmd::new(compositor)), Options::default())
+        .map_err(|cause| AgentError::internal(format!("{}: {cause}", path.display())))?;
+    let mut signals = Signals::new([SIGINT, SIGTERM]).map_err(AgentError::internal)?;
+    let stopper = server.stopper();
+    thread::spawn(move || {
+        if signals.forever().next().is_some() {
+            stopper.stop();
+        }
+    });
+    server.run();
+    Ok(())
+}
+
+fn main() -> ExitCode {
+    let cli = match rachi_agent::parse::<Cli>() {
+        Ok(cli) => cli,
+        Err(code) => return code.into(),
+    };
+    match run(&cli) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => emit::<()>(Err(error), cli.output.json).into(),
+    }
+}
