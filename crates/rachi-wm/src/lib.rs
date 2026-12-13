@@ -6,6 +6,7 @@
 pub mod bridge;
 mod compositor;
 pub mod contract;
+pub mod layout;
 mod mem;
 mod model;
 mod session;

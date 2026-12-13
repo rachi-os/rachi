@@ -13,6 +13,8 @@ use rachi_caps::{CapSet, wm};
 use serde::Deserialize;
 
 use crate::compositor::Result;
+use crate::layout::LayoutsToml;
+use crate::model::LayoutMode;
 use crate::setup::{GeneratedConfig, WmToml};
 
 /// The name of the generated file, relative to the configuration directory.
@@ -30,9 +32,6 @@ pub const MODE_CHORDS: [(&str, &str); 3] = [
     ("Mod+Alt+F", "floating"),
 ];
 
-/// The mode of a workspace that `layouts.toml` does not name.
-const DEFAULT_MODE: &str = "scrolling";
-
 /// The keys of `wm.toml` this generator reads; everything else in the file
 /// (hotkeys, window rules, `[niri]`) is the business of other generators.
 #[derive(Debug, Default, Deserialize)]
@@ -43,28 +42,15 @@ struct WmKeys {
     blur: bool,
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct LayoutKeys {
-    default: Option<String>,
-}
-
 /// The kdl for `source`; `caps` are those of the compositor, and an option
 /// whose cap is missing is refused with code 6, not dropped.
 pub fn generate(source: &WmToml, caps: &CapSet, module: &str) -> Result<GeneratedConfig> {
     let keys: WmKeys = parse("wm.toml", &source.text)?;
-    let layouts: LayoutKeys = parse("layouts.toml", &source.layouts)?;
+    let layouts = LayoutsToml::parse_valid(&source.layouts, caps, module)?;
     if keys.blur {
         caps.require(wm::BLUR_LAYER, module)?;
     }
-    let mode = layouts.default.as_deref().unwrap_or(DEFAULT_MODE);
-    let mode = MODE_CHORDS
-        .iter()
-        .map(|(_, name)| *name)
-        .find(|name| *name == mode)
-        .ok_or_else(|| {
-            AgentError::invalid_input(format!("layouts.toml: default = {mode:?} is not a mode"))
-        })?;
-    let text = kdl(&keys, mode);
+    let text = kdl(&keys, layouts.default_mode());
     Ok(GeneratedConfig {
         files: BTreeMap::from([(CONFIG_FILE.to_owned(), text)]),
     })
@@ -77,7 +63,7 @@ fn parse<Keys: for<'de> Deserialize<'de> + Default>(name: &str, text: &str) -> R
     toml::from_str(text).map_err(|cause| AgentError::invalid_input(format!("{name}: {cause}")))
 }
 
-fn kdl(keys: &WmKeys, mode: &str) -> String {
+fn kdl(keys: &WmKeys, mode: LayoutMode) -> String {
     let mut text =
         String::from("// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.\n");
     if keys.gaps.is_some() || keys.borders.is_some() {
@@ -94,7 +80,7 @@ fn kdl(keys: &WmKeys, mode: &str) -> String {
         }
         text.push_str("}\n");
     }
-    if mode == "floating" {
+    if mode == LayoutMode::Floating {
         text.push_str("window-rule {\n    open-floating true\n}\n");
     }
     text.push_str("binds {\n");

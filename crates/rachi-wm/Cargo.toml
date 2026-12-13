@@ -21,3 +21,4 @@ toml = "1.2.3"
 [dev-dependencies]
 tempfile = "3.27.0"
 insta = { version = "1.49.0", features = ["json"] }
+proptest = "1.12.0"

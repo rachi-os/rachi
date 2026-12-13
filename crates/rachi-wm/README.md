@@ -93,3 +93,10 @@ own `user.kdl` are not written and not included yet.
 directory and runs `niri validate -c <file>` (program `$RACHI_NIRI`, else `niri` on the `PATH`): exit 0 is no
 issues, any other exit is one `error` issue with niri's words. `reload` is niri's `LoadConfigFile` action
 through the bridge (`reload` request). Neither writes to the host's configuration.
+
+## The layout model (`rachi_wm::layout`)
+
+`layouts.toml` (`LayoutsToml`, one parser, also used by the bridge's config generator) and the pure state
+`State` + `on_event(&mut State, WmEvent) -> Vec<Action>` for `rachi-layoutd`. `floating` makes every new window
+floating and cascades it (the step is a placeholder, M8 owner question 4), remembering the position by `app_id`;
+`scrolling` never acts. No compositor type here; the runtime maps `Action` to its compositor.
