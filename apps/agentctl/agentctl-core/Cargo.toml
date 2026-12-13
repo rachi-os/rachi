@@ -12,3 +12,8 @@ workspace = true
 
 [dependencies]
 rachi-agent = { workspace = true }
+aes-gcm = { version = "0.10.3", features = ["zeroize"] }
+zeroize = { version = "1.8.1", features = ["derive"] }
+
+[dev-dependencies]
+proptest = "1.12.0"
