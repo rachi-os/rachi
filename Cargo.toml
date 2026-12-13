@@ -18,6 +18,8 @@ rachi-caps = { path = "crates/rachi-caps", version = "0.0.0" }
 rachi-boot = { path = "crates/rachi-boot", version = "0.0.0" }
 rachi-host = { path = "crates/rachi-host", version = "0.0.0" }
 rachi-snap = { path = "crates/rachi-snap", version = "0.0.0" }
+rachi-wallpaper = { path = "crates/rachi-wallpaper", version = "0.0.0" }
+rachi-wallpaper-net = { path = "crates/rachi-wallpaper-net", version = "0.0.0" }
 rachi-wm = { path = "crates/rachi-wm", version = "0.0.0" }
 rachi-wm-runtime = { path = "crates/rachi-wm-runtime", version = "0.0.0" }
 rachi-tx = { path = "crates/rachi-tx", version = "0.0.0" }
@@ -38,6 +40,8 @@ install-plan = { path = "crates/install-plan", version = "0.0.0" }
 adopt-plan = { path = "crates/adopt-plan", version = "0.0.0" }
 adopt-apply = { path = "crates/adopt-apply", version = "0.0.0" }
 install-engine = { path = "crates/install-engine", version = "0.0.0" }
+
+sha2 = "0.11.3"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
