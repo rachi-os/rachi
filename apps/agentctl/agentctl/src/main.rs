@@ -4,12 +4,14 @@
 mod accounts;
 mod context;
 mod errors;
+mod init;
 mod migrate;
 mod providers;
 mod real;
 mod render;
 mod run;
 mod service;
+mod share;
 
 use std::process::ExitCode;
 
@@ -37,6 +39,8 @@ enum Command {
         #[command(flatten)]
         provider: ProviderFlag,
     },
+    /// Create the store and its master key; running it again changes nothing
+    Init,
     /// Save the login Claude Code uses now as an account
     Add {
         /// The account's name
@@ -79,6 +83,8 @@ enum Command {
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
+    /// Give another place its own tokens for the agents: --for dev
+    Share(share::Arguments),
     /// Bring accounts over from another tool
     Migrate {
         #[command(subcommand)]
@@ -106,6 +112,7 @@ fn execute(command: &Command) -> Result<Report<Value>, AgentError> {
     let context = Context::new(std::env::vars().collect())?;
     match command {
         Command::Providers => providers::run(&context),
+        Command::Init => init::run(&context),
         Command::List { .. } => accounts::list(&context),
         Command::Add { name, replace, .. } => accounts::add(&context, name, *replace),
         Command::Remove { name, .. } => accounts::remove(&context, name),
@@ -115,6 +122,7 @@ fn execute(command: &Command) -> Result<Report<Value>, AgentError> {
             accounts::config(&context, key.as_deref(), value.as_deref())
         }
         Command::Run { target, .. } => run::run(&context, target),
+        Command::Share(arguments) => share::run(&context, arguments),
         Command::Migrate { command } => migrate::run(command, &context),
         Command::Schema { .. } => unreachable!("answered above"),
     }

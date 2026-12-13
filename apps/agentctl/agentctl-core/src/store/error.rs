@@ -12,7 +12,7 @@ pub mod errors {
     pub const NOT_INITIALIZED: ErrorSpec = ErrorSpec {
         id: "store.not_initialized",
         code: ExitCode::Failure,
-        summary: "The store has no key check yet: run `agentctl init` first",
+        summary: "The store has no key check yet: run `agentctl init` first (or `agentctl migrate ccswitch` to bring ccswitch accounts)",
         details: &[],
     };
 
@@ -33,7 +33,7 @@ pub mod errors {
 pub fn not_initialized() -> AgentError {
     AgentError::new(
         errors::NOT_INITIALIZED,
-        "the store is not initialized: run `agentctl init` first",
+        "the store is not initialized: run `agentctl init` first (or `agentctl migrate ccswitch` to bring ccswitch accounts)",
     )
 }
 

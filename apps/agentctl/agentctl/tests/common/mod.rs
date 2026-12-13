@@ -79,6 +79,17 @@ impl World {
         Store::new(&self.data).initialize(&key).unwrap();
     }
 
+    /// Puts another random key in the key source: the store's own no longer opens it.
+    pub fn replace_key(&self) {
+        let source = PlainFileKey::from_env(&self.environment(), &self.data).expect("plain key on");
+        source.store(&Key::generate()).unwrap();
+    }
+
+    /// The bytes of the plain key file.
+    pub fn key_file(&self) -> Vec<u8> {
+        fs::read(self.data.join("master.key")).unwrap()
+    }
+
     /// Claude Code's files, signed in as `name` (fake tokens, valid far into the future).
     pub fn sign_in(&self, name: &str) {
         let credentials = self.home.join(".claude/.credentials.json");

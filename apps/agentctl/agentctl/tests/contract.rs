@@ -61,6 +61,11 @@ fn initialized(world: &World) {
     world.initialize_store();
 }
 
+fn foreign_key(world: &World) {
+    world.initialize_store();
+    world.replace_key();
+}
+
 fn signed_in(world: &World) {
     world.initialize_store();
     world.sign_in("alice");
@@ -90,6 +95,12 @@ fn the_token_is_revoked(world: &World) {
 const TABLE: &[Row] = &[
     gives(&["providers"], 0),
     refuses(&["providers", "--no-such-flag"], 2, "input.invalid"),
+    gives(&["init"], 0),
+    gives(&["init"], 0).on(initialized),
+    refuses(&["init"], 1, "store.bad_key").on(foreign_key),
+    refuses(&["share", "--for", "dev"], 6, "module.unsupported"),
+    refuses(&["share", "--for", "other"], 2, "input.invalid"),
+    refuses(&["share"], 2, "input.invalid"),
     gives(&["list"], 0),
     gives(&["list", "--provider", "claude-code"], 0).on(alice_saved),
     refuses(&["list", "--provider", "nobody"], 2, "input.invalid"),
@@ -129,9 +140,9 @@ const TABLE: &[Row] = &[
     refuses(&["migrate"], 2, "input.invalid"),
 ];
 
-/// `run` is unsupported for the one provider there is; `migrate` succeeds only with a
+/// `run` is unsupported for the one provider there is, `share` waits for the dev-mode store; `migrate` succeeds only with a
 /// credential opened by `systemd-creds` (its own test is `tests/migrate.rs`).
-const ONLY_REFUSED: [&str; 2] = ["run", "migrate"];
+const ONLY_REFUSED: [&str; 3] = ["run", "migrate", "share"];
 
 fn catalog() -> ErrorCatalog {
     use agentctl_core::{crypto, keys, migrate, paths, provider, store};
@@ -352,4 +363,31 @@ fn a_changed_setting_stays_and_is_shown_back() {
         json_of(&world.agentctl(&["config"]))["config"]["switch_at"],
         0.9
     );
+}
+
+#[test]
+fn init_makes_a_store_the_other_commands_open() {
+    let world = World::new();
+    let created = json_of(&world.agentctl(&["init"]));
+    assert_eq!(created["created"], true);
+    assert_eq!(json_of(&world.agentctl(&["init"]))["created"], false);
+    world.sign_in("alice");
+    json_of(&world.agentctl(&["add", "alice"]));
+}
+
+#[test]
+fn init_never_overwrites_a_key_that_does_not_verify() {
+    let world = World::new();
+    foreign_key(&world);
+    let before = world.key_file();
+    assert_eq!(world.agentctl(&["init"]).status.code(), Some(1));
+    assert_eq!(world.key_file(), before);
+}
+
+#[test]
+fn a_missing_store_says_how_to_start() {
+    let world = World::new();
+    let output = world.agentctl(&["status"]);
+    let shown = text(&output.stdout);
+    assert!(shown.contains("agentctl init") && shown.contains("migrate ccswitch"));
 }

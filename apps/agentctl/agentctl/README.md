@@ -14,8 +14,9 @@ directories (see `agentctl-core`).
 
 - The master key comes from the key source: the Secret Service (gnome-keyring), or the plain
   file `<data>/master.key` with `AGENTCTL_INSECURE_PLAIN_KEY=1` (tests, development).
-  No key or no store is `store.not_initialized` (1); a wrong key is `store.bad_key` (1). The
-  store is created by `migrate ccswitch`; there is no `init` command yet.
+  No key or no store is `store.not_initialized` (1; its message says to run `agentctl init` or
+  `agentctl migrate ccswitch`); a wrong key is `store.bad_key` (1). The store is created by
+  `init` or `migrate ccswitch`.
 - Limits and the subscription are read from `https://api.anthropic.com/api/oauth/{usage,profile}`
   over HTTPS (`ureq`, rustls). `AGENTCTL_ANTHROPIC_URL` replaces the base URL (tests use a local
   server). A failed or refused request is no command failure: it is the account's `usageStatus`
@@ -27,6 +28,14 @@ directories (see `agentctl-core`).
 
 The adapters and their capabilities. `--json`: `{providers: [{id, caps: {login, usage, refresh,
 activate_file, activate_env}}]}`. Exit 0.
+
+## `agentctl init`
+
+Creates the store and a new random master key in the key source, plus the key check. Safe to
+repeat: an initialized store whose key verifies prints "already initialized" and exits 0. A
+store whose key does not verify, or has no key in the key source, is `store.bad_key` (1); a key
+is never overwritten. A key left by an interrupted `init` is reused. `--json`:
+`{initialized: true, created: bool}`. Exit 0.
 
 ## `agentctl list [--provider <id>]`
 
@@ -71,6 +80,14 @@ Starts the command under an account without touching the live login. Claude Code
 through its files only, so this is `module.unsupported` (6; details `module`
 `provider.claude-code`, `cap` `activate_env`). A target that is not `<provider>/<account>`,
 an unknown provider, or no command after `--` is `input.invalid` (2).
+
+## `agentctl share --for dev`
+
+Meant to hand the dev session its own tokens, never a copy of the main login (spec 10.1, 21.2).
+Issuing a dev token needs `claude setup-token` (an interactive sign-in) and the share store of
+dev mode (21), which does not exist yet, so after checking its arguments the command is
+`module.unsupported` (6; details `module` `provider.claude-code`, `cap` `dev_token`). A missing
+`--for` or a target other than `dev` is `input.invalid` (2).
 
 ## `agentctl schema errors`
 
