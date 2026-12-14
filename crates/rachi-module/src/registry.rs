@@ -171,6 +171,15 @@ impl Registry {
             .find(|installed| installed.manifest.address() == address)
     }
 
+    /// The installed module of `kind` that either list enables; `None` is the
+    /// empty state of a kind (ADR-0042 p. 6). Of two, the first by path.
+    pub fn enabled_of_kind(&self, enabled: &Enabled, kind: Kind) -> Option<&Installed> {
+        self.modules.iter().find(|installed| {
+            installed.manifest.kind() == Some(kind)
+                && enabled.contains(&installed.manifest.address())
+        })
+    }
+
     /// Everything wrong with the set, with `enabled` as the second half. The
     /// findings of single manifests are on `Installed`, not repeated here.
     pub fn check(&self, enabled: &Enabled) -> Vec<SetFinding> {

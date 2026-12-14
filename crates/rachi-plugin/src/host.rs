@@ -4,6 +4,7 @@
 //! manifest has no field for slots. The verdict is held against the capabilities of the enabled
 //! implementation of kind `shell`, never against its id.
 
+use rachi_agent::{AgentError, ids};
 use rachi_caps::{Cap, CapSet, boot, fs, pkg, shell, wm};
 
 use crate::manifest::Manifest;
@@ -117,4 +118,31 @@ pub fn compatibility(manifest: &Manifest, shell_caps: &CapSet) -> Verdict {
     } else {
         Verdict::Incompatible { missing }
     }
+}
+
+/// The gate of `rachi plugin enable`: refuses with code 6 (`module.unsupported`) when the plugin
+/// needs what the enabled shell does not declare. `shell` is the address of the enabled
+/// implementation of kind `shell` with its capabilities; `None` is the empty state (ADR-0042
+/// p. 6), where the refusal names no implementation (`details.module` is null) and a plugin
+/// that asks nothing of the host (`service`, `settings-page`) still passes.
+pub fn require_shell(
+    manifest: &Manifest,
+    shell: Option<(&str, &CapSet)>,
+) -> Result<(), AgentError> {
+    let empty = CapSet::new();
+    let (address, caps) = match shell {
+        Some((address, caps)) => (Some(address), caps),
+        None => (None, &empty),
+    };
+    let Verdict::Incompatible { missing } = compatibility(manifest, caps) else {
+        return Ok(());
+    };
+    let cap = missing[0];
+    let named = address.unwrap_or("no shell");
+    Err(AgentError::new(
+        ids::MODULE_UNSUPPORTED,
+        format!("{named} cannot host {}: it lacks {cap}", manifest.id),
+    )
+    .detail("module", address)
+    .detail("cap", cap.name()))
 }

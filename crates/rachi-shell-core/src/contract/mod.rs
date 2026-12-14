@@ -6,9 +6,13 @@
 //! and, later, on the real one.
 //!
 //! Group 1 (`display`, `desktop`): what the shell shows and where it takes it from.
+//! Group `none`: the empty state, where no implementation of the kind is enabled (05.1).
 
 mod desktop;
 mod display;
+mod none;
+
+pub use none::{NONE_CASES, NoneCase, NoneFixture, run_all_none};
 
 use rachi_caps::Cap;
 use serde_json::Value;

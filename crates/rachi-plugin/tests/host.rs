@@ -1,7 +1,7 @@
 //! What a plugin asks of the shell host (05.3, "Хост объявляет слоты").
 
 use rachi_caps::{CapSet, shell};
-use rachi_plugin::host::{SLOTS, Verdict, compatibility, requirement_of};
+use rachi_plugin::host::{SLOTS, Verdict, compatibility, require_shell, requirement_of};
 use rachi_plugin::manifest::Manifest;
 
 const EXAMPLE: &str = include_str!("fixtures/manifest-05-3.json");
@@ -78,4 +78,30 @@ fn table_matches_normative_list() {
         })
         .collect();
     assert_eq!(table, expected);
+}
+
+#[test]
+fn enabling_a_bar_widget_with_no_shell_is_code_6_and_names_no_implementation() {
+    let manifest = with_kinds(&["bar-widget"]);
+    let error = require_shell(&manifest, None).unwrap_err();
+    assert_eq!(error.id(), "module.unsupported");
+    assert_eq!(error.code(), rachi_agent::ExitCode::Unsupported);
+    assert_eq!(error.details()["module"], serde_json::Value::Null);
+    assert_eq!(error.details()["cap"], "shell.slots");
+}
+
+#[test]
+fn enabling_a_bar_widget_on_a_shell_without_the_caps_names_the_shell() {
+    let manifest = with_kinds(&["bar-widget"]);
+    let caps = CapSet::of(&[SLOTS, shell::QML_HOST]);
+    let error = require_shell(&manifest, Some(("shell.other", &caps))).unwrap_err();
+    assert_eq!(error.details()["module"], "shell.other");
+    assert_eq!(error.details()["cap"], "shell.bar");
+}
+
+#[test]
+fn enabling_a_service_or_a_settings_page_with_no_shell_is_allowed() {
+    for kind in ["service", "settings-page"] {
+        assert!(require_shell(&with_kinds(&[kind]), None).is_ok(), "{kind}");
+    }
 }

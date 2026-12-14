@@ -17,6 +17,9 @@ use common::{ROOT_UID, Sandbox, USER_UID, catalog, clone_of_fixture};
 use rachi_agent::ExitCode;
 use rachi_agent::testing::{assert_json_error, assert_json_ok};
 
+/// The commands that only refuse so far: `rachi bar *` waits for the shell that draws the bar.
+const WITHOUT_SUCCESS: &str = "bar ";
+
 #[derive(Clone, Copy)]
 enum Answer {
     /// The command's own document: it worked, with or without findings.
@@ -631,6 +634,25 @@ const TABLE: &[Row] = &[
         .with(&["niri"])
         .on(a_greeter_toml_nobody_can_read),
     refuses("wm set-default", 6, "module.deferred").with(&["hyprland"]),
+    refuses("bar preset", 6, "module.unsupported").with(&["compact"]),
+    refuses("bar preset", 2, "input.invalid"),
+    refuses("bar position", 6, "module.unsupported").with(&["top"]),
+    refuses("bar position", 2, "input.invalid").with(&["middle"]),
+    refuses("bar module list", 6, "module.unsupported"),
+    refuses("bar module list", 2, "input.invalid").with(&["everything"]),
+    refuses("bar module add", 6, "module.unsupported").with(&["clock", "--lane", "start"]),
+    refuses("bar module add", 2, "input.invalid").with(&["clock", "--lane", "middle"]),
+    refuses("bar module remove", 6, "module.unsupported").with(&["clock"]),
+    refuses("bar module remove", 2, "input.invalid"),
+    refuses("bar module move", 6, "module.unsupported")
+        .with(&["clock", "--lane", "end", "--index", "1"]),
+    refuses("bar module move", 2, "input.invalid").with(&["clock"]),
+    refuses("bar get", 6, "module.unsupported").with(&["position"]),
+    refuses("bar get", 2, "input.invalid"),
+    refuses("bar set", 6, "module.unsupported").with(&["position", "top"]),
+    refuses("bar set", 2, "input.invalid").with(&["position"]),
+    refuses("bar reset", 6, "module.unsupported"),
+    refuses("bar reset", 2, "input.invalid").with(&["--monitor"]),
     gives("wallpaper repo verify", 0)
         .with(&["--licences"])
         .on_clone(a_clone_without_findings),
@@ -907,8 +929,9 @@ fn the_table_has_every_subcommand_and_no_other() {
 #[test]
 fn every_subcommand_has_a_row_for_success_and_one_for_invalid_input() {
     for (command, codes) in codes_of_the_table() {
+        let has_success = codes.contains(&0) || command.starts_with(WITHOUT_SUCCESS);
         assert!(
-            codes.contains(&0) && codes.contains(&2),
+            has_success && codes.contains(&2),
             "`{command}` has rows for {codes:?} only"
         );
     }

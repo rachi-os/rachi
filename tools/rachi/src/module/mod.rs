@@ -53,14 +53,14 @@ pub enum Command {
 }
 
 /// What is installed and what is enabled, read without any right.
-struct Modules {
-    registry: Registry,
-    enabled: Enabled,
+pub(crate) struct Modules {
+    pub(crate) registry: Registry,
+    pub(crate) enabled: Enabled,
     /// Whether the user's list could be read: a process without a home has none.
     user_list_read: bool,
 }
 
-fn load(environment: &Environment) -> Result<Modules, AgentError> {
+pub(crate) fn load(environment: &Environment) -> Result<Modules, AgentError> {
     let mut host = environment.reader();
     let registry = Registry::read(&mut host, &environment.system)?;
     let user = UserPaths::from_env_or_home(|| home_in_user_database(environment));

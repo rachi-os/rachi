@@ -4,7 +4,7 @@ mod common;
 
 use common::{host_with, read_both, system, with_enabled};
 use rachi_host::FakeHost;
-use rachi_module::manifest::FindingId;
+use rachi_module::manifest::{FindingId, Kind};
 use rachi_module::registry::{Registry, SetFindingId, findings_schema, schema};
 
 const NONE: &[&str] = &[];
@@ -281,4 +281,29 @@ fn an_enabled_module_with_findings_is_a_finding() {
             "module.manifest_unknown_cap".into()
         )]
     );
+}
+
+#[test]
+fn the_enabled_module_of_a_kind_is_found_by_the_lists() {
+    let mut host = with_enabled(
+        host_with(&[("shell", "rachi", NONE, NONE), ("wm", "niri", NONE, NONE)]),
+        &["wm.niri", "shell.rachi"],
+        &[],
+    );
+    let (registry, enabled) = read_both(&mut host);
+    let found = registry
+        .enabled_of_kind(&enabled, Kind::Shell)
+        .expect("the shell is enabled");
+    assert_eq!(found.manifest.address(), "shell.rachi");
+}
+
+#[test]
+fn an_installed_shell_that_is_not_enabled_is_not_the_enabled_one() {
+    let mut host = with_enabled(
+        host_with(&[("shell", "rachi", NONE, NONE), ("wm", "niri", NONE, NONE)]),
+        &["wm.niri"],
+        &[],
+    );
+    let (registry, enabled) = read_both(&mut host);
+    assert!(registry.enabled_of_kind(&enabled, Kind::Shell).is_none());
 }

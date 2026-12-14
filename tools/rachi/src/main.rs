@@ -1,6 +1,7 @@
 //! `rachi`: the command line of RachiOS. Wiring only; each command lives in its module.
 
 mod adopt;
+mod bar;
 mod config;
 mod daemon;
 mod doctor;
@@ -180,6 +181,11 @@ enum Command {
         #[command(subcommand)]
         command: wm::Command,
     },
+    /// The bar of the shell: layout, position, settings
+    Bar {
+        #[command(subcommand)]
+        command: bar::Command,
+    },
     /// Check wallpaper repositories
     Wallpaper {
         #[command(subcommand)]
@@ -249,6 +255,7 @@ fn main() -> ExitCode {
         Command::Module { command } => emit(module::run(command, &environment), json),
         Command::Layout { command } => emit(layout::run(command, &environment), json),
         Command::Wm { command } => emit(wm::run(command, &environment), json),
+        Command::Bar { command } => emit(bar::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),
         Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {
