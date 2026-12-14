@@ -54,6 +54,31 @@ impl SystemPaths {
         self.config_dir().join("greeter.toml")
     }
 
+    /// The per-device keyboard rules of `rachi-inputd` (19.2), changed only through its D-Bus method.
+    pub fn input_config(&self) -> PathBuf {
+        self.config_dir().join("input.toml")
+    }
+
+    /// The consent to read keys, given in the hub: the file exists while it is given (19.2).
+    pub fn input_consent(&self) -> PathBuf {
+        self.state_dir().join("input-consent")
+    }
+
+    /// The socket on which `rachi-inputd` serves the `input.*` topics.
+    pub fn input_socket(&self) -> PathBuf {
+        self.runtime_dir().join("input.sock")
+    }
+
+    /// The event devices of the kernel: `event0`, `event1`, ...
+    pub fn input_devices_dir(&self) -> PathBuf {
+        self.root.join("dev/input")
+    }
+
+    /// What the kernel tells about each input device (`event0/device/id/vendor`, ...).
+    pub fn input_class_dir(&self) -> PathBuf {
+        self.root.join("sys/class/input")
+    }
+
     /// Read-only data shipped by packages.
     pub fn data_dir(&self) -> PathBuf {
         self.root.join("usr/share/rachi")
@@ -748,6 +773,14 @@ mod tests {
         assert_eq!(system.memory_table(), root.join("proc/meminfo"));
         assert_eq!(system.efi_interface(), root.join("sys/firmware/efi"));
         assert_eq!(system.swap_table(), root.join("proc/swaps"));
+        assert_eq!(system.input_config(), root.join("etc/rachi/input.toml"));
+        assert_eq!(
+            system.input_consent(),
+            root.join("var/lib/rachi/input-consent")
+        );
+        assert_eq!(system.input_socket(), root.join("run/rachi/input.sock"));
+        assert_eq!(system.input_devices_dir(), root.join("dev/input"));
+        assert_eq!(system.input_class_dir(), root.join("sys/class/input"));
         assert_eq!(
             system.kernel_preset(),
             root.join("etc/mkinitcpio.d/linux.preset")

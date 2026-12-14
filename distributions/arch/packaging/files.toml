@@ -17,6 +17,9 @@ name = "rachi-pkgd"
 name = "rachi-pkg-helper"
 
 [[program]]
+name = "rachi-inputd"
+
+[[program]]
 name = "agentctl"
 
 [[program]]
@@ -76,6 +79,16 @@ mode = "644"
 [[file]]
 from = "packaging/pkg-helper/org.rachi.pkg.policy"
 to = "/usr/share/polkit-1/actions/org.rachi.pkg.policy"
+mode = "644"
+
+[[file]]
+from = "packaging/input/dev.rachios.Input1.conf"
+to = "/usr/share/dbus-1/system.d/dev.rachios.Input1.conf"
+mode = "644"
+
+[[file]]
+from = "packaging/input/org.rachi.input.policy"
+to = "/usr/share/polkit-1/actions/org.rachi.input.policy"
 mode = "644"
 
 [[file]]

@@ -1102,6 +1102,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-inputd"
+version = "0.0.0"
+dependencies = [
+ "rachi-agent",
+ "rachi-dbus",
+ "rachi-input-core",
+ "rachi-ipc",
+ "rachi-paths",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "tempfile",
+ "zbus",
+]
+
+[[package]]
 name = "rachi-install"
 version = "0.0.0"
 dependencies = [

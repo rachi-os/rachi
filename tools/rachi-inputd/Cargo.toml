@@ -1,0 +1,29 @@
+[package]
+name = "rachi-inputd"
+description = "The input daemon: per-keyboard layouts from evdev, configured over D-Bus behind polkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "rachi-inputd"
+path = "src/main.rs"
+
+[dependencies]
+rachi-agent = { workspace = true }
+rachi-dbus = { workspace = true }
+rachi-input-core = { workspace = true }
+rachi-ipc = { workspace = true }
+rachi-paths = { workspace = true }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+signal-hook = "0.4.6"
+zbus = "6.6.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"
