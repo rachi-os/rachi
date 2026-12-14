@@ -45,18 +45,23 @@ fn event_stream_reconnects() {
         one_stream(&listener, &[2, 3]);
     });
     let mut told = Vec::new();
-    feed::run(&NiriSocket::at(&path), Duration::from_millis(10), |event| {
-        told.push(event);
-        // Stop after the closing of 1 and the opening of 3, which only the second stream can say.
-        let closed = told
-            .iter()
-            .any(|each| matches!(each, WmEvent::WindowClosed { .. }));
-        let opened = told
-            .iter()
-            .filter(|each| matches!(each, WmEvent::WindowOpened { .. }))
-            .count();
-        !(closed && opened == 3)
-    });
+    feed::run(
+        &NiriSocket::at(&path),
+        Duration::from_millis(10),
+        || {},
+        |event| {
+            told.push(event);
+            // Stop after the closing of 1 and the opening of 3, which only the second stream can say.
+            let closed = told
+                .iter()
+                .any(|each| matches!(each, WmEvent::WindowClosed { .. }));
+            let opened = told
+                .iter()
+                .filter(|each| matches!(each, WmEvent::WindowOpened { .. }))
+                .count();
+            !(closed && opened == 3)
+        },
+    );
     niri.join().unwrap();
     let ids: Vec<String> = told
         .iter()

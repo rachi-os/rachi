@@ -54,6 +54,34 @@ fn the_contract_holds_on_wm_niri_over_the_fake_socket() {
     run_all(&NiriFakeFixture::start());
 }
 
+/// The answer to `subscribe` comes only once niri streams to the bridge, so a
+/// window closed right after it is still told; before, the close could fall
+/// between the answer and the stream and was lost.
+#[test]
+fn a_close_right_after_subscribe_is_never_lost() {
+    for round in 0..20 {
+        let fixture = NiriFakeFixture::start();
+        let id = fixture.spawn_window("org.example.App", "round");
+        let events = fixture.client.events().unwrap();
+        fixture.close_window(id);
+        let (sender, closed) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            for event in events {
+                if matches!(event, Ok(rachi_wm::WmEvent::WindowClosed { id: gone }) if gone == id) {
+                    let _ = sender.send(());
+                    return;
+                }
+            }
+        });
+        assert!(
+            closed
+                .recv_timeout(std::time::Duration::from_secs(2))
+                .is_ok(),
+            "round {round}: the close was not told"
+        );
+    }
+}
+
 #[test]
 fn every_case_holds_on_a_fixture_of_its_own() {
     for (name, case) in CASES {

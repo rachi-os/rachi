@@ -2,8 +2,10 @@
 //! after `subscribe` the event lines of niri in between.
 
 use std::io::{self, BufRead, Write};
+use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use std::time::Duration;
 
 use rachi_agent::AgentError;
 use rachi_wm::bridge::protocol::{Method, Request, Response, WindowActionParams, event_line};
@@ -16,10 +18,16 @@ use crate::feed::{self, RECONNECT_DELAY};
 
 type Sink<Output> = Arc<Mutex<Output>>;
 
+/// How long `subscribe` waits for niri to accept the event stream; a niri
+/// that is not there yet gets the answer anyway and its events come once it
+/// is (the stream is retried every `RECONNECT_DELAY`).
+const SUBSCRIBE_WAIT: Duration = Duration::from_secs(2);
+
 /// Serves until the input ends. A line that is not a request is answered
 /// with an error under id 0 and does not end the loop; only a broken pipe
 /// does. The first `subscribe` starts a thread that pushes events through
-/// the same output until the output breaks.
+/// the same output until the output breaks, and is answered once niri
+/// streams to that thread.
 pub fn serve<Output: Write + Send + 'static>(
     input: impl BufRead,
     output: Output,
@@ -40,24 +48,37 @@ pub fn serve<Output: Write + Send + 'static>(
                 &AgentError::invalid_input(format!("not a request: {cause}")),
             ),
         };
+        if matches!(&request, Ok(request) if request.method == Method::Subscribe) && !subscribed {
+            subscribed = true;
+            let opened = push_events(compositor.clone(), sink.clone());
+            let _ = opened.recv_timeout(SUBSCRIBE_WAIT);
+        }
         write_line(
             &sink,
             &serde_json::to_string(&reply).map_err(io::Error::other)?,
         )?;
-        if matches!(&request, Ok(request) if request.method == Method::Subscribe) && !subscribed {
-            subscribed = true;
-            push_events(compositor.clone(), sink.clone());
-        }
     }
     Ok(())
 }
 
-fn push_events<Output: Write + Send + 'static>(compositor: NiriCompositor, sink: Sink<Output>) {
+/// Starts the event thread; the receiver gets a signal once niri streams to
+/// it, so `subscribe` is answered only when no later event can be missed.
+fn push_events<Output: Write + Send + 'static>(
+    compositor: NiriCompositor,
+    sink: Sink<Output>,
+) -> Receiver<()> {
+    let (opened, signal) = mpsc::channel();
     thread::spawn(move || {
-        feed::run(compositor.socket(), RECONNECT_DELAY, |event| {
-            write_line(&sink, &event_line(&event)).is_ok()
-        });
+        feed::run(
+            compositor.socket(),
+            RECONNECT_DELAY,
+            || {
+                let _ = opened.send(());
+            },
+            |event| write_line(&sink, &event_line(&event)).is_ok(),
+        );
     });
+    signal
 }
 
 fn write_line<Output: Write>(sink: &Sink<Output>, text: &str) -> io::Result<()> {

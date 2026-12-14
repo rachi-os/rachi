@@ -16,11 +16,18 @@ pub const RECONNECT_DELAY: Duration = Duration::from_millis(500);
 /// lost (niri restarted, the socket closed) it is opened again after `delay`
 /// and niri sends its whole state once more; the translator, which stays,
 /// turns that into the difference: windows that vanished are closed, the
-/// rest is told only if it changed.
-pub fn run(socket: &NiriSocket, delay: Duration, mut emit: impl FnMut(WmEvent) -> bool) {
+/// rest is told only if it changed. `opened` is called each time niri has
+/// accepted the stream, so a caller can wait until no event can be missed.
+pub fn run(
+    socket: &NiriSocket,
+    delay: Duration,
+    mut opened: impl FnMut(),
+    mut emit: impl FnMut(WmEvent) -> bool,
+) {
     let mut translator = Translator::new();
     loop {
         if let Ok(mut next) = socket.events() {
+            opened();
             while let Ok(event) = next() {
                 for told in translator.apply(event) {
                     if !emit(told) {
