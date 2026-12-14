@@ -5,6 +5,7 @@
 //! when it is missing that half is skipped with a report, unless `REQUIRE_QT=1` (CI) turns the skip
 //! into a finding.
 
+mod accessibility;
 mod boundary;
 mod imports;
 mod literals;
@@ -51,6 +52,10 @@ pub enum QmlLintRule {
     UserStringLiteral,
     /// `qsTr` and its relatives.
     QtTranslation,
+    /// An interactive element in `Rachi.Ui` without `Accessible.role` or `Accessible.name`.
+    InteractiveWithoutAccessible,
+    /// `Accessible.name` not bound to the one property `accessibleName`, or the property is not declared.
+    AccessibleNameSource,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -107,6 +112,7 @@ pub fn run(root: Option<&Path>) -> Result<Report<QmlLintOutput>, AgentError> {
         findings.extend(rules::check_imports(&relative, &source));
         findings.extend(boundary::check_boundary(&relative, &source));
         findings.extend(literals::check_literals(&relative, &source));
+        findings.extend(accessibility::check_accessibility(&relative, &source));
         if !UNLINTED_DIRS.iter().any(|dir| relative.starts_with(dir)) {
             files.push(relative);
         }
@@ -147,7 +153,7 @@ fn report(
         .collect();
     lines.extend(skipped_line);
     if findings.is_empty() {
-        lines.insert(0, format!("no QML findings in {files} files"));
+        lines.insert(0, format!("0 findings in {files} files"));
     }
     let text = lines.join("\n");
     let clean = findings.is_empty();

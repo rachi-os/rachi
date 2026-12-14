@@ -6,6 +6,10 @@ use super::{Finding, QmlLintRule};
 /// Where the `Rachi.Ui` module lives, relative to the repository root.
 pub const UI_DIR: &str = "qml/Rachi/Ui/";
 
+/// Test helpers under the module directory: not part of the module, not packaged, test code (loops, numbers,
+/// strings), so the `Rachi.Ui` rules do not apply to them; `qmllint` still does.
+pub const TESTING_DIR: &str = "qml/Rachi/Ui/testing/";
+
 /// What any `Rachi.Ui` file may import.
 const UI_ALLOWED: &[&str] = &[
     "QtQuick",
@@ -25,7 +29,9 @@ pub const SINGLETON_FILES: &[&str] = &[
 ];
 
 pub fn is_ui_file(relative_file: &str) -> bool {
-    relative_file.starts_with(UI_DIR) && relative_file.ends_with(".qml")
+    relative_file.starts_with(UI_DIR)
+        && !relative_file.starts_with(TESTING_DIR)
+        && relative_file.ends_with(".qml")
 }
 
 fn is_host_module(module: &str) -> bool {
@@ -35,7 +41,11 @@ fn is_host_module(module: &str) -> bool {
 /// A quoted import stays inside the directory: no scheme, no absolute path, no `..`.
 fn is_local_path(quoted: &str) -> bool {
     let path = quoted.trim_matches('"');
-    !(path.starts_with('/') || path.contains(':') || path.split('/').any(|part| part == ".."))
+    !(path.starts_with('/')
+        || path.contains(':')
+        || path
+            .split('/')
+            .any(|part| part == ".." || part == "testing"))
 }
 
 /// Findings of the import rules for one file; files outside `Rachi.Ui` have none.
@@ -158,6 +168,15 @@ mod tests {
             rules(WIDGET, "import \"file:other.js\" as Other\n"),
             [QmlLintRule::ImportNotAllowed]
         );
+    }
+
+    #[test]
+    fn the_testing_helpers_cannot_be_imported_and_are_not_checked() {
+        assert_eq!(
+            rules(WIDGET, "import \"testing/geometry.js\" as Geometry\n"),
+            [QmlLintRule::ImportNotAllowed]
+        );
+        assert!(rules("qml/Rachi/Ui/testing/GeometryCase.qml", "import QtTest\n").is_empty());
     }
 
     #[test]

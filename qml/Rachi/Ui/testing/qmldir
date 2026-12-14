@@ -1,0 +1,3 @@
+module Rachi.Ui.testing
+GeometryCase 1.0 GeometryCase.qml
+MatrixCase 1.0 MatrixCase.qml

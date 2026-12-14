@@ -1,7 +1,7 @@
 //! The runtime boundary of QML (ADR-0018 p. 7): QML draws and binds, Rust does the work. No process, no
 //! network, no file read in QML, and no logic over data in JS functions.
 
-use super::rules::is_ui_file;
+use super::rules::{TESTING_DIR, is_ui_file};
 use super::tokens::{Kind, Token, tokenize};
 use super::{Finding, QmlLintRule};
 
@@ -39,7 +39,9 @@ const LOOP_METHODS: &[&str] = &[
 /// Test files are not shipped; they may hold loops and long helpers.
 fn is_test_file(relative_file: &str) -> bool {
     let name = relative_file.rsplit('/').next().unwrap_or(relative_file);
-    relative_file.starts_with("qml/tests/") || name.starts_with("tst_")
+    relative_file.starts_with("qml/tests/")
+        || relative_file.starts_with(TESTING_DIR)
+        || name.starts_with("tst_")
 }
 
 pub fn check_boundary(relative_file: &str, source: &str) -> Vec<Finding> {

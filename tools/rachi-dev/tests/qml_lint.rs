@@ -131,6 +131,41 @@ fn each_literal_rule_has_its_finding() {
 }
 
 #[test]
+fn each_accessibility_rule_has_its_finding() {
+    let cases = [
+        (
+            "evil_interactive_without_accessible",
+            "interactive-without-accessible",
+            4,
+            2,
+        ),
+        (
+            "evil_accessible_name_source",
+            "accessible-name-source",
+            6,
+            1,
+        ),
+    ];
+    for (name, rule, line, count) in cases {
+        let (code, document) = without_qt(name);
+        assert_eq!(code, ExitCode::ProblemsFound, "{name}");
+        assert_eq!(rules(&document), vec![rule; count], "{name}");
+        assert_eq!(document["findings"][0]["line"], line, "{name}");
+    }
+}
+
+#[test]
+fn an_accessible_component_with_a_required_property_is_clean() {
+    let (code, document) = without_qt("clean_accessible");
+    assert_eq!(code, ExitCode::Ok);
+    assert_eq!(document["findings"].as_array().unwrap().len(), 0);
+    if qt_is_installed() {
+        let document = assert_json_ok(&run("clean_accessible", None, false), ExitCode::Ok);
+        assert_eq!(document["qmllint"], "ran");
+    }
+}
+
+#[test]
 fn anchors_tokens_minima_and_i18n_are_not_findings() {
     let (code, document) = without_qt("clean_literals");
     assert_eq!(code, ExitCode::Ok);

@@ -1,6 +1,6 @@
 import QtQuick
 import QtTest
-import "geometry.js" as Geometry
+import "../Rachi/Ui/testing/geometry.js" as Geometry
 
 TestCase {
     name: "geometry_helpers"

@@ -8,7 +8,7 @@ Developer tooling of the monorepo: the checks that keep its structure honest.
 |---|---|
 | `rachi-dev deps` | checks the dependency rule: libraries in `crates/` never depend on binaries in `tools/`, a binary never on a binary; nothing at all on `rachi-niri-bridge`, the repository's only GPL code (ADR-0062); `niri-ipc` only in that bridge |
 | `rachi-dev lint [--root <dir>]` | the isolation lint: literal system paths only in the platform crates |
-| `rachi-dev qml-lint [--root <dir>]` | QML under `qml/`: the import rules of `Rachi.Ui` (only `QtQuick`, `QtQuick.Controls.Basic`, `QtQuick.Layouts`, `QtQuick.Effects`; the singletons `Theme`, `I18n`, `Surfaces` only `QtQuick`; never `Rachi.*` or `Quickshell*`), the runtime-boundary and literal rules (below), then `qmllint` with every warning an error |
+| `rachi-dev qml-lint [--root <dir>]` | QML under `qml/`: the import rules of `Rachi.Ui` (only `QtQuick`, `QtQuick.Controls.Basic`, `QtQuick.Layouts`, `QtQuick.Effects`; the singletons `Theme`, `I18n`, `Surfaces` only `QtQuick`; never `Rachi.*` or `Quickshell*`), the runtime-boundary and literal rules (below), the accessibility rules (below), then `qmllint` with every warning an error; a clean tree prints `0 findings in <n> files` |
 | `rachi-dev affected [--base <rev>] [--files …]` | which packages and tests a change touches, for running only those |
 | `rachi-dev schema <errors\|deps\|lint\|affected>` | the JSON Schema of a command's output, or the error table |
 
@@ -58,6 +58,26 @@ Literals, only in files of `Rachi.Ui` (`qml/Rachi/Ui/*.qml`; version numbers on 
   `Accessible.name`, `Accessible.description` or `ToolTip.text` (23.2). A string inside `I18n.t(...)` (or any
   parentheses) is deeper and passes; `ok ? "a" : "b"` is a finding.
 - `qt-translation`: `qsTr`, `qsTrId`, `qsTranslate`, `QT_TR_NOOP`, `QT_TRID_NOOP`.
+
+Accessibility, only in files of `Rachi.Ui` (components README, rule 5 and API convention 2):
+
+- Interactive, operationally: the file contains `MouseArea`, `TapHandler`, `TextInput` or `TextEdit` written
+  without a prefix; a `QtQuick.Controls.Basic` type written with its prefix (`Basic.Button`, `Basic.TextField`,
+  `Control`, `AbstractButton`, `ToolButton`, `TabButton`, `CheckBox`, `RadioButton`, `Switch`, `Slider`,
+  `RangeSlider`, `Dial`, `SpinBox`, `ComboBox`, `TextArea`, `ItemDelegate`, `SwipeDelegate`, `MenuItem`); or
+  `activeFocusOnTab: true`. A bare `Button` or `TextField` is a `Rachi.Ui` component, checked in its own file.
+  The root and any child count; the rule is per file (one component per file).
+- `interactive-without-accessible`: an interactive file that never sets `Accessible.role:` or `Accessible.name:`.
+- `accessible-name-source` (the required-name check): `Accessible.name` must be bound to the identifier
+  `accessibleName` alone, and the file must declare `property <type> accessibleName` (also
+  `required property`). Source: components README, API convention 2, «accessible name is called
+  `accessibleName`»; `label`, `text` or `I18n.t(...)` directly in `Accessible.name` is a finding. The
+  open-decisions T37 question (is `required` usable as a property name) was measured on Qt 6.12.1:
+  `property int required` loads and `qmllint` accepts it, so no rule forbids it; but `enum Required { Required, ... }`
+  draws `enum-entry-matches-enum`, so the enum type must not be called `Required` (fixture `clean_accessible` uses
+  `Requirement`).
+- Out of scope of every `Rachi.Ui` rule: `qml/Rachi/Ui/testing/` (test helpers: loops, numbers and strings are
+  allowed there; `qmllint` still runs on them). A `Rachi.Ui` file may not import from it (`import-not-allowed`).
 
 Not scanned: `.js` files (the loop and boundary rules read `.qml` only) and comments.
 
