@@ -8,15 +8,20 @@ mod network;
 mod publish;
 mod pull;
 mod repo;
+mod repo_list;
 
 use clap::Subcommand;
 use rachi_agent::{AgentError, Report, output_schema};
 use rachi_wallpaper::VerifyReport;
+use rachi_wallpaper::repos::ReposFile;
+use schemars::schema_for;
 use serde_json::{Value, json};
+
+use crate::Environment;
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Check a clone of a wallpaper repository
+    /// The wallpaper repositories you follow, and the checks of a clone of one
     Repo {
         #[command(subcommand)]
         command: repo::Command,
@@ -25,9 +30,9 @@ pub enum Command {
     Maint(maint::Maint),
 }
 
-pub fn run(command: &Command) -> Result<Report<Value>, AgentError> {
+pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>, AgentError> {
     match command {
-        Command::Repo { command } => repo::run(command),
+        Command::Repo { command } => repo::run(command, environment),
         Command::Maint(arguments) => maint::run(arguments),
     }
 }
@@ -35,6 +40,8 @@ pub fn run(command: &Command) -> Result<Report<Value>, AgentError> {
 pub fn schema() -> Result<Value, AgentError> {
     let mut commands = json!({
         "repo verify": output_schema::<VerifyReport>(),
+        "repo list": output_schema::<repo_list::RepoList>(),
+        "repos.toml": schema_for!(ReposFile),
     });
     if let (Some(all), Value::Object(maint)) = (commands.as_object_mut(), maint::schema()) {
         all.extend(maint);

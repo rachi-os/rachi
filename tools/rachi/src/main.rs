@@ -247,7 +247,7 @@ fn main() -> ExitCode {
         Command::Module { command } => emit(module::run(command, &environment), json),
         Command::Layout { command } => emit(layout::run(command, &environment), json),
         Command::Wm { command } => emit(wm::run(command, &environment), json),
-        Command::Wallpaper { command } => emit(wallpaper::run(command), json),
+        Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),
         Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {
             Ok(report) => emit(Ok(report), true),

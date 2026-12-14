@@ -28,6 +28,8 @@ touches the network; `rachi-wallpaper-net` does.
 | `verify` | `verify_licences`, and `run` (`Checks`): the asked parts of `verify` for one store |
 | `releases` | `verify --releases`: `ReleaseSource` (trait, the HTTP side is `rachi-wallpaper-net`), `check_releases`, `release_tag` |
 | `sample` | `verify --sample`: `SourceHasher` (trait), a seeded sampler, `check_sample` (the seed repeats a run of this tool, not Python's choice) |
+| `repos` | `repos.toml` of a user: `Repo`, `RepoBlock`, `parse`, `merge` (same `id` overrides named fields, new `id` is added), `load` (package file or the built-in entry, then the user's file) |
+| `local_share` | `local_share`: sets and downloaded pictures of one repository, from its set files and the shared `objects/` folder |
 | `report` | `VerifyReport`: JSON and text forms of `wall verify` and the exit decision (problems 4, unreachable sources 1) |
 
 Error ids added here, never renamed: `net.unavailable` (code 1), `wallpaper.hash_mismatch` (code 1),

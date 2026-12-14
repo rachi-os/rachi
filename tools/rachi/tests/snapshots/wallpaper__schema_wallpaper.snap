@@ -1,6 +1,5 @@
 ---
 source: tools/rachi/tests/wallpaper.rs
-assertion_line: 184
 expression: document
 ---
 {
@@ -454,6 +453,94 @@ expression: document
       "title": "SetReport",
       "type": "object"
     },
+    "repo list": {
+      "$defs": {
+        "Auth": {
+          "description": "Whether the token of a private repository resolves; the token itself is never shown.",
+          "enum": [
+            "ok",
+            "missing",
+            "n/a"
+          ],
+          "type": "string"
+        },
+        "RepoRow": {
+          "properties": {
+            "auth": {
+              "$ref": "#/$defs/Auth"
+            },
+            "downloaded": {
+              "description": "Of those, the ones downloaded",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "downloaded_share": {
+              "description": "`downloaded / images`, 0 without pictures",
+              "format": "double",
+              "type": "number"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "images": {
+              "description": "Distinct pictures of those sets",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "mirror": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sets": {
+              "description": "Sets found in the local store",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "url": {
+              "description": "`owner/name`",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "url",
+            "kind",
+            "enabled",
+            "sets",
+            "images",
+            "downloaded",
+            "downloaded_share",
+            "auth"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "repos": {
+          "items": {
+            "$ref": "#/$defs/RepoRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "repos"
+      ],
+      "title": "RepoList",
+      "type": "object"
+    },
     "repo verify": {
       "$defs": {
         "Finding": {
@@ -718,6 +805,76 @@ expression: document
         "ok"
       ],
       "title": "VerifyReport",
+      "type": "object"
+    },
+    "repos.toml": {
+      "$defs": {
+        "Kind": {
+          "enum": [
+            "public",
+            "private"
+          ],
+          "type": "string"
+        },
+        "RepoBlock": {
+          "additionalProperties": false,
+          "description": "One `[[repo]]` block as written; in the user's file only `id` is required for a known repository.",
+          "properties": {
+            "enabled": {
+              "description": "Default `true`",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "id": {
+              "description": "Short name; the key of the merge",
+              "type": "string"
+            },
+            "kind": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Kind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`public` (default) or `private` (needs a GitHub token)"
+            },
+            "mirror": {
+              "description": "A mirror of the objects, tried before the source",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "url": {
+              "description": "`owner/name`; required for a repository the built-in list does not know",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "The file `repos.toml`.",
+      "properties": {
+        "repo": {
+          "items": {
+            "$ref": "#/$defs/RepoBlock"
+          },
+          "type": "array"
+        }
+      },
+      "title": "ReposFile",
       "type": "object"
     }
   }

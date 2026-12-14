@@ -64,6 +64,16 @@ impl SystemPaths {
         self.data_dir().join("defaults")
     }
 
+    /// What the `rachi-wallpapers` package installs (`catalog.json`, previews, the built-in repository).
+    pub fn wallpapers_dir(&self) -> PathBuf {
+        self.data_dir().join("wallpapers")
+    }
+
+    /// The repositories list the `rachi-wallpapers` package ships: its one built-in entry.
+    pub fn wallpaper_repos_default(&self) -> PathBuf {
+        self.wallpapers_dir().join("repos.toml")
+    }
+
     /// Declarations of installed modules, one directory per kind.
     pub fn modules_dir(&self) -> PathBuf {
         self.data_dir().join("modules")
@@ -397,6 +407,25 @@ impl UserPaths {
         self.config_dir().join(format!("{name}.toml"))
     }
 
+    /// The user's wallpaper repositories, merged over the one the package ships.
+    pub fn wallpaper_repos(&self) -> PathBuf {
+        self.config_dir().join("wallpapers").join("repos.toml")
+    }
+
+    /// Downloaded wallpapers: `objects/<sha256>.<ext>` shared by every repository.
+    pub fn wallpaper_objects(&self) -> PathBuf {
+        self.data_dir().join("wallpapers").join("objects")
+    }
+
+    /// The set files (`<name>.json`, lists of sha256) kept for one wallpaper repository.
+    pub fn wallpaper_repo_sets(&self, repo_id: &str) -> PathBuf {
+        self.data_dir()
+            .join("wallpapers")
+            .join("repos")
+            .join(repo_id)
+            .join("sets")
+    }
+
     /// The link to the shipped defaults inside the user's configuration.
     pub fn defaults_link(&self) -> PathBuf {
         self.config_dir().join("defaults")
@@ -489,6 +518,28 @@ mod tests {
         assert_eq!(
             SystemPaths::default().defaults_dir(),
             Path::new("/usr/share/rachi/defaults")
+        );
+    }
+
+    #[test]
+    fn wallpaper_files_follow_the_layers() {
+        let system = SystemPaths::new("/mnt/target");
+        assert_eq!(
+            system.wallpaper_repos_default(),
+            Path::new("/mnt/target/usr/share/rachi/wallpapers/repos.toml")
+        );
+        let user = UserPaths::from_lookup(lookup(&[("HOME", "/home/ann")])).expect("a home");
+        assert_eq!(
+            user.wallpaper_repos(),
+            Path::new("/home/ann/.config/rachi/wallpapers/repos.toml")
+        );
+        assert_eq!(
+            user.wallpaper_objects(),
+            Path::new("/home/ann/.local/share/rachi/wallpapers/objects")
+        );
+        assert_eq!(
+            user.wallpaper_repo_sets("mine"),
+            Path::new("/home/ann/.local/share/rachi/wallpapers/repos/mine/sets")
         );
     }
 

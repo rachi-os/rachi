@@ -7,7 +7,8 @@ use rachi_agent::{AgentError, ExitCode, Report};
 use rachi_wallpaper::{Checks, get_store, net_unavailable, run_verify};
 use serde_json::Value;
 
-use super::network;
+use super::{network, repo_list};
+use crate::Environment;
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -17,6 +18,12 @@ pub enum Command {
     /// entries, throttled by the clone's `wall.toml`. `GITHUB_TOKEN` is used when set; the test-only
     /// `RACHI_GITHUB_API` replaces the GitHub address.
     Verify(Verify),
+    /// List the followed repositories: kind, whether enabled, sets and share downloaded, token status
+    ///
+    /// Reads `repos.toml` of the user (merged over the one the `rachi-wallpapers` package ships) and what is
+    /// in the local store; no network. `auth` is `ok` or `missing` for a private repository (a token is
+    /// found or not; it is never shown) and `n/a` for a public one.
+    List,
 }
 
 #[derive(Args)]
@@ -40,9 +47,10 @@ pub struct Verify {
     clone: Option<PathBuf>,
 }
 
-pub fn run(command: &Command) -> Result<Report<Value>, AgentError> {
+pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>, AgentError> {
     match command {
         Command::Verify(arguments) => verify(arguments),
+        Command::List => repo_list::run(environment),
     }
 }
 

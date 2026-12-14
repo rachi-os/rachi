@@ -115,6 +115,9 @@ impl Row {
             (self.packages)(&world);
             return world.rachi(&arguments[1..]);
         }
+        if arguments.starts_with(&["wallpaper", "repo", "list"]) {
+            return sandbox.rachi(&arguments);
+        }
         if arguments[0] == "wallpaper" {
             return self.run_on_a_clone(&arguments);
         }
@@ -175,6 +178,13 @@ const fn refuses(command: &'static str, code: u8, id: &'static str) -> Row {
 fn untouched(_sandbox: &Sandbox) {}
 
 /// The fixture repository keeps its one open entry: nothing for `verify --licences` to find.
+fn a_repos_file_without_a_url(sandbox: &Sandbox) {
+    sandbox.put_in_home(
+        ".config/rachi/wallpapers/repos.toml",
+        "[[repo]]\nid = \"mine\"\n",
+    );
+}
+
 fn not_a_clone(clone: &Path) {
     for marker in ["wall.toml", "sources.toml"] {
         std::fs::remove_file(clone.join(marker)).expect("a marker of the clone");
@@ -590,6 +600,8 @@ const TABLE: &[Row] = &[
     gives("wallpaper repo verify", 4).with(&["--licences"]),
     refuses("wallpaper repo verify", 2, "input.invalid"),
     refuses("wallpaper repo verify", 1, "net.unavailable").with(&["--releases"]),
+    gives("wallpaper repo list", 0),
+    refuses("wallpaper repo list", 2, "input.invalid").on(a_repos_file_without_a_url),
     gives("wallpaper maint inbox", 0),
     refuses("wallpaper maint inbox", 2, "input.invalid").on_clone(not_a_clone),
     gives("wallpaper maint library", 0),
