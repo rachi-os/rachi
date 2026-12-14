@@ -4,9 +4,10 @@ use std::path::Path;
 use std::rc::Rc;
 
 use clap::Args;
-use rachi_agent::{AgentError, Report, ids};
+use rachi_agent::{AgentError, Report};
 use rachi_wallpaper::publish::format_report;
 use rachi_wallpaper::{SourcesFile, WallConfig, decide, get_store, publish_plan};
+use rachi_wallpaper_net::token::{TokenResolver, guard_write};
 use rachi_wallpaper_net::{
     GhCli, SystemClock, apply_publish, clock_seeded_source, upload_throttle,
 };
@@ -26,11 +27,11 @@ pub struct PublishArgs {
 
 pub fn run(root: &Path, arguments: &PublishArgs) -> Result<Report<Value>, AgentError> {
     let store = get_store(root, arguments.store.as_deref())?;
-    let token = if arguments.dry_run {
-        None
-    } else {
-        Some(network::env_token().ok_or_else(|| no_token(&store.repo))?)
-    };
+    let token = guard_write(
+        &TokenResolver::from_environment(),
+        &store.repo,
+        arguments.dry_run,
+    )?;
     let sources = SourcesFile::read(&root.join(&store.sources))?;
     let plan = publish_plan(root, sources.images())?;
     let readers = network::open(root, &store)?;
@@ -52,13 +53,4 @@ pub fn run(root: &Path, arguments: &PublishArgs) -> Result<Report<Value>, AgentE
     let report = decision.report(arguments.dry_run, plan.not_local);
     let data = serde_json::to_value(&report).map_err(AgentError::internal)?;
     Ok(Report::ok(data, format_report(&report)))
-}
-
-/// The whole guard of this command until the maintainer guard (T33): a token from the environment or nothing.
-fn no_token(repo: &str) -> AgentError {
-    AgentError::new(
-        ids::AUTH_REQUIRED,
-        format!("no write token for {repo}: set GH_TOKEN, or use --dry-run"),
-    )
-    .detail("action", format!("publish to {repo}"))
 }

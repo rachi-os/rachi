@@ -20,14 +20,14 @@ fn empty_github() -> Server {
     Server::start(Box::new(|_| Reply::status("404 Not Found")))
 }
 
-/// A `gh` that writes every call, and the token it was given, to `calls.log` next to it.
+/// A `gh` that is logged out (`gh auth token` fails, unlogged) and writes every other call, and the token it was given, to `calls.log` next to it.
 fn fake_gh(folder: &Path) -> PathBuf {
     let program = folder.join("gh");
     let log = folder.join("calls.log");
     fs::write(
         &program,
         format!(
-            "#!/bin/sh\necho \"$* token=$GH_TOKEN\" >> {}\n",
+            "#!/bin/sh\nif [ \"$1\" = auth ]; then exit 1; fi\necho \"$* token=$GH_TOKEN\" >> {}\n",
             log.display()
         ),
     )
@@ -60,6 +60,7 @@ fn publish(
         .arg("--json")
         .env("RACHI_GITHUB_API", github)
         .env("PATH", gh_folder)
+        .env("RACHI_NO_KEYRING", "1")
         .env_remove("GITHUB_TOKEN")
         .env_remove("GH_TOKEN");
     if token {
@@ -115,6 +116,56 @@ fn publish_without_a_token_is_auth_required_before_any_write() {
 }
 
 #[test]
+fn guard_no_token_changes_nothing() {
+    let (_guard, clone, gh_folder, log, github) = prepared();
+    let before = tree_of(&clone);
+    let output = publish(&clone, &github.url(""), gh_folder.path(), false, &[]);
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(tree_of(&clone), before);
+    assert!(!log.exists());
+}
+
+#[test]
+fn guard_token_from_gh_auth_token_reaches_gh_only() {
+    let (_guard, clone, gh_folder, log, github) = prepared();
+    let program = gh_folder.path().join("gh");
+    fs::write(
+        &program,
+        format!(
+            "#!/bin/sh\nif [ \"$1 $2\" = \"auth token\" ]; then echo {FAKE_TOKEN}; exit 0; fi\necho \"$* token=$GH_TOKEN\" >> {}\n",
+            log.display()
+        ),
+    )
+    .unwrap();
+    let output = publish(&clone, &github.url(""), gh_folder.path(), false, &[]);
+    let document = assert_json_ok(&output, ExitCode::Ok);
+    assert!(!document["upload"].as_array().unwrap().is_empty());
+    assert!(
+        fs::read_to_string(&log)
+            .unwrap()
+            .contains(&format!("token={FAKE_TOKEN}"))
+    );
+    assert!(!String::from_utf8_lossy(&output.stdout).contains(FAKE_TOKEN));
+}
+
+fn tree_of(root: &Path) -> Vec<(PathBuf, u64)> {
+    let mut found = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        for entry in fs::read_dir(&directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                found.push((path.clone(), fs::metadata(&path).unwrap().len()));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
 fn publish_creates_releases_and_uploads_through_gh_and_hides_the_token() {
     let (_guard, clone, gh_folder, log, github) = prepared();
     let output = publish(&clone, &github.url(""), gh_folder.path(), true, &[]);
@@ -147,6 +198,7 @@ fn publish_creates_releases_and_uploads_through_gh_and_hides_the_token() {
         .arg(&clone)
         .env("RACHI_GITHUB_API", github.url(""))
         .env("GH_TOKEN", FAKE_TOKEN)
+        .env("RACHI_NO_KEYRING", "1")
         .output()
         .unwrap();
     for shown in [&output.stdout, &output.stderr, &text.stdout, &text.stderr] {

@@ -76,7 +76,7 @@ impl Row {
     }
 
     fn run_on_a_clone(&self, arguments: &[&str]) -> Output {
-        let (_guard, clone) = clone_of_fixture();
+        let (guard, clone) = clone_of_fixture();
         (self.clone)(&clone);
         let mut command = Command::new(env!("CARGO_BIN_EXE_rachi"));
         command.args(arguments).arg("--clone").arg(&clone);
@@ -91,6 +91,9 @@ impl Row {
         for variable in ["PEXELS_API_KEY", "GH_TOKEN", "GITHUB_TOKEN"] {
             command.env_remove(variable);
         }
+        command
+            .env("RACHI_NO_KEYRING", "1")
+            .env("PATH", guard.path());
         command.arg("--json").output().expect("rachi starts")
     }
 

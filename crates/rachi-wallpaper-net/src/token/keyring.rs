@@ -65,3 +65,19 @@ impl TokenVault for SecretServiceVault {
 fn describe(error: Error) -> AgentError {
     AgentError::internal(format!("the Secret Service refused the call: {error}"))
 }
+
+/// A keyring that is switched off: finds nothing and keeps nothing.
+#[derive(Debug, Default)]
+pub struct NoVault;
+
+impl TokenSource for NoVault {
+    fn find(&self, _repo: &str) -> Result<Option<Token>, AgentError> {
+        Ok(None)
+    }
+}
+
+impl TokenVault for NoVault {
+    fn remember(&self, _repo: &str, _token: &Token) -> Result<(), AgentError> {
+        Ok(())
+    }
+}

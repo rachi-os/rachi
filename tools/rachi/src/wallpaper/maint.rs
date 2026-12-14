@@ -94,7 +94,7 @@ pub enum Command {
     Pull(Box<PullArgs>),
     /// Upload the files of the `sources.toml` entries to the `objects-<hex>` releases (writes to GitHub)
     ///
-    /// Needs `GH_TOKEN` (or `GITHUB_TOKEN`) unless `--dry-run`; an asset already in a release is never
+    /// Needs a write token (`GH_TOKEN`, `GITHUB_TOKEN`, the keyring or `gh auth token`) unless `--dry-run`; an asset already in a release is never
     /// overwritten, one with another digest stops the run (`wallpaper.hash_mismatch`).
     Publish(PublishArgs),
 }

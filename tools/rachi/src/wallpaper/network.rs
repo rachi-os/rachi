@@ -8,7 +8,7 @@ use rachi_agent::AgentError;
 use rachi_wallpaper::object_store::LOCAL;
 use rachi_wallpaper::{Filter, Store, WallConfig};
 use rachi_wallpaper_net::sources::{PEXELS_API, WALLHAVEN_API};
-use rachi_wallpaper_net::token::Token;
+use rachi_wallpaper_net::token::{EnvToken, Token, TokenSource};
 use rachi_wallpaper_net::{
     API_BASE, GithubReleases, Http, HttpOptions, HttpSourceHasher, Rebased, SystemClock, Throttle,
     clock_seeded_source,
@@ -16,9 +16,6 @@ use rachi_wallpaper_net::{
 
 /// Overrides the GitHub API address; for the tests, which must never reach the real host.
 const API_VARIABLE: &str = "RACHI_GITHUB_API";
-/// A token from the environment (CI, or a shell that has one), the first that is not empty. Public reads work
-/// without it; the keyring comes with the guard of the commands that write.
-const TOKEN_VARIABLES: [&str; 2] = ["GH_TOKEN", "GITHUB_TOKEN"];
 /// Replace the Wallhaven and Pexels API addresses; for the tests, which must never reach the real hosts.
 const WALLHAVEN_VARIABLE: &str = "RACHI_WALLHAVEN_API";
 const PEXELS_VARIABLE: &str = "RACHI_PEXELS_API";
@@ -27,13 +24,10 @@ const ZASTAVOK_VARIABLE: &str = "RACHI_ZASTAVOK_BASE";
 const ZASTAVOK_HOSTS: [&str; 2] = ["https://zastavok.net", "https://www.zastavok.net"];
 const QUOTA_FILE: &str = "quota.json";
 
-/// The token the environment holds, if any; never printed.
-pub fn env_token() -> Option<Token> {
-    TOKEN_VARIABLES
-        .iter()
-        .filter_map(|variable| std::env::var(variable).ok())
-        .find(|value| !value.is_empty())
-        .map(Token::new)
+/// The token the environment holds, if any; never printed. Public reads work without it; the commands that
+/// write get theirs through `guard_write`.
+fn env_token() -> Option<Token> {
+    EnvToken.find("").ok().flatten()
 }
 
 pub struct WebOptions {

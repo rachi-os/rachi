@@ -298,3 +298,18 @@ fn a_wm_module_of_another_contract_is_a_warning_in_the_report() {
     let report = assert_json_ok(&sandbox.rachi(&["doctor"]), ExitCode::ProblemsFound);
     assert_eq!(ids(&report, "findings"), ["wm.contract_mismatch"]);
 }
+
+#[test]
+fn doctor_never_shows_a_token_of_the_environment() {
+    const FAKE_TOKEN: &str = "test-token-not-real";
+    let sandbox = Sandbox::new();
+    let mut command = sandbox.command(USER_UID, &["doctor", "--json"]);
+    let output = command
+        .env("GH_TOKEN", FAKE_TOKEN)
+        .env("GITHUB_TOKEN", FAKE_TOKEN)
+        .output()
+        .unwrap();
+    for shown in [&output.stdout, &output.stderr] {
+        assert!(!String::from_utf8_lossy(shown).contains(FAKE_TOKEN));
+    }
+}
