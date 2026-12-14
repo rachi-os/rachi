@@ -1,0 +1,23 @@
+[package]
+name = "rachi-lock-auth"
+description = "The child of rachi-lock that checks a password: reads requests on its standard input (a socketpair), answers yes or no"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# A backend that answers by a fixed rule, for the tests. Never on in a release build: the only
+# switch is this feature, set by the dev-dependency below, not a flag or variable of the binary.
+fake-backend = []
+
+[dependencies]
+rachi-auth = { workspace = true }
+
+[dev-dependencies]
+rachi-lock-auth = { path = ".", features = ["fake-backend"] }
+rustix = { version = "1.1.6", features = ["process"] }

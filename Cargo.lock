@@ -1043,6 +1043,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-auth"
+version = "0.0.0"
+dependencies = [
+ "zeroize",
+]
+
+[[package]]
 name = "rachi-boot"
 version = "0.0.0"
 dependencies = [
@@ -1239,6 +1246,15 @@ dependencies = [
  "serde_json",
  "signal-hook",
  "tempfile",
+]
+
+[[package]]
+name = "rachi-lock-auth"
+version = "0.0.0"
+dependencies = [
+ "rachi-auth",
+ "rachi-lock-auth",
+ "rustix",
 ]
 
 [[package]]
