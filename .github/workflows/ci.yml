@@ -79,6 +79,63 @@ jobs:
         if: always()
         run: sccache --show-stats || true
 
+  # The QML half of the interface (17.2): Qt Quick Test over qml/, the QML lint rules and the cxx-qt apps.
+  # It runs in the container itself, which has Qt; `mise run qmltest` would start the development
+  # container inside a container, so the same scripts are called directly. A missing Qt is a failure here.
+  qml:
+    name: QML tests, lint and applications
+    runs-on: ubuntu-latest
+    container: archlinux/archlinux:base-devel
+    env:
+      REQUIRE_QT: "1"
+      RUSTC_WRAPPER: sccache
+      SCCACHE_DIR: /root/.cache/sccache
+      SCCACHE_CACHE_SIZE: 2G
+      CARGO_INCREMENTAL: "0"
+    steps:
+      # The Qt packages of scripts/dev-shell/Containerfile, plus what the check job installs for the build.
+      - name: Toolchain
+        run: |
+          pacman -Syu --noconfirm --needed rust git python cmake sccache
+          pacman -Syu --noconfirm --needed --disable-download-timeout \
+            qt6-base qt6-declarative qt6-svg qt6-wayland qt6-shadertools qt6-tools
+      # Plain git instead of actions/checkout, as in the check job.
+      - name: Checkout
+        run: |
+          git init --quiet --object-format=sha256 .
+          git config --global --add safe.directory "$PWD"
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet origin "$GITHUB_REF" '+refs/heads/*:refs/remotes/origin/*'
+          git checkout --quiet --detach FETCH_HEAD
+      - name: Crates of earlier runs
+        uses: actions/cache@v4
+        with:
+          path: |
+            /root/.cargo/registry
+            /root/.cargo/git
+          key: cargo-qml-${{ hashFiles('Cargo.lock', 'apps/*/Cargo.lock') }}
+          restore-keys: cargo-qml-
+      - name: Compiled crates of earlier runs
+        uses: actions/cache@v4
+        with:
+          path: /root/.cache/sccache
+          key: sccache-qml-${{ github.sha }}
+          restore-keys: sccache-qml-
+      - name: Tests of the runner script
+        run: scripts/tests/qmltest-sh-test.sh
+      - name: QML tests
+        run: scripts/qmltest.sh
+      - name: QML lint
+        run: cargo run -q -p rachi-dev -- qml-lint
+      - name: Applications
+        run: |
+          for manifest in apps/*/Cargo.toml; do
+            cargo build --manifest-path "$manifest"
+          done
+      - name: Cache statistics
+        if: always()
+        run: sccache --show-stats || true
+
   # The reason GitHub is the source of truth: hosted runners of public
   # repositories expose /dev/kvm. This job is the proof, and the gate of the
   # first milestone; if it turns red, the hosting decision is void.

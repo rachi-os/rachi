@@ -13,4 +13,5 @@ Test code for qmltest (17.2 view 1), not part of the `Rachi.Ui` module and never
   scale 1/1.5/2 x pair `ru-ltr`, `en-ltr`, `en-XA-ltr`, `en-rtl`, `ar-XB-rtl`. It sets the state and
   `subject.size`, `i18n.language`/`catalog` (from `catalogs`), `host.scaleFactor` and `host.mirrored`. A case
   the host cannot take (no `scaleFactor`, no `mirrored`, no catalog for the language) is listed in `skipped`
-  and reported by one warning per reason; it is never run as if applied.
+  and reported by one warning per reason; it is never run as if applied. `Rachi.Ui.Rtl` provides `mirrored`, so
+  a host that is an `Rtl` runs the RTL cases (`qml/tests/tst_rtl.qml`); `scaleFactor` stays the host's to add.

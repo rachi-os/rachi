@@ -238,3 +238,37 @@ compositor (M9 T36) before T34 fixes it.
 
     scripts/dev-shell.sh qml/experiments/shell/core-import.sh      # (a) from the repository root
     cd apps/rachi-core-qml && cargo test                          # (b), inside the container
+
+## Experiment 10: `LayoutMirroring` under layouts, text and images (17.2 open question 1; Qt 6.12.1, offscreen)
+
+Test: `qml/experiments/tst_mirroring.qml` (`test_mirroring_flips_anchors_not_x`,
+`test_layouts_text_image_under_mirroring`). A scene with `LayoutMirroring.enabled` and `childrenInherit` is
+compared with the same scene without them.
+
+| What | Observed under mirroring |
+|---|---|
+| `anchors.left: parent.left` | the item sits at the right edge (`x = width - itemWidth`) |
+| `x: 10` | unchanged; mirroring does not touch `x` (as 17.2 says) |
+| `RowLayout` | the children are laid out right to left (first child right of the last); the property `layoutDirection` stays `Qt.LeftToRight`, so reading it says nothing about the real order |
+| `Text` with the default alignment | `horizontalAlignment` stays `AlignLeft`; the effective alignment follows the text itself: Latin stays left, Arabic is right, with or without mirroring |
+| `Text` with an explicit `horizontalAlignment: Text.AlignLeft` | `effectiveHorizontalAlignment` becomes `AlignRight` (explicit left/right are mirrored like anchors) |
+| `Image.mirror` | not changed: stays `false` (and an explicit `true` stays `true`); `LayoutMirroring` does not flip pictures, a direction icon has to bind `mirror: LayoutMirroring.enabled` itself |
+
+Not observed: the pixels of an image. `grabImage` returns a white image on the offscreen platform (a plain red
+`Rectangle` came back white too), so the drawn side of `Image.mirror` is left to the gallery snapshots.
+
+Note for the spec (17.2 open question 1, 23.3): layouts and explicit text alignment mirror by themselves, so
+the same rule as for anchors holds (`left`/`right` are start and end). Text with the default alignment is
+decided by its own script, not by the layout. Pictures that show a direction are not mirrored for free:
+23.3 «иконки направления зеркалятся» needs `mirror: LayoutMirroring.enabled` in the component.
+
+Lint decision: no new rule. Layouts and explicit alignment are consistent with the anchors rule already
+written (`horizontal-x`, `direction-compare` cover what breaks it). A rule for `Image.mirror` would have to know
+which pictures are directional, which a source scan cannot; it is a component test (the icon in each state
+under `Rtl`) and a gallery snapshot instead.
+
+### Language to direction (`Rachi.Ui.Rtl`, T12)
+
+23.2 does not give the rule; it is fixed in `Rtl.qml`: the primary subtag of the language tag is one of
+`ar ckb dv fa he ps sd ug ur yi`, so `ar-XB` is right to left and `en-XA` is not. `Rtl` is an `Item` for the
+root of a window; `mirrored` follows the language and may be assigned (the matrix does it).
