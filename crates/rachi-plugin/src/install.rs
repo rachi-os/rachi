@@ -1,7 +1,7 @@
 //! `rachi plugin install` as a file transaction (05.3), the library part.
 //!
 //! The steps: plan (every path is checked, nothing is written), journal, stage the files next to
-//! the target, rename into place, write the receipt, drop the journal. A failure anywhere rolls
+//! the target, rename into place, write the receipt, raise the revision, drop the journal. A failure anywhere rolls
 //! back by the journal and leaves nothing: no directory, no receipt. The install only puts files
 //! down; it never enables a widget and never starts a service.
 
@@ -18,6 +18,7 @@ use rachi_agent::{AgentError, ExitCode};
 use crate::errors;
 use crate::manifest::Manifest;
 use crate::receipt::{self, Receipt, ReceiptState};
+use crate::revision;
 
 pub use journal::Journal;
 pub use whitelist::{Content, Reason, classify};
@@ -32,6 +33,8 @@ const MAX_ID_BYTES: usize = 64;
 pub struct Layout {
     pub plugins_dir: PathBuf,
     pub receipts_dir: PathBuf,
+    /// `revision.json` of the scope (`plugin_revision_file`), raised by every install.
+    pub revision_file: PathBuf,
 }
 
 impl Layout {
@@ -53,6 +56,8 @@ pub enum Step {
     Stage(usize),
     Promote,
     Receipt,
+    /// The revision counter is raised.
+    Revision,
     Commit,
 }
 
@@ -259,6 +264,8 @@ fn run(
     fs::rename(&journal.staging, &journal.plugin_dir)?;
     reach(Step::Receipt)?;
     receipt::write(&layout.receipts_dir, &receipt)?;
+    reach(Step::Revision)?;
+    revision::bump(&layout.revision_file).map_err(io::Error::other)?;
     reach(Step::Commit)?;
     Journal::remove(layout, &journal.id)?;
     Ok(Installed {

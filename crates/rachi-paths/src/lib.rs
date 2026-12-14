@@ -89,6 +89,11 @@ impl SystemPaths {
         self.state_dir().join("plugins")
     }
 
+    /// The revision counter of the plugins of this place: `revision.json` next to the receipts (05.3).
+    pub fn plugin_revision_file(&self) -> PathBuf {
+        self.plugin_receipts_dir().join("revision.json")
+    }
+
     /// Mutable state of system services.
     pub fn state_dir(&self) -> PathBuf {
         self.root.join("var/lib/rachi")
@@ -459,6 +464,11 @@ impl UserPaths {
         self.state_dir().join("plugins")
     }
 
+    /// The revision counter of the plugins of this place: `revision.json` next to the receipts (05.3).
+    pub fn plugin_revision_file(&self) -> PathBuf {
+        self.plugin_receipts_dir().join("revision.json")
+    }
+
     /// The floating positions the layout daemon remembers by `app_id`.
     pub fn layout_positions(&self) -> PathBuf {
         self.state_dir().join("layout-positions.json")
@@ -551,6 +561,14 @@ mod tests {
         assert_eq!(
             user.plugin_receipts_dir(),
             Path::new("/home/ann/.local/state/rachi/plugins")
+        );
+        assert_eq!(
+            SystemPaths::default().plugin_revision_file(),
+            Path::new("/var/lib/rachi/plugins/revision.json")
+        );
+        assert_eq!(
+            user.plugin_revision_file(),
+            Path::new("/home/ann/.local/state/rachi/plugins/revision.json")
         );
         assert_eq!(
             user.plugins_dir(),

@@ -7,4 +7,5 @@ pub mod installed;
 pub mod manifest;
 pub mod permissions;
 pub mod receipt;
+pub mod revision;
 pub mod validate;

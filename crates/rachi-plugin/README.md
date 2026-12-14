@@ -52,6 +52,20 @@ so, is refused with `plugin.path_outside_whitelist` (exit code 2) before anythin
 id that is not a safe directory name is `plugin.source_invalid`; an id already installed is
 `plugin.already_installed`. The install never enables a widget and never starts a service.
 
+## The revision
+
+`revision.json` next to the receipts of each place (`UserPaths::plugin_revision_file`,
+`SystemPaths::plugin_revision_file`): `schemaVersion`, the counter `revision`, `writtenAt`. `revision::bump`
+reads and raises the counter under the exclusive `flock` of `revision.json.lock` (`std::fs::File::lock`,
+no extra crate, no `unsafe`) and writes a temp file in the same directory, then `rename`; so parallel
+installs lose no increment and a reader never sees half a file. `revision::read` gives `Absent`,
+`Known` or `Unknown` (corrupt, unreadable, or a `schemaVersion` newer than 1): the finding id is
+`plugin.place_unknown` and the place loads no plugins. `bump` replaces a corrupt file (the counter
+restarts at 1) and refuses a newer one. A successful install raises the revision inside its
+transaction (`Step::Revision`, after the receipt, before the journal goes). `PlaceBatch` gathers a
+series of placement writes into one revision: `record(at)` per write, `flush_due(file, now)` raises it
+once the window (default 500 ms, proposed, 05.3 open question 5) has passed since the last write.
+
 ## Licence
 
 MIT OR Apache-2.0.

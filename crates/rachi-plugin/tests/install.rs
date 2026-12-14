@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use rachi_agent::ExitCode;
 use rachi_plugin::install::{self, InstallError, Journal, Layout, Reason, Step};
 use rachi_plugin::receipt::{self, ReceiptState};
+use rachi_plugin::revision::{self, PlaceState};
 use tempfile::TempDir;
 
 const MANIFEST: &str = include_str!("fixtures/manifest-05-3.json");
@@ -28,6 +29,7 @@ impl Machine {
         Layout {
             plugins_dir: self.root.path().join("plugins"),
             receipts_dir: self.root.path().join("state"),
+            revision_file: self.root.path().join("state/revision.json"),
         }
     }
 
@@ -96,6 +98,12 @@ fn install_puts_files_by_content_kind_and_writes_the_receipt_last() {
     );
 }
 
+fn forget_revision(layout: &Layout) {
+    for name in ["revision.json", "revision.json.lock"] {
+        let _ = fs::remove_file(layout.receipts_dir.join(name));
+    }
+}
+
 #[test]
 fn install_fault_injection_leaves_nothing() {
     let machine = Machine::new();
@@ -112,6 +120,7 @@ fn install_fault_injection_leaves_nothing() {
     assert!(steps.contains(&Step::Journal));
     assert!(steps.contains(&Step::Promote));
     assert!(steps.contains(&Step::Receipt));
+    assert!(steps.contains(&Step::Revision));
     assert!(steps.contains(&Step::Commit));
     assert_eq!(
         steps
@@ -122,6 +131,11 @@ fn install_fault_injection_leaves_nothing() {
     );
     fs::remove_dir_all(layout.plugins_dir.join("rachi.power")).unwrap();
     fs::remove_file(receipt::path_of(&layout.receipts_dir, "rachi.power")).unwrap();
+    assert!(matches!(
+        revision::read(&layout.revision_file),
+        PlaceState::Known(found) if found.revision == 1
+    ));
+    forget_revision(&layout);
     assert_eq!(machine.tree(), before);
 
     for fault in &steps {
@@ -137,6 +151,12 @@ fn install_fault_injection_leaves_nothing() {
             matches!(error, InstallError::Failed { step, .. } if step == *fault),
             "{fault:?}: {error:?}"
         );
+        let raised = revision::read(&layout.revision_file);
+        assert!(
+            matches!(fault, Step::Commit) == matches!(raised, PlaceState::Known(_)),
+            "only a fault after the bump leaves a raised counter (an extra invalidation, harmless): {fault:?}"
+        );
+        forget_revision(&layout);
         assert_eq!(machine.tree(), before, "after a fault at {fault:?}");
     }
 
@@ -300,6 +320,10 @@ fn install_does_not_add_widget_or_start_service() {
         tree.iter()
             .filter(|entry| entry.starts_with("state/"))
             .collect::<Vec<_>>(),
-        ["state/rachi.power.json"]
+        [
+            "state/rachi.power.json",
+            "state/revision.json",
+            "state/revision.json.lock"
+        ]
     );
 }
