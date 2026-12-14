@@ -70,7 +70,9 @@ jobs:
       - run: cargo nextest run --workspace
       - name: Applications
         run: |
+          # Apps built on cxx-qt need Qt, which this container lacks; the qml job checks them.
           for manifest in apps/*/Cargo.toml; do
+            if grep -q '^cxx-qt' "$manifest"; then continue; fi
             cargo fmt --manifest-path "$manifest" --all --check
             cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings
             cargo nextest run --manifest-path "$manifest" --workspace --no-tests=pass
@@ -93,12 +95,12 @@ jobs:
       SCCACHE_CACHE_SIZE: 2G
       CARGO_INCREMENTAL: "0"
     steps:
-      # The Qt packages of scripts/dev-shell/Containerfile, plus what the check job installs for the build.
+      # The Qt packages of scripts/dev-shell/Containerfile (Quickshell for the shell adapter test), plus what the check job installs for the build.
       - name: Toolchain
         run: |
           pacman -Syu --noconfirm --needed rust git python cmake sccache
           pacman -Syu --noconfirm --needed --disable-download-timeout \
-            qt6-base qt6-declarative qt6-svg qt6-wayland qt6-shadertools qt6-tools
+            qt6-base qt6-declarative qt6-svg qt6-wayland qt6-shadertools qt6-tools quickshell
       # Plain git instead of actions/checkout, as in the check job.
       - name: Checkout
         run: |
@@ -129,8 +131,12 @@ jobs:
         run: cargo run -q -p rachi-dev -- qml-lint
       - name: Applications
         run: |
+          # The cxx-qt apps the check job skips: format, lints and tests, with Qt and Quickshell at hand.
           for manifest in apps/*/Cargo.toml; do
-            cargo build --manifest-path "$manifest"
+            if ! grep -q '^cxx-qt' "$manifest"; then continue; fi
+            cargo fmt --manifest-path "$manifest" --all --check
+            cargo clippy --manifest-path "$manifest" --all-targets -- -D warnings
+            cargo test --manifest-path "$manifest"
           done
       - name: Cache statistics
         if: always()
