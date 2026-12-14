@@ -1,0 +1,9 @@
+# The table of 05.3 "extension point -> what the host must declare", as the spec text has it.
+# `service` and `settings-page` need nothing from shell.*.
+# `bar-widget` also lists shell.qml_host: the row's remark (slot data of a third-party plugin
+# without it, ADR-0045) is a case after v1.0.
+bar-widget: shell.slots shell.bar shell.qml_host
+desktop-widget: shell.slots shell.qml_host
+launcher-provider: shell.slots shell.launcher_ui
+settings-page:
+service:

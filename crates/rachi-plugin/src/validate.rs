@@ -1,0 +1,139 @@
+//! The static rules of `rachi plugin validate` (05.3). Pure: the manifest in, findings out.
+
+use rachi_module::manifest::Kind;
+use schemars::JsonSchema;
+use serde::Serialize;
+
+use crate::host::{find_cap, row_of};
+use crate::manifest::Manifest;
+use crate::permissions;
+
+/// Something wrong with a manifest.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Finding {
+    pub id: FindingId,
+    /// The value that is wrong, with what to do about it where that helps.
+    pub evidence: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
+pub enum FindingId {
+    /// A `kinds` entry that is not an extension point of 05.3.
+    #[serde(rename = "plugin.manifest_unknown_kind")]
+    UnknownKind,
+    /// A name in `requires.caps` that is not in the registry (01.7).
+    #[serde(rename = "plugin.manifest_unknown_cap")]
+    UnknownCap,
+    /// A key of `entryPoints` whose kind is not in `kinds`.
+    #[serde(rename = "plugin.manifest_entrypoint_without_kind")]
+    EntryPointWithoutKind,
+    /// A bar widget without `barWidget.priority` (16.1).
+    #[serde(rename = "plugin.manifest_barwidget_without_priority")]
+    BarWidgetWithoutPriority,
+    /// A `kinds` entry names a layer of the system: that is a module, not a plugin.
+    #[serde(rename = "plugin.manifest_layer_replacement")]
+    LayerReplacement,
+    /// A right that expands to no row of the allowlist (ADR-0041).
+    #[serde(rename = "plugin.manifest_ungenerable_permission")]
+    UngenerablePermission,
+}
+
+impl FindingId {
+    /// The id as it is printed: `plugin.manifest_unknown_kind`.
+    pub fn name(self) -> String {
+        serde_json::to_value(self)
+            .ok()
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
+}
+
+fn finding(id: FindingId, evidence: impl Into<String>) -> Finding {
+    Finding {
+        id,
+        evidence: evidence.into(),
+    }
+}
+
+/// Everything wrong with the manifest, in the order of its fields; empty when it may be installed.
+pub fn validate(manifest: &Manifest) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    check_kinds(manifest, &mut findings);
+    check_entry_points(manifest, &mut findings);
+    check_bar_widget(manifest, &mut findings);
+    check_permissions(manifest, &mut findings);
+    for name in &manifest.requires.caps {
+        if find_cap(name).is_none() {
+            findings.push(finding(FindingId::UnknownCap, name));
+        }
+    }
+    findings
+}
+
+fn check_kinds(manifest: &Manifest, findings: &mut Vec<Finding>) {
+    for kind in &manifest.kinds {
+        if row_of(kind).is_some() {
+            continue;
+        }
+        if Kind::of(kind).is_some() {
+            findings.push(finding(
+                FindingId::LayerReplacement,
+                format!("{kind}: a layer is replaced by a module (rachi-mod-{kind}-<id>), not by a plugin"),
+            ));
+        } else {
+            findings.push(finding(FindingId::UnknownKind, kind));
+        }
+    }
+}
+
+fn check_entry_points(manifest: &Manifest, findings: &mut Vec<Finding>) {
+    let points = &manifest.entry_points;
+    let keys = [
+        ("barWidget", "bar-widget", &points.bar_widget),
+        ("desktopWidget", "desktop-widget", &points.desktop_widget),
+        (
+            "launcherProvider",
+            "launcher-provider",
+            &points.launcher_provider,
+        ),
+        ("settingsPage", "settings-page", &points.settings_page),
+    ];
+    for (key, kind, file) in keys {
+        if file.is_some() && !manifest.kinds.iter().any(|taken| taken == kind) {
+            findings.push(finding(FindingId::EntryPointWithoutKind, key));
+        }
+    }
+}
+
+fn check_bar_widget(manifest: &Manifest, findings: &mut Vec<Finding>) {
+    let is_bar_widget = manifest.kinds.iter().any(|kind| kind == "bar-widget");
+    let has_priority = manifest
+        .bar_widget
+        .as_ref()
+        .is_some_and(|widget| widget.priority.is_some());
+    if is_bar_widget && !has_priority {
+        findings.push(finding(
+            FindingId::BarWidgetWithoutPriority,
+            "barWidget.priority",
+        ));
+    }
+}
+
+fn check_permissions(manifest: &Manifest, findings: &mut Vec<Finding>) {
+    for (right, items) in &manifest.permissions {
+        let known = permissions::ALLOWLIST.iter().any(|row| row.right == right);
+        if !known {
+            findings.push(finding(FindingId::UngenerablePermission, right));
+            continue;
+        }
+        for item in items
+            .iter()
+            .filter(|item| !permissions::expands(right, item))
+        {
+            findings.push(finding(
+                FindingId::UngenerablePermission,
+                format!("{right}: {item}"),
+            ));
+        }
+    }
+}
