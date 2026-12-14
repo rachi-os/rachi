@@ -1120,6 +1120,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-launcher-core"
+version = "0.0.0"
+dependencies = [
+ "rachi-paths",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "rachi-layoutd"
 version = "0.0.0"
 dependencies = [

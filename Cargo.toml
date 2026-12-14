@@ -27,6 +27,7 @@ rachi-tx = { path = "crates/rachi-tx", version = "0.0.0" }
 rachi-ipc = { path = "crates/rachi-ipc", version = "0.0.0" }
 rachi-dbus = { path = "crates/rachi-dbus", version = "0.0.0" }
 rachi-notify-core = { path = "crates/rachi-notify-core", version = "0.0.0" }
+rachi-launcher-core = { path = "crates/rachi-launcher-core", version = "0.0.0" }
 rachi-plugin = { path = "crates/rachi-plugin", version = "0.0.0" }
 rachi-module = { path = "crates/rachi-module", version = "0.0.0" }
 rachi-pkg-core = { path = "crates/rachi-pkg-core", version = "0.0.0" }

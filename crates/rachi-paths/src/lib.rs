@@ -491,6 +491,16 @@ impl UserPaths {
         self.notify_state_dir().join("history.json")
     }
 
+    /// What `rachi-launcherd` remembers: the frecency of chosen results (05.1).
+    pub fn launcher_state_dir(&self) -> PathBuf {
+        self.state_dir().join("launcher")
+    }
+
+    /// The bounded frecency file of the launcher.
+    pub fn launcher_frecency_file(&self) -> PathBuf {
+        self.launcher_state_dir().join("frecency.json")
+    }
+
     /// The revision counter of the plugins of this place: `revision.json` next to the receipts (05.3).
     pub fn plugin_revision_file(&self) -> PathBuf {
         self.plugin_receipts_dir().join("revision.json")
@@ -627,6 +637,10 @@ mod tests {
         assert_eq!(
             user.notify_history_file(),
             Path::new("/home/ann/.local/state/rachi/notify/history.json")
+        );
+        assert_eq!(
+            user.launcher_frecency_file(),
+            Path::new("/home/ann/.local/state/rachi/launcher/frecency.json")
         );
         assert_eq!(
             SystemPaths::default().plugin_transaction_marker(),
