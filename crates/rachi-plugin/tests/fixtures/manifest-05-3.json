@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "rachi.power",
+  "version": "0.1.0",
+  "api": "1",
+  "kinds": ["bar-widget", "settings-page", "service"],
+  "entryPoints": { "barWidget": "BarWidget.qml", "settingsPage": "SettingsPage.qml" },
+  "barWidget": { "displayName": "Питание", "category": "system", "allowMultiple": false, "defaultSection": "right", "priority": 50, "activity": "always" },
+  "services": [{ "exec": "rachi-powerd-user", "unit": "user" }],
+  "permissions": { "polkit": ["org.rachi.power.set"], "ipc": ["power.*"] },
+  "requires": { "caps": ["shell.osd"] },
+  "settingsSchema": "settings.schema.json"
+}

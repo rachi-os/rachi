@@ -1,0 +1,204 @@
+---
+source: crates/rachi-plugin/tests/manifest.rs
+expression: schema()
+---
+{
+  "$defs": {
+    "Activity": {
+      "description": "Whether the widget can be quiet (05.10, «Тихие модули»).",
+      "enum": [
+        "always",
+        "transient"
+      ],
+      "type": "string"
+    },
+    "BarWidget": {
+      "additionalProperties": false,
+      "description": "How a bar widget presents itself (05.10, 16.1).",
+      "properties": {
+        "activity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Activity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "allowMultiple": {
+          "type": "boolean"
+        },
+        "category": {
+          "type": "string"
+        },
+        "defaultSection": {
+          "type": "string"
+        },
+        "displayName": {
+          "type": "string"
+        },
+        "priority": {
+          "description": "The priority of hiding when the bar is short of room; required for a\nbar widget, checked by `validate`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "displayName",
+        "category",
+        "allowMultiple",
+        "defaultSection"
+      ],
+      "type": "object"
+    },
+    "EntryPoints": {
+      "additionalProperties": false,
+      "description": "The files of the extension points, by point.",
+      "properties": {
+        "barWidget": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "desktopWidget": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "launcherProvider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "settingsPage": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Requires": {
+      "additionalProperties": false,
+      "properties": {
+        "caps": {
+          "default": [],
+          "description": "Capabilities of 01.7 the plugin needs beyond the ones its kinds imply.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Service": {
+      "additionalProperties": false,
+      "description": "A process the plugin starts with itself.",
+      "properties": {
+        "exec": {
+          "type": "string"
+        },
+        "unit": {
+          "description": "The kind of systemd unit, as written (`user`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "exec",
+        "unit"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What a plugin says about itself, as its package ships it.",
+  "properties": {
+    "api": {
+      "description": "The version of the plugin API the plugin is written for.",
+      "type": "string"
+    },
+    "barWidget": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BarWidget"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "entryPoints": {
+      "$ref": "#/$defs/EntryPoints",
+      "default": {}
+    },
+    "id": {
+      "type": "string"
+    },
+    "kinds": {
+      "description": "The extension points taken, as written; an unknown one is a finding.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "permissions": {
+      "additionalProperties": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "default": {},
+      "description": "The declared rights by name (`polkit`, `ipc`, ...), each a list of items.",
+      "type": "object"
+    },
+    "requires": {
+      "$ref": "#/$defs/Requires",
+      "default": {
+        "caps": []
+      }
+    },
+    "schemaVersion": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "services": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Service"
+      },
+      "type": "array"
+    },
+    "settingsSchema": {
+      "description": "File name of the JSON Schema of the plugin's settings.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "version": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "version",
+    "api",
+    "kinds"
+  ],
+  "title": "Manifest",
+  "type": "object"
+}

@@ -207,6 +207,7 @@ enum SchemaName {
     Adopt,
     Layout,
     Layouts,
+    PluginManifest,
     Wallpaper,
     Wm,
 }
@@ -224,6 +225,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Adopt => adopt::schema(),
         SchemaName::Layout => layout::schema(),
         SchemaName::Layouts => layout::file_schema(),
+        SchemaName::PluginManifest => Ok(rachi_plugin::manifest::schema()),
         SchemaName::Wallpaper => wallpaper::schema(),
         SchemaName::Wm => wm::schema(),
     }?;

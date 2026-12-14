@@ -967,6 +967,7 @@ dependencies = [
  "rachi-module",
  "rachi-paths",
  "rachi-pkg-core",
+ "rachi-plugin",
  "rachi-snap",
  "rachi-snapboot-core",
  "rachi-state",
@@ -1297,6 +1298,17 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "zbus",
+]
+
+[[package]]
+name = "rachi-plugin"
+version = "0.0.0"
+dependencies = [
+ "insta",
+ "rachi-agent",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
