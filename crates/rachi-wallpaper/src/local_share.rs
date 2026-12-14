@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
@@ -92,6 +92,40 @@ pub fn local_share(sets_dir: &Path, objects_dir: &Path) -> Share {
     }
 }
 
+/// The downloaded originals only the repository whose sets are in `removed_sets` refers to: the files of
+/// `objects_dir` named by its sets and by no set of `other_sets` (the set folders of the other repositories).
+/// This is the rule of `maint gc` (an object nothing refers to goes), limited to what `removed_sets` held.
+pub fn objects_only_this_repo_refers_to(
+    removed_sets: &Path,
+    other_sets: &[PathBuf],
+    objects_dir: &Path,
+) -> Vec<PathBuf> {
+    let mut doomed: BTreeSet<String> = set_files(removed_sets)
+        .iter()
+        .flat_map(|file| hashes_of(file))
+        .collect();
+    for folder in other_sets {
+        for file in set_files(folder) {
+            for hash in hashes_of(&file) {
+                doomed.remove(&hash);
+            }
+        }
+    }
+    let Ok(entries) = fs::read_dir(objects_dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<PathBuf> = entries
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_stem()
+                .is_some_and(|stem| doomed.contains(stem.to_string_lossy().as_ref()))
+        })
+        .collect();
+    files.sort();
+    files
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,5 +167,29 @@ mod tests {
             }
         );
         assert!((share.fraction() - 1.0 / 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn objects_shared_with_another_repository_are_not_purgeable() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (mine, other, objects) = (
+            folder.path().join("mine"),
+            folder.path().join("other"),
+            folder.path().join("objects"),
+        );
+        for path in [&mine, &other, &objects] {
+            fs::create_dir_all(path).expect("folder");
+        }
+        fs::write(
+            mine.join("s.json"),
+            r#"{"images":[{"sha256":"aa"},{"sha256":"bb"}]}"#,
+        )
+        .expect("set");
+        fs::write(other.join("s.json"), r#"{"images":[{"sha256":"bb"}]}"#).expect("set");
+        for name in ["aa.jpg", "bb.jpg", "cc.jpg"] {
+            fs::write(objects.join(name), "x").expect("object");
+        }
+        let doomed = objects_only_this_repo_refers_to(&mine, &[other], &objects);
+        assert_eq!(doomed, vec![objects.join("aa.jpg")]);
     }
 }

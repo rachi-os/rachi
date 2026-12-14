@@ -97,6 +97,21 @@ impl Row {
         command.arg("--json").output().expect("rachi starts")
     }
 
+    /// `repo add|remove` on the sandbox home: the GitHub is a closed local port, no keyring, no program on the `PATH`.
+    fn run_repo_edit(&self, sandbox: &Sandbox, arguments: &[&str]) -> Output {
+        let no_programs = tempfile::tempdir().expect("an empty folder");
+        sandbox
+            .command(self.uid, arguments)
+            .env("RACHI_GITHUB_API", an_address_nobody_listens_on())
+            .env("RACHI_NO_KEYRING", "1")
+            .env("PATH", no_programs.path())
+            .env_remove("GH_TOKEN")
+            .env_remove("GITHUB_TOKEN")
+            .arg("--json")
+            .output()
+            .expect("rachi starts")
+    }
+
     const fn as_user(mut self) -> Self {
         self.uid = USER_UID;
         self
@@ -117,6 +132,11 @@ impl Row {
         }
         if arguments.starts_with(&["wallpaper", "repo", "list"]) {
             return sandbox.rachi(&arguments);
+        }
+        if arguments.starts_with(&["wallpaper", "repo", "add"])
+            || arguments.starts_with(&["wallpaper", "repo", "remove"])
+        {
+            return self.run_repo_edit(sandbox, &arguments);
         }
         if arguments[0] == "wallpaper" {
             return self.run_on_a_clone(&arguments);
@@ -602,6 +622,12 @@ const TABLE: &[Row] = &[
     refuses("wallpaper repo verify", 1, "net.unavailable").with(&["--releases"]),
     gives("wallpaper repo list", 0),
     refuses("wallpaper repo list", 2, "input.invalid").on(a_repos_file_without_a_url),
+    gives("wallpaper repo add", 0).with(&["rachi-os/rachi-wallpapers"]),
+    refuses("wallpaper repo add", 2, "input.invalid").with(&["not a repository"]),
+    refuses("wallpaper repo add", 1, "net.unavailable").with(&["ann/walls"]),
+    refuses("wallpaper repo add", 3, "auth.required").with(&["ann/walls", "--private"]),
+    gives("wallpaper repo remove", 0).with(&["public"]),
+    refuses("wallpaper repo remove", 2, "input.invalid").with(&["ghost"]),
     gives("wallpaper maint inbox", 0),
     refuses("wallpaper maint inbox", 2, "input.invalid").on_clone(not_a_clone),
     gives("wallpaper maint library", 0),

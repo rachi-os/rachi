@@ -26,7 +26,7 @@ const QUOTA_FILE: &str = "quota.json";
 
 /// The token the environment holds, if any; never printed. Public reads work without it; the commands that
 /// write get theirs through `guard_write`.
-fn env_token() -> Option<Token> {
+pub fn env_token() -> Option<Token> {
     EnvToken.find("").ok().flatten()
 }
 
@@ -91,4 +91,17 @@ pub fn open(root: &Path, store: &Store) -> Result<Readers, AgentError> {
         ),
         hasher: HttpSourceHasher::new(http),
     })
+}
+
+/// The GitHub reader of one repository (`owner/name`) outside any clone: default throttle, no quota memory.
+pub fn open_repo(repo: &str, token: Option<String>) -> GithubReleases {
+    let throttle = Throttle::new(
+        rachi_wallpaper::Throttle::default(),
+        false,
+        Rc::new(SystemClock::new()),
+        clock_seeded_source(),
+    );
+    let http = Rc::new(RefCell::new(Http::new(throttle, HttpOptions::default())));
+    let api = std::env::var(API_VARIABLE).unwrap_or_else(|_| API_BASE.to_owned());
+    GithubReleases::new(http, &api, repo, token)
 }

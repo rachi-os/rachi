@@ -3,14 +3,14 @@
 use rachi_agent::{AgentError, Report};
 use rachi_paths::UserPaths;
 use rachi_wallpaper::local_share::local_share;
-use rachi_wallpaper::repos::{self, Kind, Repo};
+use rachi_wallpaper::repos::{Kind, Repo};
 use rachi_wallpaper_net::token::TokenResolver;
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::repo_user::{merged, user_paths};
 use crate::Environment;
-use crate::config::home_in_user_database;
 
 /// Whether the token of a private repository resolves; the token itself is never shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -57,14 +57,8 @@ pub struct RepoList {
 }
 
 pub fn run(environment: &Environment) -> Result<Report<Value>, AgentError> {
-    let user =
-        UserPaths::from_env_or_home(|| home_in_user_database(environment)).ok_or_else(|| {
-            AgentError::internal("neither HOME nor XDG_CONFIG_HOME says where the user's files are")
-        })?;
-    let repos = repos::load(
-        &environment.system.wallpaper_repos_default(),
-        &user.wallpaper_repos(),
-    )?;
+    let user = user_paths(environment)?;
+    let repos = merged(environment, &user)?;
     let resolver = TokenResolver::from_environment();
     let rows: Vec<RepoRow> = repos
         .iter()

@@ -2,6 +2,7 @@
 
 pub mod add;
 pub mod bulk;
+pub mod catalog;
 pub mod clock;
 pub mod content_filter;
 pub mod entries;

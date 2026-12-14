@@ -170,12 +170,17 @@ fn read_optional(path: &Path) -> Result<Option<String>, AgentError> {
     }
 }
 
+/// The repositories the package ships: its file, or the one built-in entry without the package.
+pub fn load_shipped(package_file: &Path) -> Result<Vec<Repo>, AgentError> {
+    match read_optional(package_file)? {
+        Some(text) => merge(Vec::new(), parse(&text)?),
+        None => Ok(vec![Repo::built_in()]),
+    }
+}
+
 /// The repositories of a user: the package's file (or the built-in entry) with the user's file merged over it.
 pub fn load(package_file: &Path, user_file: &Path) -> Result<Vec<Repo>, AgentError> {
-    let base = match read_optional(package_file)? {
-        Some(text) => merge(Vec::new(), parse(&text)?)?,
-        None => vec![Repo::built_in()],
-    };
+    let base = load_shipped(package_file)?;
     let user = match read_optional(user_file)? {
         Some(text) => parse(&text)?,
         None => Vec::new(),

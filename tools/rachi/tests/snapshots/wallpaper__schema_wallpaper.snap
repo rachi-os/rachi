@@ -1,5 +1,6 @@
 ---
 source: tools/rachi/tests/wallpaper.rs
+assertion_line: 184
 expression: document
 ---
 {
@@ -453,6 +454,37 @@ expression: document
       "title": "SetReport",
       "type": "object"
     },
+    "repo add": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "added": {
+          "description": "`false` when the repository was already followed or with `--dry-run`",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "url": {
+          "description": "`owner/name`",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "url",
+        "kind",
+        "added",
+        "dry_run"
+      ],
+      "title": "AddReport",
+      "type": "object"
+    },
     "repo list": {
       "$defs": {
         "Auth": {
@@ -539,6 +571,36 @@ expression: document
         "repos"
       ],
       "title": "RepoList",
+      "type": "object"
+    },
+    "repo remove": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "action": {
+          "description": "`disabled` (a repository the package ships stays in the list), `removed` or `unchanged`",
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "purged": {
+          "description": "The sha256 of the originals `--purge` deletes (or would)",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "purged",
+        "dry_run"
+      ],
+      "title": "RemoveReport",
       "type": "object"
     },
     "repo verify": {

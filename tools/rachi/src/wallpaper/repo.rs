@@ -7,7 +7,7 @@ use rachi_agent::{AgentError, ExitCode, Report};
 use rachi_wallpaper::{Checks, get_store, net_unavailable, run_verify};
 use serde_json::Value;
 
-use super::{network, repo_list};
+use super::{network, repo_add, repo_list, repo_remove};
 use crate::Environment;
 
 #[derive(Subcommand)]
@@ -24,6 +24,18 @@ pub enum Command {
     /// in the local store; no network. `auth` is `ok` or `missing` for a private repository (a token is
     /// found or not; it is never shown) and `n/a` for a public one.
     List,
+    /// Follow another repository of the same layout
+    ///
+    /// Reads its latest set's `catalog.json` over the GitHub API and checks the layout (`input.invalid`
+    /// otherwise). `--private` needs a token (`auth.required` before anything is read or written). A
+    /// repository already followed is not changed. Writes the user's `repos.toml`, keeping its comments.
+    Add(repo_add::Add),
+    /// Stop following a repository
+    ///
+    /// A repository the package ships is disabled (`enabled = false`), any other is removed from the user's
+    /// `repos.toml`. Downloaded originals stay; `--purge` deletes the ones no other followed repository's
+    /// sets refer to, and this repository's set files.
+    Remove(repo_remove::Remove),
 }
 
 #[derive(Args)]
@@ -51,6 +63,8 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
     match command {
         Command::Verify(arguments) => verify(arguments),
         Command::List => repo_list::run(environment),
+        Command::Add(arguments) => repo_add::run(arguments, environment),
+        Command::Remove(arguments) => repo_remove::run(arguments, environment),
     }
 }
 

@@ -8,7 +8,11 @@ mod network;
 mod publish;
 mod pull;
 mod repo;
+mod repo_add;
+mod repo_file;
 mod repo_list;
+mod repo_remove;
+mod repo_user;
 
 use clap::Subcommand;
 use rachi_agent::{AgentError, Report, output_schema};
@@ -41,6 +45,8 @@ pub fn schema() -> Result<Value, AgentError> {
     let mut commands = json!({
         "repo verify": output_schema::<VerifyReport>(),
         "repo list": output_schema::<repo_list::RepoList>(),
+        "repo add": output_schema::<repo_add::AddReport>(),
+        "repo remove": output_schema::<repo_remove::RemoveReport>(),
         "repos.toml": schema_for!(ReposFile),
     });
     if let (Some(all), Value::Object(maint)) = (commands.as_object_mut(), maint::schema()) {
