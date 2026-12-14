@@ -8,6 +8,8 @@ receipt, the install transaction, update, rollback, uninstall and the scaffold o
 | Module | Holds | State |
 |---|---|---|
 | `manifest` | `Manifest` and its parts, `Manifest::parse` for the JSON text, `schema()` | written |
+| `ipc_gate` | `PluginIpcGate`: `rachi_ipc::gate::Gate` over `Gate` for a daemon. The daemon gives a `Policy` (the right of a subscription, `fn(topic) -> Right` for a request); a denied peer gets `auth.required` (code 3) with `details.plugin` and `details.right` (`ipc:wm.window_action`), and the denial is journaled. A peer that is not a plugin service is untouched. The allowlist is rebuilt from `installed::scan` of the given places when any `revision.json` changed, looked at once per second at most | written |
+| `denials` | the journal of denials: `DenialJournal::record`, `read`; the last 64 in `plugin-denials.json` in the user state directory (`UserPaths::plugin_denials_file`), replaced whole through temp + `rename`; the doctor finding `plugin.permission_denied` reads it | written |
 | `validate` | `validate(&Manifest) -> Vec<Finding>`, the static rules of `rachi plugin validate`; ids `plugin.manifest_*` | written |
 | `permissions` | the allowlist rows (`ipc`, `polkit`) a right must expand to | written |
 | `receipt` | `Receipt` (`schemaVersion`, id, version, files with `sha256`/mode/size, components), `read` -> `ReceiptState`, atomic `write`; paths come from `rachi-paths` | written |

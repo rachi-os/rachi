@@ -35,6 +35,16 @@ the error `ipc.slow_consumer`; the others are not held up. A refusal of the comp
 capability, code 6 `module.unsupported`) goes to the client as the refusal envelope unchanged. Every
 request is answered from a thread of its own.
 
+## Plugin services (`rights.rs`, ADR-0041)
+
+The server runs with `rachi_plugin::ipc_gate::PluginIpcGate` in `Options.gate` when a home directory
+is known (places: the user's and the system's installed plugins). A peer that is not the process of
+a `rachi-plugin@<id>.service` unit is not touched. A plugin needs an `ipc` right of its manifest:
+`wm.focus`, `wm.window_action`, `wm.apply_layout` each need their own name; every other request and
+every subscription needs `wm.read` (a pattern `wm.*` covers all). Without it: code 3 `auth.required`
+with `details.plugin` and `details.right`, journaled for `rachi doctor` (`plugin.permission_denied`).
+`--root` points `/proc` under the root as well, so tests with a root see no plugin and gate nothing.
+
 ## Which compositor
 
 The module registry chooses (`selection.rs`, `choice.rs` in `crates/rachi-wm-runtime`, shared with `rachi-layoutd`): the daemon reads the system's

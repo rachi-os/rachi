@@ -1,10 +1,12 @@
 //! The doctor checks of the plugin layer (05.3): receipts, files against receipts, the revision
 //! files, and an enabled plugin the enabled shell cannot host.
 //!
-//! The finding of a right a plugin was denied (ADR-0041) is not here: its journal is written by
-//! the gate of T18, which does not exist yet. T18 adds that finding next to these.
+//! The finding of a right a plugin was denied (ADR-0041) reads the journal the gate of a daemon
+//! writes (`rachi_plugin::denials`): one finding per plugin and right, with the count.
 
 use rachi_doctor::{Check, CheckError, Context, Finding, Fix, Severity};
+use rachi_paths::UserPaths;
+use rachi_plugin::denials::{self, PERMISSION_DENIED};
 use rachi_plugin::installed::scan;
 use rachi_plugin::pending::{self, JOURNAL_PENDING, LEFTOVER};
 use rachi_plugin::revision::{self, PlaceState};
@@ -30,6 +32,7 @@ pub fn finding_ids() -> Vec<&'static str> {
         JOURNAL_PENDING,
         LEFTOVER,
         INCOMPATIBLE,
+        PERMISSION_DENIED,
     ]
 }
 
@@ -99,6 +102,28 @@ fn of_revision(place: &Place, findings: &mut Vec<Finding>) {
     }
 }
 
+/// One finding for each (plugin, right) in the journal, in the order they first appear.
+fn of_denials(user: &UserPaths, findings: &mut Vec<Finding>) {
+    let mut counted: Vec<(String, String, usize)> = Vec::new();
+    for denial in denials::read(&user.plugin_denials_file()) {
+        match counted
+            .iter_mut()
+            .find(|(plugin, right, _)| *plugin == denial.plugin && *right == denial.right)
+        {
+            Some((_, _, count)) => *count += 1,
+            None => counted.push((denial.plugin, denial.right, 1)),
+        }
+    }
+    for (plugin, right, count) in counted {
+        findings.push(warning(
+            PERMISSION_DENIED,
+            format!("{plugin} was denied {right} ({count} times in the journal)"),
+            "Declare the right in the manifest of the plugin and reinstall it, or leave it denied",
+            None,
+        ));
+    }
+}
+
 impl Check for PluginLayer {
     fn id(&self) -> &'static str {
         "plugin.layer"
@@ -111,6 +136,9 @@ impl Check for PluginLayer {
             of_place(place, &mut findings);
             of_pending(place, &mut findings);
             of_revision(place, &mut findings);
+        }
+        if let Some(user) = context.user {
+            of_denials(user, &mut findings);
         }
         let mut host = &mut *context.host;
         let shell = enabled_shell(&mut host, context.paths, context.user)?;

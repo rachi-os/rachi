@@ -24,6 +24,16 @@ expression: document
           "description": "`no_agent`: nobody could be asked; `refused`: a person was asked and did not confirm",
           "name": "reason",
           "required": false
+        },
+        {
+          "description": "The plugin service whose request the gate refused",
+          "name": "plugin",
+          "required": false
+        },
+        {
+          "description": "The right it lacked, as `<kind>:<item>`, e.g. `ipc:wm.window_action`",
+          "name": "right",
+          "required": false
         }
       ],
       "id": "auth.required",

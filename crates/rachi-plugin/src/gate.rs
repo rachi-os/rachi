@@ -108,6 +108,11 @@ impl<R: Resolver> Gate<R> {
         }
     }
 
+    /// Puts a newer allowlist in place; the identity part stays.
+    pub fn replace_allowlist(&mut self, allowlist: Allowlist) {
+        self.allowlist = allowlist;
+    }
+
     /// The verdict for process `pid` asking for `right`.
     pub fn decide(&self, pid: u32, right: &Right) -> Decision {
         let Some(PluginIdentity { id }) = PluginIdentity::from_peer(&self.resolver, pid) else {

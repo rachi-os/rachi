@@ -507,3 +507,51 @@ fn a_pattern_means_what_is_below_its_prefix() {
         assert_eq!(topics::matches(wanted, topic), expected, "{wanted} {topic}");
     }
 }
+
+/// Refuses the topic `echo.wait` and subscriptions to `echo.level`, and remembers the pids it saw.
+#[derive(Default)]
+struct Strict {
+    seen: Mutex<Vec<u32>>,
+}
+
+impl rachi_ipc::gate::Gate for Strict {
+    fn admit_request(&self, pid: u32, topic: &str) -> Result<(), AgentError> {
+        self.seen.lock().unwrap().push(pid);
+        if topic == "echo.wait" {
+            return Err(AgentError::invalid_input("no"));
+        }
+        Ok(())
+    }
+
+    fn admit_subscription(&self, pid: u32, topics: &[&str]) -> Result<(), AgentError> {
+        self.seen.lock().unwrap().push(pid);
+        if topics.contains(&"echo.level") {
+            return Err(AgentError::invalid_input("no"));
+        }
+        Ok(())
+    }
+}
+
+#[test]
+fn the_gate_is_asked_with_the_pid_of_the_peer_before_the_service() {
+    let strict = Arc::new(Strict::default());
+    let running = Running::new(Options {
+        gate: Some(Arc::clone(&strict) as Arc<dyn rachi_ipc::gate::Gate>),
+        ..Options::default()
+    });
+    let mut client = running.client();
+    assert_eq!(client.request("echo.say", json!(1)).unwrap(), json!(1));
+    assert_eq!(
+        refused_id(client.request("echo.wait", Value::Null).unwrap_err()),
+        "input.invalid"
+    );
+    assert!(running.service.waiting.lock().unwrap().is_empty());
+    assert!(client.subscribe(&["echo.count"]).is_ok());
+    assert_eq!(
+        refused_id(client.subscribe(&["echo.level"]).unwrap_err()),
+        "input.invalid"
+    );
+    let seen = strict.seen.lock().unwrap();
+    assert_eq!(seen.len(), 4);
+    assert!(seen.iter().all(|pid| *pid == std::process::id()));
+}

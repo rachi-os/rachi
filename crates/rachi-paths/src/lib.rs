@@ -486,6 +486,11 @@ impl UserPaths {
         self.plugin_receipts_dir().join("revision.json")
     }
 
+    /// The bounded journal of rights plugin services were denied, read by the doctor (05.4).
+    pub fn plugin_denials_file(&self) -> PathBuf {
+        self.state_dir().join("plugin-denials.json")
+    }
+
     /// Which plugins the user enabled, of either scope: `plugins-enabled.json`. Outside the receipts
     /// directory, so that no plugin id can name it (05.3 leaves the place open).
     pub fn plugin_enabled_file(&self) -> PathBuf {

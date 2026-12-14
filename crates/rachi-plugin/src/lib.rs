@@ -1,6 +1,7 @@
 //! `rachi-plugin`: plugins of the shell and the model of their `manifest.json`.
 
 pub mod change;
+pub mod denials;
 pub mod enabled;
 pub mod errors;
 pub mod gate;
@@ -9,6 +10,7 @@ pub mod host;
 pub mod identity;
 pub mod install;
 pub mod installed;
+pub mod ipc_gate;
 pub mod manifest;
 pub mod pending;
 pub mod permissions;

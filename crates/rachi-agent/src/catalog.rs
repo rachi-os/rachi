@@ -75,6 +75,14 @@ pub mod ids {
                 "reason",
                 "`no_agent`: nobody could be asked; `refused`: a person was asked and did not confirm",
             ),
+            DetailField::optional(
+                "plugin",
+                "The plugin service whose request the gate refused",
+            ),
+            DetailField::optional(
+                "right",
+                "The right it lacked, as `<kind>:<item>`, e.g. `ipc:wm.window_action`",
+            ),
         ],
     };
 

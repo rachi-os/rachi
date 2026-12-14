@@ -20,6 +20,7 @@ use rachi_agent::AgentError;
 use serde_json::Value;
 
 use crate::codec::{self, CodecError};
+use crate::gate::Gate;
 use crate::topics;
 use crate::types::{
     Hello, Kind, Message, PROTOCOL_VERSION, Subscribed, TOPIC_HELLO, TOPIC_SUB, TOPIC_UNSUB,
@@ -93,13 +94,16 @@ impl Drop for Reply {
 }
 
 /// What a server allows.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone)]
 pub struct Options {
     /// Messages kept for one connection before it is closed with
     /// `ipc.slow_consumer`.
     pub queue: usize,
     /// The only user served.
     pub user: u32,
+    /// Asked for every request and subscription with the pid of the peer; `None` lets everybody of
+    /// `user` through.
+    pub gate: Option<Arc<dyn Gate>>,
 }
 
 impl Default for Options {
@@ -108,6 +112,7 @@ impl Default for Options {
         Self {
             queue: DEFAULT_QUEUE,
             user: rustix::process::geteuid().as_raw(),
+            gate: None,
         }
     }
 }
@@ -132,15 +137,18 @@ struct Outbox {
 
 struct Connection {
     stream: UnixStream,
+    /// The process on the other end, from the credentials of the socket.
+    peer_pid: u32,
     outbox: Mutex<Outbox>,
     changed: Condvar,
     queue: usize,
 }
 
 impl Connection {
-    fn new(stream: UnixStream, queue: usize) -> Self {
+    fn new(stream: UnixStream, peer_pid: u32, queue: usize) -> Self {
         Self {
             stream,
+            peer_pid,
             outbox: Mutex::new(Outbox::default()),
             changed: Condvar::new(),
             queue,
@@ -290,7 +298,11 @@ impl Hub {
         }
         stream.set_write_timeout(Some(WRITE_PATIENCE))?;
         let reader = BufReader::new(stream.try_clone()?);
-        let connection = Arc::new(Connection::new(stream, self.options.queue));
+        let connection = Arc::new(Connection::new(
+            stream,
+            peer.pid.as_raw_nonzero().get().unsigned_abs(),
+            self.options.queue,
+        ));
 
         let hello = self.service.hello();
         let offered = hello.topics.clone();
@@ -384,6 +396,11 @@ impl Hub {
                 connection.answer(&message, result);
             }
             topic if offered.iter().any(|known| known == topic) => {
+                if let Some(gate) = &self.options.gate
+                    && let Err(error) = gate.admit_request(connection.peer_pid, topic)
+                {
+                    return connection.answer(&message, Err(error));
+                }
                 let request = Request {
                     topic: message.topic.clone(),
                     data: message.data.clone(),
@@ -415,6 +432,14 @@ impl Hub {
             .iter()
             .filter(|topic| wanted.iter().any(|pattern| topics::matches(pattern, topic)))
             .collect();
+        if let Some(gate) = &self.options.gate {
+            let meant: Vec<&str> = candidates.iter().map(|topic| topic.as_str()).collect();
+            if !meant.is_empty()
+                && let Err(error) = gate.admit_subscription(connection.peer_pid, &meant)
+            {
+                return connection.answer(request, Err(error));
+            }
+        }
         let added: Vec<String> = {
             let mut outbox = locked(&connection.outbox);
             if outbox.closing {

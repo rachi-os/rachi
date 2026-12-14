@@ -6,7 +6,7 @@ use common::plugin::{BAR_WIDGET, SERVICE};
 use common::{Sandbox, catalog};
 use rachi_agent::ExitCode;
 use rachi_agent::testing::{assert_json_error, assert_json_ok};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 fn plugins(report: &Value) -> Vec<(String, String)> {
     report["plugins"]
@@ -238,6 +238,39 @@ fn doctor_reports_the_plugin_layer() {
             "plugin.incompatible_with_shell",
             "plugin.place_unknown",
             "plugin.receipt_hash_mismatch",
+        ]
+    );
+}
+
+#[test]
+fn a_denied_right_is_a_doctor_finding_once_per_plugin_and_right() {
+    let sandbox = Sandbox::new();
+    let journal = sandbox
+        .plugin_revision_file()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("plugin-denials.json");
+    let denial = |right: &str| json!({"plugin": "a.clock", "right": right, "at": 1});
+    let text = json!({"schemaVersion": 1, "denials": [
+        denial("ipc:wm.window_action"), denial("ipc:wm.window_action"), denial("ipc:wm.focus"),
+    ]});
+    std::fs::create_dir_all(journal.parent().unwrap()).unwrap();
+    std::fs::write(&journal, text.to_string()).unwrap();
+    let report = assert_json_ok(&sandbox.rachi(&["doctor"]), ExitCode::ProblemsFound);
+    let evidence: Vec<&str> = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["id"] == "plugin.permission_denied")
+        .filter_map(|finding| finding["evidence"].as_str())
+        .collect();
+    assert_eq!(
+        evidence,
+        [
+            "a.clock was denied ipc:wm.window_action (2 times in the journal)",
+            "a.clock was denied ipc:wm.focus (1 times in the journal)",
         ]
     );
 }

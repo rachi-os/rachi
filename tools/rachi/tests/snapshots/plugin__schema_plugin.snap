@@ -699,6 +699,7 @@ expression: report
     "plugin.place_unknown",
     "plugin.journal_pending",
     "plugin.leftover",
-    "plugin.incompatible_with_shell"
+    "plugin.incompatible_with_shell",
+    "plugin.permission_denied"
   ]
 }

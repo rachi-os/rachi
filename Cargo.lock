@@ -1520,6 +1520,7 @@ dependencies = [
  "rachi-host",
  "rachi-ipc",
  "rachi-paths",
+ "rachi-plugin",
  "rachi-wm",
  "rachi-wm-runtime",
  "rustix",

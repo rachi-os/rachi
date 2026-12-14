@@ -18,6 +18,7 @@ path = "src/main.rs"
 rachi-agent = { workspace = true }
 rachi-host = { workspace = true }
 rachi-ipc = { workspace = true }
+rachi-plugin = { workspace = true }
 rachi-wm-runtime = { workspace = true }
 rachi-paths = { workspace = true }
 rachi-wm = { workspace = true }
