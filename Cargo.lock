@@ -956,6 +956,7 @@ version = "0.0.0"
 dependencies = [
  "adopt-apply",
  "adopt-plan",
+ "base64",
  "clap",
  "insta",
  "rachi-agent",

@@ -45,7 +45,7 @@ pub struct AddReport {
 }
 
 /// `owner/name` out of `owner/name` or a GitHub address.
-fn slug_of(text: &str) -> Result<String, AgentError> {
+pub(super) fn slug_of(text: &str) -> Result<String, AgentError> {
     let trimmed = text.trim().trim_end_matches('/');
     let trimmed = trimmed.strip_suffix(".git").unwrap_or(trimmed);
     let path = ["https://", "http://"]

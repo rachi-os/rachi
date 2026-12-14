@@ -7,7 +7,7 @@ use rachi_agent::{AgentError, ExitCode, Report};
 use rachi_wallpaper::{Checks, VerifyReport, get_store, net_unavailable, run_verify};
 use serde_json::Value;
 
-use super::{network, repo_add, repo_list, repo_remove, repo_sync, repo_verify_remote};
+use super::{network, repo_add, repo_list, repo_new, repo_remove, repo_sync, repo_verify_remote};
 use crate::Environment;
 
 #[derive(Subcommand)]
@@ -30,6 +30,14 @@ pub enum Command {
     /// otherwise). `--private` needs a token (`auth.required` before anything is read or written). A
     /// repository already followed is not changed. Writes the user's `repos.toml`, keeping its comments.
     Add(repo_add::Add),
+    /// Create a new repository of this layout on GitHub and follow it (writes to GitHub)
+    ///
+    /// Needs `--blank` (`input.invalid` otherwise; a copy of a followed repository is `repo copy`). Creates the
+    /// repository (public unless `--private`) and pushes an empty `sources.toml`, a `wall.toml` that lists only
+    /// it, a README and the CI workflow; no release. Then adds it to the user's `repos.toml`. Needs a write token
+    /// (`auth.required` before anything is done) unless `--dry-run`, which prints the `gh` calls and changes
+    /// nothing.
+    New(repo_new::New),
     /// Stop following a repository
     ///
     /// A repository the package ships is disabled (`enabled = false`), any other is removed from the user's
@@ -89,6 +97,7 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
         Command::Verify(arguments) => verify(arguments, environment),
         Command::List => repo_list::run(environment),
         Command::Add(arguments) => repo_add::run(arguments, environment),
+        Command::New(arguments) => repo_new::run(arguments, environment),
         Command::Remove(arguments) => repo_remove::run(arguments, environment),
         Command::Sync(arguments) => repo_sync::run(arguments, environment),
     }

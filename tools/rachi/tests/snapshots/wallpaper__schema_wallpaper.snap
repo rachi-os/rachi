@@ -572,6 +572,46 @@ expression: document
       "title": "RepoList",
       "type": "object"
     },
+    "repo new": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "added": {
+          "description": "`true` once the repository is created and in `repos.toml`; `false` with `--dry-run`",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The id it is followed under",
+          "type": "string"
+        },
+        "operations": {
+          "description": "The `gh` calls, in order (the files are pushed as base64 `content`)",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "private": {
+          "type": "boolean"
+        },
+        "repository": {
+          "description": "`owner/name`",
+          "type": "string"
+        }
+      },
+      "required": [
+        "repository",
+        "id",
+        "private",
+        "operations",
+        "added",
+        "dry_run"
+      ],
+      "title": "NewReport",
+      "type": "object"
+    },
     "repo remove": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {

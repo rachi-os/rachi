@@ -23,6 +23,7 @@ pub mod report;
 pub mod repos;
 pub mod review;
 pub mod sample;
+pub mod scaffold;
 pub mod sets;
 pub mod sources;
 pub mod stores;

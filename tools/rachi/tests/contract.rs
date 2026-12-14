@@ -137,6 +137,7 @@ impl Row {
             return sandbox.rachi(&arguments);
         }
         if arguments.starts_with(&["wallpaper", "repo", "add"])
+            || arguments.starts_with(&["wallpaper", "repo", "new"])
             || arguments.starts_with(&["wallpaper", "repo", "remove"])
             || arguments.starts_with(&["wallpaper", "repo", "sync"])
             || arguments.starts_with(&["wallpaper", "repo", "verify", "public"])
@@ -667,6 +668,9 @@ const TABLE: &[Row] = &[
     gives("wallpaper repo add", 0).with(&["rachi-os/rachi-wallpapers"]),
     refuses("wallpaper repo add", 2, "input.invalid").with(&["not a repository"]),
     refuses("wallpaper repo add", 1, "net.unavailable").with(&["ann/walls"]),
+    gives("wallpaper repo new", 0).with(&["ann/walls", "--blank", "--dry-run"]),
+    refuses("wallpaper repo new", 2, "input.invalid").with(&["ann/walls"]),
+    refuses("wallpaper repo new", 3, "auth.required").with(&["ann/walls", "--blank"]),
     gives("wallpaper repo sync", 0).on(no_repository_enabled),
     refuses("wallpaper repo sync", 1, "net.unavailable"),
     refuses("wallpaper repo sync", 3, "auth.required").on(a_private_repository),
