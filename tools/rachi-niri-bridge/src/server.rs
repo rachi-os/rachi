@@ -2,6 +2,7 @@
 //! after `subscribe` the event lines of niri in between.
 
 use std::io::{self, BufRead, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -48,31 +49,44 @@ pub fn serve<Output: Write + Send + 'static>(
                 &AgentError::invalid_input(format!("not a request: {cause}")),
             ),
         };
+        let reply = serde_json::to_string(&reply).map_err(io::Error::other)?;
         if matches!(&request, Ok(request) if request.method == Method::Subscribe) && !subscribed {
             subscribed = true;
-            let opened = push_events(compositor.clone(), sink.clone());
-            let _ = opened.recv_timeout(SUBSCRIBE_WAIT);
+            let answered = Arc::new(AtomicBool::new(false));
+            let opened = push_events(compositor.clone(), sink.clone(), &reply, answered.clone());
+            if opened.recv_timeout(SUBSCRIBE_WAIT).is_err()
+                && !answered.swap(true, Ordering::SeqCst)
+            {
+                write_line(&sink, &reply)?;
+            }
+            continue;
         }
-        write_line(
-            &sink,
-            &serde_json::to_string(&reply).map_err(io::Error::other)?,
-        )?;
+        write_line(&sink, &reply)?;
     }
     Ok(())
 }
 
-/// Starts the event thread; the receiver gets a signal once niri streams to
-/// it, so `subscribe` is answered only when no later event can be missed.
+/// Starts the event thread. Once niri streams to it, the thread writes the
+/// answer to `subscribe` (unless the wait ran out and the loop already did)
+/// before any event, and signals; so the answer comes first and no event
+/// after it can be missed.
 fn push_events<Output: Write + Send + 'static>(
     compositor: NiriCompositor,
     sink: Sink<Output>,
+    reply: &str,
+    answered: Arc<AtomicBool>,
 ) -> Receiver<()> {
     let (opened, signal) = mpsc::channel();
+    let reply = reply.to_owned();
+    let writer = sink.clone();
     thread::spawn(move || {
         feed::run(
             compositor.socket(),
             RECONNECT_DELAY,
             || {
+                if !answered.swap(true, Ordering::SeqCst) {
+                    let _ = write_line(&writer, &reply);
+                }
                 let _ = opened.send(());
             },
             |event| write_line(&sink, &event_line(&event)).is_ok(),
