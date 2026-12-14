@@ -34,3 +34,24 @@ Every error names the entry: `keyboard[1] has the same match as keyboard[0]`.
 
 `InputConfig::match_device(&DeviceKey)`: the entry with the device's exact `phys` wins; else the entry of
 the same `vendor:product` without `phys`; else `None` (the default layout).
+
+## Layout switch (`ChordSwitch`)
+
+`Alt+Shift` in either order, left or right keys. `ChordSwitch::feed(KeyEvent)` returns
+`Some(ChordAction::SwitchLayout)` once per chord, **when the first key of the chord is released** (so a
+chord that grows into `Alt+Shift+Tab` can still be refused). Auto-repeat repeats a press that is counted
+already and changes nothing. A key other than Alt/Shift pressed while a modifier is down blocks the chord
+until every modifier is up; after a fire the machine is blocked the same way, which is the reset.
+
+## Per-device layouts (`DeviceLayouts`)
+
+`add_device(DeviceId, &DeviceKey)` takes the layouts of the matching entry (`match_device`), else the
+default layout; the device starts on its first one and becomes active. `switch` cycles inside that device's
+own list; `activate` makes the device that typed the active one; `remove_device` drops its state and, if it
+was the active one, the default returns. The default layout is given by the caller.
+
+## Privacy
+
+Key codes of ordinary keys never enter the crate: `KeyCode::Other` has no payload, the machine keeps four
+modifier bits and a phase, no history. `Debug` prints `Other` and the modifier bits only. The crate has no
+`log`/`tracing` dependency and no I/O.
