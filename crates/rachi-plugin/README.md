@@ -14,6 +14,7 @@ receipt, the install transaction, update, rollback, uninstall and the scaffold o
 | `denials` | the journal of denials: `DenialJournal::record`, `read`; the last 64 in `plugin-denials.json` in the user state directory (`UserPaths::plugin_denials_file`), replaced whole through temp + `rename`; the doctor finding `plugin.permission_denied` reads it | written |
 | `validate` | `validate(&Manifest) -> Vec<Finding>`, the static rules of `rachi plugin validate`; ids `plugin.manifest_*` | written |
 | `permissions` | the allowlist rows (`ipc`, `polkit`) a right must expand to | written |
+| `negative_tests` | `TABLE`: every right kind (`ipc`, `polkit`) -> the name of the test of its negative branch (a plugin without the right gets code 3); `kind_of(&Right)` is an exhaustive `match`. `every_permission_kind_has_a_negative_test` fails when a kind of `permissions::ALLOWLIST` or a `Right` variant has no row, or a named `fn` is missing from the workspace sources (ADR-0041 p. 6) | written |
 | `receipt` | `Receipt` (`schemaVersion`, id, version, files with `sha256`/mode/size, components), `read` -> `ReceiptState`, atomic `write`; paths come from `rachi-paths` | written |
 | `installed` | `check_installed` (files against the receipt), `scan` (which plugin directories may be loaded; the version is the receipt's) | written |
 | `install` | `install(source, &Layout)` and `install_with` (a hook before every `Step` for fault injection), `recover`, `classify` (the whitelist), `Journal` | written |

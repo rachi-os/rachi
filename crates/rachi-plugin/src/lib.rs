@@ -13,6 +13,7 @@ pub mod install;
 pub mod installed;
 pub mod ipc_gate;
 pub mod manifest;
+pub mod negative_tests;
 pub mod pending;
 pub mod permissions;
 pub mod polkit_gate;
