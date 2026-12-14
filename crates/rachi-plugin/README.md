@@ -14,6 +14,7 @@ receipt and the install transaction are here; the CLI comes in later tasks of M9
 | `installed` | `check_installed` (files against the receipt), `scan` (which plugin directories may be loaded; the version is the receipt's) | written |
 | `install` | `install(source, &Layout)` and `install_with` (a hook before every `Step` for fault injection), `recover`, `classify` (the whitelist), `Journal` | written |
 | `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1); `ALL` | written |
+| `generations` | `Generations`: `start`, `advance(revision, &Scan)`, `release`, `current`, `path_of`; the per-generation symlinks of the shell | written |
 | `host` | `TABLE` (extension point -> required `shell.*`), `requirement_of`, `compatibility` -> `Verdict` | written |
 
 ## The manifest
@@ -65,6 +66,16 @@ restarts at 1) and refuses a newer one. A successful install raises the revision
 transaction (`Step::Revision`, after the receipt, before the journal goes). `PlaceBatch` gathers a
 series of placement writes into one revision: `record(at)` per write, `flush_due(file, now)` raises it
 once the window (default 500 ms, proposed, 05.3 open question 5) has passed since the last write.
+
+## The generations
+
+The shell caches a component by its path, so a changed plugin must come to it under a new path. `Generations`
+(`generations.rs`) keeps symlinks `$XDG_RUNTIME_DIR/rachi/plugin-loads/g<N>/<id>` to the installed plugin
+directories (`UserPaths::plugin_loads_dir`; the manager takes the directory as an argument). `start` clears
+what a previous session left; `advance(revision, &scan)` makes `g<N+1>` for `scan.loaded` when the revision
+differs from the one the current generation was made for (else `None`); the previous current stays, because
+the shell still uses it, until `release(N)` removes it. The current generation is never released. Nothing is
+written outside the runtime directory, so a logout or reboot leaves nothing. The host calls this in T37.
 
 ## Licence
 

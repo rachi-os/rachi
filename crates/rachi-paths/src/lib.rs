@@ -517,6 +517,14 @@ impl UserPaths {
         self.cache_dir().join("pkg/db")
     }
 
+    /// The per-generation symlinks the shell loads plugins through (05.3): `g<N>/<id>`; gone with the
+    /// session. `None` outside a session.
+    pub fn plugin_loads_dir(&self) -> Option<PathBuf> {
+        self.runtime_dir
+            .as_ref()
+            .map(|runtime| runtime.join("rachi").join("plugin-loads"))
+    }
+
     /// Socket of a user daemon; `None` outside a session.
     pub fn socket(&self, service: &str) -> Option<PathBuf> {
         self.runtime_dir
@@ -755,6 +763,21 @@ mod tests {
             user.socket("wmd").unwrap(),
             Path::new("/run/user/1000/rachi/wmd.sock")
         );
+    }
+
+    #[test]
+    fn plugin_loads_dir_lies_in_the_runtime_dir() {
+        let user = UserPaths::from_lookup(lookup(&[
+            ("HOME", "/home/test"),
+            ("XDG_RUNTIME_DIR", "/run/user/1000"),
+        ]))
+        .unwrap();
+        assert_eq!(
+            user.plugin_loads_dir().unwrap(),
+            Path::new("/run/user/1000/rachi/plugin-loads")
+        );
+        let none = UserPaths::from_lookup(lookup(&[("HOME", "/home/test")])).unwrap();
+        assert_eq!(none.plugin_loads_dir(), None);
     }
 
     #[test]
