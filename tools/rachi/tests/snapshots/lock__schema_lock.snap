@@ -1,0 +1,41 @@
+---
+source: tools/rachi/tests/lock.rs
+expression: document
+---
+{
+  "commands": {
+    "lock": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi lock` prints.",
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "inhibitor": {
+          "description": "A logind sleep inhibitor was held until the lock was confirmed.",
+          "type": "boolean"
+        },
+        "locked": {
+          "description": "The session is locked: the lock process reported it. `false` only under `--dry-run`.",
+          "type": "boolean"
+        },
+        "waited_ms": {
+          "description": "How long the wait for `locked` took, in milliseconds; absent under `--dry-run`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "locked",
+        "inhibitor",
+        "dry_run"
+      ],
+      "title": "Locked",
+      "type": "object"
+    }
+  }
+}

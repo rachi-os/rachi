@@ -9,12 +9,14 @@ use super::{Finding, QmlLintRule};
 ///
 /// - `FixtureHost.qml` reads the fixture `Theme.json` with `XMLHttpRequest` over `file:`.
 /// - `ShellHost.qml` talks to `rachi-core-serve` through `Quickshell.Io`.
+/// - `LockHost.qml` of the lock starts `rachi-lock-bridge` with `Process` (`apps/rachi-lock/README.md`).
 ///
-/// Both also hold the key-walk loop of `fill` (05.2 open question 4, waiting for the owner): an exception
+/// The first two also hold the key-walk loop of `fill` (05.2 open question 4, waiting for the owner): an exception
 /// from every rule of this module, as variant (a) of that question.
 pub const HOST_ADAPTERS: &[&str] = &[
     "qml/experiments/FixtureHost.qml",
     "qml/experiments/shell/ShellHost.qml",
+    "apps/rachi-lock/LockHost.qml",
 ];
 
 /// A JS function longer than this many lines (from `function` to its closing brace) is a finding.
@@ -218,13 +220,13 @@ mod tests {
     }
 
     #[test]
-    fn only_the_two_adapters_are_exempt() {
+    fn only_the_listed_adapters_are_exempt() {
         let source = "import Quickshell.Io\nItem { function f() { for (const a of b) {} new XMLHttpRequest() } }";
         for adapter in HOST_ADAPTERS {
             assert!(rules(adapter, source).is_empty(), "{adapter}");
         }
         assert!(!rules("qml/experiments/Probe.qml", source).is_empty());
-        assert_eq!(HOST_ADAPTERS.len(), 2);
+        assert_eq!(HOST_ADAPTERS.len(), 3);
     }
 
     #[test]

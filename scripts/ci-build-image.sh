@@ -23,7 +23,7 @@ packages="$(mktemp -d)"
 
 pacman -Syu --noconfirm --needed rust archiso cmake sccache
 cargo build --release -p rachi-testagent -p rachi-install \
-    -p rachi -p rachi-snapboot -p rachi-pkgd -p rachi-inputd -p rachi-lock-auth \
+    -p rachi -p rachi-snapboot -p rachi-pkgd -p rachi-inputd -p rachi-lock-auth -p rachi-lock-bridge \
     -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci \
     -p rachi-niri-bridge
 cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl

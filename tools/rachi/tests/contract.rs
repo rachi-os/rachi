@@ -12,6 +12,7 @@ use std::process::{Command, Output};
 
 use common::daemon::World;
 use common::layout::World as LayoutWorld;
+use common::lock::World as LockWorld;
 use common::notify::World as NotifyWorld;
 use common::server::{Reply, Server};
 use common::wm::World as WmWorld;
@@ -165,6 +166,11 @@ impl Row {
                 LayoutWorld::bare()
             };
             return world.rachi(&arguments[1..]);
+        }
+        if arguments[0] == "lock" {
+            let mut with_json = arguments[1..].to_vec();
+            with_json.push("--json");
+            return LockWorld::new().rachi(&with_json);
         }
         if arguments[0] == "notify" {
             let world = if self.daemon {
@@ -795,6 +801,9 @@ const TABLE: &[Row] = &[
     gives("wm state", 0),
     refuses("wm state", 1, "internal.error").without_daemon(),
     refuses("wm state", 2, "input.invalid").with(&["everything"]),
+    gives("lock", 0).with(&["--dry-run"]),
+    refuses("lock", 1, "lock.timeout").with(&["--timeout-ms", "200"]),
+    refuses("lock", 2, "input.invalid").with(&["--timeout-ms", "soon"]),
     gives("summon", 0).with(&["org.example.Files", "--dry-run"]),
     refuses("summon", 1, "internal.error")
         .with(&["org.example.Files", "--dry-run"])

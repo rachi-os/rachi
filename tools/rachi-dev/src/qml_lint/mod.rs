@@ -87,9 +87,10 @@ pub struct QmlLintOutput {
 
 /// Directories whose files need modules built outside the tree (a plugin, Quickshell); `qmllint`
 /// cannot resolve them, the import rules do not apply to them.
-const UNLINTED_DIRS: &[&str] = &["qml/experiments/shell/"];
+const UNLINTED_DIRS: &[&str] = &["qml/experiments/shell/", "apps/rachi-lock/"];
 
-const QML_DIR: &str = "qml";
+/// Where QML lives: the shared tree and the lock screen, a Quickshell app of its own.
+const QML_DIRS: &[&str] = &["qml", "apps/rachi-lock"];
 
 pub fn run(root: Option<&Path>) -> Result<Report<QmlLintOutput>, AgentError> {
     let root = root.unwrap_or(Path::new("."));
@@ -102,7 +103,9 @@ pub fn run(root: Option<&Path>) -> Result<Report<QmlLintOutput>, AgentError> {
         .detail("value", root.display().to_string()));
     }
     let mut paths = Vec::new();
-    collect_files(&root.join(QML_DIR), "qml", &mut paths)?;
+    for directory in QML_DIRS {
+        collect_files(&root.join(directory), "qml", &mut paths)?;
+    }
     paths.sort();
     let mut findings = Vec::new();
     let mut files = Vec::new();

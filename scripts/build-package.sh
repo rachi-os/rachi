@@ -16,7 +16,11 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out_dir" "$work/out"
 # A copy: `nobody` may not be allowed into the repository or the build directory.
-cp -r distributions/arch "$work/layer"
+# The layer sits where it sits in the repository, so a file of files.toml may come from `../../apps`.
+mkdir -p "$work/repo/distributions" "$work/repo/apps"
+cp -r distributions/arch "$work/repo/distributions/arch"
+cp -r apps/rachi-lock "$work/repo/apps/rachi-lock"
+layer="$work/repo/distributions/arch"
 mkdir "$work/programs" "$work/sources"
 while read -r program; do
     cp "$programs/$program" "$work/programs/"
@@ -29,7 +33,7 @@ version="$(awk -F'"' '/^version = / { print $2; exit }' Cargo.toml)"
 # --nodeps: what a package needs belongs to the installed system.
 build() {
     local package="$1"
-    local -a command=(env HOME="$work" RACHI_VERSION="$version" RACHI_LAYER="$work/layer"
+    local -a command=(env HOME="$work" RACHI_VERSION="$version" RACHI_LAYER="$layer"
         RACHI_PROGRAMS="$work/programs" RACHI_SOURCES="$work/sources"
         PKGDEST="$work/out" PKGEXT=.pkg.tar.zst makepkg --nodeps --force)
     rm -rf "$work/build"

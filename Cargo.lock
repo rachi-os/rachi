@@ -1050,6 +1050,7 @@ dependencies = [
  "rachi-host",
  "rachi-input-core",
  "rachi-ipc",
+ "rachi-lock-core",
  "rachi-module",
  "rachi-osd-core",
  "rachi-paths",
@@ -1071,6 +1072,7 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "toml_edit",
+ "zbus",
 ]
 
 [[package]]
@@ -1300,6 +1302,26 @@ dependencies = [
  "rachi-paths",
  "rustix",
  "tempfile",
+]
+
+[[package]]
+name = "rachi-lock-bridge"
+version = "0.0.0"
+dependencies = [
+ "rachi-auth",
+ "rachi-ipc",
+ "rachi-lock-core",
+ "rachi-paths",
+]
+
+[[package]]
+name = "rachi-lock-core"
+version = "0.0.0"
+dependencies = [
+ "rachi-agent",
+ "rachi-ipc",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

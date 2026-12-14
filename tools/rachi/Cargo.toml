@@ -24,6 +24,7 @@ rachi-config = { workspace = true }
 rachi-state = { workspace = true }
 rachi-doctor = { workspace = true }
 rachi-ipc = { workspace = true }
+rachi-lock-core = { workspace = true }
 rachi-module = { workspace = true }
 rachi-plugin = { workspace = true }
 rachi-pkg-core = { workspace = true }
@@ -42,6 +43,7 @@ schemars = "1.2.3"
 signal-hook = "0.4.4"
 tempfile = "3.27.0"
 toml_edit = "0.25.21"
+zbus = "6.6.0"
 
 [dev-dependencies]
 rachi-wm-runtime = { workspace = true }

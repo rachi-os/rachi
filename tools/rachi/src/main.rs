@@ -8,6 +8,7 @@ mod doctor;
 mod errors;
 mod kbd;
 mod layout;
+mod lock;
 mod module;
 mod notify;
 #[cfg(debug_assertions)]
@@ -194,6 +195,8 @@ enum Command {
     },
     /// Focus the window of an application, or start it
     Summon(summon::Arguments),
+    /// Lock the session; returns only when the lock reports it is locked
+    Lock(lock::Arguments),
     /// The notifications: list, clear, do-not-disturb
     Notify {
         #[command(subcommand)]
@@ -249,6 +252,7 @@ enum SchemaName {
     Wm,
     Notify,
     Summon,
+    Lock,
     Osd,
     Input,
     Kbd,
@@ -273,6 +277,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Wm => wm::schema(),
         SchemaName::Notify => notify::schema(),
         SchemaName::Summon => summon::schema(),
+        SchemaName::Lock => lock::schema(),
         SchemaName::Osd => Ok(rachi_osd_core::topics::schemas()),
         SchemaName::Input => Ok(rachi_input_core::schema()),
         SchemaName::Kbd => kbd::schema(),
@@ -299,6 +304,7 @@ fn main() -> ExitCode {
         Command::Kbd { command } => emit(kbd::run(command, &environment), json),
         Command::Wm { command } => emit(wm::run(command, &environment), json),
         Command::Summon(arguments) => emit(summon::run(arguments, &environment), json),
+        Command::Lock(arguments) => emit(lock::run(arguments, &environment), json),
         Command::Notify { command } => emit(notify::run(command, &environment), json),
         #[cfg(debug_assertions)]
         Command::Osd { command } => emit(osd::run(command, &environment), json),

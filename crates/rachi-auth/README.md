@@ -23,4 +23,4 @@ socket with password attempts, so no other process of the same user can send att
 | `frame` | `write_frame`, `read_frame`, `MAX_FRAME_BYTES`, `FrameError` |
 | `backend` | the trait `Backend`: `check(&Zeroizing<Vec<u8>>) -> bool` |
 | `server` | `serve`: the child's loop over a stream and a backend |
-| `verifier` | `Verifier`: starts the child, `check(password) -> bool`; kills the child on drop |
+| `verifier` | `Verifier`: starts the child, `check(password) -> bool`; `set_patience` (how long a check waits; `rachi-lock-bridge` uses 15 s); `is_usable` (false once the child died or a check failed: the stream is out of step, so the caller starts a new verifier); kills the child on drop |

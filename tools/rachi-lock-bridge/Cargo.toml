@@ -1,0 +1,17 @@
+[package]
+name = "rachi-lock-bridge"
+description = "The helper the QML of rachi-lock starts: password attempts to the checking child, and the locked state to lock.sock"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rachi-auth = { workspace = true }
+rachi-ipc = { workspace = true }
+rachi-lock-core = { workspace = true }
+rachi-paths = { workspace = true }

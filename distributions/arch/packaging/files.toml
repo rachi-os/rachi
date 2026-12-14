@@ -23,6 +23,9 @@ name = "rachi-inputd"
 name = "rachi-lock-auth"
 
 [[program]]
+name = "rachi-lock-bridge"
+
+[[program]]
 name = "agentctl"
 
 [[program]]
@@ -97,6 +100,21 @@ mode = "644"
 [[file]]
 from = "packaging/lock/rachi-lock"
 to = "/etc/pam.d/rachi-lock"
+mode = "644"
+
+[[file]]
+from = "packaging/lock/rachi-lock.service"
+to = "/usr/lib/systemd/user/rachi-lock.service"
+mode = "644"
+
+[[file]]
+from = "../../apps/rachi-lock/shell.qml"
+to = "/usr/share/rachi/lock/shell.qml"
+mode = "644"
+
+[[file]]
+from = "../../apps/rachi-lock/LockHost.qml"
+to = "/usr/share/rachi/lock/LockHost.qml"
 mode = "644"
 
 [[file]]

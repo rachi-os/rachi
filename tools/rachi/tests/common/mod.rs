@@ -3,8 +3,10 @@
 
 #![allow(dead_code)]
 
+pub mod bus;
 pub mod daemon;
 pub mod layout;
+pub mod lock;
 pub mod notify;
 pub mod plugin;
 pub mod wm;
@@ -217,6 +219,7 @@ pub fn catalog() -> ErrorCatalog {
         .with(rachi_pkg_core::errors::ALL)
         .with(adopt_errors::ALL)
         .with(rachi_wallpaper::ERRORS)
+        .with(rachi_lock_core::errors::ALL)
 }
 
 /// A copy of the fixture repository of `rachi-wallpaper`, which a `rachi wallpaper` command reads.

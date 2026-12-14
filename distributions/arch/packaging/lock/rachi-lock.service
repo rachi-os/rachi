@@ -1,0 +1,19 @@
+[Unit]
+Description=Lock screen of the session (rachi-lock)
+Documentation=https://github.com/rachi-os/rachi
+# Started by `rachi lock`, not by the session: the package does not enable it.
+# A restart after a crash locks again at once, and the compositor keeps the session locked in between.
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/quickshell --no-duplicate -p /usr/share/rachi/lock
+Restart=always
+RestartSec=0
+# No network. The Wayland socket, the bus and lock.sock are unix sockets; no setuid is blocked
+# (NoNewPrivileges would stop unix_chkpwd, which pam_unix needs for a user who is not root).
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native

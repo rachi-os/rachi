@@ -290,6 +290,30 @@ expression: schema
       "summary": "The service has no such topic; the other topics of the request stand"
     },
     {
+      "code": 1,
+      "details": [
+        {
+          "description": "What `systemctl` said, not localised",
+          "name": "reason",
+          "required": false
+        }
+      ],
+      "id": "lock.start_failed",
+      "summary": "The unit rachi-lock.service could not be started"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "How long `rachi lock` waited, in milliseconds",
+          "name": "timeout_ms",
+          "required": true
+        }
+      ],
+      "id": "lock.timeout",
+      "summary": "The lock did not report `locked` in time; the screen may not be locked"
+    },
+    {
       "code": 4,
       "details": [
         {

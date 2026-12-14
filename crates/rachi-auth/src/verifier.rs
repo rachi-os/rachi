@@ -3,6 +3,7 @@
 use std::io;
 use std::os::unix::net::UnixStream;
 use std::process::{Child, Command, Stdio};
+use std::time::Duration;
 
 use crate::frame::{read_frame, write_frame};
 use crate::server::YES;
@@ -14,6 +15,7 @@ use crate::server::YES;
 pub struct Verifier {
     child: Child,
     stream: UnixStream,
+    broken: bool,
 }
 
 impl Verifier {
@@ -29,6 +31,7 @@ impl Verifier {
         Ok(Self {
             child,
             stream: parent_end,
+            broken: false,
         })
     }
 
@@ -36,10 +39,25 @@ impl Verifier {
         self.child.id()
     }
 
+    /// How long one check waits for the answer; `None` waits for ever (the start). PAM may hold an
+    /// answer for seconds after a wrong password (`pam_faildelay`), so the caller picks a limit
+    /// well above that.
+    pub fn set_patience(&mut self, patience: Option<Duration>) {
+        let _ = self.stream.set_read_timeout(patience);
+    }
+
+    /// `true` while the child runs and no check has failed. A check that failed (a cut stream, a
+    /// timeout, a wrong frame) leaves requests and answers out of step: start a new verifier.
+    pub fn is_usable(&mut self) -> bool {
+        !self.broken && matches!(self.child.try_wait(), Ok(None))
+    }
+
     /// `true` only when the child answered yes. A dead child, a cut stream, an oversized
     /// password or any other answer is `false`; the password is not kept here.
     pub fn check(&mut self, password: &[u8]) -> bool {
-        self.ask(password).unwrap_or(false)
+        let answer = self.ask(password);
+        self.broken |= answer.is_err();
+        answer.unwrap_or(false)
     }
 
     fn ask(&mut self, password: &[u8]) -> Result<bool, crate::FrameError> {

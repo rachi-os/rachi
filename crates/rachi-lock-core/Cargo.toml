@@ -1,0 +1,17 @@
+[package]
+name = "rachi-lock-core"
+description = "What the lock process, its bridge and `rachi lock` share: the lock.* topic, the lines between the QML and the bridge, the error ids"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rachi-agent = { workspace = true }
+rachi-ipc = { workspace = true }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
