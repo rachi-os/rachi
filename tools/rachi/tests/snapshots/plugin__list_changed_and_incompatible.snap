@@ -1,0 +1,33 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: report
+---
+{
+  "plugins": [
+    {
+      "enabled": false,
+      "findings": [
+        "plugin.receipt_hash_mismatch"
+      ],
+      "id": "changed",
+      "missing": [],
+      "scope": "user",
+      "status": "modified",
+      "version": null
+    },
+    {
+      "enabled": false,
+      "findings": [],
+      "id": "needs.bar",
+      "missing": [
+        "shell.slots",
+        "shell.bar",
+        "shell.qml_host"
+      ],
+      "scope": "user",
+      "status": "incompatible",
+      "version": "1.0.0"
+    }
+  ],
+  "shell": null
+}

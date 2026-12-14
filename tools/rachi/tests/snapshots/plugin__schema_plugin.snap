@@ -1,0 +1,315 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: report
+---
+{
+  "commands": {
+    "disable": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi plugin enable` and `rachi plugin disable` print.",
+      "properties": {
+        "changed": {
+          "description": "False: it was in that state already and nothing was written.",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "Nothing was written: this is what would change.",
+          "type": "boolean"
+        },
+        "enabled": {
+          "description": "The state the plugin is in now.",
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision of the user's place after the change (with `--dry-run`, the one it would\nreach); null when nothing changes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dry_run",
+        "plugin",
+        "enabled",
+        "changed"
+      ],
+      "title": "Changed",
+      "type": "object"
+    },
+    "enable": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi plugin enable` and `rachi plugin disable` print.",
+      "properties": {
+        "changed": {
+          "description": "False: it was in that state already and nothing was written.",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "Nothing was written: this is what would change.",
+          "type": "boolean"
+        },
+        "enabled": {
+          "description": "The state the plugin is in now.",
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "revision": {
+          "description": "The revision of the user's place after the change (with `--dry-run`, the one it would\nreach); null when nothing changes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dry_run",
+        "plugin",
+        "enabled",
+        "changed"
+      ],
+      "title": "Changed",
+      "type": "object"
+    },
+    "list": {
+      "$defs": {
+        "Entry": {
+          "description": "What `rachi plugin list` prints for one directory.",
+          "properties": {
+            "enabled": {
+              "description": "Whether the user enabled it.",
+              "type": "boolean"
+            },
+            "findings": {
+              "description": "The ids of the findings that keep it out (`modified`, `unknown`), else empty.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "id": {
+              "description": "The name of the directory, which is the plugin id.",
+              "type": "string"
+            },
+            "missing": {
+              "description": "The capabilities the enabled shell lacks (`incompatible`), else empty.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "scope": {
+              "$ref": "#/$defs/Scope"
+            },
+            "status": {
+              "$ref": "#/$defs/Status"
+            },
+            "version": {
+              "description": "From the receipt; absent for an unknown directory.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "scope",
+            "status",
+            "enabled",
+            "missing",
+            "findings"
+          ],
+          "type": "object"
+        },
+        "Scope": {
+          "enum": [
+            "user",
+            "system"
+          ],
+          "type": "string"
+        },
+        "Status": {
+          "oneOf": [
+            {
+              "const": "ready",
+              "description": "Vouched for by its receipt and fit for the enabled shell.",
+              "type": "string"
+            },
+            {
+              "const": "incompatible",
+              "description": "Not loaded: the enabled shell does not declare what the plugin needs (05.3). Not broken.",
+              "type": "string"
+            },
+            {
+              "const": "modified",
+              "description": "A receipt is there, the files differ from it or the manifest cannot be read.",
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "description": "A directory no usable receipt vouches for: none, or one that cannot be trusted.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi plugin list` prints.",
+      "properties": {
+        "plugins": {
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "type": "array"
+        },
+        "shell": {
+          "description": "The enabled shell the plugins are held against, or null (no shell enabled).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "plugins"
+      ],
+      "title": "Listing",
+      "type": "object"
+    },
+    "validate": {
+      "$defs": {
+        "Finding": {
+          "description": "Something wrong with a manifest.",
+          "properties": {
+            "evidence": {
+              "description": "The value that is wrong, with what to do about it where that helps.",
+              "type": "string"
+            },
+            "id": {
+              "$ref": "#/$defs/FindingId"
+            }
+          },
+          "required": [
+            "id",
+            "evidence"
+          ],
+          "type": "object"
+        },
+        "FindingId": {
+          "oneOf": [
+            {
+              "const": "plugin.manifest_unknown_kind",
+              "description": "A `kinds` entry that is not an extension point of 05.3.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.manifest_unknown_cap",
+              "description": "A name in `requires.caps` that is not in the registry (01.7).",
+              "type": "string"
+            },
+            {
+              "const": "plugin.manifest_entrypoint_without_kind",
+              "description": "A key of `entryPoints` whose kind is not in `kinds`.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.manifest_barwidget_without_priority",
+              "description": "A bar widget without `barWidget.priority` (16.1).",
+              "type": "string"
+            },
+            {
+              "const": "plugin.manifest_layer_replacement",
+              "description": "A `kinds` entry names a layer of the system: that is a module, not a plugin.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.manifest_ungenerable_permission",
+              "description": "A right that expands to no row of the allowlist (ADR-0041).",
+              "type": "string"
+            },
+            {
+              "const": "plugin.receipt_unknown",
+              "description": "The receipt of a plugin is unreadable, incomplete or written by a newer RachiOS: the\ndirectory is unknown and is not loaded.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.directory_without_receipt",
+              "description": "A plugin directory that no receipt vouches for.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.receipt_hash_mismatch",
+              "description": "A file whose bytes differ from the receipt.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.receipt_mode_changed",
+              "description": "A file whose permission bits differ from the receipt.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.receipt_file_missing",
+              "description": "A file of the receipt that is not on disk.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.receipt_file_extra",
+              "description": "A file on disk that the receipt does not list.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.installed_manifest_unreadable",
+              "description": "The manifest of an installed plugin cannot be read.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi plugin validate` prints.",
+      "properties": {
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/Finding"
+          },
+          "type": "array"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "target": {
+          "description": "The directory checked, or `installed`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "target",
+        "ok",
+        "findings"
+      ],
+      "title": "Validated",
+      "type": "object"
+    }
+  },
+  "doctor": [
+    "plugin.receipt_unknown",
+    "plugin.directory_without_receipt",
+    "plugin.receipt_hash_mismatch",
+    "plugin.receipt_mode_changed",
+    "plugin.receipt_file_missing",
+    "plugin.receipt_file_extra",
+    "plugin.installed_manifest_unreadable",
+    "plugin.place_unknown",
+    "plugin.incompatible_with_shell"
+  ]
+}

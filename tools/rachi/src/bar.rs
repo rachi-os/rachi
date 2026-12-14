@@ -81,7 +81,7 @@ pub enum Command {
 }
 
 /// The caps of a module as the registry declares them; a name outside it declares nothing.
-fn caps_of(installed: &Installed) -> CapSet {
+pub(crate) fn caps_of(installed: &Installed) -> CapSet {
     installed
         .manifest
         .caps

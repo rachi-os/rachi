@@ -5,6 +5,7 @@
 
 pub mod daemon;
 pub mod layout;
+pub mod plugin;
 pub mod wm;
 
 #[path = "../../../../crates/rachi-wallpaper-net/tests/support/server.rs"]
@@ -157,6 +158,15 @@ impl Sandbox {
                 "XDG_CONFIG_HOME",
                 self.directory.path().join("home/.config"),
             )
+            .env(
+                "XDG_DATA_HOME",
+                self.directory.path().join("home/.local/share"),
+            )
+            .env(
+                "XDG_STATE_HOME",
+                self.directory.path().join("home/.local/state"),
+            )
+            .env_remove("XDG_RUNTIME_DIR")
             .env("LANG", "C")
             .env("LC_ALL", "C");
         command
@@ -189,6 +199,7 @@ pub fn catalog() -> ErrorCatalog {
         .with(rachi_snap::started::errors::ALL)
         .with(rachi_tx::errors::ALL)
         .with(rachi_module::errors::ALL)
+        .with(rachi_plugin::errors::ALL)
         .with(rachi_pkg_core::errors::ALL)
         .with(adopt_errors::ALL)
         .with(rachi_wallpaper::ERRORS)

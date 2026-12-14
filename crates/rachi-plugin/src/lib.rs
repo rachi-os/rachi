@@ -1,5 +1,6 @@
 //! `rachi-plugin`: plugins of the shell and the model of their `manifest.json`.
 
+pub mod enabled;
 pub mod errors;
 pub mod generations;
 pub mod host;

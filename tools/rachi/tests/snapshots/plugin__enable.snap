@@ -1,0 +1,11 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: report
+---
+{
+  "changed": true,
+  "dry_run": false,
+  "enabled": true,
+  "plugin": "b.sync",
+  "revision": 1
+}

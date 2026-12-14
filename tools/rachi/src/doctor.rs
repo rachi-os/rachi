@@ -68,7 +68,9 @@ pub fn run(
     let user = UserPaths::from_env_or_home(|| home_in_user_database(environment));
     let mut context =
         Context::new(&mut *host, &environment.system, &*snapshots).with_user(user.as_ref());
-    let report = rachi_doctor::run(&rachi_doctor::checks::all(), &mut context, repair);
+    let mut checks = rachi_doctor::checks::all();
+    checks.push(Box::new(crate::plugin::PluginLayer));
+    let report = rachi_doctor::run(&checks, &mut context, repair);
     let text = render(&report);
     if report.has_problems() {
         Ok(Report::problems(report, text))

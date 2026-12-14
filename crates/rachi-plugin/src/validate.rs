@@ -61,12 +61,27 @@ pub enum FindingId {
 }
 
 impl FindingId {
-    /// The id as it is printed: `plugin.manifest_unknown_kind`.
+    /// The id as it is printed: `plugin.manifest_unknown_kind`. The same text as the `serde` name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::UnknownKind => "plugin.manifest_unknown_kind",
+            Self::UnknownCap => "plugin.manifest_unknown_cap",
+            Self::EntryPointWithoutKind => "plugin.manifest_entrypoint_without_kind",
+            Self::BarWidgetWithoutPriority => "plugin.manifest_barwidget_without_priority",
+            Self::LayerReplacement => "plugin.manifest_layer_replacement",
+            Self::UngenerablePermission => "plugin.manifest_ungenerable_permission",
+            Self::ReceiptUnknown => "plugin.receipt_unknown",
+            Self::DirectoryWithoutReceipt => "plugin.directory_without_receipt",
+            Self::ReceiptHashMismatch => "plugin.receipt_hash_mismatch",
+            Self::ReceiptModeChanged => "plugin.receipt_mode_changed",
+            Self::ReceiptFileMissing => "plugin.receipt_file_missing",
+            Self::ReceiptFileExtra => "plugin.receipt_file_extra",
+            Self::ManifestUnreadable => "plugin.installed_manifest_unreadable",
+        }
+    }
+
     pub fn name(self) -> String {
-        serde_json::to_value(self)
-            .ok()
-            .and_then(|value| value.as_str().map(str::to_owned))
-            .unwrap_or_default()
+        self.as_str().to_owned()
     }
 }
 
@@ -156,6 +171,34 @@ fn check_permissions(manifest: &Manifest, findings: &mut Vec<Finding>) {
                 FindingId::UngenerablePermission,
                 format!("{right}: {item}"),
             ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_printed_name_is_the_serde_name() {
+        let all = [
+            FindingId::UnknownKind,
+            FindingId::UnknownCap,
+            FindingId::EntryPointWithoutKind,
+            FindingId::BarWidgetWithoutPriority,
+            FindingId::LayerReplacement,
+            FindingId::UngenerablePermission,
+            FindingId::ReceiptUnknown,
+            FindingId::DirectoryWithoutReceipt,
+            FindingId::ReceiptHashMismatch,
+            FindingId::ReceiptModeChanged,
+            FindingId::ReceiptFileMissing,
+            FindingId::ReceiptFileExtra,
+            FindingId::ManifestUnreadable,
+        ];
+        for id in all {
+            let serde_name = serde_json::to_value(id).unwrap();
+            assert_eq!(serde_name, id.as_str());
         }
     }
 }

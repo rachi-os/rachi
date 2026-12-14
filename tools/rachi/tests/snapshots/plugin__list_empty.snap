@@ -1,0 +1,8 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: report
+---
+{
+  "plugins": [],
+  "shell": null
+}

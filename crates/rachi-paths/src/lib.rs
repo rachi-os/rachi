@@ -469,6 +469,12 @@ impl UserPaths {
         self.plugin_receipts_dir().join("revision.json")
     }
 
+    /// Which plugins the user enabled, of either scope: `plugins-enabled.json`. Outside the receipts
+    /// directory, so that no plugin id can name it (05.3 leaves the place open).
+    pub fn plugin_enabled_file(&self) -> PathBuf {
+        self.state_dir().join("plugins-enabled.json")
+    }
+
     /// The floating positions the layout daemon remembers by `app_id`.
     pub fn layout_positions(&self) -> PathBuf {
         self.state_dir().join("layout-positions.json")
@@ -581,6 +587,10 @@ mod tests {
         assert_eq!(
             user.plugins_dir(),
             Path::new("/home/ann/.local/share/rachi/plugins")
+        );
+        assert_eq!(
+            user.plugin_enabled_file(),
+            Path::new("/home/ann/.local/state/rachi/plugins-enabled.json")
         );
     }
 

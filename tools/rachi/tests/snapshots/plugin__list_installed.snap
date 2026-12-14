@@ -1,0 +1,27 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: report
+---
+{
+  "plugins": [
+    {
+      "enabled": false,
+      "findings": [],
+      "id": "a.clock",
+      "missing": [],
+      "scope": "user",
+      "status": "ready",
+      "version": "1.2.0"
+    },
+    {
+      "enabled": false,
+      "findings": [],
+      "id": "b.sync",
+      "missing": [],
+      "scope": "user",
+      "status": "ready",
+      "version": "0.3.1"
+    }
+  ],
+  "shell": "shell.rachi"
+}

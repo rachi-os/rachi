@@ -164,3 +164,27 @@ fn directory_without_receipt_is_not_loaded() {
     assert!(outcome.loaded.is_empty());
     assert_eq!(ids(&outcome.findings), ["plugin.directory_without_receipt"]);
 }
+
+#[test]
+fn inspect_tells_an_unknown_directory_from_a_changed_one() {
+    use rachi_plugin::installed::{Inspected, inspect};
+    let fixture = Fixture::new();
+    let Inspected::LeftOut { receipt, .. } = inspect(&fixture.dir(), &fixture.receipts) else {
+        panic!("no receipt, left out")
+    };
+    assert!(!receipt);
+    fixture.install("1.0.0");
+    assert!(matches!(
+        inspect(&fixture.dir(), &fixture.receipts),
+        Inspected::Plugin(_)
+    ));
+    fs::write(fixture.dir().join("Widget.qml"), "Item { x: 1 }\n").unwrap();
+    let Inspected::LeftOut {
+        receipt, findings, ..
+    } = inspect(&fixture.dir(), &fixture.receipts)
+    else {
+        panic!("changed, left out")
+    };
+    assert!(receipt);
+    assert_eq!(ids(&findings), ["plugin.receipt_hash_mismatch"]);
+}

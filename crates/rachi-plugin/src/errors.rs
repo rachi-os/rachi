@@ -50,6 +50,26 @@ pub const ROLLBACK_FAILED: ErrorSpec = ErrorSpec {
     ],
 };
 
+pub const NOT_INSTALLED: ErrorSpec = ErrorSpec {
+    id: "plugin.not_installed",
+    code: ExitCode::InvalidInput,
+    summary: "No plugin of this id is installed",
+    details: &[DetailField::required("plugin", "The plugin id")],
+};
+
+pub const NOT_LOADABLE: ErrorSpec = ErrorSpec {
+    id: "plugin.not_loadable",
+    code: ExitCode::Failure,
+    summary: "The plugin is installed but cannot be loaded (no receipt, or files that differ from it); it was not enabled",
+    details: &[
+        DetailField::required("plugin", "The plugin id"),
+        DetailField::required(
+            "findings",
+            "The ids of the findings, from `rachi plugin validate --installed`",
+        ),
+    ],
+};
+
 /// Every id of the plugin install, in the order they are published.
 pub const ALL: &[ErrorSpec] = &[
     PATH_OUTSIDE_WHITELIST,
@@ -57,4 +77,6 @@ pub const ALL: &[ErrorSpec] = &[
     ALREADY_INSTALLED,
     INSTALL_FAILED,
     ROLLBACK_FAILED,
+    NOT_INSTALLED,
+    NOT_LOADABLE,
 ];

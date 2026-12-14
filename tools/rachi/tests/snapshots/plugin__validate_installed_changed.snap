@@ -1,0 +1,14 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: report
+---
+{
+  "findings": [
+    {
+      "evidence": "Widget.qml: sha256 86b757dc0b0daf95a3a3959a763791555471f63032db98c7af22e2e2cd6cd726, the receipt has 0bfacd0a2c7ea9b9a32934f6fbcaf541019c6ae96c688d77cf520982e94a34c2",
+      "id": "plugin.receipt_hash_mismatch"
+    }
+  ],
+  "ok": false,
+  "target": "installed"
+}

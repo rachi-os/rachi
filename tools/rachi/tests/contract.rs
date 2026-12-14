@@ -477,6 +477,28 @@ fn already_rachios(sandbox: &Sandbox) {
     sandbox.put("etc/rachi/install.toml", "mode = \"installed\"\n");
 }
 
+fn a_service_plugin(sandbox: &Sandbox) {
+    sandbox.install_plugin("b.sync", "service", "0.3.1");
+}
+
+fn a_changed_plugin(sandbox: &Sandbox) {
+    a_service_plugin(sandbox);
+    std::fs::write(
+        sandbox.user_plugin_dir("b.sync").join("Widget.qml"),
+        "changed\n",
+    )
+    .expect("a changed file");
+}
+
+fn a_directory_without_receipt(sandbox: &Sandbox) {
+    sandbox.plugin_directory("b.sync", "service");
+}
+
+fn a_bar_widget_and_a_shell_without_slots(sandbox: &Sandbox) {
+    sandbox.install_plugin("b.sync", "bar-widget", "0.3.1");
+    sandbox.enabled_shell("other", &["shell.lock"]);
+}
+
 const HOME_KEY: &str = "snapshots.snapboot.home";
 
 const TABLE: &[Row] = &[
@@ -690,6 +712,41 @@ const TABLE: &[Row] = &[
     refuses("bar set", 2, "input.invalid").with(&["position"]),
     refuses("bar reset", 6, "module.unsupported"),
     refuses("bar reset", 2, "input.invalid").with(&["--monitor"]),
+    gives("plugin list", 0),
+    gives("plugin list", 0).on(a_service_plugin),
+    refuses("plugin list", 2, "input.invalid").with(&["everything"]),
+    gives("plugin validate", 0).with(&["--installed"]),
+    gives("plugin validate", 4)
+        .with(&["--installed"])
+        .on(a_changed_plugin),
+    refuses("plugin validate", 2, "input.invalid"),
+    gives("plugin enable", 0)
+        .with(&["b.sync"])
+        .on(a_service_plugin),
+    gives("plugin enable", 0)
+        .with(&["b.sync", "--dry-run"])
+        .on(a_service_plugin),
+    refuses("plugin enable", 2, "plugin.not_installed").with(&["ghost", "--dry-run"]),
+    refuses("plugin enable", 6, "module.unsupported")
+        .with(&["b.sync", "--dry-run"])
+        .on(a_bar_widget_and_a_shell_without_slots),
+    refuses("plugin enable", 1, "plugin.not_loadable")
+        .with(&["b.sync"])
+        .on(a_directory_without_receipt),
+    refuses("plugin enable", 2, "plugin.not_installed").with(&["ghost"]),
+    refuses("plugin enable", 2, "input.invalid"),
+    refuses("plugin enable", 6, "module.unsupported")
+        .with(&["b.sync"])
+        .on(a_bar_widget_and_a_shell_without_slots),
+    gives("plugin disable", 0)
+        .with(&["b.sync"])
+        .on(a_service_plugin),
+    gives("plugin disable", 0)
+        .with(&["b.sync", "--dry-run"])
+        .on(a_service_plugin),
+    refuses("plugin disable", 2, "plugin.not_installed").with(&["ghost"]),
+    refuses("plugin disable", 2, "plugin.not_installed").with(&["ghost", "--dry-run"]),
+    refuses("plugin disable", 2, "input.invalid"),
     gives("wallpaper repo verify", 0)
         .with(&["--licences"])
         .on_clone(a_clone_without_findings),

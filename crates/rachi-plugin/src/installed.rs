@@ -88,10 +88,85 @@ pub fn check_installed(directory: &Path, receipt: &Receipt) -> Vec<Finding> {
     findings
 }
 
-/// Looks at every subdirectory of `plugins_dir` (its name is the plugin id) against the receipts
-/// in `receipts_dir`. Directories come in name order.
+/// What one plugin directory turned out to be.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Inspected {
+    /// May be loaded.
+    Plugin(Box<InstalledPlugin>),
+    /// Stays out; the findings say why. `receipt` is false when no usable receipt vouches for the
+    /// directory (none, or one that cannot be trusted): an unknown directory, not a changed one.
+    LeftOut {
+        id: String,
+        receipt: bool,
+        findings: Vec<Finding>,
+    },
+}
+
+/// Looks at one plugin directory (its name is the plugin id) against the receipts in `receipts_dir`.
+pub fn inspect(directory: &Path, receipts_dir: &Path) -> Inspected {
+    let id = directory
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let left_out = |receipt, id, findings| Inspected::LeftOut {
+        id,
+        receipt,
+        findings,
+    };
+    let receipt = match receipt::read(receipts_dir, &id) {
+        ReceiptState::Missing => {
+            let findings = vec![finding(FindingId::DirectoryWithoutReceipt, &id)];
+            return left_out(false, id, findings);
+        }
+        ReceiptState::Unknown(reason) => {
+            let findings = vec![finding(
+                FindingId::ReceiptUnknown,
+                format!("{id}: {reason}"),
+            )];
+            return left_out(false, id, findings);
+        }
+        ReceiptState::Valid(receipt) => receipt,
+    };
+    let mismatches = check_installed(directory, &receipt);
+    if !mismatches.is_empty() {
+        return left_out(true, id, mismatches);
+    }
+    let manifest = fs::read_to_string(directory.join("manifest.json"))
+        .map_err(|cause| cause.to_string())
+        .and_then(|text| Manifest::parse(&text).map_err(|cause| cause.to_string()));
+    match manifest {
+        Ok(manifest) => Inspected::Plugin(Box::new(InstalledPlugin {
+            version: receipt.version.clone(),
+            id,
+            directory: directory.to_path_buf(),
+            manifest,
+            receipt,
+        })),
+        Err(cause) => {
+            let findings = vec![finding(
+                FindingId::ManifestUnreadable,
+                format!("{id}: {cause}"),
+            )];
+            left_out(true, id, findings)
+        }
+    }
+}
+
+/// Looks at every subdirectory of `plugins_dir` against the receipts in `receipts_dir`.
+/// Directories come in name order.
 pub fn scan(plugins_dir: &Path, receipts_dir: &Path) -> Scan {
     let mut outcome = Scan::default();
+    for directory in directories_of(plugins_dir) {
+        match inspect(&directory, receipts_dir) {
+            Inspected::Plugin(plugin) => outcome.loaded.push(*plugin),
+            Inspected::LeftOut { findings, .. } => outcome.findings.extend(findings),
+        }
+    }
+    outcome
+}
+
+/// The plugin directories of `plugins_dir` in name order.
+pub fn directories_of(plugins_dir: &Path) -> Vec<PathBuf> {
     let mut directories: Vec<PathBuf> = fs::read_dir(plugins_dir)
         .into_iter()
         .flatten()
@@ -100,45 +175,5 @@ pub fn scan(plugins_dir: &Path, receipts_dir: &Path) -> Scan {
         .filter(|path| path.is_dir())
         .collect();
     directories.sort();
-    for directory in directories {
-        let id = directory
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        match receipt::read(receipts_dir, &id) {
-            ReceiptState::Missing => outcome
-                .findings
-                .push(finding(FindingId::DirectoryWithoutReceipt, &id)),
-            ReceiptState::Unknown(reason) => outcome.findings.push(finding(
-                FindingId::ReceiptUnknown,
-                format!("{id}: {reason}"),
-            )),
-            ReceiptState::Valid(receipt) => load(directory, id, receipt, &mut outcome),
-        }
-    }
-    outcome
-}
-
-fn load(directory: PathBuf, id: String, receipt: Receipt, outcome: &mut Scan) {
-    let mismatches = check_installed(&directory, &receipt);
-    if !mismatches.is_empty() {
-        outcome.findings.extend(mismatches);
-        return;
-    }
-    let manifest = fs::read_to_string(directory.join("manifest.json"))
-        .map_err(|cause| cause.to_string())
-        .and_then(|text| Manifest::parse(&text).map_err(|cause| cause.to_string()));
-    match manifest {
-        Ok(manifest) => outcome.loaded.push(InstalledPlugin {
-            version: receipt.version.clone(),
-            id,
-            directory,
-            manifest,
-            receipt,
-        }),
-        Err(cause) => outcome.findings.push(finding(
-            FindingId::ManifestUnreadable,
-            format!("{id}: {cause}"),
-        )),
-    }
+    directories
 }

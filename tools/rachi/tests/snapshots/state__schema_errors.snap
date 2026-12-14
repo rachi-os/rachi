@@ -606,6 +606,110 @@ expression: schema
     },
     {
       "code": 1,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        }
+      ],
+      "id": "plugin.already_installed",
+      "summary": "A directory or a receipt of this plugin id is already there; nothing was changed"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        },
+        {
+          "description": "The step that failed",
+          "name": "step",
+          "required": true
+        }
+      ],
+      "id": "plugin.install_failed",
+      "summary": "The install failed and was rolled back; nothing of the plugin is left"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        },
+        {
+          "description": "What stopped the rollback",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "plugin.install_rollback_failed",
+      "summary": "The install failed and the rollback did not finish; the journal is kept for recovery"
+    },
+    {
+      "code": 2,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        }
+      ],
+      "id": "plugin.not_installed",
+      "summary": "No plugin of this id is installed"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        },
+        {
+          "description": "The ids of the findings, from `rachi plugin validate --installed`",
+          "name": "findings",
+          "required": true
+        }
+      ],
+      "id": "plugin.not_loadable",
+      "summary": "The plugin is installed but cannot be loaded (no receipt, or files that differ from it); it was not enabled"
+    },
+    {
+      "code": 2,
+      "details": [
+        {
+          "description": "The path, as the source or the manifest names it",
+          "name": "path",
+          "required": true
+        },
+        {
+          "description": "absolute, parent_component, symlink, not_regular or unknown_kind",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "plugin.path_outside_whitelist",
+      "summary": "A file of the plugin has a path or a kind the install does not place; nothing was written"
+    },
+    {
+      "code": 2,
+      "details": [
+        {
+          "description": "What is wrong with it",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "plugin.source_invalid",
+      "summary": "The source directory is not an installable plugin; nothing was written"
+    },
+    {
+      "code": 1,
       "details": [],
       "id": "rollback.interrupted",
       "summary": "A rollback of the root stopped half-way; the next changing command completes or discards it"

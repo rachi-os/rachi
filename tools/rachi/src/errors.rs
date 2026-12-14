@@ -16,6 +16,7 @@ pub fn catalog() -> ErrorCatalog {
         .with(rachi_module::errors::ALL)
         .with(rachi_pkg_core::errors::ALL)
         .with(rachi_ipc::types::errors::ALL)
+        .with(rachi_plugin::errors::ALL)
         .with(crate::adopt::errors::ALL)
         .with(rachi_wallpaper::ERRORS)
 }

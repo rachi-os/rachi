@@ -9,6 +9,7 @@ mod errors;
 mod layout;
 mod module;
 mod pkg;
+mod plugin;
 #[cfg(debug_assertions)]
 mod sandbox;
 mod snap;
@@ -186,6 +187,11 @@ enum Command {
         #[command(subcommand)]
         command: bar::Command,
     },
+    /// The plugins of the shell: list, validate, enable, disable
+    Plugin {
+        #[command(subcommand)]
+        command: plugin::Command,
+    },
     /// Check wallpaper repositories
     Wallpaper {
         #[command(subcommand)]
@@ -214,6 +220,7 @@ enum SchemaName {
     Layout,
     Layouts,
     PluginManifest,
+    Plugin,
     Wallpaper,
     Wm,
 }
@@ -231,6 +238,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Adopt => adopt::schema(),
         SchemaName::Layout => layout::schema(),
         SchemaName::Layouts => layout::file_schema(),
+        SchemaName::Plugin => plugin::schema(),
         SchemaName::PluginManifest => Ok(rachi_plugin::manifest::schema()),
         SchemaName::Wallpaper => wallpaper::schema(),
         SchemaName::Wm => wm::schema(),
@@ -256,6 +264,7 @@ fn main() -> ExitCode {
         Command::Layout { command } => emit(layout::run(command, &environment), json),
         Command::Wm { command } => emit(wm::run(command, &environment), json),
         Command::Bar { command } => emit(bar::run(command, &environment), json),
+        Command::Plugin { command } => emit(plugin::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),
         Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {
