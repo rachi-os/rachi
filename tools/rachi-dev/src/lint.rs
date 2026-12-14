@@ -83,7 +83,7 @@ pub fn run(root: Option<&Path>) -> Result<Report<LintOutput>, AgentError> {
     }
     let mut files = Vec::new();
     for dir in SCANNED_DIRS {
-        collect_rust_files(&root.join(dir), &mut files)?;
+        collect_files(&root.join(dir), "rs", &mut files)?;
     }
     files.sort();
     let mut findings = Vec::new();
@@ -118,8 +118,12 @@ fn report(findings: Vec<Finding>, files: usize) -> Report<LintOutput> {
     Report::problems(LintOutput { findings, files }, text)
 }
 
-/// Recursive walk that skips `target`; a missing directory is simply empty.
-fn collect_rust_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), AgentError> {
+/// Recursive walk for files with one extension that skips `target`; a missing directory is simply empty.
+pub fn collect_files(
+    dir: &Path,
+    extension: &str,
+    files: &mut Vec<PathBuf>,
+) -> Result<(), AgentError> {
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(cause) if cause.kind() == std::io::ErrorKind::NotFound => return Ok(()),
@@ -131,15 +135,15 @@ fn collect_rust_files(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), AgentE
             if path.file_name().is_some_and(|name| name == "target") {
                 continue;
             }
-            collect_rust_files(&path, files)?;
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            collect_files(&path, extension, files)?;
+        } else if path.extension().is_some_and(|found| found == extension) {
             files.push(path);
         }
     }
     Ok(())
 }
 
-fn relative_path(root: &Path, file: &Path) -> String {
+pub fn relative_path(root: &Path, file: &Path) -> String {
     file.strip_prefix(root)
         .unwrap_or(file)
         .components()

@@ -17,6 +17,10 @@ run = "cargo run -q -p rachi-dev -- deps"
 description = "Isolation lint: no literal system paths outside the platform crates"
 run = "cargo run -q -p rachi-dev -- lint"
 
+[tasks.qml-lint]
+description = "QML: import rules of Rachi.Ui and qmllint with warnings as errors (skips qmllint without Qt; REQUIRE_QT=1 makes that a failure)"
+run = "cargo run -q -p rachi-dev -- qml-lint"
+
 [tasks.links]
 description = "Relative links in the documents resolve"
 run = "python3 -I scripts/check-links.py ."
@@ -36,6 +40,7 @@ run = [
     "cargo clippy --workspace --all-targets -- -D warnings",
     "cargo run -q -p rachi-dev -- deps",
     "cargo run -q -p rachi-dev -- lint",
+    "cargo run -q -p rachi-dev -- qml-lint",
     "python3 -I scripts/check-links.py .",
     "scripts/tests/run.sh",
     "cargo test --workspace",
@@ -56,6 +61,10 @@ run = "scripts/dev-shell.sh"
 [tasks.qt-versions]
 description = "Versions of qmake6, qmllint, qmltestrunner and quickshell in the development container"
 run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/qt-versions.sh"
+
+[tasks.qmltest]
+description = "QML tests (qmltestrunner, offscreen) over qml/**/tst_*.qml, after the script's self-test; REQUIRE_QT=1 makes a missing Qt a failure"
+run = "DEV_SHELL_TTY= DEV_SHELL_ARGS=\"--env REQUIRE_QT=${REQUIRE_QT:-0}\" scripts/dev-shell.sh bash -c 'scripts/tests/qmltest-sh-test.sh && scripts/qmltest.sh'"
 
 [tasks.vmtest]
 description = "VM scenarios on QEMU inside the development container (KVM from the host)"

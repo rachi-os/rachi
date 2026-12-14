@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 if command -v shellcheck >/dev/null 2>&1; then
-    shellcheck scripts/adopt.sh scripts/tests/adopt-sh-test.sh scripts/tests/run.sh scripts/tests/packaging-test.sh scripts/build-package.sh
+    shellcheck scripts/adopt.sh scripts/tests/adopt-sh-test.sh scripts/tests/run.sh scripts/tests/packaging-test.sh scripts/build-package.sh scripts/qmltest.sh scripts/tests/qmltest-sh-test.sh
 else
     echo "shellcheck is not installed, skipping it" >&2
 fi

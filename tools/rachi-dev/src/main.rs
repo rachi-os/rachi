@@ -5,6 +5,7 @@ mod affected;
 mod deps;
 mod errors;
 mod lint;
+mod qml_lint;
 mod testmap;
 mod vcs;
 mod workspace;
@@ -43,6 +44,12 @@ enum Command {
         #[arg(long)]
         root: Option<PathBuf>,
     },
+    /// Import rules of Rachi.Ui and qmllint with warnings as errors
+    QmlLint {
+        /// Repository root holding `qml/` (default: current directory)
+        #[arg(long)]
+        root: Option<PathBuf>,
+    },
     /// List the workspace packages a change can affect
     Affected {
         /// Revision to compare with (default: trunk() for jj, origin/development for git)
@@ -67,6 +74,7 @@ enum SchemaName {
     Errors,
     Deps,
     Lint,
+    QmlLint,
     Affected,
 }
 
@@ -75,6 +83,7 @@ fn schema(name: SchemaName) -> Value {
         SchemaName::Errors => errors_schema(&errors::catalog()),
         SchemaName::Deps => output_schema::<deps::DepsOutput>(),
         SchemaName::Lint => output_schema::<lint::LintOutput>(),
+        SchemaName::QmlLint => output_schema::<qml_lint::QmlLintOutput>(),
         SchemaName::Affected => output_schema::<affected::AffectedOutput>(),
     }
 }
@@ -88,6 +97,7 @@ fn main() -> ExitCode {
     let code = match cli.command {
         Command::Deps { manifest_path } => emit(deps::run(manifest_path.as_deref()), json),
         Command::Lint { root } => emit(lint::run(root.as_deref()), json),
+        Command::QmlLint { root } => emit(qml_lint::run(root.as_deref()), json),
         Command::Affected {
             base,
             files,
