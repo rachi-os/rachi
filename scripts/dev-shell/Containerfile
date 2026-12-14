@@ -3,13 +3,19 @@
 # host stay outside by construction. QEMU and a kernel are here so that VM
 # scenarios run without installing anything on the host. The full QEMU set is
 # deliberate: with qemu-base plus the virtio-vga module alone the display device
-# crashes QEMU at start.
+# crashes QEMU at start. The Qt 6 set, Quickshell and the C++ toolchain of
+# base-devel are for the QML apps built with cxx-qt (apps/rachi-core-qml); the
+# Qt version is pinned with the image (ADR-0018).
 FROM docker.io/archlinux/archlinux:base-devel
 
 RUN pacman -Syu --noconfirm --needed \
         rust jujutsu git python gitleaks cargo-nextest sccache \
         qemu-desktop edk2-ovmf linux busybox kmod cpio zstd \
         openssh swtpm \
+    && pacman -Scc --noconfirm
+
+RUN pacman -Syu --noconfirm --needed --disable-download-timeout \
+        qt6-base qt6-declarative qt6-svg qt6-wayland qt6-shadertools qt6-tools quickshell \
     && pacman -Scc --noconfirm
 
 ENV CARGO_HOME=/cache/cargo \

@@ -2,6 +2,8 @@
 /tools/target/
 /target/
 /apps/*/target/
+/apps/*/.qmlls.ini
+/apps/*/qml/
 
 # agent tooling
 strix_runs/

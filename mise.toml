@@ -53,6 +53,10 @@ run = "scripts/push.sh"
 description = "Shell in the development container: the toolchain, only this repository mounted"
 run = "scripts/dev-shell.sh"
 
+[tasks.qt-versions]
+description = "Versions of qmake6, qmllint, qmltestrunner and quickshell in the development container"
+run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/qt-versions.sh"
+
 [tasks.vmtest]
 description = "VM scenarios on QEMU inside the development container (KVM from the host)"
 run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/vmtest.sh"
