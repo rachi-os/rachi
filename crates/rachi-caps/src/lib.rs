@@ -245,6 +245,43 @@ pub mod wm {
     ];
 }
 
+/// Capabilities of the modules of kind `shell`: the desktop shell.
+///
+/// `shell.slots` is not here: its row is declared in the change that brings
+/// the code hosting the slots (01.7), not before.
+pub mod shell {
+    use super::Cap;
+
+    /// A QML host with `Rachi.Ui`; plugins that draw in the shell need it.
+    pub const QML_HOST: Cap = Cap::new("shell.qml_host");
+    /// The bar.
+    pub const BAR: Cap = Cap::new("shell.bar");
+    /// The Control Center.
+    pub const CONTROL_CENTER: Cap = Cap::new("shell.control_center");
+    /// The launcher window; search and ranking belong to the launcher daemon.
+    pub const LAUNCHER_UI: Cap = Cap::new("shell.launcher_ui");
+    /// Notifications are drawn; the server and the history belong to the notification daemon.
+    pub const NOTIFICATIONS_UI: Cap = Cap::new("shell.notifications_ui");
+    /// On-screen indicators (volume, brightness).
+    pub const OSD: Cap = Cap::new("shell.osd");
+    /// The effects of the shell by level.
+    pub const EFFECTS: Cap = Cap::new("shell.effects");
+    /// The lock screen: mandatory, an implementation without it is not enabled.
+    pub const LOCK: Cap = Cap::new("shell.lock");
+
+    /// Every capability of the kind declared today, in the order of the registry.
+    pub const ALL: [Cap; 8] = [
+        QML_HOST,
+        BAR,
+        CONTROL_CENTER,
+        LAUNCHER_UI,
+        NOTIFICATIONS_UI,
+        OSD,
+        EFFECTS,
+        LOCK,
+    ];
+}
+
 #[cfg(test)]
 mod tests {
     use rachi_agent::ExitCode;
@@ -330,6 +367,29 @@ mod tests {
                 "layout.snap_zones",
             ]
         );
+    }
+
+    #[test]
+    fn shell_caps_equal_registry_rows() {
+        let names: Vec<&str> = shell::ALL.iter().map(|cap| cap.name()).collect();
+        assert_eq!(
+            names,
+            [
+                "shell.qml_host",
+                "shell.bar",
+                "shell.control_center",
+                "shell.launcher_ui",
+                "shell.notifications_ui",
+                "shell.osd",
+                "shell.effects",
+                "shell.lock",
+            ]
+        );
+    }
+
+    #[test]
+    fn shell_slots_not_declared_without_code() {
+        assert!(shell::ALL.iter().all(|cap| cap.name() != "shell.slots"));
     }
 
     #[test]

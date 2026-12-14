@@ -20,6 +20,7 @@ rachi-host = { path = "crates/rachi-host", version = "0.0.0" }
 rachi-snap = { path = "crates/rachi-snap", version = "0.0.0" }
 rachi-wallpaper = { path = "crates/rachi-wallpaper", version = "0.0.0" }
 rachi-wallpaper-net = { path = "crates/rachi-wallpaper-net", version = "0.0.0" }
+rachi-shell-core = { path = "crates/rachi-shell-core", version = "0.0.0" }
 rachi-wm = { path = "crates/rachi-wm", version = "0.0.0" }
 rachi-wm-runtime = { path = "crates/rachi-wm-runtime", version = "0.0.0" }
 rachi-tx = { path = "crates/rachi-tx", version = "0.0.0" }

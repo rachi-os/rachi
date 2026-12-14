@@ -57,7 +57,8 @@ impl Kind {
             Kind::Fs => &rachi_caps::fs::ALL,
             Kind::Pkg => &rachi_caps::pkg::ALL,
             Kind::Wm => &rachi_caps::wm::ALL,
-            Kind::Locale | Kind::Hw | Kind::Shell => &[],
+            Kind::Shell => &rachi_caps::shell::ALL,
+            Kind::Locale | Kind::Hw => &[],
         }
     }
 }

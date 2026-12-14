@@ -26,8 +26,8 @@ module with one is not to be enabled.
 | `module.manifest_unknown_cap` | a capability is not in the registry of the module's kind; one of another kind counts |
 | `module.manifest_bad_name` | `id` is not a lowercase word, or an entry of `requires` or `conflicts` is not `<kind>.<id>` |
 
-The registry is what `rachi-caps` holds: today the capabilities of `fs` and `pkg`. A module of
-`wm`, `locale`, `hw` or `shell` can therefore declare none without a finding until its kind's
+The registry is what `rachi-caps` holds: today the capabilities of `fs`, `pkg`, `wm` and `shell` (`shell.slots` comes with its code). A module of
+`locale` or `hw` can therefore declare none without a finding until its kind's
 capabilities are added there. Fields nobody knows are ignored. Whether the required modules
 exist, cycles and conflicts between installed modules are the business of `registry`.
 

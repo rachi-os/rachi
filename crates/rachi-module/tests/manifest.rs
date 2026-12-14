@@ -156,3 +156,15 @@ fn every_kind_has_its_name_and_only_registered_capabilities() {
     let names: Vec<&str> = Kind::Pkg.registry().iter().map(|cap| cap.name()).collect();
     assert_eq!(names, ["pkg.rollback", "pkg.search"]);
 }
+
+#[test]
+fn the_shell_kind_registry_is_its_eight_declared_caps() {
+    let names: Vec<&str> = Kind::Shell
+        .registry()
+        .iter()
+        .map(|cap| cap.name())
+        .collect();
+    assert_eq!(names.len(), 8);
+    assert!(names.contains(&"shell.lock"));
+    assert!(!names.contains(&"shell.slots"));
+}
