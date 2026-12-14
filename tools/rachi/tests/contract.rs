@@ -174,6 +174,18 @@ impl Row {
             };
             return world.rachi(&arguments[1..]);
         }
+        if arguments[0] == "summon" {
+            let world = if self.daemon {
+                WmWorld::new()
+            } else {
+                WmWorld::without_daemon()
+            };
+            world.put_entry(
+                "org.example.Files",
+                "[Desktop Entry]\nName=Files\nExec=files %U\n",
+            );
+            return world.run(&arguments);
+        }
         if arguments.starts_with(&["wm", "state"]) {
             let world = if self.daemon {
                 WmWorld::new()
@@ -775,6 +787,12 @@ const TABLE: &[Row] = &[
     gives("wm state", 0),
     refuses("wm state", 1, "internal.error").without_daemon(),
     refuses("wm state", 2, "input.invalid").with(&["everything"]),
+    gives("summon", 0).with(&["org.example.Files", "--dry-run"]),
+    refuses("summon", 1, "internal.error")
+        .with(&["org.example.Files", "--dry-run"])
+        .without_daemon(),
+    refuses("summon", 2, "input.invalid").with(&["nothing.here"]),
+    refuses("summon", 2, "input.invalid"),
     gives("notify list", 0),
     refuses("notify list", 1, "internal.error").without_daemon(),
     refuses("notify list", 2, "input.invalid").with(&["everything"]),

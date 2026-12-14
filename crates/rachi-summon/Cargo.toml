@@ -1,0 +1,18 @@
+[package]
+name = "rachi-summon"
+description = "Summon an application (05.1): find its desktop entry, focus its window or start it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rachi-agent = { workspace = true }
+rachi-wm = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3.27.0"

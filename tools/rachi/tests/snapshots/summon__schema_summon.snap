@@ -1,0 +1,69 @@
+---
+source: tools/rachi/tests/summon.rs
+expression: document
+---
+{
+  "commands": {
+    "summon": {
+      "$defs": {
+        "What": {
+          "enum": [
+            "focus",
+            "start"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi summon` prints.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/What",
+          "description": "`focus`: a window of the application was (would be) focused; `start`: it was (would be) started."
+        },
+        "argv": {
+          "description": "The argument list started, for `start`.",
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The desktop id, without `.desktop`.",
+          "type": "string"
+        },
+        "pid": {
+          "description": "The process id of the application, for `start`; absent under `--dry-run`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "window": {
+          "description": "The window focused, for `focus`.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "dry_run"
+      ],
+      "title": "Summoned",
+      "type": "object"
+    }
+  }
+}

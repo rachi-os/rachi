@@ -15,6 +15,7 @@ mod plugin;
 mod sandbox;
 mod snap;
 mod state;
+mod summon;
 mod system_change;
 mod tx;
 mod wallpaper;
@@ -183,6 +184,8 @@ enum Command {
         #[command(subcommand)]
         command: wm::Command,
     },
+    /// Focus the window of an application, or start it
+    Summon(summon::Arguments),
     /// The notifications: list, clear, do-not-disturb
     Notify {
         #[command(subcommand)]
@@ -230,6 +233,7 @@ enum SchemaName {
     Wallpaper,
     Wm,
     Notify,
+    Summon,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -250,6 +254,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Wallpaper => wallpaper::schema(),
         SchemaName::Wm => wm::schema(),
         SchemaName::Notify => notify::schema(),
+        SchemaName::Summon => summon::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -271,6 +276,7 @@ fn main() -> ExitCode {
         Command::Module { command } => emit(module::run(command, &environment), json),
         Command::Layout { command } => emit(layout::run(command, &environment), json),
         Command::Wm { command } => emit(wm::run(command, &environment), json),
+        Command::Summon(arguments) => emit(summon::run(arguments, &environment), json),
         Command::Notify { command } => emit(notify::run(command, &environment), json),
         Command::Bar { command } => emit(bar::run(command, &environment), json),
         Command::Plugin { command } => emit(plugin::run(command, &environment), json),

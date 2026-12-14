@@ -972,6 +972,7 @@ dependencies = [
  "rachi-snap",
  "rachi-snapboot-core",
  "rachi-state",
+ "rachi-summon",
  "rachi-tx",
  "rachi-wallpaper",
  "rachi-wallpaper-net",
@@ -1447,6 +1448,15 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "rachi-summon"
+version = "0.0.0"
+dependencies = [
+ "rachi-agent",
+ "rachi-wm",
+ "tempfile",
 ]
 
 [[package]]
