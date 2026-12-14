@@ -21,6 +21,7 @@ use serde_json::Value;
 
 use crate::codec::{self, CodecError};
 use crate::gate::Gate;
+use crate::peers::Peers;
 use crate::topics;
 use crate::types::{
     Hello, Kind, Message, PROTOCOL_VERSION, Subscribed, TOPIC_HELLO, TOPIC_SUB, TOPIC_UNSUB,
@@ -30,8 +31,6 @@ use crate::types::{
 /// How many messages wait for a client that does not read.
 pub const DEFAULT_QUEUE: usize = 256;
 
-const DIRECTORY_MODE: u32 = 0o700;
-const SOCKET_MODE: u32 = 0o600;
 /// How long one write waits for a client that stopped reading before the
 /// connection is given up. Only its own writer thread waits.
 const WRITE_PATIENCE: Duration = Duration::from_secs(10);
@@ -99,8 +98,10 @@ pub struct Options {
     /// Messages kept for one connection before it is closed with
     /// `ipc.slow_consumer`.
     pub queue: usize,
-    /// The only user served.
+    /// The user the socket belongs to; the only one served under [`Peers::Owner`].
     pub user: u32,
+    /// Whose uid is served: `user` only (default) or any local user (read-only services).
+    pub peers: Peers,
     /// Asked for every request and subscription with the pid of the peer; `None` lets everybody of
     /// `user` through.
     pub gate: Option<Arc<dyn Gate>>,
@@ -112,6 +113,7 @@ impl Default for Options {
         Self {
             queue: DEFAULT_QUEUE,
             user: rustix::process::geteuid().as_raw(),
+            peers: Peers::default(),
             gate: None,
         }
     }
@@ -293,7 +295,11 @@ impl Hub {
 
     fn serve(self: &Arc<Self>, stream: UnixStream) -> io::Result<()> {
         let peer = rustix::net::sockopt::socket_peercred(&stream)?;
-        if peer.uid.as_raw() != self.options.user {
+        if !self
+            .options
+            .peers
+            .admits(self.options.user, peer.uid.as_raw())
+        {
             return Ok(());
         }
         stream.set_write_timeout(Some(WRITE_PATIENCE))?;
@@ -557,12 +563,15 @@ impl Server {
         if let Some(directory) = path.parent() {
             fs::DirBuilder::new()
                 .recursive(true)
-                .mode(DIRECTORY_MODE)
+                .mode(options.peers.directory_mode())
                 .create(directory)?;
         }
         remove_dead_socket(path)?;
         let listener = UnixListener::bind(path)?;
-        fs::set_permissions(path, fs::Permissions::from_mode(SOCKET_MODE))?;
+        fs::set_permissions(
+            path,
+            fs::Permissions::from_mode(options.peers.socket_mode()),
+        )?;
         let mut server = Self::on(listener, service, options);
         server.path = Some(path.to_owned());
         Ok(server)

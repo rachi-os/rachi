@@ -12,3 +12,4 @@ pub mod keys;
 pub mod layout_topic;
 pub mod service;
 pub mod settings;
+pub mod uinput;

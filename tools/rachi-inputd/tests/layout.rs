@@ -95,5 +95,69 @@ fn a_grabbed_device_passes_the_keys_on() {
         setup.recorder.clone(),
     )
     .run();
-    assert_eq!(keyboard.0.lock().unwrap().len(), 2);
+    assert_eq!(keyboard.keys.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn a_grabbed_device_keeps_typing_while_consent_is_withdrawn() {
+    let setup = setup(false);
+    let keyboard = RecordingKeyboard::default();
+    Engine::new(
+        ScriptedSource::new(vec![added(1, 0x046d, 0xc52b), key(1, 30, 1), key(1, 30, 0)])
+            .grabbing(),
+        keyboard.clone(),
+        Arc::clone(&setup.settings),
+        setup.recorder.clone(),
+        setup.recorder.clone(),
+    )
+    .run();
+    assert_eq!(keyboard.keys.lock().unwrap().len(), 2);
+    assert_eq!(layouts(&setup), Vec::<String>::new());
+}
+
+#[test]
+fn withdrawn_consent_lets_go_of_the_keys_held_on_the_virtual_keyboard() {
+    let setup = setup(true);
+    let keyboard = RecordingKeyboard::default();
+    let settings = Arc::clone(&setup.settings);
+    Engine::new(
+        ScriptedSource::new(vec![
+            added(1, 0x046d, 0xc52b),
+            key(1, 30, 1),
+            SourceEvent::SettingsChanged,
+        ])
+        .grabbing()
+        .before(2, move || settings.set_consent(false).unwrap()),
+        keyboard.clone(),
+        Arc::clone(&setup.settings),
+        setup.recorder.clone(),
+        setup.recorder.clone(),
+    )
+    .run();
+    assert_eq!(*keyboard.releases.lock().unwrap(), 1);
+}
+
+#[test]
+fn new_rules_apply_at_once_on_the_wake_without_a_device_event() {
+    let setup = setup(true);
+    let settings = Arc::clone(&setup.settings);
+    let mut events = vec![added(1, 0x046d, 0xc52b)];
+    events.extend(alt_shift(1));
+    events.push(SourceEvent::SettingsChanged);
+    let source = ScriptedSource::new(events).before(5, move || {
+        settings
+            .replace_config(
+                "[[keyboard]]\nmatch = { vendor = \"046d\", product = \"c52b\" }\nlayouts = [\"de\", \"us\"]\n",
+            )
+            .unwrap();
+    });
+    Engine::new(
+        source,
+        NoKeyboard,
+        Arc::clone(&setup.settings),
+        setup.recorder.clone(),
+        setup.recorder.clone(),
+    )
+    .run();
+    assert_eq!(layouts(&setup), ["ru", "de"]);
 }

@@ -1,32 +1,39 @@
-//! The real source: the kernel's event devices, read as plain files.
+//! The real source: the kernel's event devices.
 //!
-//! Nothing here needs an ioctl: the identity of a device (`vendor`, `product`, `phys`) and its
-//! capabilities are in sysfs, and a key event is a 24-byte record read from `/dev/input/eventN`
-//! (64-bit `struct input_event`). Grabbing a device (`EVIOCGRAB`) and making a uinput keyboard do
-//! need ioctls, which `rustix` offers only through `unsafe`; the workspace forbids `unsafe`, so the
-//! source never grabs ([`InputSource::grabs`] is false) and [`NoKeyboard`](crate::device::NoKeyboard)
-//! stands in for the keyboard.
+//! The identity of a device (`vendor`, `product`, `phys`, name) and its capabilities are read from
+//! sysfs; the events come from `/dev/input/eventN` through the `evdev` crate (safe Rust, no C
+//! library), which also does the `EVIOCGRAB`. Our own code has no `unsafe`.
 //!
-//! A device is opened only while consent is given. The source is not opened by any test.
+//! A device is opened only while consent is given. With a virtual keyboard to type on, each device
+//! is grabbed: the keys reach nobody but the daemon, which passes them on through the
+//! [`VirtualKeyboard`](crate::device::VirtualKeyboard). The reader polls every 200 ms and, when
+//! consent was withdrawn, releases the device and stops (`Removed`); the scanner takes it again
+//! only under a new consent. A device that cannot be grabbed is left alone, so the keyboard keeps
+//! working without a layout switch. The virtual keyboard of the daemon itself is never taken.
+//! The source is not opened by any test.
 
 use std::collections::HashSet;
-use std::fs::{self, File};
-use std::io::Read;
+use std::fs;
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use ::evdev::EventType;
+use ::evdev::raw_stream::RawDevice;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+
 use rachi_input_core::{DeviceId, DeviceKey};
 use rachi_paths::SystemPaths;
 
 use crate::device::{InputSource, RawKey, SourceEvent};
+use crate::engine::Journal;
 use crate::settings::Settings;
+use crate::uinput::VIRTUAL_NAME;
 
 const RESCAN: Duration = Duration::from_secs(1);
-const EVENT_SIZE: usize = 24;
-const EV_KEY: u16 = 1;
+const POLL_MILLIS: i64 = 200;
 const KEY_LEFTSHIFT: usize = 42;
 const KEY_LEFTALT: usize = 56;
 
@@ -53,6 +60,10 @@ fn hex(path: &Path) -> Option<u16> {
 /// The identity of `eventN` from its sysfs directory, when it is a keyboard.
 pub fn describe(event_dir: &Path) -> Option<DeviceKey> {
     let device = event_dir.join("device");
+    let name = fs::read_to_string(device.join("name")).unwrap_or_default();
+    if name.trim() == VIRTUAL_NAME {
+        return None;
+    }
     let capabilities = fs::read_to_string(device.join("capabilities/key")).ok()?;
     if !is_keyboard(&capabilities) {
         return None;
@@ -71,8 +82,10 @@ pub fn describe(event_dir: &Path) -> Option<DeviceKey> {
 struct Scanner {
     paths: SystemPaths,
     settings: Arc<Settings>,
+    journal: Arc<dyn Journal>,
     events: Sender<SourceEvent>,
     open: Arc<Mutex<HashSet<String>>>,
+    grab: bool,
     next_id: u32,
 }
 
@@ -86,93 +99,175 @@ impl Scanner {
         }
     }
 
+    fn is_open(&self, name: &str) -> bool {
+        self.open
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(name)
+    }
+
+    /// The device opened, and grabbed when the daemon types for it; `None` leaves it alone.
+    fn take(&self, name: &str) -> Option<RawDevice> {
+        let mut device = RawDevice::open(self.paths.input_devices_dir().join(name)).ok()?;
+        if self.grab && device.grab().is_err() {
+            self.journal.note("a keyboard could not be taken over");
+            return None;
+        }
+        Some(device)
+    }
+
     fn scan(&mut self) {
         let Ok(entries) = fs::read_dir(self.paths.input_class_dir()) else {
             return;
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let known = self
-                .open
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .contains(&name);
-            if !name.starts_with("event") || known {
+            if !name.starts_with("event") || self.is_open(&name) {
                 continue;
             }
             let Some(key) = describe(&entry.path()) else {
                 continue;
             };
-            let Ok(file) = File::open(self.paths.input_devices_dir().join(&name)) else {
+            let Some(device) = self.take(&name) else {
                 continue;
             };
             self.next_id += 1;
-            let device = DeviceId(self.next_id);
+            let id = DeviceId(self.next_id);
             self.open
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .insert(name.clone());
             if self
                 .events
-                .send(SourceEvent::Added { device, key })
+                .send(SourceEvent::Added { device: id, key })
                 .is_err()
             {
                 return;
             }
-            let events = self.events.clone();
+            let reader = Reader {
+                device,
+                id,
+                settings: Arc::clone(&self.settings),
+                events: self.events.clone(),
+                grabbed: self.grab,
+            };
             let open = Arc::clone(&self.open);
+            let events = self.events.clone();
             thread::spawn(move || {
-                read_keys(file, device, &events);
+                reader.run();
                 open.lock()
                     .unwrap_or_else(PoisonError::into_inner)
                     .remove(&name);
-                let _ = events.send(SourceEvent::Removed(device));
+                let _ = events.send(SourceEvent::Removed(id));
             });
         }
     }
 }
 
-/// Reads records until the device goes away.
-fn read_keys(mut file: File, device: DeviceId, events: &Sender<SourceEvent>) {
-    let mut record = [0_u8; EVENT_SIZE];
-    while file.read_exact(&mut record).is_ok() {
-        let kind = u16::from_ne_bytes([record[16], record[17]]);
-        let code = u16::from_ne_bytes([record[18], record[19]]);
-        let value = i32::from_ne_bytes([record[20], record[21], record[22], record[23]]);
-        if kind != EV_KEY {
-            continue;
+struct Reader {
+    device: RawDevice,
+    id: DeviceId,
+    settings: Arc<Settings>,
+    events: Sender<SourceEvent>,
+    grabbed: bool,
+}
+
+impl Reader {
+    /// Reads until the device goes away or the consent is withdrawn (then it is let go of).
+    fn run(mut self) {
+        let patience = Timespec {
+            tv_sec: 0,
+            tv_nsec: POLL_MILLIS * 1_000_000,
+        };
+        loop {
+            if !self.settings.snapshot().consent {
+                if self.grabbed {
+                    let _ = self.device.ungrab();
+                }
+                return;
+            }
+            let mut watched = [PollFd::new(&self.device, PollFlags::IN)];
+            match poll(&mut watched, Some(&patience)) {
+                Ok(0) => continue,
+                Ok(_) => {}
+                Err(rustix::io::Errno::INTR) => continue,
+                Err(_) => return,
+            }
+            if !self.forward() {
+                return;
+            }
         }
-        if let Some(key) = RawKey::from_evdev(code, value)
-            && events.send(SourceEvent::Key { device, key }).is_err()
-        {
-            return;
+    }
+
+    /// One read of whatever the kernel has; `false` when the device or the loop is gone.
+    fn forward(&mut self) -> bool {
+        let Ok(batch) = self.device.fetch_events() else {
+            return false;
+        };
+        for event in batch {
+            if event.event_type() != EventType::KEY {
+                continue;
+            }
+            if let Some(key) = RawKey::from_evdev(event.code(), event.value())
+                && self
+                    .events
+                    .send(SourceEvent::Key {
+                        device: self.id,
+                        key,
+                    })
+                    .is_err()
+            {
+                return false;
+            }
         }
+        true
     }
 }
 
 pub struct EvdevSource {
     events: Receiver<SourceEvent>,
+    grab: bool,
 }
 
 impl EvdevSource {
-    /// Starts the thread that looks for keyboards every second, once consent is given.
-    pub fn start(paths: SystemPaths, settings: Arc<Settings>) -> Self {
+    /// Starts the thread that looks for keyboards every second, once consent is given. With `grab`
+    /// every keyboard is taken over (the daemon then has a virtual keyboard to pass the keys on).
+    /// A change of rules or consent wakes the loop through the same channel.
+    pub fn start(
+        paths: SystemPaths,
+        settings: Arc<Settings>,
+        journal: Arc<dyn Journal>,
+        grab: bool,
+    ) -> Self {
         let (sender, events) = mpsc::channel();
+        let waker = Mutex::new(sender.clone());
+        settings.on_change(Box::new(move || {
+            let _ = waker
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .send(SourceEvent::SettingsChanged);
+        }));
         let scanner = Scanner {
             paths,
             settings,
+            journal,
             events: sender,
             open: Arc::default(),
+            grab,
             next_id: 0,
         };
         thread::spawn(move || scanner.run());
-        Self { events }
+        Self { events, grab }
     }
 }
 
 impl InputSource for EvdevSource {
     fn next(&mut self) -> Option<SourceEvent> {
         self.events.recv().ok()
+    }
+
+    fn grabs(&self) -> bool {
+        self.grab
     }
 }
 

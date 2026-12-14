@@ -27,9 +27,13 @@ struct State {
     text: String,
 }
 
+/// Called after every change that the loop must notice.
+pub type ChangeHook = Box<dyn Fn() + Send + Sync>;
+
 pub struct Settings {
     paths: SystemPaths,
     state: Mutex<State>,
+    hook: Mutex<Option<ChangeHook>>,
 }
 
 fn io_failure(path: &Path, cause: io::Error) -> AgentError {
@@ -79,7 +83,20 @@ impl Settings {
                 },
                 text,
             }),
+            hook: Mutex::new(None),
         })
+    }
+
+    /// The hook runs after each change of rules or consent, so that a loop that waits for devices
+    /// wakes and applies it at once. One hook: a second replaces the first.
+    pub fn on_change(&self, hook: ChangeHook) {
+        *self.hook.lock().unwrap_or_else(PoisonError::into_inner) = Some(hook);
+    }
+
+    fn changed(&self) {
+        if let Some(hook) = &*self.hook.lock().unwrap_or_else(PoisonError::into_inner) {
+            hook();
+        }
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -105,6 +122,8 @@ impl Settings {
         state.text = text.to_owned();
         state.snapshot.config = config;
         state.snapshot.generation += 1;
+        drop(state);
+        self.changed();
         Ok(())
     }
 
@@ -121,6 +140,8 @@ impl Settings {
         if state.snapshot.consent != granted {
             state.snapshot.consent = granted;
             state.snapshot.generation += 1;
+            drop(state);
+            self.changed();
         }
         Ok(())
     }
@@ -168,6 +189,23 @@ mod tests {
         assert_eq!(settings.config_text(), RULES);
         let on_disk = fs::read_to_string(root.path().join("etc/rachi/input.toml")).unwrap();
         assert_eq!(on_disk, RULES);
+    }
+
+    #[test]
+    fn a_change_calls_the_hook_and_a_repeat_does_not() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicU32, Ordering};
+        let (_root, settings) = settings();
+        let calls = Arc::new(AtomicU32::new(0));
+        let counted = Arc::clone(&calls);
+        settings.on_change(Box::new(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }));
+        settings.set_consent(true).unwrap();
+        settings.set_consent(true).unwrap();
+        settings.replace_config(RULES).unwrap();
+        assert!(settings.replace_config("nonsense = 1").is_err());
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
     }
 
     #[test]

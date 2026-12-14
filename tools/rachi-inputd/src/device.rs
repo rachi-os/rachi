@@ -40,9 +40,17 @@ impl fmt::Debug for RawKey {
 /// What happens on the devices.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourceEvent {
-    Added { device: DeviceId, key: DeviceKey },
+    Added {
+        device: DeviceId,
+        key: DeviceKey,
+    },
     Removed(DeviceId),
-    Key { device: DeviceId, key: RawKey },
+    Key {
+        device: DeviceId,
+        key: RawKey,
+    },
+    /// The rules or the consent changed: the loop looks at them now instead of at the next key.
+    SettingsChanged,
 }
 
 pub trait InputSource {
@@ -59,10 +67,26 @@ pub trait InputSource {
 /// The keyboard the daemon types with (uinput).
 pub trait VirtualKeyboard {
     fn emit(&mut self, key: RawKey) -> io::Result<()>;
+
+    /// Lets go of every key that was pressed through [`emit`](Self::emit) and not released, so that
+    /// none stays down when the keys stop passing through.
+    fn release_all(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl VirtualKeyboard for Box<dyn VirtualKeyboard + Send> {
+    fn emit(&mut self, key: RawKey) -> io::Result<()> {
+        (**self).emit(key)
+    }
+
+    fn release_all(&mut self) -> io::Result<()> {
+        (**self).release_all()
+    }
 }
 
 /// The keyboard of a daemon that cannot make one: every key is refused. The loop only emits when
-/// the source grabs, and the real source does not (see the README).
+/// the source grabs, and the source then does not (see the README).
 pub struct NoKeyboard;
 
 impl VirtualKeyboard for NoKeyboard {

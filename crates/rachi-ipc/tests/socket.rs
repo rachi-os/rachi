@@ -555,3 +555,20 @@ fn the_gate_is_asked_with_the_pid_of_the_peer_before_the_service() {
     assert_eq!(seen.len(), 4);
     assert!(seen.iter().all(|pid| *pid == std::process::id()));
 }
+
+#[test]
+fn any_local_opens_the_socket_to_other_users_and_owner_does_not() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode =
+        |path: &std::path::Path| std::fs::metadata(path).unwrap().permissions().mode() & 0o777;
+    let owner = Running::new(Options::default());
+    assert_eq!(mode(&owner.path), 0o600);
+    assert_eq!(mode(owner.path.parent().unwrap()), 0o700);
+    let open = Running::new(Options {
+        peers: rachi_ipc::peers::Peers::AnyLocal,
+        ..Options::default()
+    });
+    assert_eq!(mode(&open.path), 0o666);
+    assert_eq!(mode(open.path.parent().unwrap()), 0o755);
+    open.client().subscribe(&["echo.count"]).unwrap();
+}

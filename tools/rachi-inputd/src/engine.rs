@@ -85,12 +85,13 @@ impl<Source: InputSource, Keyboard: VirtualKeyboard> Engine<Source, Keyboard> {
                 self.devices.remove(&device);
                 self.chords.remove(&device);
             }
+            SourceEvent::SettingsChanged => {}
             SourceEvent::Key { device, key } => {
-                if !self.seen.consent {
-                    return;
-                }
                 if self.source.grabs() && self.keyboard.emit(key).is_err() {
                     self.journal.note("a key could not be passed on");
+                }
+                if !self.seen.consent {
+                    return;
                 }
                 self.layouts.activate(device);
                 let fired = self
@@ -120,6 +121,9 @@ impl<Source: InputSource, Keyboard: VirtualKeyboard> Engine<Source, Keyboard> {
         self.chords
             .values_mut()
             .for_each(|chord| *chord = ChordSwitch::new());
+        if self.seen.consent && !now.consent && self.keyboard.release_all().is_err() {
+            self.journal.note("the held keys could not be released");
+        }
         self.journal.note(if now.consent {
             "the rules or the consent changed: consent is given"
         } else {

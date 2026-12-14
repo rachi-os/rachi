@@ -1,0 +1,47 @@
+[Unit]
+Description=Keyboard layouts per device for rachi (needs the consent given in the hub)
+Documentation=https://github.com/rachi-os/rachi
+After=dbus.socket
+
+[Service]
+Type=dbus
+BusName=dev.rachios.Input1
+ExecStart=/usr/bin/rachi-inputd
+Restart=on-failure
+# Root only to open /dev/input and /dev/uinput; no capability is kept, and the daemon reads no key
+# before the consent file exists.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+# The devices: the event nodes and uinput, nothing else under /dev.
+DevicePolicy=closed
+DeviceAllow=char-input rw
+DeviceAllow=/dev/uinput rw
+# No network at all. The system bus and the socket of input.layout are unix sockets on files.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+# Only what the daemon writes: input.toml, the consent file, and the socket of input.layout.
+ProtectSystem=strict
+ConfigurationDirectory=rachi
+StateDirectory=rachi
+RuntimeDirectory=rachi
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ReadWritePaths=/etc/rachi /var/lib/rachi /run/rachi
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

@@ -6,6 +6,7 @@
 pub mod client;
 pub mod codec;
 pub mod gate;
+pub mod peers;
 pub mod server;
 pub mod topics;
 pub mod types;

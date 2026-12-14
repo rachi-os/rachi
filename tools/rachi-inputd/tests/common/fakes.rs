@@ -13,6 +13,8 @@ use rachi_inputd::engine::{Journal, LayoutSink};
 pub struct ScriptedSource {
     events: VecDeque<SourceEvent>,
     grabs: bool,
+    before: Vec<(usize, Box<dyn FnOnce()>)>,
+    served: usize,
 }
 
 impl ScriptedSource {
@@ -20,7 +22,16 @@ impl ScriptedSource {
         Self {
             events: events.into(),
             grabs: false,
+            before: Vec::new(),
+            served: 0,
         }
+    }
+
+    /// Runs `action` just before the event number `position` (from 0) is handed out: the world
+    /// changes while the loop waits.
+    pub fn before(mut self, position: usize, action: impl FnOnce() + 'static) -> Self {
+        self.before.push((position, Box::new(action)));
+        self
     }
 
     pub fn grabbing(mut self) -> Self {
@@ -31,6 +42,13 @@ impl ScriptedSource {
 
 impl InputSource for ScriptedSource {
     fn next(&mut self) -> Option<SourceEvent> {
+        let position = self.served;
+        self.served += 1;
+        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.before)
+            .into_iter()
+            .partition(|(at, _)| *at == position);
+        self.before = later;
+        due.into_iter().for_each(|(_, action)| action());
         self.events.pop_front()
     }
 
@@ -40,11 +58,19 @@ impl InputSource for ScriptedSource {
 }
 
 #[derive(Clone, Default)]
-pub struct RecordingKeyboard(pub Arc<Mutex<Vec<RawKey>>>);
+pub struct RecordingKeyboard {
+    pub keys: Arc<Mutex<Vec<RawKey>>>,
+    pub releases: Arc<Mutex<u32>>,
+}
 
 impl VirtualKeyboard for RecordingKeyboard {
     fn emit(&mut self, key: RawKey) -> io::Result<()> {
-        self.0.lock().unwrap().push(key);
+        self.keys.lock().unwrap().push(key);
+        Ok(())
+    }
+
+    fn release_all(&mut self) -> io::Result<()> {
+        *self.releases.lock().unwrap() += 1;
         Ok(())
     }
 }

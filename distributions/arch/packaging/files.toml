@@ -87,6 +87,11 @@ to = "/usr/share/dbus-1/system.d/dev.rachios.Input1.conf"
 mode = "644"
 
 [[file]]
+from = "packaging/input/rachi-inputd.service"
+to = "/usr/lib/systemd/system/rachi-inputd.service"
+mode = "644"
+
+[[file]]
 from = "packaging/input/org.rachi.input.policy"
 to = "/usr/share/polkit-1/actions/org.rachi.input.policy"
 mode = "644"

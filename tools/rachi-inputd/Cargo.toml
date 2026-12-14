@@ -15,11 +15,13 @@ name = "rachi-inputd"
 path = "src/main.rs"
 
 [dependencies]
+evdev = "0.13.2"
 rachi-agent = { workspace = true }
 rachi-dbus = { workspace = true }
 rachi-input-core = { workspace = true }
 rachi-ipc = { workspace = true }
 rachi-paths = { workspace = true }
+rustix = { version = "1.1.6", features = ["event"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 signal-hook = "0.4.6"
