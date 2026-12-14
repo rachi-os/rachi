@@ -26,5 +26,14 @@ fn every_shipped_manifest_is_sound_and_in_its_place() {
         }
     }
     addresses.sort();
-    assert_eq!(addresses, ["pkg.flatpak", "pkg.mise", "pkg.oci", "wm.niri"]);
+    assert_eq!(
+        addresses,
+        [
+            "pkg.flatpak",
+            "pkg.mise",
+            "pkg.oci",
+            "shell.rachi",
+            "wm.niri"
+        ]
+    );
 }

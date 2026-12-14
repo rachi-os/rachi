@@ -61,6 +61,15 @@ impl Kind {
             Kind::Locale | Kind::Hw => &[],
         }
     }
+
+    /// The capabilities without which a module of this kind is not enabled
+    /// (`shell.lock`, ADR-0042 p. 4).
+    pub fn required_caps(self) -> &'static [Cap] {
+        match self {
+            Kind::Shell => &[rachi_caps::shell::LOCK],
+            Kind::Wm | Kind::Fs | Kind::Pkg | Kind::Locale | Kind::Hw => &[],
+        }
+    }
 }
 
 /// What a module says about itself, as its package ships it.
@@ -118,6 +127,10 @@ pub enum FindingId {
     /// Another manifest declares the same address.
     #[serde(rename = "module.manifest_duplicate")]
     Duplicate,
+    /// The module lacks a capability its kind makes mandatory. Not part of
+    /// [`Manifest::check`]: it is held against the module when it is enabled.
+    #[serde(rename = "module.manifest_missing_required_cap")]
+    MissingRequiredCap,
 }
 
 impl FindingId {
@@ -187,6 +200,20 @@ impl Manifest {
             }
         }
         findings
+    }
+
+    /// The mandatory capabilities of the kind that the module does not
+    /// declare. Apart from [`Manifest::check`]: a manifest that declares
+    /// nothing yet is sound and installable, it just cannot be enabled.
+    pub fn missing_required_caps(&self) -> Vec<Finding> {
+        let Some(kind) = self.kind() else {
+            return Vec::new();
+        };
+        kind.required_caps()
+            .iter()
+            .filter(|required| !self.caps.iter().any(|cap| cap == required.name()))
+            .map(|required| finding(FindingId::MissingRequiredCap, required.name()))
+            .collect()
     }
 }
 

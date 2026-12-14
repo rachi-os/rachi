@@ -174,12 +174,14 @@ fn resolve(
     let installed = registry
         .get(address)
         .ok_or_else(|| not_installed(address, required_by))?;
-    if !installed.findings.is_empty() {
-        let ids: Vec<String> = installed
-            .findings
-            .iter()
-            .map(|found| found.id.name())
-            .collect();
+    let findings: Vec<_> = installed
+        .findings
+        .iter()
+        .cloned()
+        .chain(installed.manifest.missing_required_caps())
+        .collect();
+    if !findings.is_empty() {
+        let ids: Vec<String> = findings.iter().map(|found| found.id.name()).collect();
         return Err(AgentError::new(
             HAS_FINDINGS,
             format!("{address} has findings: {}", ids.join(", ")),

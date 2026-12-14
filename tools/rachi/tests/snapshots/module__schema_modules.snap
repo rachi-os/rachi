@@ -303,6 +303,11 @@ expression: schema
               "const": "module.manifest_duplicate",
               "description": "Another manifest declares the same address.",
               "type": "string"
+            },
+            {
+              "const": "module.manifest_missing_required_cap",
+              "description": "The module lacks a capability its kind makes mandatory. Not part of\n[`Manifest::check`]: it is held against the module when it is enabled.",
+              "type": "string"
             }
           ]
         },
@@ -573,6 +578,11 @@ expression: schema
             {
               "const": "module.manifest_duplicate",
               "description": "Another manifest declares the same address.",
+              "type": "string"
+            },
+            {
+              "const": "module.manifest_missing_required_cap",
+              "description": "The module lacks a capability its kind makes mandatory. Not part of\n[`Manifest::check`]: it is held against the module when it is enabled.",
               "type": "string"
             }
           ]

@@ -362,3 +362,46 @@ fn a_plan_changes_nothing_on_the_machine() {
     enable_in(&mut host, "wm.niri").unwrap();
     assert!(host.transcript().is_empty());
 }
+
+fn shell_manifest(caps: &[&str]) -> String {
+    format!("id = \"rachi\"\nkind = \"shell\"\ncontract = 1\ncaps = {caps:?}\n")
+}
+
+#[test]
+fn shell_module_without_lock_is_refused() {
+    let mut host = host_with(&[]).with_file(
+        common::system().modules_dir().join("shell/rachi.toml"),
+        shell_manifest(&["shell.bar", "shell.osd"]),
+    );
+    let error = enable_in(&mut host, "shell.rachi").unwrap_err();
+    assert_eq!(
+        (error.id(), error.code()),
+        ("module.has_findings", ExitCode::Failure)
+    );
+    assert_eq!(
+        error.details()["findings"][0],
+        "module.manifest_missing_required_cap"
+    );
+    assert_eq!(error.details()["module"], "shell.rachi");
+}
+
+#[test]
+fn shell_module_with_lock_is_enabled() {
+    let mut host = host_with(&[]).with_file(
+        common::system().modules_dir().join("shell/rachi.toml"),
+        shell_manifest(&["shell.lock"]),
+    );
+    let plan = enable_in(&mut host, "shell.rachi").unwrap();
+    assert_eq!(modules(&plan), ["shell.rachi"]);
+}
+
+#[test]
+fn a_required_cap_is_asked_of_every_module_of_the_kind_also_as_a_requirement() {
+    let mut host = host_with(&[("pkg", "box", &["shell.rachi"], &[])]).with_file(
+        common::system().modules_dir().join("shell/rachi.toml"),
+        shell_manifest(&[]),
+    );
+    let error = enable_in(&mut host, "pkg.box").unwrap_err();
+    assert_eq!(error.id(), "module.has_findings");
+    assert_eq!(error.details()["module"], "shell.rachi");
+}

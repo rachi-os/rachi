@@ -1,0 +1,8 @@
+id = "rachi"
+kind = "shell"
+contract = 1
+# No capability yet: none is declared before the code that provides it exists
+# (the nine rows of 01.7 arrive one by one with apps/rachi-shell). A shell
+# module without `shell.lock` is not enabled (ADR-0042 p. 4), so this one
+# cannot be enabled until the lock screen exists.
+caps = []

@@ -282,7 +282,7 @@ fn a_module_is_installed(sandbox: &Sandbox) {
 fn a_system_module_is_installed(sandbox: &Sandbox) {
     sandbox.put(
         "usr/share/rachi/modules/shell/fish.toml",
-        "id = \"fish\"\nkind = \"shell\"\ncontract = 1\n",
+        "id = \"fish\"\nkind = \"shell\"\ncontract = 1\ncaps = [\"shell.lock\"]\n",
     );
 }
 

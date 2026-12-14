@@ -335,7 +335,7 @@ fn system_list(sandbox: &Sandbox) -> String {
 
 fn changeable_modules(sandbox: &Sandbox) {
     manifest(sandbox, "fs", "btrfs", "");
-    manifest(sandbox, "shell", "fish", "");
+    manifest(sandbox, "shell", "fish", "caps = [\"shell.lock\"]\n");
     manifest(sandbox, "pkg", "box", "");
     manifest(sandbox, "pkg", "oci", "conflicts = [\"pkg.box\"]\n");
     manifest(sandbox, "pkg", "flatpak", "");
@@ -660,4 +660,39 @@ fn the_output_of_a_change_does_not_name_the_user_s_home() {
     )
     .unwrap();
     assert!(!json.contains(&home));
+}
+
+fn shell_with_lock(sandbox: &Sandbox) {
+    manifest(sandbox, "shell", "rachi", "caps = [\"shell.lock\"]\n");
+    sandbox.put(SYSTEM_LIST, "schema = 1\nenabled = []\n");
+}
+
+#[test]
+fn shell_enable_in_tx() {
+    let sandbox = Sandbox::new();
+    shell_with_lock(&sandbox);
+    assert_json_ok(&sandbox.rachi(&["tx", "begin"]), ExitCode::Ok);
+    let done = assert_json_ok(
+        &sandbox.rachi(&["module", "enable", "shell.rachi"]),
+        ExitCode::Ok,
+    );
+    assert_eq!(done["plan"]["steps"][0]["module"], "shell.rachi");
+    assert_eq!(done["plan"]["steps"][0]["scope"], "system");
+    assert!(system_list(&sandbox).contains("shell.rachi"));
+    let state = std::fs::read_to_string(sandbox.state_file()).unwrap();
+    assert!(state.contains("etc/rachi/modules.toml"), "{state}");
+}
+
+#[test]
+fn a_shell_without_lock_is_refused_by_the_command_and_nothing_is_written() {
+    let sandbox = Sandbox::new();
+    manifest(&sandbox, "shell", "rachi", "caps = []\n");
+    sandbox.put(SYSTEM_LIST, "schema = 1\nenabled = []\n");
+    let refusal = assert_json_error(
+        &sandbox.rachi(&["module", "enable", "shell.rachi"]),
+        &catalog(),
+        "module.has_findings",
+    );
+    assert_eq!(refusal.error.code, ExitCode::Failure);
+    assert_eq!(system_list(&sandbox), "schema = 1\nenabled = []\n");
 }

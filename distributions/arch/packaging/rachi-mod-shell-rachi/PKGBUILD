@@ -1,0 +1,18 @@
+# The shell module of RachiOS as its own package: the manifest that tells
+# `rachi module` about `shell.rachi`. It lists no program yet; `apps/rachi-shell`
+# and `apps/rachi-lock` join it with their code. Not made by
+# scripts/build-package.sh before it has something to carry.
+# shellcheck shell=bash disable=SC2034,SC2154
+pkgname=rachi-mod-shell-rachi
+pkgver="$RACHI_VERSION"
+pkgrel=1
+pkgdesc="The shell module of RachiOS: the desktop shell (no programs yet)"
+arch=(x86_64)
+url="https://github.com/rachi-os/rachi"
+license=(MIT Apache-2.0)
+depends=(rachi)
+options=(!strip !debug)
+
+package() {
+    install -D -m 644 "$RACHI_LAYER/packaging/modules/shell/rachi.toml" "$pkgdir/usr/share/rachi/modules/shell/rachi.toml"
+}
