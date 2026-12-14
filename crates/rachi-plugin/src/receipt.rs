@@ -107,6 +107,11 @@ pub fn path_of(receipts_dir: &Path, id: &str) -> PathBuf {
     receipts_dir.join(format!("{id}.json"))
 }
 
+/// The temp file `write` fills before the rename.
+pub(crate) fn temp_path_of(receipts_dir: &Path, id: &str) -> PathBuf {
+    receipts_dir.join(format!(".{id}.json.tmp"))
+}
+
 /// The receipt of `id`, or why there is none.
 pub fn read(receipts_dir: &Path, id: &str) -> ReceiptState {
     let path = path_of(receipts_dir, id);
@@ -126,7 +131,7 @@ pub fn read(receipts_dir: &Path, id: &str) -> ReceiptState {
 pub fn write(receipts_dir: &Path, receipt: &Receipt) -> io::Result<()> {
     fs::create_dir_all(receipts_dir)?;
     let target = path_of(receipts_dir, &receipt.id);
-    let staging = receipts_dir.join(format!(".{}.json.tmp", receipt.id));
+    let staging = temp_path_of(receipts_dir, &receipt.id);
     let mut text = serde_json::to_string_pretty(receipt).map_err(io::Error::other)?;
     text.push('\n');
     let mut file = File::create(&staging)?;

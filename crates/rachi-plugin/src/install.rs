@@ -1,0 +1,363 @@
+//! `rachi plugin install` as a file transaction (05.3), the library part.
+//!
+//! The steps: plan (every path is checked, nothing is written), journal, stage the files next to
+//! the target, rename into place, write the receipt, drop the journal. A failure anywhere rolls
+//! back by the journal and leaves nothing: no directory, no receipt. The install only puts files
+//! down; it never enables a widget and never starts a service.
+
+mod journal;
+mod whitelist;
+
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use rachi_agent::{AgentError, ExitCode};
+
+use crate::errors;
+use crate::manifest::Manifest;
+use crate::receipt::{self, Receipt, ReceiptState};
+
+pub use journal::Journal;
+pub use whitelist::{Content, Reason, classify};
+
+const MANIFEST_FILE: &str = "manifest.json";
+const MAX_ID_BYTES: usize = 64;
+
+/// Where an install writes: the directory of plugins and the directory of receipts of one scope
+/// (`UserPaths::plugins_dir`/`plugin_receipts_dir`, `SystemPaths::...`). Both are on one
+/// filesystem with the staging directory the install makes in `plugins_dir`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Layout {
+    pub plugins_dir: PathBuf,
+    pub receipts_dir: PathBuf,
+}
+
+impl Layout {
+    pub fn journal_path(&self, id: &str) -> PathBuf {
+        self.receipts_dir
+            .join(format!(".{id}.install-journal.json"))
+    }
+
+    fn staging_path(&self, id: &str) -> PathBuf {
+        self.plugins_dir.join(format!(".{id}.staging"))
+    }
+}
+
+/// A point of the install where a fault can be injected; the hook runs just before the step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    Journal,
+    /// The file with this index of the plan.
+    Stage(usize),
+    Promote,
+    Receipt,
+    Commit,
+}
+
+/// What an install put in place.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Installed {
+    pub id: String,
+    pub version: String,
+    pub directory: PathBuf,
+    pub receipt: Receipt,
+}
+
+#[derive(Debug)]
+pub enum InstallError {
+    OutsideWhitelist {
+        path: String,
+        reason: Reason,
+    },
+    SourceInvalid(String),
+    AlreadyInstalled(String),
+    /// A step failed; the rollback finished.
+    Failed {
+        id: String,
+        step: Step,
+        cause: io::Error,
+    },
+    /// A step failed and so did the rollback; the journal stays for `recover`.
+    RollbackFailed {
+        id: String,
+        step: Step,
+        cause: io::Error,
+        rollback: io::Error,
+    },
+}
+
+impl InstallError {
+    /// The stable error id.
+    pub fn id(&self) -> &'static str {
+        self.spec().id
+    }
+
+    /// The exit code of the command that meets this error.
+    pub fn code(&self) -> ExitCode {
+        self.spec().code
+    }
+
+    fn spec(&self) -> rachi_agent::ErrorSpec {
+        match self {
+            Self::OutsideWhitelist { .. } => errors::PATH_OUTSIDE_WHITELIST,
+            Self::SourceInvalid(_) => errors::SOURCE_INVALID,
+            Self::AlreadyInstalled(_) => errors::ALREADY_INSTALLED,
+            Self::Failed { .. } => errors::INSTALL_FAILED,
+            Self::RollbackFailed { .. } => errors::ROLLBACK_FAILED,
+        }
+    }
+
+    pub fn into_agent_error(self) -> AgentError {
+        let error = AgentError::new(self.spec(), self.to_string());
+        match self {
+            Self::OutsideWhitelist { path, reason } => {
+                error.detail("path", path).detail("reason", reason.as_str())
+            }
+            Self::SourceInvalid(reason) => error.detail("reason", reason),
+            Self::AlreadyInstalled(id) => error.detail("plugin", id),
+            Self::Failed { id, step, .. } => error
+                .detail("plugin", id)
+                .detail("step", format!("{step:?}")),
+            Self::RollbackFailed { id, rollback, .. } => error
+                .detail("plugin", id)
+                .detail("reason", rollback.to_string()),
+        }
+    }
+}
+
+impl fmt::Display for InstallError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::OutsideWhitelist { path, reason } => {
+                write!(formatter, "`{path}` is not placed by the install: {reason}")
+            }
+            Self::SourceInvalid(reason) => write!(formatter, "not an installable plugin: {reason}"),
+            Self::AlreadyInstalled(id) => write!(formatter, "plugin `{id}` is already installed"),
+            Self::Failed { id, step, cause } => {
+                write!(
+                    formatter,
+                    "install of `{id}` failed at {step:?} and was rolled back: {cause}"
+                )
+            }
+            Self::RollbackFailed {
+                id,
+                step,
+                cause,
+                rollback,
+            } => write!(
+                formatter,
+                "install of `{id}` failed at {step:?} ({cause}) and the rollback failed: {rollback}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for InstallError {}
+
+struct Plan {
+    manifest: Manifest,
+    files: Vec<String>,
+}
+
+/// Installs the plugin in `source` and puts nothing else anywhere.
+pub fn install(source: &Path, layout: &Layout) -> Result<Installed, InstallError> {
+    install_with(source, layout, &mut |_| Ok(()))
+}
+
+/// [`install`] with a hook called before every step; an `Err` from it fails that step. Tests use
+/// it to inject a fault at each point.
+pub fn install_with(
+    source: &Path,
+    layout: &Layout,
+    checkpoint: &mut dyn FnMut(Step) -> io::Result<()>,
+) -> Result<Installed, InstallError> {
+    let plan = plan(source)?;
+    let id = plan.manifest.id.clone();
+    let plugin_dir = layout.plugins_dir.join(&id);
+    if plugin_dir.exists()
+        || !matches!(
+            receipt::read(&layout.receipts_dir, &id),
+            ReceiptState::Missing
+        )
+        || layout.journal_path(&id).exists()
+    {
+        return Err(InstallError::AlreadyInstalled(id));
+    }
+    let journal = Journal {
+        id: id.clone(),
+        staging: layout.staging_path(&id),
+        plugin_dir,
+    };
+    let mut current = Step::Journal;
+    match run(source, layout, &plan, &journal, checkpoint, &mut current) {
+        Ok(installed) => Ok(installed),
+        Err(cause) => match rollback(layout, &journal) {
+            Ok(()) => Err(InstallError::Failed {
+                id,
+                step: current,
+                cause,
+            }),
+            Err(rollback) => Err(InstallError::RollbackFailed {
+                id,
+                step: current,
+                cause,
+                rollback,
+            }),
+        },
+    }
+}
+
+/// Finishes what a crashed install left: with a receipt in place the install was complete and only
+/// the journal goes; without one everything the journal names is removed.
+pub fn recover(layout: &Layout, id: &str) -> io::Result<()> {
+    let Some(journal) = Journal::read(layout, id)? else {
+        return Ok(());
+    };
+    if matches!(
+        receipt::read(&layout.receipts_dir, id),
+        ReceiptState::Valid(_)
+    ) && journal.plugin_dir.is_dir()
+    {
+        return Journal::remove(layout, id);
+    }
+    rollback(layout, &journal)
+}
+
+fn run(
+    source: &Path,
+    layout: &Layout,
+    plan: &Plan,
+    journal: &Journal,
+    checkpoint: &mut dyn FnMut(Step) -> io::Result<()>,
+    current: &mut Step,
+) -> io::Result<Installed> {
+    let mut reach = |step: Step| {
+        *current = step;
+        checkpoint(step)
+    };
+    reach(Step::Journal)?;
+    journal.write(layout)?;
+    fs::create_dir_all(&layout.plugins_dir)?;
+    fs::create_dir(&journal.staging)?;
+    for (index, relative) in plan.files.iter().enumerate() {
+        reach(Step::Stage(index))?;
+        let target = journal.staging.join(relative);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(source.join(relative), target)?;
+    }
+    reach(Step::Promote)?;
+    let receipt = Receipt::of_directory(
+        &plan.manifest.id,
+        &plan.manifest.version,
+        &journal.staging,
+        plan.manifest.kinds.clone(),
+    )?;
+    fs::rename(&journal.staging, &journal.plugin_dir)?;
+    reach(Step::Receipt)?;
+    receipt::write(&layout.receipts_dir, &receipt)?;
+    reach(Step::Commit)?;
+    Journal::remove(layout, &journal.id)?;
+    Ok(Installed {
+        id: plan.manifest.id.clone(),
+        version: plan.manifest.version.clone(),
+        directory: journal.plugin_dir.clone(),
+        receipt,
+    })
+}
+
+/// Removes everything the journal names, then the journal.
+fn rollback(layout: &Layout, journal: &Journal) -> io::Result<()> {
+    let id = &journal.id;
+    journal::ignore_missing(fs::remove_dir_all(&journal.staging))?;
+    journal::ignore_missing(fs::remove_dir_all(&journal.plugin_dir))?;
+    journal::ignore_missing(fs::remove_file(receipt::path_of(&layout.receipts_dir, id)))?;
+    journal::ignore_missing(fs::remove_file(receipt::temp_path_of(
+        &layout.receipts_dir,
+        id,
+    )))?;
+    Journal::remove(layout, id)
+}
+
+/// Reads the source and checks every path against the whitelist; writes nothing.
+fn plan(source: &Path) -> Result<Plan, InstallError> {
+    let text = fs::read_to_string(source.join(MANIFEST_FILE))
+        .map_err(|cause| InstallError::SourceInvalid(format!("{MANIFEST_FILE}: {cause}")))?;
+    let manifest = Manifest::parse(&text)
+        .map_err(|cause| InstallError::SourceInvalid(cause.message().to_owned()))?;
+    check_id(&manifest.id)?;
+    let mut files = Vec::new();
+    collect(source, "", &mut files)?;
+    files.sort();
+    for declared in declared_paths(&manifest) {
+        classify(declared).map_err(|reason| InstallError::OutsideWhitelist {
+            path: declared.to_owned(),
+            reason,
+        })?;
+        if !files.iter().any(|file| file == declared) {
+            return Err(InstallError::SourceInvalid(format!(
+                "the manifest names `{declared}`, which is not in the source"
+            )));
+        }
+    }
+    Ok(Plan { manifest, files })
+}
+
+fn declared_paths(manifest: &Manifest) -> Vec<&str> {
+    let points = &manifest.entry_points;
+    [
+        points.bar_widget.as_deref(),
+        points.desktop_widget.as_deref(),
+        points.launcher_provider.as_deref(),
+        points.settings_page.as_deref(),
+        manifest.settings_schema.as_deref(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+fn check_id(id: &str) -> Result<(), InstallError> {
+    let allowed = |character: char| {
+        character.is_ascii_lowercase()
+            || character.is_ascii_digit()
+            || matches!(character, '.' | '-' | '_')
+    };
+    if id.is_empty() || id.len() > MAX_ID_BYTES || id.starts_with('.') || !id.chars().all(allowed) {
+        return Err(InstallError::SourceInvalid(format!(
+            "`{id}` is not a plugin id: lower-case letters, digits, `.`, `-`, `_`, not starting with `.`"
+        )));
+    }
+    Ok(())
+}
+
+fn collect(directory: &Path, prefix: &str, files: &mut Vec<String>) -> Result<(), InstallError> {
+    let entries = fs::read_dir(directory).map_err(|cause| {
+        InstallError::SourceInvalid(format!("{}: {cause}", directory.display()))
+    })?;
+    for entry in entries {
+        let entry = entry.map_err(|cause| InstallError::SourceInvalid(cause.to_string()))?;
+        let relative = format!("{prefix}{}", entry.file_name().to_string_lossy());
+        let kind = entry
+            .file_type()
+            .map_err(|cause| InstallError::SourceInvalid(format!("{relative}: {cause}")))?;
+        let refuse = |reason| InstallError::OutsideWhitelist {
+            path: relative.clone(),
+            reason,
+        };
+        if kind.is_symlink() {
+            return Err(refuse(Reason::Symlink));
+        } else if kind.is_dir() {
+            collect(&entry.path(), &format!("{relative}/"), files)?;
+        } else if kind.is_file() {
+            classify(&relative).map_err(refuse)?;
+            files.push(relative);
+        } else {
+            return Err(refuse(Reason::NotRegular));
+        }
+    }
+    Ok(())
+}

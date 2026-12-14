@@ -469,6 +469,11 @@ impl UserPaths {
         self.data_home.join("rachi")
     }
 
+    /// Plugins installed by the user: one directory per plugin id (05.3).
+    pub fn plugins_dir(&self) -> PathBuf {
+        self.data_dir().join("plugins")
+    }
+
     /// What can be made again at any time.
     pub fn cache_dir(&self) -> PathBuf {
         self.cache_home.join("rachi")
@@ -546,6 +551,10 @@ mod tests {
         assert_eq!(
             user.plugin_receipts_dir(),
             Path::new("/home/ann/.local/state/rachi/plugins")
+        );
+        assert_eq!(
+            user.plugins_dir(),
+            Path::new("/home/ann/.local/share/rachi/plugins")
         );
     }
 

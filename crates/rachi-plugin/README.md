@@ -1,7 +1,7 @@
 # rachi-plugin
 
 Plugins of the shell (spec 05.3). This crate holds the model of `manifest.json`, its static rules and the host requirement; the
-receipt (T8) is here; the install and the CLI come in later tasks of M9.
+receipt and the install transaction are here; the CLI comes in later tasks of M9.
 
 ## What is inside
 
@@ -12,6 +12,8 @@ receipt (T8) is here; the install and the CLI come in later tasks of M9.
 | `permissions` | the allowlist rows (`ipc`, `polkit`) a right must expand to | written |
 | `receipt` | `Receipt` (`schemaVersion`, id, version, files with `sha256`/mode/size, components), `read` -> `ReceiptState`, atomic `write`; paths come from `rachi-paths` | written |
 | `installed` | `check_installed` (files against the receipt), `scan` (which plugin directories may be loaded; the version is the receipt's) | written |
+| `install` | `install(source, &Layout)` and `install_with` (a hook before every `Step` for fault injection), `recover`, `classify` (the whitelist), `Journal` | written |
+| `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1); `ALL` | written |
 | `host` | `TABLE` (extension point -> required `shell.*`), `requirement_of`, `compatibility` -> `Verdict` | written |
 
 ## The manifest
@@ -32,6 +34,23 @@ package and a misspelled `requires` must not pass unnoticed.
 a directory without a receipt is not loaded (`plugin.directory_without_receipt`); a directory whose
 files differ from the receipt is not loaded either (`plugin.receipt_hash_mismatch`,
 `plugin.receipt_mode_changed`, `plugin.receipt_file_missing`, `plugin.receipt_file_extra`).
+
+## The install
+
+A file transaction in `Layout { plugins_dir, receipts_dir }` (`UserPaths::plugins_dir` and
+`plugin_receipts_dir`, or the system ones). Order: plan (every path checked, nothing written), journal
+(`.<id>.install-journal.json` next to the receipt), files copied into `.<id>.staging` inside `plugins_dir`,
+`rename` to `<id>`, receipt written last, journal removed. A failure at any `Step` rolls back by the
+journal: staging, plugin directory, receipt and journal are removed; the two parent directories stay.
+`recover` finishes a crashed install (receipt valid: only the journal goes; else rollback).
+
+The destination follows the kind of the content (`classify`): `manifest.json`, QML (`.qml .js .mjs`,
+`qmldir`) and resources (`.json .svg .png .jpg .webp .ttf .otf .md .txt`, `LICENSE`, `README`) go to
+`<id>/`, everything under `service/` to `<id>/service/`. An absolute path, `..`, any symlink, a file
+that is not regular or of an unknown kind, and a manifest entry point or `settingsSchema` that does
+so, is refused with `plugin.path_outside_whitelist` (exit code 2) before anything is written. An
+id that is not a safe directory name is `plugin.source_invalid`; an id already installed is
+`plugin.already_installed`. The install never enables a widget and never starts a service.
 
 ## Licence
 
