@@ -9,6 +9,8 @@ mod errors;
 mod layout;
 mod module;
 mod notify;
+#[cfg(debug_assertions)]
+mod osd;
 mod pkg;
 mod plugin;
 #[cfg(debug_assertions)]
@@ -191,6 +193,13 @@ enum Command {
         #[command(subcommand)]
         command: notify::Command,
     },
+    /// Test publisher of the osd topic (debug builds only)
+    #[cfg(debug_assertions)]
+    #[command(hide = true)]
+    Osd {
+        #[command(subcommand)]
+        command: osd::Command,
+    },
     /// The bar of the shell: layout, position, settings
     Bar {
         #[command(subcommand)]
@@ -234,6 +243,7 @@ enum SchemaName {
     Wm,
     Notify,
     Summon,
+    Osd,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -255,6 +265,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Wm => wm::schema(),
         SchemaName::Notify => notify::schema(),
         SchemaName::Summon => summon::schema(),
+        SchemaName::Osd => Ok(rachi_osd_core::topics::schemas()),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -278,6 +289,8 @@ fn main() -> ExitCode {
         Command::Wm { command } => emit(wm::run(command, &environment), json),
         Command::Summon(arguments) => emit(summon::run(arguments, &environment), json),
         Command::Notify { command } => emit(notify::run(command, &environment), json),
+        #[cfg(debug_assertions)]
+        Command::Osd { command } => emit(osd::run(command, &environment), json),
         Command::Bar { command } => emit(bar::run(command, &environment), json),
         Command::Plugin { command } => emit(plugin::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),

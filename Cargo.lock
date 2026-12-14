@@ -966,6 +966,7 @@ dependencies = [
  "rachi-host",
  "rachi-ipc",
  "rachi-module",
+ "rachi-osd-core",
  "rachi-paths",
  "rachi-pkg-core",
  "rachi-plugin",
@@ -1223,6 +1224,18 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "zbus",
+]
+
+[[package]]
+name = "rachi-osd-core"
+version = "0.0.0"
+dependencies = [
+ "insta",
+ "rachi-agent",
+ "rachi-ipc",
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

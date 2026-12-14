@@ -1,0 +1,220 @@
+---
+source: tools/rachi/tests/osd.rs
+expression: document
+---
+{
+  "osd.event": {
+    "$defs": {
+      "Percent": {
+        "description": "A level of a device in whole percent.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "One event of `osd.event`: the new value of one thing, whole (a subscriber needs no earlier\nevent to read it).",
+    "oneOf": [
+      {
+        "properties": {
+          "device": {
+            "default": null,
+            "description": "The output the level is of; absent for the default one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "$ref": "#/$defs/Percent"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "type": {
+            "const": "volume",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "level",
+          "muted"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "device": {
+            "default": null,
+            "description": "The backlight; absent for the default one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "$ref": "#/$defs/Percent"
+          },
+          "type": {
+            "const": "brightness",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "level"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "name": {
+            "description": "The name of the layout, as in `input.toml`: `us`, `ru`.",
+            "type": "string"
+          },
+          "short": {
+            "description": "The short label the display shows: `EN`, `RU`.",
+            "type": "string"
+          },
+          "type": {
+            "const": "layout",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "short"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "OsdEvent"
+  },
+  "osd.event.state": {
+    "$defs": {
+      "OsdEvent": {
+        "description": "One event of `osd.event`: the new value of one thing, whole (a subscriber needs no earlier\nevent to read it).",
+        "oneOf": [
+          {
+            "properties": {
+              "device": {
+                "default": null,
+                "description": "The output the level is of; absent for the default one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "$ref": "#/$defs/Percent"
+              },
+              "muted": {
+                "type": "boolean"
+              },
+              "type": {
+                "const": "volume",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "level",
+              "muted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "device": {
+                "default": null,
+                "description": "The backlight; absent for the default one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "level": {
+                "$ref": "#/$defs/Percent"
+              },
+              "type": {
+                "const": "brightness",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "level"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "name": {
+                "description": "The name of the layout, as in `input.toml`: `us`, `ru`.",
+                "type": "string"
+              },
+              "short": {
+                "description": "The short label the display shows: `EN`, `RU`.",
+                "type": "string"
+              },
+              "type": {
+                "const": "layout",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "name",
+              "short"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "Percent": {
+        "description": "A level of a device in whole percent.",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "The state of `osd.event`, which a subscriber gets before any event: the last event of each\nkind, or nothing where nothing happened yet.",
+    "properties": {
+      "brightness": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/OsdEvent"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "layout": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/OsdEvent"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "volume": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/OsdEvent"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "title": "OsdState",
+    "type": "object"
+  }
+}
