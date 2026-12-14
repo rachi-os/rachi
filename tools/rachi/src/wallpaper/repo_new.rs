@@ -1,24 +1,21 @@
 //! `rachi wallpaper repo new --blank`: a new GitHub repository of the wallpapers layout, followed at once.
 
-use std::fs;
-use std::io::ErrorKind;
-
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use clap::Args;
 use rachi_agent::{AgentError, Report};
-use rachi_wallpaper::repos::{self, Kind};
+use rachi_wallpaper::repos::Kind;
 use rachi_wallpaper::scaffold::{ScaffoldFile, blank_files};
-use rachi_wallpaper::{io_failure, write_text_atomic};
+use rachi_wallpaper_net::GhCli;
 use rachi_wallpaper_net::token::{TokenResolver, guard_write};
-use rachi_wallpaper_net::{GhCli, GhRunner};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::gh_plan::{Operation, execute, text};
 use super::repo_add::slug_of;
-use super::repo_file::with_added;
-use super::repo_user::{merged, shipped, user_paths};
+use super::repo_follow;
+use super::repo_user::user_paths;
 use crate::Environment;
 
 #[derive(Args)]
@@ -51,16 +48,6 @@ pub struct NewReport {
     /// `true` once the repository is created and in `repos.toml`; `false` with `--dry-run`
     pub added: bool,
     pub dry_run: bool,
-}
-
-/// One step of the plan: `gh` arguments and their short description.
-struct Operation {
-    arguments: Vec<String>,
-    description: String,
-}
-
-fn text(parts: &[&str]) -> Vec<String> {
-    parts.iter().map(|part| (*part).to_owned()).collect()
 }
 
 fn create(slug: &str, private: bool) -> Operation {
@@ -101,21 +88,6 @@ fn plan(slug: &str, private: bool) -> Vec<Operation> {
         .collect()
 }
 
-fn execute(runner: &dyn GhRunner, operations: &[Operation]) -> Result<(), AgentError> {
-    for operation in operations {
-        let output = runner.run(&operation.arguments)?;
-        if !output.success() {
-            return Err(AgentError::internal(format!(
-                "{} failed (code {}): {}",
-                operation.description,
-                output.code,
-                output.stderr.trim()
-            )));
-        }
-    }
-    Ok(())
-}
-
 pub fn run(arguments: &New, environment: &Environment) -> Result<Report<Value>, AgentError> {
     if !arguments.blank {
         return Err(AgentError::invalid_input(
@@ -133,23 +105,7 @@ pub fn run(arguments: &New, environment: &Environment) -> Result<Report<Value>, 
         Kind::Public
     };
     let user = user_paths(environment)?;
-    let file = user.wallpaper_repos();
-    let current = match fs::read_to_string(&file) {
-        Ok(current) => current,
-        Err(error) if error.kind() == ErrorKind::NotFound => String::new(),
-        Err(error) => return Err(io_failure(&file, error)),
-    };
-    let known = merged(environment, &user)?;
-    if known
-        .iter()
-        .any(|repo| repo.id == id || repo.url.eq_ignore_ascii_case(&slug))
-    {
-        return Err(AgentError::invalid_input(format!(
-            "{slug} or the id {id:?} is already followed; choose another with --id"
-        )));
-    }
-    let changed = with_added(&current, &id, &slug, kind)?;
-    repos::merge(shipped(environment)?, repos::parse(&changed)?)?;
+    let follow = repo_follow::prepare(environment, &user, &id, &slug, kind)?;
     let operations = plan(&slug, arguments.private);
     let mut report = NewReport {
         repository: slug.clone(),
@@ -165,7 +121,7 @@ pub fn run(arguments: &New, environment: &Environment) -> Result<Report<Value>, 
     if let Some(token) = guard_write(&TokenResolver::from_environment(), &slug, arguments.dry_run)?
     {
         execute(&GhCli::from_env(token), &operations)?;
-        write_text_atomic(&file, &changed)?;
+        follow.write()?;
         report.added = true;
     }
     let summary = if report.added {

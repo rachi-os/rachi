@@ -7,7 +7,9 @@ use rachi_agent::{AgentError, ExitCode, Report};
 use rachi_wallpaper::{Checks, VerifyReport, get_store, net_unavailable, run_verify};
 use serde_json::Value;
 
-use super::{network, repo_add, repo_list, repo_new, repo_remove, repo_sync, repo_verify_remote};
+use super::{
+    network, repo_add, repo_copy, repo_list, repo_new, repo_remove, repo_sync, repo_verify_remote,
+};
 use crate::Environment;
 
 #[derive(Subcommand)]
@@ -38,6 +40,18 @@ pub enum Command {
     /// (`auth.required` before anything is done) unless `--dry-run`, which prints the `gh` calls and changes
     /// nothing.
     New(repo_new::New),
+    /// Fork a followed repository, mirror its sets into the fork and follow the fork (writes to GitHub)
+    ///
+    /// `gh repo fork` makes the fork (the text part comes with it); `--as owner/name` names it, by default your
+    /// account and the same name. For the sets chosen with `--sets` (default the newest) the `objects-<hex>`
+    /// releases are created in the fork and the objects of the sets are downloaded and uploaded into them; a
+    /// file the fork already holds is skipped, never overwritten. Each set gets its `set-YYYY.MM` release with
+    /// `catalog.json`. Then the fork is added to the user's `repos.toml` as `<owner>-<name>`. A fork keeps the
+    /// visibility of its source: a private source needs `--private`, a public one refuses it (`input.invalid`
+    /// before anything is read or written), so private objects never reach a public fork. Needs a write token
+    /// (`auth.required` before anything is done) unless `--dry-run`, which lists the operations and the bytes to
+    /// move and changes nothing.
+    Copy(repo_copy::Copy),
     /// Stop following a repository
     ///
     /// A repository the package ships is disabled (`enabled = false`), any other is removed from the user's
@@ -98,6 +112,7 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
         Command::List => repo_list::run(environment),
         Command::Add(arguments) => repo_add::run(arguments, environment),
         Command::New(arguments) => repo_new::run(arguments, environment),
+        Command::Copy(arguments) => repo_copy::run(arguments, environment),
         Command::Remove(arguments) => repo_remove::run(arguments, environment),
         Command::Sync(arguments) => repo_sync::run(arguments, environment),
     }

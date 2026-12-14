@@ -484,6 +484,80 @@ expression: document
       "title": "AddReport",
       "type": "object"
     },
+    "repo copy": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "added": {
+          "description": "`true` once the fork is made, mirrored and in `repos.toml`; `false` with `--dry-run`",
+          "type": "boolean"
+        },
+        "download_bytes": {
+          "description": "Bytes downloaded from the source",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The id the fork is followed under",
+          "type": "string"
+        },
+        "missing": {
+          "description": "Objects of the sets that the source's releases do not hold",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "operations": {
+          "description": "The calls, in order",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "private": {
+          "type": "boolean"
+        },
+        "repository": {
+          "description": "The fork `owner/name`",
+          "type": "string"
+        },
+        "sets": {
+          "description": "The sets mirrored",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source": {
+          "description": "The source `owner/name`",
+          "type": "string"
+        },
+        "upload_bytes": {
+          "description": "Bytes uploaded into the fork (the same files)",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "repository",
+        "id",
+        "private",
+        "sets",
+        "operations",
+        "download_bytes",
+        "upload_bytes",
+        "missing",
+        "added",
+        "dry_run"
+      ],
+      "title": "CopyReport",
+      "type": "object"
+    },
     "repo list": {
       "$defs": {
         "Auth": {

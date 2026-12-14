@@ -7,6 +7,7 @@ pub mod fetch;
 pub mod gh;
 pub mod github;
 pub mod http;
+pub mod mirror;
 pub mod publish;
 pub mod quota;
 pub mod retry_after;

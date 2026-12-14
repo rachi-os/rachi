@@ -24,6 +24,8 @@ pub struct RemoteAsset {
     pub name: String,
     pub digest: Option<String>,
     pub download_url: String,
+    /// Bytes, as GitHub lists them; 0 when it does not say
+    pub size: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,6 +88,7 @@ impl GithubReleases {
                         .and_then(Value::as_str)
                         .unwrap_or_default()
                         .to_owned(),
+                    size: row.get("size").and_then(Value::as_u64).unwrap_or_default(),
                 })
             })
             .collect())

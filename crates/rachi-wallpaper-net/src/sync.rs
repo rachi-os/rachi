@@ -95,7 +95,8 @@ pub fn sync_repo(
     Ok(outcome)
 }
 
-fn set_tags(source: &GithubReleases, chosen: &[String]) -> Result<Vec<String>, AgentError> {
+/// The sets to take: the chosen tags, or the newest set of the repository.
+pub fn set_tags(source: &GithubReleases, chosen: &[String]) -> Result<Vec<String>, AgentError> {
     if !chosen.is_empty() {
         return Ok(chosen.to_vec());
     }

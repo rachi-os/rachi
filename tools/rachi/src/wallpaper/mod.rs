@@ -3,13 +3,16 @@
 mod add;
 mod crawl;
 mod download;
+mod gh_plan;
 mod maint;
 mod network;
 mod publish;
 mod pull;
 mod repo;
 mod repo_add;
+mod repo_copy;
 mod repo_file;
+mod repo_follow;
 mod repo_list;
 mod repo_new;
 mod repo_remove;
@@ -50,6 +53,7 @@ pub fn schema() -> Result<Value, AgentError> {
         "repo list": output_schema::<repo_list::RepoList>(),
         "repo add": output_schema::<repo_add::AddReport>(),
         "repo new": output_schema::<repo_new::NewReport>(),
+        "repo copy": output_schema::<repo_copy::CopyReport>(),
         "repo remove": output_schema::<repo_remove::RemoveReport>(),
         "repo sync": output_schema::<repo_sync::SyncReport>(),
         "repos.toml": schema_for!(ReposFile),

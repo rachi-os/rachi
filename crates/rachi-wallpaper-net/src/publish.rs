@@ -2,6 +2,7 @@
 //! becoming the latest one, assets are only added (`gh release upload` without `--clobber`), and the uploads
 //! are spaced by the throttle.
 
+use std::path::Path;
 use std::rc::Rc;
 
 use rachi_agent::AgentError;
@@ -51,6 +52,41 @@ fn succeeded(what: &str, output: GhOutput) -> Result<(), AgentError> {
     ))
 }
 
+/// Creates the release `tag` of `repo` without making it the latest one.
+pub(crate) fn create_release(
+    runner: &dyn GhRunner,
+    repo: &str,
+    tag: &str,
+) -> Result<(), AgentError> {
+    let create = arguments(&[
+        "release",
+        "create",
+        tag,
+        "--repo",
+        repo,
+        "--title",
+        tag,
+        "--notes",
+        RELEASE_NOTES,
+        "--latest=false",
+    ]);
+    succeeded(&format!("gh release create {tag}"), runner.run(&create)?)
+}
+
+/// Adds the file at `path` to the release `tag` of `repo`; never `--clobber`, an existing asset stays.
+pub(crate) fn upload_asset(
+    runner: &dyn GhRunner,
+    repo: &str,
+    tag: &str,
+    path: &Path,
+) -> Result<(), AgentError> {
+    let file = path.to_string_lossy();
+    let command = arguments(&["release", "upload", tag, &file, "--repo", repo]);
+    let name = path.file_name().map(|name| name.to_string_lossy());
+    let what = format!("gh release upload {tag}/{}", name.unwrap_or_default());
+    succeeded(&what, runner.run(&command)?)
+}
+
 /// Creates the missing releases, then uploads what the decision says, one file per throttle slot.
 pub fn apply(
     decision: &Decision,
@@ -59,19 +95,7 @@ pub fn apply(
     throttle: &mut Throttle,
 ) -> Result<(), AgentError> {
     for tag in &decision.releases_to_create {
-        let create = arguments(&[
-            "release",
-            "create",
-            tag,
-            "--repo",
-            repo,
-            "--title",
-            tag,
-            "--notes",
-            RELEASE_NOTES,
-            "--latest=false",
-        ]);
-        succeeded(&format!("gh release create {tag}"), runner.run(&create)?)?;
+        create_release(runner, repo, tag)?;
     }
     for (_, upload) in decision
         .items
@@ -79,10 +103,7 @@ pub fn apply(
         .filter(|(action, _)| *action == Action::Upload)
     {
         throttle.wait(UPLOAD_HOST);
-        let path = upload.path.to_string_lossy();
-        let command = arguments(&["release", "upload", &upload.release, &path, "--repo", repo]);
-        let what = format!("gh release upload {}/{}", upload.release, upload.name);
-        succeeded(&what, runner.run(&command)?)?;
+        upload_asset(runner, repo, &upload.release, &upload.path)?;
     }
     Ok(())
 }

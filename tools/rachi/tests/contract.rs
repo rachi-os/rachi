@@ -12,6 +12,7 @@ use std::process::{Command, Output};
 
 use common::daemon::World;
 use common::layout::World as LayoutWorld;
+use common::server::{Reply, Server};
 use common::wm::World as WmWorld;
 use common::{ROOT_UID, Sandbox, USER_UID, catalog, clone_of_fixture};
 use rachi_agent::ExitCode;
@@ -103,9 +104,17 @@ impl Row {
     /// `repo add|remove|sync` on the sandbox home: the GitHub is a closed local port, no keyring, no program on the `PATH`.
     fn run_repo_edit(&self, sandbox: &Sandbox, arguments: &[&str]) -> Output {
         let no_programs = tempfile::tempdir().expect("an empty folder");
+        let github = arguments
+            .contains(&"--dry-run")
+            .then(a_github_with_an_empty_set);
         sandbox
             .command(self.uid, arguments)
-            .env("RACHI_GITHUB_API", an_address_nobody_listens_on())
+            .env(
+                "RACHI_GITHUB_API",
+                github
+                    .as_ref()
+                    .map_or_else(an_address_nobody_listens_on, |server| server.url("")),
+            )
             .env("RACHI_NO_KEYRING", "1")
             .env("PATH", no_programs.path())
             .env_remove("GH_TOKEN")
@@ -137,6 +146,7 @@ impl Row {
             return sandbox.rachi(&arguments);
         }
         if arguments.starts_with(&["wallpaper", "repo", "add"])
+            || arguments.starts_with(&["wallpaper", "repo", "copy"])
             || arguments.starts_with(&["wallpaper", "repo", "new"])
             || arguments.starts_with(&["wallpaper", "repo", "remove"])
             || arguments.starts_with(&["wallpaper", "repo", "sync"])
@@ -169,6 +179,31 @@ impl Row {
         }
         command.arg("--json").output().expect("rachi starts")
     }
+}
+
+/// A GitHub whose repository holds one empty set `set-2026.12`, for the dry runs that must read before they plan.
+fn a_github_with_an_empty_set() -> Server {
+    let address = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let own = address.clone();
+    let server = Server::start(Box::new(move |line| {
+        let base = "/repos/rachi-os/rachi-wallpapers/releases";
+        let path = line.strip_prefix("GET ").unwrap_or_default();
+        if path == format!("{base}/tags/set-2026.12") {
+            return Reply::ok(r#"{"id":1}"#);
+        }
+        if path == format!("{base}/1/assets?per_page=100&page=1") {
+            let url = own.lock().expect("address").clone();
+            return Reply::ok(format!(
+                r#"[{{"name":"catalog.json","size":14,"browser_download_url":"{url}/files/catalog.json"}}]"#
+            ));
+        }
+        if path == "/files/catalog.json" {
+            return Reply::ok(r#"{"images":[]}"#);
+        }
+        Reply::status("404 Not Found")
+    }));
+    *address.lock().expect("address") = server.url("");
+    server
 }
 
 /// The GitHub of the tests: a local port that was free a moment ago, so a network check ends `net.unavailable`.
@@ -671,6 +706,16 @@ const TABLE: &[Row] = &[
     gives("wallpaper repo new", 0).with(&["ann/walls", "--blank", "--dry-run"]),
     refuses("wallpaper repo new", 2, "input.invalid").with(&["ann/walls"]),
     refuses("wallpaper repo new", 3, "auth.required").with(&["ann/walls", "--blank"]),
+    gives("wallpaper repo copy", 0).with(&[
+        "public",
+        "--as",
+        "ann/walls",
+        "--sets",
+        "set-2026.12",
+        "--dry-run",
+    ]),
+    refuses("wallpaper repo copy", 2, "input.invalid").with(&["public", "--private"]),
+    refuses("wallpaper repo copy", 3, "auth.required").with(&["public", "--as", "ann/walls"]),
     gives("wallpaper repo sync", 0).on(no_repository_enabled),
     refuses("wallpaper repo sync", 1, "net.unavailable"),
     refuses("wallpaper repo sync", 3, "auth.required").on(a_private_repository),
