@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use rachi_agent::AgentError;
 use rachi_wallpaper::object_store::LOCAL;
+use rachi_wallpaper::repos::{Kind, Repo};
 use rachi_wallpaper::{Filter, Store, WallConfig};
 use rachi_wallpaper_net::sources::{PEXELS_API, WALLHAVEN_API};
-use rachi_wallpaper_net::token::{EnvToken, Token, TokenSource};
+use rachi_wallpaper_net::token::{EnvToken, Token, TokenResolver, TokenSource};
 use rachi_wallpaper_net::{
     API_BASE, GithubReleases, Http, HttpOptions, HttpSourceHasher, Rebased, SystemClock, Throttle,
     clock_seeded_source,
@@ -28,6 +29,15 @@ const QUOTA_FILE: &str = "quota.json";
 /// write get theirs through `guard_write`.
 pub fn env_token() -> Option<Token> {
     EnvToken.find("").ok().flatten()
+}
+
+/// The token to read `repo` with: a private repository needs one (`auth.required` without), a public one
+/// uses the environment's when there is one.
+pub fn read_token(repo: &Repo, resolver: &TokenResolver) -> Result<Option<String>, AgentError> {
+    Ok(match repo.kind {
+        Kind::Private => Some(resolver.resolve(&repo.url, false)?.expose().to_owned()),
+        Kind::Public => env_token().map(|token| token.expose().to_owned()),
+    })
 }
 
 pub struct WebOptions {

@@ -62,25 +62,72 @@ pub struct ReleaseReport {
     pub mismatched: Vec<ReleaseMismatch>,
 }
 
-/// Checks the entries that are not withdrawn. Each release is asked for once.
+/// One picture a repository promises: its label and its sha256 (empty when the entry has none).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Promise {
+    pub id: String,
+    pub sha256: String,
+}
+
+impl Promise {
+    /// The entries of a sources file that are not withdrawn.
+    pub fn of_images(images: &[Image]) -> Vec<Self> {
+        images
+            .iter()
+            .filter(|image| image.withdrawn.is_none())
+            .map(|image| Self {
+                id: label(image),
+                sha256: image.sha256.clone().unwrap_or_default(),
+            })
+            .collect()
+    }
+
+    /// The pictures of a catalog that passed `check_catalog`.
+    pub fn of_catalog(document: &serde_json::Value) -> Vec<Self> {
+        let text = |entry: &serde_json::Value, key: &str| {
+            entry
+                .get(key)
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        document
+            .get("images")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .map(|entry| Self {
+                id: text(entry, "id"),
+                sha256: text(entry, "sha256"),
+            })
+            .collect()
+    }
+}
+
+/// Checks the pictures of a sources file that are not withdrawn. Each release is asked for once.
 pub fn check_releases(
     images: &[Image],
     source: &impl ReleaseSource,
 ) -> Result<ReleaseReport, AgentError> {
-    let active: Vec<&Image> = images
-        .iter()
-        .filter(|image| image.withdrawn.is_none())
-        .collect();
+    check_promises(&Promise::of_images(images), source)
+}
+
+/// Checks that every promised picture has an object asset of its name whose digest is its sha256: the one
+/// checker of a clone's sources and of a remote catalog.
+pub fn check_promises(
+    promises: &[Promise],
+    source: &impl ReleaseSource,
+) -> Result<ReleaseReport, AgentError> {
     let mut listings: BTreeMap<String, Option<Vec<Asset>>> = BTreeMap::new();
     let mut report = ReleaseReport {
-        checked: active.len(),
+        checked: promises.len(),
         ok: 0,
         missing: Vec::new(),
         mismatched: Vec::new(),
     };
-    for image in active {
-        let id = label(image);
-        let sha = image.sha256.clone().unwrap_or_default();
+    for promise in promises {
+        let id = promise.id.clone();
+        let sha = promise.sha256.clone();
         if sha.is_empty() {
             report.mismatched.push(ReleaseMismatch::NoSha {
                 id,

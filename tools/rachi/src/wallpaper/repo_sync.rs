@@ -3,7 +3,7 @@
 use clap::Args;
 use rachi_agent::{AgentError, Report};
 use rachi_paths::UserPaths;
-use rachi_wallpaper::repos::{Kind, Repo};
+use rachi_wallpaper::repos::Repo;
 use rachi_wallpaper_net::sync::{Places, SyncOptions, SyncOutcome, sync_repo};
 use rachi_wallpaper_net::token::TokenResolver;
 use schemars::JsonSchema;
@@ -11,7 +11,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::network;
-use super::repo_user::{merged, user_paths};
+use super::repo_user::{find_repo, merged, user_paths};
 use crate::Environment;
 
 #[derive(Args)]
@@ -88,15 +88,7 @@ fn chosen<'a>(followed: &'a [Repo], id: Option<&str>) -> Result<Vec<&'a Repo>, A
     let Some(id) = id else {
         return Ok(followed.iter().filter(|repo| repo.enabled).collect());
     };
-    followed
-        .iter()
-        .find(|repo| repo.id == id)
-        .map(|repo| vec![repo])
-        .ok_or_else(|| {
-            AgentError::invalid_input(format!(
-                "no repository with the id {id:?}; `repo list` shows them"
-            ))
-        })
+    find_repo(followed, id).map(|repo| vec![repo])
 }
 
 fn sync_one(
@@ -105,10 +97,7 @@ fn sync_one(
     resolver: &TokenResolver,
     options: &SyncOptions,
 ) -> Result<SyncOutcome, AgentError> {
-    let token = match repo.kind {
-        Kind::Private => Some(resolver.resolve(&repo.url, false)?.expose().to_owned()),
-        Kind::Public => network::env_token().map(|token| token.expose().to_owned()),
-    };
+    let token = network::read_token(repo, resolver)?;
     let (source, mirror) = network::open_sync(&repo.url, repo.mirror.as_deref(), token.as_deref());
     let places = Places {
         sets_dir: user.wallpaper_repo_sets(&repo.id),

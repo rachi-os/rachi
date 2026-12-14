@@ -4,8 +4,9 @@ use std::path::Path;
 
 use rachi_agent::AgentError;
 
+use crate::catalog::check_catalog;
 use crate::licences::{LicenceReport, check_licences};
-use crate::releases::{ReleaseSource, check_releases};
+use crate::releases::{Promise, ReleaseSource, check_promises, check_releases};
 use crate::report::VerifyReport;
 use crate::sample::{SourceHasher, check_sample};
 use crate::sources::SourcesFile;
@@ -56,6 +57,17 @@ pub fn run(
         .sample
         .map(|count| check_sample(file.images(), count, checks.seed, hasher));
     Ok(VerifyReport::new(licences, releases, sample))
+}
+
+/// The release check of a repository seen only through its published catalog: the same checker as the
+/// `--releases` of a clone, fed the catalog's pictures instead of the sources file's.
+pub fn run_catalog(
+    catalog: &serde_json::Value,
+    releases: &impl ReleaseSource,
+) -> Result<VerifyReport, AgentError> {
+    check_catalog(catalog).map_err(AgentError::invalid_input)?;
+    let report = check_promises(&Promise::of_catalog(catalog), releases)?;
+    Ok(VerifyReport::new(None, Some(report), None))
 }
 
 #[cfg(test)]
@@ -201,6 +213,20 @@ mod tests {
         fn sha256_of_source(&self, source: &str) -> Result<String, AgentError> {
             Err(crate::error::net_unavailable(source, "offline"))
         }
+    }
+
+    #[test]
+    fn run_catalog_refuses_a_document_that_is_no_catalog() {
+        let refused = run_catalog(&serde_json::json!({"images": [{"id": "a"}]}), &NoReleases);
+        assert_eq!(refused.unwrap_err().id(), "input.invalid");
+    }
+
+    #[test]
+    fn run_catalog_reports_a_picture_without_an_asset_as_missing() {
+        let catalog = serde_json::json!({"images": [{"id": "a", "sha256": "ab"}]});
+        let report = run_catalog(&catalog, &NoReleases).unwrap();
+        assert_eq!(report.releases.unwrap().missing.len(), 1);
+        assert!(report.licences.is_none() && report.sample.is_none());
     }
 
     #[test]

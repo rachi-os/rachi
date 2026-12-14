@@ -42,10 +42,12 @@ pub use object_store::{Index, ObjectPaths, has_object, object_paths, unreference
 pub use publish::{Action, Decision, Plan, PublishReport, Upload, decide, plan as publish_plan};
 pub use queries::{Query, load_queries};
 pub use rejected::{Record, Rejected, add_record, load_records, read_names};
-pub use releases::{Asset, ReleaseReport, ReleaseSource, check_releases, release_tag};
+pub use releases::{
+    Asset, Promise, ReleaseReport, ReleaseSource, check_promises, check_releases, release_tag,
+};
 pub use report::VerifyReport;
 pub use sample::{SampleReport, SourceHasher, check_sample};
 pub use sources::{Image, SourcesFile, Withdrawn};
 pub use stores::{Policy, Store, Visibility, get_store, load_stores};
-pub use verify::{Checks, run as run_verify, verify_licences};
+pub use verify::{Checks, run as run_verify, run_catalog, verify_licences};
 pub use wall_config::{Filter, Throttle, WallConfig};

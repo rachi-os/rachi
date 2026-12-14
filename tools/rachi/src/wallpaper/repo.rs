@@ -4,10 +4,10 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
 use rachi_agent::{AgentError, ExitCode, Report};
-use rachi_wallpaper::{Checks, get_store, net_unavailable, run_verify};
+use rachi_wallpaper::{Checks, VerifyReport, get_store, net_unavailable, run_verify};
 use serde_json::Value;
 
-use super::{network, repo_add, repo_list, repo_remove, repo_sync};
+use super::{network, repo_add, repo_list, repo_remove, repo_sync, repo_verify_remote};
 use crate::Environment;
 
 #[derive(Subcommand)]
@@ -50,7 +50,8 @@ pub enum Command {
 
 #[derive(Args)]
 pub struct Verify {
-    /// The store to check; by default the public one
+    /// The store of a clone to check (by default the public one); without `--clone`, the id of a registered
+    /// repository, checked over the GitHub API
     store: Option<String>,
     /// Check the licence of every entry against the store's policy
     #[arg(long)]
@@ -69,9 +70,23 @@ pub struct Verify {
     clone: Option<PathBuf>,
 }
 
+impl Verify {
+    /// The flags that only a clone can answer: the remote mode refuses them.
+    fn local_only_flags(&self) -> Vec<&'static str> {
+        [
+            (self.licences, "--licences"),
+            (self.sample.is_some(), "--sample"),
+            (self.seed.is_some(), "--seed"),
+        ]
+        .into_iter()
+        .filter_map(|(given, name)| given.then_some(name))
+        .collect()
+    }
+}
+
 pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>, AgentError> {
     match command {
-        Command::Verify(arguments) => verify(arguments),
+        Command::Verify(arguments) => verify(arguments, environment),
         Command::List => repo_list::run(environment),
         Command::Add(arguments) => repo_add::run(arguments, environment),
         Command::Remove(arguments) => repo_remove::run(arguments, environment),
@@ -79,7 +94,14 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
     }
 }
 
-fn verify(arguments: &Verify) -> Result<Report<Value>, AgentError> {
+fn verify(arguments: &Verify, environment: &Environment) -> Result<Report<Value>, AgentError> {
+    match (&arguments.clone, &arguments.store) {
+        (None, Some(id)) => repo_verify_remote::run(id, arguments.local_only_flags(), environment),
+        _ => verify_clone(arguments),
+    }
+}
+
+fn verify_clone(arguments: &Verify) -> Result<Report<Value>, AgentError> {
     let root = match &arguments.clone {
         Some(path) => path.clone(),
         None => std::env::current_dir().map_err(AgentError::internal)?,
@@ -93,12 +115,17 @@ fn verify(arguments: &Verify) -> Result<Report<Value>, AgentError> {
     };
     let readers = network::open(&root, &store)?;
     let report = run_verify(&root, &store, checks, &readers.releases, &readers.hasher)?;
-    let data = serde_json::to_value(&report).map_err(AgentError::internal)?;
+    finish(&report, &store.repo)
+}
+
+/// The envelope of a finished verification: problems are findings (4), an unreadable sample is `net.unavailable`.
+pub fn finish(report: &VerifyReport, repo: &str) -> Result<Report<Value>, AgentError> {
+    let data = serde_json::to_value(report).map_err(AgentError::internal)?;
     match report.exit_code() {
         ExitCode::Ok => Ok(Report::ok(data, report.to_text())),
         ExitCode::ProblemsFound => Ok(Report::problems(data, report.to_text())),
         _ => Err(net_unavailable(
-            &store.repo,
+            repo,
             "the sample could not read its sources",
         )),
     }

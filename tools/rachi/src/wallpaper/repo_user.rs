@@ -25,3 +25,12 @@ pub fn merged(environment: &Environment, user: &UserPaths) -> Result<Vec<Repo>, 
 pub fn shipped(environment: &Environment) -> Result<Vec<Repo>, AgentError> {
     repos::load_shipped(&environment.system.wallpaper_repos_default())
 }
+
+/// The followed repository with this id; an unknown one is `input.invalid`.
+pub fn find_repo<'a>(followed: &'a [Repo], id: &str) -> Result<&'a Repo, AgentError> {
+    followed.iter().find(|repo| repo.id == id).ok_or_else(|| {
+        AgentError::invalid_input(format!(
+            "no repository with the id {id:?}; `repo list` shows them"
+        ))
+    })
+}

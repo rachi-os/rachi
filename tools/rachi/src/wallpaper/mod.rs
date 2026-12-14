@@ -14,6 +14,7 @@ mod repo_list;
 mod repo_remove;
 mod repo_sync;
 mod repo_user;
+mod repo_verify_remote;
 
 use clap::Subcommand;
 use rachi_agent::{AgentError, Report, output_schema};

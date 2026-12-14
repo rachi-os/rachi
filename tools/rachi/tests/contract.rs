@@ -139,6 +139,7 @@ impl Row {
         if arguments.starts_with(&["wallpaper", "repo", "add"])
             || arguments.starts_with(&["wallpaper", "repo", "remove"])
             || arguments.starts_with(&["wallpaper", "repo", "sync"])
+            || arguments.starts_with(&["wallpaper", "repo", "verify", "public"])
         {
             return self.run_repo_edit(sandbox, &arguments);
         }
@@ -659,6 +660,8 @@ const TABLE: &[Row] = &[
     gives("wallpaper repo verify", 4).with(&["--licences"]),
     refuses("wallpaper repo verify", 2, "input.invalid"),
     refuses("wallpaper repo verify", 1, "net.unavailable").with(&["--releases"]),
+    refuses("wallpaper repo verify", 1, "net.unavailable").with(&["public"]),
+    refuses("wallpaper repo verify", 2, "input.invalid").with(&["public", "--licences"]),
     gives("wallpaper repo list", 0),
     refuses("wallpaper repo list", 2, "input.invalid").on(a_repos_file_without_a_url),
     gives("wallpaper repo add", 0).with(&["rachi-os/rachi-wallpapers"]),
