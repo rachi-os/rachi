@@ -20,6 +20,8 @@ receipt, the install transaction, update, rollback, uninstall and the scaffold o
 | `scaffold` | `files(id)`: the six files of `rachi plugin new`, clean under `validate` | written |
 | `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1), `plugin.source_foreign` (2), `plugin.no_previous` (1), `plugin.has_unlisted_files` (1), `plugin.target_not_empty` (2), `plugin.manifest_invalid` (4, the `validate` findings of the source manifest, checked in the plan of install and update), `plugin.recovery_pending` (1), `plugin.downgrade_refused` (2); `ALL` | written |
 | `generations` | `Generations`: `start`, `advance(revision, &Scan)`, `release`, `current`, `path_of`; the per-generation symlinks of the shell | written |
+| `identity` | `PluginIdentity::from_peer(&Resolver, pid)`: pid -> cgroup -> unit `rachi-plugin@<id>.service` -> plugin id; `Resolver` (fake in tests), `ProcResolver` reads `SystemPaths::process_cgroup_file` | written |
+| `gate` | `Allowlist::from_manifests` (generated from the manifests, never written: `ipc` patterns via `rachi_ipc::topics::matches`, `polkit` actions as declared), `Gate::decide(pid, &Right)` -> `Decision::{NotAPlugin, Allowed, Denied{plugin, right}}` | written |
 | `host` | `TABLE` (extension point -> required `shell.*`), `requirement_of`, `compatibility` -> `Verdict` | written |
 
 ## The manifest

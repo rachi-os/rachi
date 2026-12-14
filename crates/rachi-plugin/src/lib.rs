@@ -3,8 +3,10 @@
 pub mod change;
 pub mod enabled;
 pub mod errors;
+pub mod gate;
 pub mod generations;
 pub mod host;
+pub mod identity;
 pub mod install;
 pub mod installed;
 pub mod manifest;

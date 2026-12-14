@@ -174,6 +174,11 @@ impl SystemPaths {
         self.root.join("proc/sys/kernel/osrelease")
     }
 
+    /// The control groups of process `pid`: the file the unit of a peer is read from (05.4).
+    pub fn process_cgroup_file(&self, pid: u32) -> PathBuf {
+        self.root.join("proc").join(pid.to_string()).join("cgroup")
+    }
+
     /// The command line the kernel was started with.
     pub fn kernel_command_line(&self) -> PathBuf {
         self.root.join("proc/cmdline")
@@ -574,6 +579,14 @@ mod tests {
         assert_eq!(
             SystemPaths::default().defaults_dir(),
             Path::new("/usr/share/rachi/defaults")
+        );
+    }
+
+    #[test]
+    fn process_cgroup_file_is_under_proc_of_the_root() {
+        assert_eq!(
+            SystemPaths::new("/mnt").process_cgroup_file(42),
+            Path::new("/mnt/proc/42/cgroup")
         );
     }
 
