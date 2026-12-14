@@ -248,3 +248,19 @@ fn write_leaves_no_temp_file() {
         .collect();
     assert_eq!(names, ["history.json"]);
 }
+
+#[test]
+fn critical_bypasses_dnd() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    store.set_dnd(true).unwrap();
+    let mut critical = incoming("disk is full");
+    critical.urgency = Urgency::Critical;
+    let posted = store.notify(critical, 0).unwrap();
+    assert!(posted.toast);
+    let quiet = store.notify(incoming("quiet"), 1).unwrap();
+    assert!(!quiet.toast);
+    assert_eq!(summaries(store.toasts()), ["disk is full"]);
+    assert_eq!(store.history().len(), 2);
+    assert!(!store.history()[0].held);
+}

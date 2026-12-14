@@ -1,0 +1,25 @@
+[package]
+name = "rachi-notifyd"
+description = "The notification daemon: org.freedesktop.Notifications over rachi-notify-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "rachi-notifyd"
+path = "src/main.rs"
+
+[dependencies]
+rachi-notify-core = { workspace = true }
+rachi-paths = { workspace = true }
+signal-hook = "0.4.6"
+zbus = "6.6.0"
+
+[dev-dependencies]
+futures-util = "0.3.34"
+tempfile = "3.27.0"

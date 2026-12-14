@@ -5,7 +5,8 @@ use std::io;
 use std::path::PathBuf;
 
 use crate::model::{
-    CloseReason, Closed, ClosedAt, Entry, Incoming, Notification, NotificationId, Posted, Timestamp,
+    CloseReason, Closed, ClosedAt, Entry, Incoming, Notification, NotificationId, Posted,
+    Timestamp, Urgency,
 };
 use crate::persist::{self, LoadError, SCHEMA_VERSION, Snapshot};
 
@@ -86,6 +87,7 @@ impl NotificationStore {
             Some(position) => self.entries[position].notification.id,
             None => self.take_id(),
         };
+        let incoming_urgency = incoming.urgency;
         let entry = Entry {
             notification: Notification {
                 id,
@@ -98,7 +100,7 @@ impl NotificationStore {
                 hints: incoming.hints,
                 shown_at: now,
             },
-            held: self.dnd,
+            held: self.dnd && incoming_urgency != Urgency::Critical,
             closed: None,
         };
         let toast = !entry.held;

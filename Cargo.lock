@@ -1178,6 +1178,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-notifyd"
+version = "0.0.0"
+dependencies = [
+ "futures-util",
+ "rachi-notify-core",
+ "rachi-paths",
+ "signal-hook",
+ "tempfile",
+ "zbus",
+]
+
+[[package]]
 name = "rachi-paths"
 version = "0.0.0"
 

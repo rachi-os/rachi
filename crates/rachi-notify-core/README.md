@@ -31,8 +31,9 @@ Low and normal with `Default` live 5 s. `Never` never expires. `Default` on crit
 
 ## Do-not-disturb
 
-While on, a new notification is recorded and active but marked held: `Posted::toast` is false and
-`toasts()` leaves it out. Turning it off does not pop up what was held. Critical is held too.
+While on, a new notification of low or normal urgency is recorded and active but marked held: `Posted::toast` is false and
+`toasts()` leaves it out. Turning it off does not pop up what was held. Critical is the exception (owner decision 2026-12-15, 24.20): it is never held, it toasts and is
+recorded as usual.
 
 ## History file
 
