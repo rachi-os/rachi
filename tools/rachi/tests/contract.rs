@@ -12,6 +12,7 @@ use std::process::{Command, Output};
 
 use common::daemon::World;
 use common::layout::World as LayoutWorld;
+use common::notify::World as NotifyWorld;
 use common::server::{Reply, Server};
 use common::wm::World as WmWorld;
 use common::{ROOT_UID, Sandbox, USER_UID, catalog, clone_of_fixture};
@@ -162,6 +163,14 @@ impl Row {
                 LayoutWorld::new()
             } else {
                 LayoutWorld::bare()
+            };
+            return world.rachi(&arguments[1..]);
+        }
+        if arguments[0] == "notify" {
+            let world = if self.daemon {
+                NotifyWorld::new()
+            } else {
+                NotifyWorld::without_daemon()
             };
             return world.rachi(&arguments[1..]);
         }
@@ -766,6 +775,18 @@ const TABLE: &[Row] = &[
     gives("wm state", 0),
     refuses("wm state", 1, "internal.error").without_daemon(),
     refuses("wm state", 2, "input.invalid").with(&["everything"]),
+    gives("notify list", 0),
+    refuses("notify list", 1, "internal.error").without_daemon(),
+    refuses("notify list", 2, "input.invalid").with(&["everything"]),
+    gives("notify clear", 0),
+    gives("notify clear", 0).with(&["--dry-run"]),
+    refuses("notify clear", 1, "internal.error").without_daemon(),
+    refuses("notify clear", 2, "input.invalid").with(&["everything"]),
+    gives("notify dnd", 0),
+    gives("notify dnd", 0).with(&["on"]),
+    gives("notify dnd", 0).with(&["off", "--dry-run"]),
+    refuses("notify dnd", 1, "internal.error").without_daemon(),
+    refuses("notify dnd", 2, "input.invalid").with(&["maybe"]),
     gives("wm set-default", 0).with(&["niri"]),
     gives("wm set-default", 0).with(&["niri", "--dry-run"]),
     refuses("wm set-default", 2, "input.invalid").with(&["sway"]),

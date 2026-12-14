@@ -5,6 +5,7 @@
 
 pub mod daemon;
 pub mod layout;
+pub mod notify;
 pub mod plugin;
 pub mod wm;
 

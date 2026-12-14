@@ -1182,8 +1182,15 @@ name = "rachi-notifyd"
 version = "0.0.0"
 dependencies = [
  "futures-util",
+ "insta",
+ "rachi-agent",
+ "rachi-ipc",
  "rachi-notify-core",
  "rachi-paths",
+ "rachi-plugin",
+ "schemars",
+ "serde",
+ "serde_json",
  "signal-hook",
  "tempfile",
  "zbus",

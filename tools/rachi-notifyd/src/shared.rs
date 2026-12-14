@@ -8,11 +8,13 @@ use rachi_notify_core::{
     CloseReason, Closed, Incoming, Notification, NotificationId, NotificationStore, StoreError,
 };
 
+use crate::change::{Change, Listener};
 use crate::clock::Clock;
 
 pub struct Shared {
     store: Mutex<NotificationStore>,
     wake: Condvar,
+    listeners: Mutex<Vec<Listener>>,
     clock: Arc<dyn Clock>,
     stopped: AtomicBool,
 }
@@ -25,6 +27,7 @@ impl Shared {
         Arc::new(Self {
             store: Mutex::new(store),
             wake: Condvar::new(),
+            listeners: Mutex::new(Vec::new()),
             clock,
             stopped: AtomicBool::new(false),
         })
@@ -35,6 +38,7 @@ impl Shared {
     }
 
     /// Runs `change` on the store and tells the timer, which may have a new deadline to wait for.
+    /// Nobody is told of what it changes: the named methods below announce theirs.
     pub fn with_store<Output>(
         &self,
         change: impl FnOnce(&mut NotificationStore) -> Output,
@@ -44,10 +48,56 @@ impl Shared {
         output
     }
 
+    pub fn on_change(&self, listener: Listener) {
+        self.listeners
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(listener);
+    }
+
+    /// Changes the store with `change`, which says what happened, announces that to the listeners
+    /// before the store is unlocked (so the order of the announcements is the order of the
+    /// changes), and wakes the timer.
+    fn announcing<Output>(
+        &self,
+        change: impl FnOnce(&mut NotificationStore) -> Result<(Output, Vec<Change>), StoreError>,
+    ) -> Result<Output, StoreError> {
+        let mut store = self.lock();
+        let (output, changes) = change(&mut store)?;
+        {
+            let listeners = self
+                .listeners
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            for change in &changes {
+                for listener in listeners.iter() {
+                    listener(change);
+                }
+            }
+        }
+        drop(store);
+        self.wake.notify_all();
+        Ok(output)
+    }
+
     pub fn notify(&self, incoming: Incoming) -> Result<NotificationId, StoreError> {
         let now = self.clock.now();
-        self.with_store(|store| store.notify(incoming, now))
-            .map(|posted| posted.id)
+        self.announcing(|store| {
+            let posted = store.notify(incoming, now)?;
+            let entry = store
+                .active()
+                .find(|entry| entry.notification.id == posted.id)
+                .cloned();
+            let changes = entry
+                .map(|entry| Change::Posted {
+                    entry,
+                    replaced: posted.replaced,
+                    toast: posted.toast,
+                })
+                .into_iter()
+                .collect();
+            Ok((posted.id, changes))
+        })
     }
 
     /// `None` when the notification is not active.
@@ -57,12 +107,40 @@ impl Shared {
         reason: CloseReason,
     ) -> Result<Option<Closed>, StoreError> {
         let now = self.clock.now();
-        self.with_store(|store| store.close(id, reason, now))
+        self.announcing(|store| {
+            let closed = store.close(id, reason, now)?;
+            Ok((closed, closed.map(Change::Closed).into_iter().collect()))
+        })
     }
 
     pub fn expire_due(&self) -> Result<Vec<Closed>, StoreError> {
         let now = self.clock.now();
-        self.with_store(|store| store.expire_due(now))
+        self.announcing(|store| {
+            let closed = store.expire_due(now)?;
+            let changes = closed.iter().copied().map(Change::Closed).collect();
+            Ok((closed, changes))
+        })
+    }
+
+    /// `false` when it already was so: nothing is announced then.
+    pub fn set_dnd(&self, on: bool) -> Result<bool, StoreError> {
+        self.announcing(|store| {
+            if store.dnd() == on {
+                return Ok((false, Vec::new()));
+            }
+            store.set_dnd(on)?;
+            Ok((true, vec![Change::DndChanged { on }]))
+        })
+    }
+
+    /// How many closed entries were forgotten.
+    pub fn clear_history(&self) -> Result<usize, StoreError> {
+        self.announcing(|store| {
+            let before = store.history().len();
+            store.clear_history()?;
+            let removed = before - store.history().len();
+            Ok((removed, vec![Change::HistoryCleared { removed }]))
+        })
     }
 
     pub fn active(&self, id: NotificationId) -> Option<Notification> {

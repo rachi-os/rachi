@@ -1,10 +1,13 @@
 //! `rachi-notifyd`: `org.freedesktop.Notifications` on the session bus over `rachi-notify-core`.
 //!
-//! The ipc part (T23) drives the same [`Daemon`]: `dismiss`, `invoke_action` and `with_store`.
+//! The ipc part ([`ipc`]) drives the same [`Daemon`]: `dismiss`, `invoke_action`, `set_dnd`,
+//! `clear_history` and the changes it announces.
 
+pub mod change;
 pub mod clock;
 pub mod daemon;
 mod interface;
+pub mod ipc;
 mod shared;
 mod wire;
 

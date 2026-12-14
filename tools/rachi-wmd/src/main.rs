@@ -9,13 +9,10 @@ use std::time::Duration;
 use clap::Parser;
 use rachi_agent::{AgentError, OutputFlags, emit};
 use rachi_host::RealHost;
-use rachi_ipc::gate::Gate;
 use rachi_ipc::server::{Options, Server};
 use rachi_paths::SystemPaths;
 use rachi_paths::UserPaths;
-use rachi_plugin::denials::DenialJournal;
-use rachi_plugin::identity::ProcResolver;
-use rachi_plugin::ipc_gate::{PluginIpcGate, PluginPlace};
+use rachi_plugin::ipc_gate::user_gate;
 use rachi_wmd::choice::{DevCompositor, choose};
 use rachi_wmd::layoutd;
 use rachi_wmd::relay::Timing;
@@ -52,29 +49,6 @@ struct Cli {
     no_layoutd: bool,
 }
 
-/// The gate of plugin services: the plugins installed for the user and for the system, the denials
-/// journaled in the state directory of the user. Without a home directory there is no journal and no
-/// user plugins, and the gate is not made.
-fn plugin_gate(system: &SystemPaths) -> Option<Arc<dyn Gate>> {
-    let user = UserPaths::from_env()?;
-    let places = vec![
-        PluginPlace {
-            plugins_dir: user.plugins_dir(),
-            receipts_dir: user.plugin_receipts_dir(),
-        },
-        PluginPlace {
-            plugins_dir: system.plugins_dir(),
-            receipts_dir: system.plugin_receipts_dir(),
-        },
-    ];
-    Some(Arc::new(PluginIpcGate::new(
-        ProcResolver::new(system.clone()),
-        places,
-        rights::policy(),
-        DenialJournal::new(user.plugin_denials_file()),
-    )))
-}
-
 fn run(cli: &Cli) -> Result<(), AgentError> {
     let system = cli
         .root
@@ -93,7 +67,7 @@ fn run(cli: &Cli) -> Result<(), AgentError> {
     };
     let wmd = Wmd::new(compositor);
     let options = Options {
-        gate: plugin_gate(&system),
+        gate: user_gate(&system, rights::policy()),
         ..Options::default()
     };
     let server = Server::bind(&path, Arc::new(wmd.clone()), options)

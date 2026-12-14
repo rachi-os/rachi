@@ -4,12 +4,15 @@
 //! which right a request needs ([`Policy`]); the decision, the refusal and the journal are those of
 //! [`Admission`].
 
+use std::sync::Arc;
+
 use rachi_agent::AgentError;
 use rachi_ipc::gate::Gate as IpcGate;
+use rachi_paths::{SystemPaths, UserPaths};
 
 use crate::denials::DenialJournal;
 use crate::gate::Right;
-use crate::identity::Resolver;
+use crate::identity::{ProcResolver, Resolver};
 
 use crate::admission::Admission;
 pub use crate::admission::PluginPlace;
@@ -20,6 +23,29 @@ pub struct Policy {
     pub subscription: Right,
     /// The right a request to this topic needs.
     pub request: fn(&str) -> Right,
+}
+
+/// The gate of a daemon of the user: the plugins installed for the user and for the system, the
+/// denials journaled in the state directory of the user. Without a home directory there is no
+/// journal and no user plugins, and no gate is made.
+pub fn user_gate(system: &SystemPaths, policy: Policy) -> Option<Arc<dyn IpcGate>> {
+    let user = UserPaths::from_env()?;
+    let places = vec![
+        PluginPlace {
+            plugins_dir: user.plugins_dir(),
+            receipts_dir: user.plugin_receipts_dir(),
+        },
+        PluginPlace {
+            plugins_dir: system.plugins_dir(),
+            receipts_dir: system.plugin_receipts_dir(),
+        },
+    ];
+    Some(Arc::new(PluginIpcGate::new(
+        ProcResolver::new(system.clone()),
+        places,
+        policy,
+        DenialJournal::new(user.plugin_denials_file()),
+    )))
 }
 
 pub struct PluginIpcGate<R: Resolver> {

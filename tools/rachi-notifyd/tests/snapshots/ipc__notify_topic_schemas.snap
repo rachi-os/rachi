@@ -1,0 +1,412 @@
+---
+source: tools/rachi-notifyd/tests/ipc.rs
+expression: "rachi_notifyd::ipc::topics::schemas()"
+---
+{
+  "notify.clear.answer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "removed": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "removed"
+    ],
+    "title": "Cleared",
+    "type": "object"
+  },
+  "notify.dismiss": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "id": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "title": "DismissData",
+    "type": "object"
+  },
+  "notify.dismiss.answer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "dismissed": {
+        "description": "False when the notification was not active.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "dismissed"
+    ],
+    "title": "Dismissed",
+    "type": "object"
+  },
+  "notify.event": {
+    "$defs": {
+      "ActionView": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object"
+      },
+      "NotificationView": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/$defs/ActionView"
+            },
+            "type": "array"
+          },
+          "app": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "held": {
+            "description": "Do-not-disturb holds it: listed, but no toast.",
+            "type": "boolean"
+          },
+          "hints": {
+            "description": "The hints the daemon kept, by name."
+          },
+          "id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shown_at": {
+            "description": "Milliseconds since the Unix epoch, when it was shown last.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "urgency": {
+            "description": "`low`, `normal` or `critical`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "app",
+          "summary",
+          "body",
+          "urgency",
+          "actions",
+          "hints",
+          "shown_at",
+          "held"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "oneOf": [
+      {
+        "properties": {
+          "notification": {
+            "$ref": "#/$defs/NotificationView"
+          },
+          "replaced": {
+            "type": "boolean"
+          },
+          "toast": {
+            "type": "boolean"
+          },
+          "type": {
+            "const": "posted",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "notification",
+          "replaced",
+          "toast"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "code": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "type": {
+            "const": "closed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "reason",
+          "code"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "on": {
+            "type": "boolean"
+          },
+          "type": {
+            "const": "dnd_changed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "on"
+        ],
+        "type": "object"
+      },
+      {
+        "properties": {
+          "removed": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "const": "cleared",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "removed"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "NotifyEvent"
+  },
+  "notify.invoke_action": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "id": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "key": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "key"
+    ],
+    "title": "InvokeActionData",
+    "type": "object"
+  },
+  "notify.invoke_action.answer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "invoked": {
+        "description": "False when the notification is not active or has no such action; nothing was sent then.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "invoked"
+    ],
+    "title": "Invoked",
+    "type": "object"
+  },
+  "notify.set_dnd": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "on": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "on"
+    ],
+    "title": "SetDndData",
+    "type": "object"
+  },
+  "notify.set_dnd.answer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "changed": {
+        "type": "boolean"
+      },
+      "dnd": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "dnd",
+      "changed"
+    ],
+    "title": "DndSet",
+    "type": "object"
+  },
+  "notify.state": {
+    "$defs": {
+      "ActionView": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object"
+      },
+      "ClosedView": {
+        "description": "A notification that is closed.",
+        "properties": {
+          "at": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "code": {
+            "description": "The code of `NotificationClosed`, 1 to 4.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "notification": {
+            "$ref": "#/$defs/NotificationView"
+          },
+          "reason": {
+            "description": "`expired`, `dismissed`, `closed_by_call` or `undefined`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notification",
+          "reason",
+          "code",
+          "at"
+        ],
+        "type": "object"
+      },
+      "NotificationView": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/$defs/ActionView"
+            },
+            "type": "array"
+          },
+          "app": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "held": {
+            "description": "Do-not-disturb holds it: listed, but no toast.",
+            "type": "boolean"
+          },
+          "hints": {
+            "description": "The hints the daemon kept, by name."
+          },
+          "id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "shown_at": {
+            "description": "Milliseconds since the Unix epoch, when it was shown last.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "urgency": {
+            "description": "`low`, `normal` or `critical`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "app",
+          "summary",
+          "body",
+          "urgency",
+          "actions",
+          "hints",
+          "shown_at",
+          "held"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "The state of `notify.event`, which a subscriber gets before any event: what is on screen and\nwhat came while nobody looked.",
+    "properties": {
+      "active": {
+        "description": "Every active notification, oldest first; the toasts are those that are not `held`.",
+        "items": {
+          "$ref": "#/$defs/NotificationView"
+        },
+        "type": "array"
+      },
+      "dnd": {
+        "type": "boolean"
+      },
+      "history_count": {
+        "description": "How many entries the history holds, active ones included.",
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "recent": {
+        "description": "The last [`RECENT`] closed ones, oldest first.",
+        "items": {
+          "$ref": "#/$defs/ClosedView"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "dnd",
+      "active",
+      "history_count",
+      "recent"
+    ],
+    "title": "NotifyState",
+    "type": "object"
+  }
+}

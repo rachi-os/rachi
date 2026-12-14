@@ -1,0 +1,108 @@
+//! `rachi notify list|clear|dnd` and `rachi schema notify` through the binary, with the daemon's
+//! requests answered on a socket from a state in memory.
+
+mod common;
+
+use common::notify::World;
+use common::{Sandbox, catalog};
+use rachi_agent::ExitCode;
+use rachi_agent::testing::{assert_json_error, assert_json_ok};
+use serde_json::json;
+
+#[test]
+fn list_gives_active_and_recent() {
+    let world = World::new();
+    let listing = world.ok(&["list"]);
+    assert_eq!(listing["dnd"], false);
+    assert_eq!(listing["history_count"], 3);
+    assert_eq!(
+        listing["active"],
+        json!([{
+            "id": 1, "app": "chat", "summary": "hello", "body": "text",
+            "urgency": "critical", "held": false,
+        }])
+    );
+    assert_eq!(listing["recent"].as_array().unwrap().len(), 2);
+    assert_eq!(listing["recent"][0]["reason"], "dismissed");
+}
+
+#[test]
+fn list_plain_text_names_the_notifications() {
+    let world = World::new();
+    let output = world.plain(&["list"]);
+    assert!(output.contains("hello"), "{output}");
+}
+
+#[test]
+fn list_without_the_daemon_is_internal_error() {
+    let world = World::without_daemon();
+    let output = world.rachi(&["list"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert_json_error(&output, &catalog(), "internal.error");
+}
+
+#[test]
+fn clear_forgets_the_closed_ones() {
+    let world = World::new();
+    assert_eq!(
+        world.ok(&["clear"]),
+        json!({"removed": 2, "dry_run": false})
+    );
+    assert_eq!(world.ok(&["list"])["history_count"], 1);
+}
+
+#[test]
+fn clear_dry_run_changes_nothing() {
+    let world = World::new();
+    assert_eq!(
+        world.ok(&["clear", "--dry-run"]),
+        json!({"removed": 2, "dry_run": true})
+    );
+    assert_eq!(world.ok(&["list"])["history_count"], 3);
+}
+
+#[test]
+fn dnd_without_a_word_reads_it() {
+    let world = World::new();
+    assert_eq!(
+        world.ok(&["dnd"]),
+        json!({"dnd": false, "changed": false, "dry_run": false})
+    );
+}
+
+#[test]
+fn dnd_on_and_off() {
+    let world = World::new();
+    assert_eq!(
+        world.ok(&["dnd", "on"]),
+        json!({"dnd": true, "changed": true, "dry_run": false})
+    );
+    assert_eq!(world.ok(&["list"])["dnd"], true);
+    assert_eq!(world.ok(&["dnd", "on"])["changed"], false);
+    assert_eq!(world.ok(&["dnd", "off"])["dnd"], false);
+}
+
+#[test]
+fn dnd_dry_run_changes_nothing() {
+    let world = World::new();
+    assert_eq!(
+        world.ok(&["dnd", "on", "--dry-run"]),
+        json!({"dnd": true, "changed": true, "dry_run": true})
+    );
+    assert_eq!(world.ok(&["list"])["dnd"], false);
+}
+
+#[test]
+fn dnd_of_a_word_that_is_not_on_or_off_is_input_invalid() {
+    let world = World::new();
+    let output = world.rachi(&["dnd", "maybe"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert_json_error(&output, &catalog(), "input.invalid");
+}
+
+#[test]
+fn schema_notify() {
+    let sandbox = Sandbox::new();
+    let document = assert_json_ok(&sandbox.rachi(&["schema", "notify"]), ExitCode::Ok);
+    insta::assert_json_snapshot!("schema_notify", document);
+}

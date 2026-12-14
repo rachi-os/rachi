@@ -1,0 +1,157 @@
+---
+source: tools/rachi/tests/notify.rs
+expression: document
+---
+{
+  "commands": {
+    "clear": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi notify clear` prints.",
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "removed": {
+          "description": "How many closed entries went (would go, under `--dry-run`).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "removed",
+        "dry_run"
+      ],
+      "title": "Cleared",
+      "type": "object"
+    },
+    "dnd": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi notify dnd` prints.",
+      "properties": {
+        "changed": {
+          "type": "boolean"
+        },
+        "dnd": {
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dnd",
+        "changed",
+        "dry_run"
+      ],
+      "title": "Dnd",
+      "type": "object"
+    },
+    "list": {
+      "$defs": {
+        "Active": {
+          "properties": {
+            "app": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "held": {
+              "description": "Do-not-disturb holds it: listed, but it made no toast.",
+              "type": "boolean"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "urgency": {
+              "description": "`low`, `normal` or `critical`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "app",
+            "summary",
+            "body",
+            "urgency",
+            "held"
+          ],
+          "type": "object"
+        },
+        "Recent": {
+          "properties": {
+            "app": {
+              "type": "string"
+            },
+            "at": {
+              "description": "When it closed, milliseconds since the Unix epoch.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "reason": {
+              "description": "`expired`, `dismissed`, `closed_by_call` or `undefined`.",
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "app",
+            "summary",
+            "reason",
+            "at"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi notify list` prints.",
+      "properties": {
+        "active": {
+          "items": {
+            "$ref": "#/$defs/Active"
+          },
+          "type": "array"
+        },
+        "dnd": {
+          "type": "boolean"
+        },
+        "history_count": {
+          "description": "How many entries the history holds, the ones on screen included.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "recent": {
+          "description": "The newest closed ones the daemon sends, oldest first.",
+          "items": {
+            "$ref": "#/$defs/Recent"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "dnd",
+        "active",
+        "history_count",
+        "recent"
+      ],
+      "title": "Listing",
+      "type": "object"
+    }
+  }
+}

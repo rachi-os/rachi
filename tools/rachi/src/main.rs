@@ -8,6 +8,7 @@ mod doctor;
 mod errors;
 mod layout;
 mod module;
+mod notify;
 mod pkg;
 mod plugin;
 #[cfg(debug_assertions)]
@@ -182,6 +183,11 @@ enum Command {
         #[command(subcommand)]
         command: wm::Command,
     },
+    /// The notifications: list, clear, do-not-disturb
+    Notify {
+        #[command(subcommand)]
+        command: notify::Command,
+    },
     /// The bar of the shell: layout, position, settings
     Bar {
         #[command(subcommand)]
@@ -223,6 +229,7 @@ enum SchemaName {
     Plugin,
     Wallpaper,
     Wm,
+    Notify,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -242,6 +249,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::PluginManifest => Ok(rachi_plugin::manifest::schema()),
         SchemaName::Wallpaper => wallpaper::schema(),
         SchemaName::Wm => wm::schema(),
+        SchemaName::Notify => notify::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -263,6 +271,7 @@ fn main() -> ExitCode {
         Command::Module { command } => emit(module::run(command, &environment), json),
         Command::Layout { command } => emit(layout::run(command, &environment), json),
         Command::Wm { command } => emit(wm::run(command, &environment), json),
+        Command::Notify { command } => emit(notify::run(command, &environment), json),
         Command::Bar { command } => emit(bar::run(command, &environment), json),
         Command::Plugin { command } => emit(plugin::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),

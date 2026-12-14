@@ -1,8 +1,9 @@
 # rachi-notifyd
 
 The notification daemon of a user (05.1). This crate is the D-Bus part: `org.freedesktop.Notifications`
-on the session bus over `rachi-notify-core`. The `notify.*` ipc topics and the `rachi notify` CLI come later (T23)
-and drive the same `Daemon`.
+on the session bus over `rachi-notify-core`, and the `notify.*` ipc service (socket `notify.sock` in the runtime
+directory) for the shell and `rachi notify`. Both drive the same `Daemon`; the daemon works with no shell connected:
+history grows and a shell that connects later gets everything in the state.
 
 ## Interface
 
@@ -16,15 +17,31 @@ Capabilities are exactly what is done: `actions`, `body` (plain text, no markup)
 - `CloseNotification` closes with reason 3. An id that is not active is not an error and sends no signal.
 - Expiry: reason 1, sent when the deadline of `rachi-notify-core` passes.
 
-## Library API (for T23)
+## Library API
 
 `Daemon::serve(builder, store, clock)` takes the name on the bus the builder connects to; `start_timer()` runs the
 thread that sleeps until `next_deadline()` (woken by every change) and calls `tick()`; `tick()` closes what is due
 and sends `NotificationClosed(id, 1)`. `dismiss(id)` closes with reason 2; `invoke_action(id, key)` sends
 `ActionInvoked` and then closes as dismissed unless the `resident` hint is set; both answer `false` when nothing
-matches. `with_store` reads or changes the store (do-not-disturb, history). `clock::FakeClock` moves only on
+matches. `set_dnd(on)` and `clear_history()` change the store and announce it; `on_change(listener)` registers a callback
+for every change (`change::Change`: posted, closed, dnd changed, history cleared). The listener runs while the store
+is locked, so the order is the order of the changes, and it must not touch the store. `with_store` reads the store (or
+changes it without announcing; tests). `clock::FakeClock` moves only on
 `advance`, so tests call `tick()` themselves.
 
 ## Check
 
 `cargo nextest run -p rachi-notifyd`. The tests start their own `dbus-daemon` (a private bus; the session bus is never used).
+
+## ipc (`ipc/`)
+
+Service `notify`; topics (`ipc::topics`, schemas snapshotted in `tests/snapshots`):
+
+- `notify.event`: a subscription gets the state first (`NotifyState`: `dnd`, `active` with a `held` flag per entry,
+  `history_count`, `recent` = the last 50 closed with reason and code), then the events (`type` = `posted`, `closed`,
+  `dnd_changed`, `cleared`), in the order of the changes (ADR-0033 rule 5).
+- `notify.state`: the same snapshot as a read request (for `rachi notify list`).
+- Commands: `notify.dismiss {id}` -> `{dismissed}`; `notify.invoke_action {id, key}` -> `{invoked}` (sends
+  `ActionInvoked`, closes unless `resident`); `notify.set_dnd {on}` -> `{dnd, changed}`; `notify.clear` -> `{removed}`.
+- Plugins (`ipc::rights`, as `rachi-wmd`): the commands need `ipc:notify.dismiss` etc., the reads and every
+  subscription need `ipc:notify.read`; a manifest pattern `notify.*` covers both. The gate is `rachi_plugin::ipc_gate::user_gate`.

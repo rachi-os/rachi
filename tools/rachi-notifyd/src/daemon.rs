@@ -9,6 +9,7 @@ use zbus::fdo;
 use zbus::object_server::SignalEmitter;
 use zbus::{Connection, block_on};
 
+use crate::change::Listener;
 use crate::clock::Clock;
 use crate::interface::{Notifications, announce_closed, failed};
 use crate::shared::Shared;
@@ -95,7 +96,25 @@ impl Daemon {
         Ok(true)
     }
 
-    /// Reads or changes the store (do-not-disturb, history, the active list) and wakes the timer.
+    /// Calls `listener` for every change of the store from now on: a notification posted, closed
+    /// (by the user, by a call, by time), do-not-disturb switched, the history cleared. See
+    /// [`Listener`] for what it may do.
+    pub fn on_change(&self, listener: Listener) {
+        self.shared.on_change(listener);
+    }
+
+    /// `false` when do-not-disturb already was so.
+    pub fn set_dnd(&self, on: bool) -> fdo::Result<bool> {
+        self.shared.set_dnd(on).map_err(failed)
+    }
+
+    /// Forgets the closed entries and says how many.
+    pub fn clear_history(&self) -> fdo::Result<usize> {
+        self.shared.clear_history().map_err(failed)
+    }
+
+    /// Reads the store, or changes it in a way nobody needs to hear of (tests), and wakes the timer.
+    /// What it changes is not announced to [`Daemon::on_change`]; the methods above are.
     pub fn with_store<Output>(
         &self,
         change: impl FnOnce(&mut NotificationStore) -> Output,
