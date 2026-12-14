@@ -36,6 +36,28 @@ pub enum FindingId {
     /// A right that expands to no row of the allowlist (ADR-0041).
     #[serde(rename = "plugin.manifest_ungenerable_permission")]
     UngenerablePermission,
+    /// The receipt of a plugin is unreadable, incomplete or written by a newer RachiOS: the
+    /// directory is unknown and is not loaded.
+    #[serde(rename = "plugin.receipt_unknown")]
+    ReceiptUnknown,
+    /// A plugin directory that no receipt vouches for.
+    #[serde(rename = "plugin.directory_without_receipt")]
+    DirectoryWithoutReceipt,
+    /// A file whose bytes differ from the receipt.
+    #[serde(rename = "plugin.receipt_hash_mismatch")]
+    ReceiptHashMismatch,
+    /// A file whose permission bits differ from the receipt.
+    #[serde(rename = "plugin.receipt_mode_changed")]
+    ReceiptModeChanged,
+    /// A file of the receipt that is not on disk.
+    #[serde(rename = "plugin.receipt_file_missing")]
+    ReceiptFileMissing,
+    /// A file on disk that the receipt does not list.
+    #[serde(rename = "plugin.receipt_file_extra")]
+    ReceiptFileExtra,
+    /// The manifest of an installed plugin cannot be read.
+    #[serde(rename = "plugin.installed_manifest_unreadable")]
+    ManifestUnreadable,
 }
 
 impl FindingId {
@@ -48,7 +70,7 @@ impl FindingId {
     }
 }
 
-fn finding(id: FindingId, evidence: impl Into<String>) -> Finding {
+pub(crate) fn finding(id: FindingId, evidence: impl Into<String>) -> Finding {
     Finding {
         id,
         evidence: evidence.into(),

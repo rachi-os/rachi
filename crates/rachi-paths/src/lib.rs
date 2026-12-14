@@ -84,6 +84,11 @@ impl SystemPaths {
         self.data_dir().join("plugins")
     }
 
+    /// Receipts of the plugins installed for the whole machine: `<id>.json` (05.3).
+    pub fn plugin_receipts_dir(&self) -> PathBuf {
+        self.state_dir().join("plugins")
+    }
+
     /// Mutable state of system services.
     pub fn state_dir(&self) -> PathBuf {
         self.root.join("var/lib/rachi")
@@ -449,6 +454,11 @@ impl UserPaths {
         self.state_home.join("rachi")
     }
 
+    /// Receipts of the plugins installed by the user: `<id>.json` (05.3).
+    pub fn plugin_receipts_dir(&self) -> PathBuf {
+        self.state_dir().join("plugins")
+    }
+
     /// The floating positions the layout daemon remembers by `app_id`.
     pub fn layout_positions(&self) -> PathBuf {
         self.state_dir().join("layout-positions.json")
@@ -523,6 +533,19 @@ mod tests {
         assert_eq!(
             SystemPaths::default().defaults_dir(),
             Path::new("/usr/share/rachi/defaults")
+        );
+    }
+
+    #[test]
+    fn plugin_receipts_live_in_the_state_of_each_scope() {
+        assert_eq!(
+            SystemPaths::default().plugin_receipts_dir(),
+            Path::new("/var/lib/rachi/plugins")
+        );
+        let user = UserPaths::from_lookup(lookup(&[("HOME", "/home/ann")])).expect("a home");
+        assert_eq!(
+            user.plugin_receipts_dir(),
+            Path::new("/home/ann/.local/state/rachi/plugins")
         );
     }
 
