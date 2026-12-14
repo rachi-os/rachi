@@ -1308,6 +1308,7 @@ dependencies = [
  "insta",
  "rachi-agent",
  "rachi-caps",
+ "rachi-dbus",
  "rachi-ipc",
  "rachi-module",
  "rachi-paths",
@@ -1316,6 +1317,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "zbus",
 ]
 
 [[package]]

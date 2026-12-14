@@ -9,6 +9,7 @@ check does not depend on a process id that can be reused.
 | Module | Holds |
 |---|---|
 | `polkit` | `Authority`, the one question "may this caller (unique bus name) do this action, with these details for the dialog, with or without asking a person". `SystemAuthority` asks polkit over a `zbus::Connection`; `FakeAuthority` answers the same to everything and records the questions. `Answer` is `Allowed`, `Refused` (a person was asked and did not confirm) or `NoAgent` (nobody could be asked); `Answer::into_result` turns the last two into `auth.required` (3) with `details.reason` `refused` / `no_agent` and `details.action` |
+| `callers` | `Callers::pid_of(bus name)`: the process behind a unique name; `BusCallers` asks the bus `GetConnectionUnixProcessID`. Used by gates that treat some callers (plugin services) differently |
 | `error` | `BusError`, the D-Bus error a service method returns, and `from_bus` / `from_zbus`, what the client turns a failed call into |
 
 `Authority::check` returns `impl Future + Send`, so the trait is not object safe: a service is
