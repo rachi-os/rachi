@@ -1,0 +1,215 @@
+---
+source: tools/rachi-launcherd/tests/ipc.rs
+expression: "rachi_launcherd::ipc::topics::schemas()"
+---
+{
+  "launcher.event": {
+    "$defs": {
+      "ItemView": {
+        "description": "One row of the result list.",
+        "properties": {
+          "actionId": {
+            "type": "string"
+          },
+          "iconName": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "`app`, `command`, `file`, `calculation`, `window`, `package`, `emoji` or `other`.",
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "subtitle",
+          "iconName",
+          "actionId"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "The events of a search. Every one carries the `query_id` of the search; a client ignores the\nones that are not its latest.",
+    "oneOf": [
+      {
+        "description": "The ranked rows of one provider.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/ItemView"
+            },
+            "type": "array"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "query_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "results",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "query_id",
+          "provider",
+          "items"
+        ],
+        "type": "object"
+      },
+      {
+        "description": "The provider is not there now or missed its deadline.",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "query_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "type": {
+            "const": "unavailable",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "query_id",
+          "provider",
+          "reason"
+        ],
+        "type": "object"
+      },
+      {
+        "description": "The provider tried and failed.",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "query_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "type": {
+            "const": "failed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "query_id",
+          "provider",
+          "reason"
+        ],
+        "type": "object"
+      },
+      {
+        "description": "Every provider of the search is settled.",
+        "properties": {
+          "query_id": {
+            "type": "string"
+          },
+          "type": {
+            "const": "done",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "query_id"
+        ],
+        "type": "object"
+      }
+    ],
+    "title": "LauncherEvent"
+  },
+  "launcher.event.state": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "The state of `launcher.event`.",
+    "properties": {
+      "providers": {
+        "description": "The names of the providers, as they are in the events.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "providers"
+    ],
+    "title": "LauncherState",
+    "type": "object"
+  },
+  "launcher.query": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "query_id": {
+        "description": "Chosen by the client; every event of the search carries it.",
+        "type": "string"
+      },
+      "text": {
+        "description": "The raw text, with the prefix of its mode (`=`, `/`, `@`, ...).",
+        "type": "string"
+      }
+    },
+    "required": [
+      "query_id",
+      "text"
+    ],
+    "title": "QueryData",
+    "type": "object"
+  },
+  "launcher.query.answer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "query_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "query_id"
+    ],
+    "title": "QueryAccepted",
+    "type": "object"
+  },
+  "launcher.run": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "action_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "action_id"
+    ],
+    "title": "RunData",
+    "type": "object"
+  },
+  "launcher.run.answer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "recorded": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "recorded"
+    ],
+    "title": "Ran",
+    "type": "object"
+  }
+}

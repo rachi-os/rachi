@@ -362,10 +362,14 @@ pub fn home_in_database(database: &str, uid: u32) -> Option<PathBuf> {
     })
 }
 
+const DEFAULT_DATA_DIRS: &str = "/usr/local/share:/usr/share";
+
 /// Per-user locations, resolved from the XDG variables with the standard
 /// fallbacks under the home directory.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UserPaths {
+    home: Option<PathBuf>,
+    data_dirs: Vec<PathBuf>,
     config_home: PathBuf,
     state_home: PathBuf,
     data_home: PathBuf,
@@ -392,7 +396,17 @@ impl UserPaths {
         let under_home = |variable: &str, fallback: &str| {
             absolute(variable).or_else(|| home.as_ref().map(|home| home.join(fallback)))
         };
+        let data_dirs = lookup("XDG_DATA_DIRS")
+            .map(|value| value.to_string_lossy().into_owned())
+            .filter(|value| !value.is_empty())
+            .unwrap_or_else(|| DEFAULT_DATA_DIRS.to_owned());
         Some(Self {
+            home: home.clone(),
+            data_dirs: data_dirs
+                .split(':')
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .collect(),
             config_home: under_home("XDG_CONFIG_HOME", ".config")?,
             state_home: under_home("XDG_STATE_HOME", ".local/state")?,
             data_home: under_home("XDG_DATA_HOME", ".local/share")?,
@@ -421,6 +435,21 @@ impl UserPaths {
                 other => lookup(other),
             })
         })
+    }
+
+    /// The home directory; `None` when only the XDG variables were given.
+    pub fn home_dir(&self) -> Option<&Path> {
+        self.home.as_deref()
+    }
+
+    /// Where desktop entries live, the user's first: `$XDG_DATA_HOME/applications`, then
+    /// `applications` of every directory of `$XDG_DATA_DIRS` (default `/usr/local/share:/usr/share`),
+    /// relative entries of the variable ignored.
+    pub fn application_dirs(&self) -> Vec<PathBuf> {
+        std::iter::once(&self.data_home)
+            .chain(&self.data_dirs)
+            .map(|dir| dir.join("applications"))
+            .collect()
     }
 
     /// The user's configuration layer.
@@ -812,6 +841,36 @@ mod tests {
         assert_eq!(
             user.config_file("snapshots"),
             Path::new("/home/test/.config/rachi/snapshots.toml")
+        );
+    }
+
+    #[test]
+    fn application_dirs_put_the_user_first_and_follow_xdg_data_dirs() {
+        let user = UserPaths::from_lookup(lookup(&[("HOME", "/home/test")])).unwrap();
+        assert_eq!(user.home_dir(), Some(Path::new("/home/test")));
+        assert_eq!(
+            user.application_dirs(),
+            [
+                "/home/test/.local/share/applications",
+                "/usr/local/share/applications",
+                "/usr/share/applications"
+            ]
+            .map(PathBuf::from)
+        );
+        let custom = UserPaths::from_lookup(lookup(&[
+            ("HOME", "/home/test"),
+            ("XDG_DATA_HOME", "/data"),
+            ("XDG_DATA_DIRS", "/opt/share:relative:/usr/share"),
+        ]))
+        .unwrap();
+        assert_eq!(
+            custom.application_dirs(),
+            [
+                "/data/applications",
+                "/opt/share/applications",
+                "/usr/share/applications"
+            ]
+            .map(PathBuf::from)
         );
     }
 

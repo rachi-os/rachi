@@ -1130,6 +1130,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-launcherd"
+version = "0.0.0"
+dependencies = [
+ "insta",
+ "rachi-agent",
+ "rachi-ipc",
+ "rachi-launcher-core",
+ "rachi-paths",
+ "rachi-plugin",
+ "rachi-wm",
+ "schemars",
+ "serde",
+ "serde_json",
+ "signal-hook",
+ "tempfile",
+]
+
+[[package]]
 name = "rachi-layoutd"
 version = "0.0.0"
 dependencies = [
