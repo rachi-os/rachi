@@ -7,6 +7,7 @@ use cxx_qt_lib as _;
 pub mod catalog;
 pub mod model;
 pub mod probe;
+pub mod serve;
 pub mod theme;
 pub mod theme_source;
 pub mod watch;

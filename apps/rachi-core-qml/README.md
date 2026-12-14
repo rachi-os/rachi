@@ -14,6 +14,11 @@ it in the development container (`mise run dev-shell`), which has Qt 6.
   checked flat theme; `host/CoreHost.qml` writes it into the `Rachi.Ui` singletons.
 - `tests/same_result.rs` - `same_component_same_result_on_core_and_fixture`: compares this host with the
   QML fixture host through `qmltestrunner`; `tests/core_probe.qml` is the Core side.
+- `src/serve.rs`, `src/bin/rachi-core-serve.rs` - experiment 8 part 3 (b): a Unix socket that serves the
+  catalog and the checked, watched theme as JSON lines to the Quickshell adapter
+  (`qml/experiments/shell/ShellHost.qml`); `tests/shell_socket.rs` compares it with the fixture host.
+- Feature `dynamic-plugin` (part 3 (a)): builds `Rachi.Core` as a dynamic QML plugin (`cdylib`) that Quickshell
+  and the stock Qt tools import; see `qml/experiments/shell/core-import.sh`.
 - `src/main.rs` - loads a QML file and runs it: `rachi-core-qml <file.qml>`.
 - `tests/check.qml` - the check: sets `value`, calls `bump`, prints both, exits
   with 0 when the signal carries 42.
