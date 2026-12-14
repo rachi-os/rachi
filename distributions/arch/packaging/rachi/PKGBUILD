@@ -13,6 +13,8 @@ depends=(btrfs-progs dbus glibc mkinitcpio polkit snapper systemd)
 optdepends=('gnome-keyring: the master key of agentctl' 'libnotify: the notices of agentctld')
 # The release profile decides what stays in a program.
 options=(!strip !debug)
+# The owner may edit the PAM service of the lock; an update keeps the edit.
+backup=(etc/pam.d/rachi-lock)
 
 # The values of `key` in the tables named `table` of files.toml.
 _listed() {

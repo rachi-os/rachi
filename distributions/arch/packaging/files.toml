@@ -20,6 +20,9 @@ name = "rachi-pkg-helper"
 name = "rachi-inputd"
 
 [[program]]
+name = "rachi-lock-auth"
+
+[[program]]
 name = "agentctl"
 
 [[program]]
@@ -89,6 +92,11 @@ mode = "644"
 [[file]]
 from = "packaging/input/rachi-inputd.service"
 to = "/usr/lib/systemd/system/rachi-inputd.service"
+mode = "644"
+
+[[file]]
+from = "packaging/lock/rachi-lock"
+to = "/etc/pam.d/rachi-lock"
 mode = "644"
 
 [[file]]

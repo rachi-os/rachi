@@ -1,0 +1,21 @@
+#%PAM-1.0
+# The PAM service of the lock screen (22.2). rachi-lock-auth starts a transaction of this service for
+# the user who runs the lock and answers its password prompt.
+#
+# PROPOSED values, not yet confirmed by the owner (owner 9): 5 wrong passwords in a row lock the
+# account for 600 seconds (deny=5 unlock_time=600, written on the preauth and the authfail line, the
+# lint test keeps the two equal), and a failed answer waits 3 seconds (pam_faildelay, microseconds).
+#
+# The auth stack is system-auth's own, with these values; it is not included, because system-auth
+# already counts failures with pam_faillock and an included copy would count each wrong password twice.
+# The account stack is system-auth's (pam_unix: expired or locked account, pam_time).
+
+auth       optional                    pam_faildelay.so     delay=3000000
+auth       required                    pam_faillock.so      preauth silent deny=5 unlock_time=600
+-auth      [success=2 default=ignore]  pam_systemd_home.so
+auth       [success=1 default=bad]     pam_unix.so          try_first_pass nullok
+auth       [default=die]               pam_faillock.so      authfail deny=5 unlock_time=600
+auth       optional                    pam_permit.so
+auth       required                    pam_faillock.so      authsucc
+
+account    include                     system-auth
