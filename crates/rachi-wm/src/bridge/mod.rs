@@ -6,6 +6,7 @@
 mod config;
 mod connection;
 pub mod protocol;
+mod xkb;
 
 pub use config::{CONFIG_FILE, MODE_CHORDS, NEXT_CHORD, WmKeys};
 

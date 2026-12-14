@@ -1,0 +1,19 @@
+[package]
+name = "rachi-xkb"
+description = "Reads the xkb data of the system (layout list, symbols) for `rachi kbd` and the layout check; pure Rust, no libxkbcommon"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+insta = { version = "1.49.0", features = ["json"] }
+serde_json = "1.0.154"

@@ -109,6 +109,19 @@ impl Sandbox {
         fs::write(file, content).unwrap();
     }
 
+    /// The xkb data of the fixture of `rachi-xkb` (three layouts) as the system's own.
+    pub fn put_xkb_fixture(&self) {
+        let xkb_dir = rachi_paths::SystemPaths::new("/").xkb_dir();
+        let relative = xkb_dir.strip_prefix("/").expect("an absolute path");
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../crates/rachi-xkb/fixture/root")
+            .join(relative);
+        for file in ["rules/base.lst", "symbols/us", "symbols/ru", "symbols/de"] {
+            let text = fs::read_to_string(fixture.join(file)).unwrap();
+            self.put(&format!("{}/{file}", relative.display()), &text);
+        }
+    }
+
     /// The home directory the sandbox gives the user.
     pub fn home(&self) -> PathBuf {
         self.directory.path().join("home")

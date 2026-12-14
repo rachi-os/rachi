@@ -1,0 +1,20 @@
+---
+source: crates/rachi-wm/tests/niri_config.rs
+expression: "generated_from(&with_layouts(&[(\"us\", None), (\"ru\", Some(\"phonetic\")),\n(\"de\", None)], &[\"caps:escape\", \"compose:ralt\"],)).unwrap()"
+---
+// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.
+input {
+    keyboard {
+        xkb {
+            layout "us,ru,de"
+            variant ",phonetic,"
+            options "caps:escape,compose:ralt"
+        }
+    }
+}
+binds {
+    Mod+Alt+S { spawn "rachi" "layout" "set" "scrolling"; }
+    Mod+Alt+T { spawn "rachi" "layout" "set" "tiling"; }
+    Mod+Alt+F { spawn "rachi" "layout" "set" "floating"; }
+    Mod+Alt+L { spawn "rachi" "layout" "next"; }
+}

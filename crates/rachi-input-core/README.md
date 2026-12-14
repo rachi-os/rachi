@@ -10,6 +10,9 @@ file yet.
 
 ## Model
 
+The file may carry `schema = 1` (the version of its format; `rachi config validate` wants it in every file of
+`/etc/rachi`). `rachi config validate` also checks each layout against the system's xkb data (`rachi-xkb`).
+
 ```toml
 [[keyboard]]
 match = { vendor = "046d", product = "c52b", phys = "usb-0000:00:14.0-2/input0" }  # phys is optional

@@ -82,6 +82,9 @@ pub struct Keyboard {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct InputConfig {
+    /// The version of the file's format; every file under `/etc/rachi` carries one (`rachi config validate`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<u32>,
     #[serde(default, rename = "keyboard")]
     pub keyboards: Vec<Keyboard>,
 }

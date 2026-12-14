@@ -87,6 +87,15 @@ expression: document
         "$ref": "#/$defs/Keyboard"
       },
       "type": "array"
+    },
+    "schema": {
+      "description": "The version of the file's format; every file under `/etc/rachi` carries one (`rachi config validate`).",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
     }
   },
   "title": "InputConfig",

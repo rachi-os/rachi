@@ -185,6 +185,7 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
         Command::Validate => {
             let mut issues = config.validate();
             issues.extend(layouts_issues(environment));
+            issues.extend(crate::kbd::layout_issues(environment));
             let text = issues_text(&issues);
             let problems = !issues.is_empty();
             Ok(found(printed(&Validation { issues })?, text, problems))

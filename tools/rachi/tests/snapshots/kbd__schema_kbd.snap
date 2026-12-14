@@ -1,0 +1,129 @@
+---
+source: tools/rachi/tests/kbd.rs
+expression: document
+---
+{
+  "commands": {
+    "list": {
+      "$defs": {
+        "LayoutInfo": {
+          "properties": {
+            "description": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "variants": {
+              "items": {
+                "$ref": "#/$defs/VariantInfo"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "description",
+            "variants"
+          ],
+          "type": "object"
+        },
+        "VariantInfo": {
+          "properties": {
+            "description": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "description"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi kbd list` prints.",
+      "properties": {
+        "layouts": {
+          "items": {
+            "$ref": "#/$defs/LayoutInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "layouts"
+      ],
+      "title": "Listing",
+      "type": "object"
+    },
+    "preview": {
+      "$defs": {
+        "PreviewKey": {
+          "properties": {
+            "key": {
+              "description": "The xkb name of the key: `AD01`.",
+              "type": "string"
+            },
+            "levels": {
+              "description": "What each level shows: base, shift, then the levels of AltGr. Empty for a key the layout does not define.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "row": {
+              "description": "The row, 0 on top.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "x": {
+              "description": "The left edge in key units, counted from the left edge of the block.",
+              "format": "float",
+              "type": "number"
+            }
+          },
+          "required": [
+            "key",
+            "x",
+            "row",
+            "levels"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "keys": {
+          "items": {
+            "$ref": "#/$defs/PreviewKey"
+          },
+          "type": "array"
+        },
+        "layout": {
+          "type": "string"
+        },
+        "variant": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "layout",
+        "description",
+        "keys"
+      ],
+      "title": "Preview",
+      "type": "object"
+    }
+  }
+}

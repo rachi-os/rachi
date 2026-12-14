@@ -1,0 +1,38 @@
+---
+source: tools/rachi/tests/kbd.rs
+expression: document
+---
+{
+  "layouts": [
+    {
+      "description": "English (US)",
+      "name": "us",
+      "variants": [
+        {
+          "description": "English (US, intl., with dead keys)",
+          "name": "intl"
+        }
+      ]
+    },
+    {
+      "description": "German",
+      "name": "de",
+      "variants": [
+        {
+          "description": "German (no dead keys)",
+          "name": "nodeadkeys"
+        }
+      ]
+    },
+    {
+      "description": "Russian",
+      "name": "ru",
+      "variants": [
+        {
+          "description": "Russian (phonetic)",
+          "name": "phonetic"
+        }
+      ]
+    }
+  ]
+}

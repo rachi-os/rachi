@@ -6,6 +6,7 @@ mod config;
 mod daemon;
 mod doctor;
 mod errors;
+mod kbd;
 mod layout;
 mod module;
 mod notify;
@@ -181,6 +182,11 @@ enum Command {
         #[command(subcommand)]
         command: layout::Command,
     },
+    /// The keyboard layouts of the system's xkb data, and the keys of one
+    Kbd {
+        #[command(subcommand)]
+        command: kbd::Command,
+    },
     /// The compositors: which are installed, which starts the session, what each can do
     Wm {
         #[command(subcommand)]
@@ -245,6 +251,7 @@ enum SchemaName {
     Summon,
     Osd,
     Input,
+    Kbd,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -268,6 +275,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Summon => summon::schema(),
         SchemaName::Osd => Ok(rachi_osd_core::topics::schemas()),
         SchemaName::Input => Ok(rachi_input_core::schema()),
+        SchemaName::Kbd => kbd::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -288,6 +296,7 @@ fn main() -> ExitCode {
         Command::Pkg { command } => emit(pkg::run(command, &environment, json), json),
         Command::Module { command } => emit(module::run(command, &environment), json),
         Command::Layout { command } => emit(layout::run(command, &environment), json),
+        Command::Kbd { command } => emit(kbd::run(command, &environment), json),
         Command::Wm { command } => emit(wm::run(command, &environment), json),
         Command::Summon(arguments) => emit(summon::run(arguments, &environment), json),
         Command::Notify { command } => emit(notify::run(command, &environment), json),

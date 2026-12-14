@@ -124,8 +124,15 @@ mode. `layout { gaps / border }` for the first two; a `floating` default adds
 write); `binds` holds the three mode chords `Mod+Alt+S/T/F` running `rachi layout set <mode>` and `Mod+Alt+L`
 running `rachi layout next`. The chords are `MODE_CHORDS` and `NEXT_CHORD`, the spec 04.2 defaults (approved).
 An option whose cap the compositor lacks (`blur = true` needs `blur.layer`, niri declares none) is code 6;
-bad toml or an unknown default mode is `input.invalid`. The file is a fragment: outputs, input and the user's
+bad toml or an unknown default mode is `input.invalid`. The file is a fragment: outputs and the user's
 own `user.kdl` are not written and not included yet.
+
+The keyboard layouts come as a typed value, `WmToml.input: UserLayouts { layouts: [{name, variant}], options }`
+(where the user's list is kept waits for owner decision 8, so the caller gives it). A non-empty list makes
+`input { keyboard { xkb { layout "us,ru"  variant ",phonetic"  options "caps:escape" } } }` (`bridge/xkb.rs`;
+`variant` only when some layout has one, `options` only when set; an empty list writes no block). Names are
+checked (letters, digits, `_ - :`) so none can break the kdl. An option of the group `grp:` is `input.invalid`:
+switching is done by `rachi-inputd` (19.2), and niri switching on the same `Alt+Shift` would switch twice.
 
 `validate_config` sends the files to the bridge (`validate_config` request), which writes them to a private
 directory and runs `niri validate -c <file>` (program `$RACHI_NIRI`, else `niri` on the `PATH`): exit 0 is no

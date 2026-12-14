@@ -30,6 +30,24 @@ pub struct KeymapConfig {
     pub options: Option<String>,
 }
 
+/// One layout of the user's list: an xkb layout name and its variant, if any.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UserLayout {
+    pub name: String,
+    #[serde(default)]
+    pub variant: Option<String>,
+}
+
+/// The layouts the user chose, in the order of switching, and the xkb options.
+/// Empty means «leave the compositor's own keyboard settings alone».
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct UserLayouts {
+    #[serde(default)]
+    pub layouts: Vec<UserLayout>,
+    #[serde(default)]
+    pub options: Vec<String>,
+}
+
 /// `wm.toml` as read from the user's configuration, with the `layouts.toml`
 /// that goes with it, before the compositor's own file is made from them.
 /// Both are raw text; an empty `layouts` means the defaults.
@@ -38,6 +56,9 @@ pub struct WmToml {
     pub text: String,
     #[serde(default)]
     pub layouts: String,
+    /// The keyboard layouts; where the user's list is kept is not decided (owner 8), so the caller gives it.
+    #[serde(default)]
+    pub input: UserLayouts,
 }
 
 /// The files of a compositor's own configuration, by name relative to its

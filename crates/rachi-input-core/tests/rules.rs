@@ -124,6 +124,7 @@ fn exact_phys_wins_over_vendor_product_only() {
                     .keyboards,
             )
             .collect(),
+        ..Default::default()
     };
     let key = DeviceKey::new(1, 2, Some("usb-1"));
     assert_eq!(mixed.match_device(&key).unwrap().layouts, ["ru"]);

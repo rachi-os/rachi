@@ -763,6 +763,14 @@ const TABLE: &[Row] = &[
     refuses("pkg sync", 2, "input.invalid").with(&["everything"]),
     refuses("pkg sync", 3, "auth.required").with_packages(a_change_needs_a_person),
     refuses("pkg sync", 4, "pkg.manifest_invalid").with_packages(the_manifest_is_broken),
+    gives("kbd list", 0).on(Sandbox::put_xkb_fixture),
+    refuses("kbd list", 2, "input.invalid").with(&["everything"]),
+    gives("kbd preview", 0)
+        .with(&["us"])
+        .on(Sandbox::put_xkb_fixture),
+    refuses("kbd preview", 2, "input.invalid")
+        .with(&["xx"])
+        .on(Sandbox::put_xkb_fixture),
     gives("layout get", 0),
     refuses("layout get", 2, "input.invalid").with(&["--workspace", "99"]),
     gives("layout list", 0),

@@ -59,6 +59,11 @@ impl SystemPaths {
         self.config_dir().join("input.toml")
     }
 
+    /// The xkb data of the system (`rules/base.lst`, `symbols/<layout>`): the layouts a user may choose.
+    pub fn xkb_dir(&self) -> PathBuf {
+        self.root.join("usr/share/X11/xkb")
+    }
+
     /// The consent to read keys, given in the hub: the file exists while it is given (19.2).
     pub fn input_consent(&self) -> PathBuf {
         self.state_dir().join("input-consent")
@@ -774,6 +779,7 @@ mod tests {
         assert_eq!(system.efi_interface(), root.join("sys/firmware/efi"));
         assert_eq!(system.swap_table(), root.join("proc/swaps"));
         assert_eq!(system.input_config(), root.join("etc/rachi/input.toml"));
+        assert_eq!(system.xkb_dir(), root.join("usr/share/X11/xkb"));
         assert_eq!(
             system.input_consent(),
             root.join("var/lib/rachi/input-consent")

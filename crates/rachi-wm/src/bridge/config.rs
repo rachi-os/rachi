@@ -3,7 +3,8 @@
 //! client; the bridge only validates and reloads it (ADR-0062).
 //!
 //! The file is a fragment of the whole configuration: it holds nothing else
-//! (outputs, input, the window rules of the user are not M8's here).
+//! (outputs, the window rules of the user are not M8's here). The keyboard layouts are the one
+//! `input` the generator makes, from the user's list (`xkb.rs`).
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -13,6 +14,7 @@ use rachi_caps::{CapSet, wm};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
+use super::xkb;
 use crate::compositor::Result;
 use crate::layout::LayoutsToml;
 use crate::model::LayoutMode;
@@ -55,7 +57,7 @@ pub fn generate(source: &WmToml, caps: &CapSet, module: &str) -> Result<Generate
     if keys.blur {
         caps.require(wm::BLUR_LAYER, module)?;
     }
-    let text = kdl(&keys, layouts.default_mode());
+    let text = kdl(&keys, layouts.default_mode(), &xkb::block(&source.input)?);
     Ok(GeneratedConfig {
         files: BTreeMap::from([(CONFIG_FILE.to_owned(), text)]),
     })
@@ -77,9 +79,10 @@ fn bind<'word>(text: &mut String, chord: &str, words: impl IntoIterator<Item = &
     let _ = writeln!(text, "    {chord} {{ spawn {command}; }}");
 }
 
-fn kdl(keys: &WmKeys, mode: LayoutMode) -> String {
+fn kdl(keys: &WmKeys, mode: LayoutMode, input: &str) -> String {
     let mut text =
         String::from("// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.\n");
+    text.push_str(input);
     if keys.gaps.is_some() || keys.borders.is_some() {
         text.push_str("layout {\n");
         if let Some(gaps) = keys.gaps {

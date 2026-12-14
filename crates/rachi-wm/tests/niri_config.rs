@@ -8,7 +8,7 @@ use std::thread::{self, JoinHandle};
 use rachi_agent::ExitCode;
 use rachi_wm::bridge::protocol::{Method, Request, ValidateConfigParams};
 use rachi_wm::bridge::{BridgeCompositor, CONFIG_FILE, MODE_CHORDS, NEXT_CHORD};
-use rachi_wm::{Compositor, IssueLevel, WmToml};
+use rachi_wm::{Compositor, IssueLevel, UserLayout, UserLayouts, WmToml};
 use serde_json::{Value, json};
 
 struct Writer(UnixStream);
@@ -58,6 +58,7 @@ fn source(text: &str, layouts: &str) -> WmToml {
     WmToml {
         text: text.into(),
         layouts: layouts.into(),
+        ..Default::default()
     }
 }
 
@@ -152,4 +153,70 @@ fn reload_asks_the_bridge_to_reload() {
     let asked = bridge.join().unwrap();
     assert_eq!(asked.len(), 1);
     assert_eq!(asked[0].method, Method::Reload);
+}
+
+fn with_layouts(layouts: &[(&str, Option<&str>)], options: &[&str]) -> WmToml {
+    WmToml {
+        input: UserLayouts {
+            layouts: layouts
+                .iter()
+                .map(|(name, variant)| UserLayout {
+                    name: (*name).into(),
+                    variant: variant.map(Into::into),
+                })
+                .collect(),
+            options: options.iter().map(|option| (*option).into()).collect(),
+        },
+        ..Default::default()
+    }
+}
+
+fn generated_from(source: &WmToml) -> Result<String, rachi_agent::AgentError> {
+    let (compositor, _bridge) = fake_bridge(json!(null));
+    compositor
+        .generate_config(source)
+        .map(|config| config.files[CONFIG_FILE].clone())
+}
+
+#[test]
+fn layout_order_to_xkb_snapshot() {
+    insta::assert_snapshot!(
+        generated_from(&with_layouts(
+            &[("us", None), ("ru", Some("phonetic")), ("de", None)],
+            &["caps:escape", "compose:ralt"],
+        ))
+        .unwrap()
+    );
+}
+
+#[test]
+fn variants_are_left_out_when_no_layout_has_one() {
+    let text = generated_from(&with_layouts(&[("us", None), ("ru", None)], &[])).unwrap();
+    assert!(text.contains("layout \"us,ru\""));
+    assert!(!text.contains("variant"));
+    assert!(!text.contains("options"));
+}
+
+#[test]
+fn no_layouts_means_no_xkb_block() {
+    let text = generated_from(&with_layouts(&[], &["caps:escape"])).unwrap();
+    assert!(!text.contains("xkb"));
+}
+
+#[test]
+fn niri_never_switches_layouts_on_its_own() {
+    let error = generated_from(&with_layouts(
+        &[("us", None), ("ru", None)],
+        &["grp:alt_shift_toggle"],
+    ))
+    .unwrap_err();
+    assert_eq!(error.code(), ExitCode::InvalidInput);
+    assert!(error.message().contains("grp:alt_shift_toggle"));
+    assert!(error.message().contains("rachi-inputd"));
+}
+
+#[test]
+fn a_name_that_could_break_the_kdl_is_refused() {
+    let error = generated_from(&with_layouts(&[("us\" } evil {", None)], &[])).unwrap_err();
+    assert_eq!(error.code(), ExitCode::InvalidInput);
 }

@@ -1,0 +1,338 @@
+---
+source: tools/rachi/tests/kbd.rs
+expression: document
+---
+{
+  "description": "Russian",
+  "keys": [
+    {
+      "key": "TLDE",
+      "levels": [
+        "ё",
+        "Ё"
+      ],
+      "row": 0,
+      "x": 0.0
+    },
+    {
+      "key": "AE01",
+      "levels": [
+        "1",
+        "!"
+      ],
+      "row": 0,
+      "x": 1.0
+    },
+    {
+      "key": "AE02",
+      "levels": [
+        "2",
+        "\""
+      ],
+      "row": 0,
+      "x": 2.0
+    },
+    {
+      "key": "AE03",
+      "levels": [
+        "3",
+        "№"
+      ],
+      "row": 0,
+      "x": 3.0
+    },
+    {
+      "key": "AE04",
+      "levels": [],
+      "row": 0,
+      "x": 4.0
+    },
+    {
+      "key": "AE05",
+      "levels": [],
+      "row": 0,
+      "x": 5.0
+    },
+    {
+      "key": "AE06",
+      "levels": [],
+      "row": 0,
+      "x": 6.0
+    },
+    {
+      "key": "AE07",
+      "levels": [],
+      "row": 0,
+      "x": 7.0
+    },
+    {
+      "key": "AE08",
+      "levels": [],
+      "row": 0,
+      "x": 8.0
+    },
+    {
+      "key": "AE09",
+      "levels": [],
+      "row": 0,
+      "x": 9.0
+    },
+    {
+      "key": "AE10",
+      "levels": [],
+      "row": 0,
+      "x": 10.0
+    },
+    {
+      "key": "AE11",
+      "levels": [],
+      "row": 0,
+      "x": 11.0
+    },
+    {
+      "key": "AE12",
+      "levels": [],
+      "row": 0,
+      "x": 12.0
+    },
+    {
+      "key": "AD01",
+      "levels": [
+        "й",
+        "Й"
+      ],
+      "row": 1,
+      "x": 1.5
+    },
+    {
+      "key": "AD02",
+      "levels": [
+        "ц",
+        "Ц"
+      ],
+      "row": 1,
+      "x": 2.5
+    },
+    {
+      "key": "AD03",
+      "levels": [
+        "у",
+        "У"
+      ],
+      "row": 1,
+      "x": 3.5
+    },
+    {
+      "key": "AD04",
+      "levels": [
+        "к",
+        "К"
+      ],
+      "row": 1,
+      "x": 4.5
+    },
+    {
+      "key": "AD05",
+      "levels": [],
+      "row": 1,
+      "x": 5.5
+    },
+    {
+      "key": "AD06",
+      "levels": [],
+      "row": 1,
+      "x": 6.5
+    },
+    {
+      "key": "AD07",
+      "levels": [],
+      "row": 1,
+      "x": 7.5
+    },
+    {
+      "key": "AD08",
+      "levels": [],
+      "row": 1,
+      "x": 8.5
+    },
+    {
+      "key": "AD09",
+      "levels": [],
+      "row": 1,
+      "x": 9.5
+    },
+    {
+      "key": "AD10",
+      "levels": [],
+      "row": 1,
+      "x": 10.5
+    },
+    {
+      "key": "AD11",
+      "levels": [],
+      "row": 1,
+      "x": 11.5
+    },
+    {
+      "key": "AD12",
+      "levels": [],
+      "row": 1,
+      "x": 12.5
+    },
+    {
+      "key": "BKSL",
+      "levels": [],
+      "row": 1,
+      "x": 13.5
+    },
+    {
+      "key": "AC01",
+      "levels": [
+        "ф",
+        "Ф"
+      ],
+      "row": 2,
+      "x": 1.75
+    },
+    {
+      "key": "AC02",
+      "levels": [
+        "ы",
+        "Ы"
+      ],
+      "row": 2,
+      "x": 2.75
+    },
+    {
+      "key": "AC03",
+      "levels": [],
+      "row": 2,
+      "x": 3.75
+    },
+    {
+      "key": "AC04",
+      "levels": [],
+      "row": 2,
+      "x": 4.75
+    },
+    {
+      "key": "AC05",
+      "levels": [],
+      "row": 2,
+      "x": 5.75
+    },
+    {
+      "key": "AC06",
+      "levels": [],
+      "row": 2,
+      "x": 6.75
+    },
+    {
+      "key": "AC07",
+      "levels": [],
+      "row": 2,
+      "x": 7.75
+    },
+    {
+      "key": "AC08",
+      "levels": [],
+      "row": 2,
+      "x": 8.75
+    },
+    {
+      "key": "AC09",
+      "levels": [],
+      "row": 2,
+      "x": 9.75
+    },
+    {
+      "key": "AC10",
+      "levels": [],
+      "row": 2,
+      "x": 10.75
+    },
+    {
+      "key": "AC11",
+      "levels": [],
+      "row": 2,
+      "x": 11.75
+    },
+    {
+      "key": "LSGT",
+      "levels": [],
+      "row": 3,
+      "x": 1.25
+    },
+    {
+      "key": "AB01",
+      "levels": [
+        "я",
+        "Я"
+      ],
+      "row": 3,
+      "x": 2.25
+    },
+    {
+      "key": "AB02",
+      "levels": [
+        "ч",
+        "Ч"
+      ],
+      "row": 3,
+      "x": 3.25
+    },
+    {
+      "key": "AB03",
+      "levels": [],
+      "row": 3,
+      "x": 4.25
+    },
+    {
+      "key": "AB04",
+      "levels": [],
+      "row": 3,
+      "x": 5.25
+    },
+    {
+      "key": "AB05",
+      "levels": [],
+      "row": 3,
+      "x": 6.25
+    },
+    {
+      "key": "AB06",
+      "levels": [],
+      "row": 3,
+      "x": 7.25
+    },
+    {
+      "key": "AB07",
+      "levels": [],
+      "row": 3,
+      "x": 8.25
+    },
+    {
+      "key": "AB08",
+      "levels": [],
+      "row": 3,
+      "x": 9.25
+    },
+    {
+      "key": "AB09",
+      "levels": [],
+      "row": 3,
+      "x": 10.25
+    },
+    {
+      "key": "AB10",
+      "levels": [
+        ".",
+        ","
+      ],
+      "row": 3,
+      "x": 11.25
+    }
+  ],
+  "layout": "ru",
+  "variant": null
+}
