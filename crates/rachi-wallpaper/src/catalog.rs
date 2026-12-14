@@ -28,6 +28,24 @@ pub fn check_catalog(document: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// The `sha256` of every picture of a catalog that passed [`check_catalog`], each once, in order.
+pub fn catalog_hashes(document: &Value) -> Vec<String> {
+    let mut seen = Vec::new();
+    for entry in document
+        .get("images")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(hash) = entry.get("sha256").and_then(Value::as_str)
+            && !seen.iter().any(|known| known == hash)
+        {
+            seen.push(hash.to_owned());
+        }
+    }
+    seen
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -39,6 +57,14 @@ mod tests {
         let document = json!({"images": [{"id": "a-001", "sha256": "aa", "extra": 1}]});
         assert_eq!(check_catalog(&document), Ok(()));
         assert_eq!(check_catalog(&json!({"images": []})), Ok(()));
+    }
+
+    #[test]
+    fn the_hashes_come_once_each_in_order() {
+        let document = json!({"images": [
+            {"id": "a", "sha256": "bb"}, {"id": "b", "sha256": "aa"}, {"id": "c", "sha256": "bb"}
+        ]});
+        assert_eq!(catalog_hashes(&document), ["bb", "aa"]);
     }
 
     #[test]

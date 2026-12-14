@@ -378,6 +378,18 @@ impl Http {
         expected: Option<&str>,
         max_bytes: u64,
     ) -> Result<Downloaded, FetchError> {
+        self.download_with(url, &[], destination, expected, max_bytes)
+    }
+
+    /// [`Http::download`] with extra request headers.
+    pub fn download_with(
+        &mut self,
+        url: &str,
+        headers: &[(&str, &str)],
+        destination: &Path,
+        expected: Option<&str>,
+        max_bytes: u64,
+    ) -> Result<Downloaded, FetchError> {
         if self.cap_reached() {
             return Err(HttpError::new(
                 ErrorKind::DownloadCap,
@@ -389,7 +401,7 @@ impl Http {
             )
             .into());
         }
-        let response = self.open_checked(url, &[])?;
+        let response = self.open_checked(url, headers)?;
         self.downloads += 1;
         let content_type = response
             .headers()

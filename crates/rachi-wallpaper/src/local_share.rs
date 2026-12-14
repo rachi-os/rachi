@@ -65,7 +65,8 @@ fn hashes_of(set_file: &Path) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn downloaded_hashes(objects_dir: &Path) -> BTreeSet<String> {
+/// The stems of the files in `objects_dir`: the sha256 of every original downloaded (any extension).
+pub fn downloaded_hashes(objects_dir: &Path) -> BTreeSet<String> {
     let Ok(entries) = fs::read_dir(objects_dir) else {
         return BTreeSet::new();
     };

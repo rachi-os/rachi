@@ -12,6 +12,7 @@ mod repo_add;
 mod repo_file;
 mod repo_list;
 mod repo_remove;
+mod repo_sync;
 mod repo_user;
 
 use clap::Subcommand;
@@ -47,6 +48,7 @@ pub fn schema() -> Result<Value, AgentError> {
         "repo list": output_schema::<repo_list::RepoList>(),
         "repo add": output_schema::<repo_add::AddReport>(),
         "repo remove": output_schema::<repo_remove::RemoveReport>(),
+        "repo sync": output_schema::<repo_sync::SyncReport>(),
         "repos.toml": schema_for!(ReposFile),
     });
     if let (Some(all), Value::Object(maint)) = (commands.as_object_mut(), maint::schema()) {

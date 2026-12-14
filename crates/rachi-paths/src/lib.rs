@@ -417,6 +417,11 @@ impl UserPaths {
         self.data_dir().join("wallpapers").join("objects")
     }
 
+    /// Downloaded screen previews: `<sha256>.screen.webp`, a cache that can be fetched again.
+    pub fn wallpaper_previews(&self) -> PathBuf {
+        self.cache_dir().join("wallpapers")
+    }
+
     /// The set files (`<name>.json`, lists of sha256) kept for one wallpaper repository.
     pub fn wallpaper_repo_sets(&self, repo_id: &str) -> PathBuf {
         self.data_dir()
@@ -536,6 +541,10 @@ mod tests {
         assert_eq!(
             user.wallpaper_objects(),
             Path::new("/home/ann/.local/share/rachi/wallpapers/objects")
+        );
+        assert_eq!(
+            user.wallpaper_previews(),
+            Path::new("/home/ann/.cache/rachi/wallpapers")
         );
         assert_eq!(
             user.wallpaper_repo_sets("mine"),

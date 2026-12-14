@@ -7,7 +7,7 @@ use rachi_agent::{AgentError, ExitCode, Report};
 use rachi_wallpaper::{Checks, get_store, net_unavailable, run_verify};
 use serde_json::Value;
 
-use super::{network, repo_add, repo_list, repo_remove};
+use super::{network, repo_add, repo_list, repo_remove, repo_sync};
 use crate::Environment;
 
 #[derive(Subcommand)]
@@ -36,6 +36,16 @@ pub enum Command {
     /// `repos.toml`. Downloaded originals stay; `--purge` deletes the ones no other followed repository's
     /// sets refer to, and this repository's set files.
     Remove(repo_remove::Remove),
+    /// Download the sets, screen previews and (with `--originals`) originals of the followed repositories
+    ///
+    /// For each enabled repository (or the one named): the newest set (or `--sets`) is written to
+    /// `~/.local/share/rachi/wallpapers/repos/<id>/sets/<set>.json`, the previews to
+    /// `~/.cache/rachi/wallpapers/<sha256>.screen.webp` and the originals to the shared
+    /// `~/.local/share/rachi/wallpapers/objects/<sha256>.<ext>`; the mirror is asked before the source. A file
+    /// already on this machine is never fetched again. A file with the wrong sha256 is thrown away and the run
+    /// ends with `wallpaper.hash_mismatch` (1) after the others are done. `--dry-run` lists and writes nothing.
+    /// A private repository is read with the token (environment, keyring, `gh auth token`), never printed.
+    Sync(repo_sync::Sync),
 }
 
 #[derive(Args)]
@@ -65,6 +75,7 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
         Command::List => repo_list::run(environment),
         Command::Add(arguments) => repo_add::run(arguments, environment),
         Command::Remove(arguments) => repo_remove::run(arguments, environment),
+        Command::Sync(arguments) => repo_sync::run(arguments, environment),
     }
 }
 

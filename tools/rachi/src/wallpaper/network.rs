@@ -105,3 +105,32 @@ pub fn open_repo(repo: &str, token: Option<String>) -> GithubReleases {
     let api = std::env::var(API_VARIABLE).unwrap_or_else(|_| API_BASE.to_owned());
     GithubReleases::new(http, &api, repo, token)
 }
+
+/// The politeness of `repo sync`: it talks to GitHub's own file servers, one request every quarter second.
+const SYNC_INTERVAL_SECONDS: f64 = 0.25;
+
+/// The readers of one repository and its mirror (`owner/name`) on one `Http`; `repo sync` sends the token
+/// to both: they are on GitHub.
+pub fn open_sync(
+    repo: &str,
+    mirror: Option<&str>,
+    token: Option<&str>,
+) -> (GithubReleases, Option<GithubReleases>) {
+    let config = rachi_wallpaper::Throttle {
+        default: SYNC_INTERVAL_SECONDS,
+        hosts: std::collections::BTreeMap::new(),
+        max_downloads: u32::MAX,
+        ..rachi_wallpaper::Throttle::default()
+    };
+    let throttle = Throttle::new(
+        config,
+        false,
+        Rc::new(SystemClock::new()),
+        clock_seeded_source(),
+    );
+    let http = Rc::new(RefCell::new(Http::new(throttle, HttpOptions::default())));
+    let api = std::env::var(API_VARIABLE).unwrap_or_else(|_| API_BASE.to_owned());
+    let reader =
+        |slug: &str| GithubReleases::new(http.clone(), &api, slug, token.map(str::to_owned));
+    (reader(repo), mirror.map(reader))
+}

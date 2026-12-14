@@ -1,13 +1,14 @@
 //! The GitHub REST read side: the assets of a release and the digests GitHub computed for them.
 
 use std::cell::RefCell;
+use std::path::Path;
 use std::rc::Rc;
 
 use rachi_agent::AgentError;
 use rachi_wallpaper::{Asset, ReleaseSource, net_unavailable};
 use serde_json::Value;
 
-use crate::error::ErrorKind;
+use crate::error::{ErrorKind, FetchError};
 use crate::http::Http;
 
 pub const API_BASE: &str = "https://api.github.com";
@@ -141,16 +142,48 @@ impl GithubReleases {
         let Some(tag) = self.latest_set_tag()? else {
             return Ok(None);
         };
-        let Some(url) = self.asset_download_url(&tag, CATALOG_ASSET)? else {
+        self.catalog(&tag)
+    }
+
+    /// `catalog.json` of the release `tag`; `None` when there is no such release or asset.
+    pub fn catalog(&self, tag: &str) -> Result<Option<Value>, AgentError> {
+        let Some(url) = self.asset_download_url(tag, CATALOG_ASSET)? else {
             return Ok(None);
         };
-        let answer = self
-            .http
-            .borrow_mut()
-            .get_with(&url, &[], MAX_CATALOG_BYTES)?;
+        let answer = self.with_authorization(|headers| {
+            self.http
+                .borrow_mut()
+                .get_with(&url, headers, MAX_CATALOG_BYTES)
+        })?;
         serde_json::from_slice(&answer.body)
             .map(Some)
             .map_err(|error| net_unavailable(&url, format!("not JSON: {error}")))
+    }
+
+    /// Downloads an asset to `destination` (through `.part`); with `expected` a different sha256 throws
+    /// the file away (`wallpaper.hash_mismatch`).
+    pub fn download(
+        &self,
+        url: &str,
+        destination: &Path,
+        expected: Option<&str>,
+        max_bytes: u64,
+    ) -> Result<(), FetchError> {
+        self.with_authorization(|headers| {
+            self.http
+                .borrow_mut()
+                .download_with(url, headers, destination, expected, max_bytes)
+                .map(|_| ())
+        })
+    }
+
+    /// Runs `request` with the `Authorization` header when this reader holds a token.
+    fn with_authorization<T>(&self, request: impl FnOnce(&[(&str, &str)]) -> T) -> T {
+        let authorization = self.token.as_ref().map(|token| format!("Bearer {token}"));
+        match authorization.as_deref() {
+            Some(value) => request(&[("Authorization", value)]),
+            None => request(&[]),
+        }
     }
 }
 

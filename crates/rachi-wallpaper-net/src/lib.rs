@@ -13,6 +13,7 @@ pub mod retry_after;
 pub mod robots;
 pub mod source_hasher;
 pub mod sources;
+pub mod sync;
 pub mod throttle;
 pub mod token;
 

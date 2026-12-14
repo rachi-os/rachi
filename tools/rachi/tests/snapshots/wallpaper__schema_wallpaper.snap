@@ -1,6 +1,5 @@
 ---
 source: tools/rachi/tests/wallpaper.rs
-assertion_line: 184
 expression: document
 ---
 {
@@ -601,6 +600,90 @@ expression: document
         "dry_run"
       ],
       "title": "RemoveReport",
+      "type": "object"
+    },
+    "repo sync": {
+      "$defs": {
+        "RepoSync": {
+          "properties": {
+            "hash_mismatches": {
+              "description": "Files whose sha256 differed and were thrown away",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "missing": {
+              "description": "Files neither the mirror nor the source holds",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "originals": {
+              "description": "Originals downloaded",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "present": {
+              "description": "Files already on this machine, from this or another repository",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "previews": {
+              "description": "Screen previews downloaded",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "sets": {
+              "description": "The sets whose files were written (or would be)",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "would_download": {
+              "description": "With `--dry-run`: the files that would be downloaded",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "id",
+            "sets",
+            "previews",
+            "originals",
+            "present",
+            "missing",
+            "hash_mismatches",
+            "would_download"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "repos": {
+          "items": {
+            "$ref": "#/$defs/RepoSync"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "dry_run",
+        "repos"
+      ],
+      "title": "SyncReport",
       "type": "object"
     },
     "repo verify": {

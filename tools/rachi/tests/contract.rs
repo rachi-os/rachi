@@ -97,7 +97,7 @@ impl Row {
         command.arg("--json").output().expect("rachi starts")
     }
 
-    /// `repo add|remove` on the sandbox home: the GitHub is a closed local port, no keyring, no program on the `PATH`.
+    /// `repo add|remove|sync` on the sandbox home: the GitHub is a closed local port, no keyring, no program on the `PATH`.
     fn run_repo_edit(&self, sandbox: &Sandbox, arguments: &[&str]) -> Output {
         let no_programs = tempfile::tempdir().expect("an empty folder");
         sandbox
@@ -135,6 +135,7 @@ impl Row {
         }
         if arguments.starts_with(&["wallpaper", "repo", "add"])
             || arguments.starts_with(&["wallpaper", "repo", "remove"])
+            || arguments.starts_with(&["wallpaper", "repo", "sync"])
         {
             return self.run_repo_edit(sandbox, &arguments);
         }
@@ -202,6 +203,22 @@ fn a_repos_file_without_a_url(sandbox: &Sandbox) {
     sandbox.put_in_home(
         ".config/rachi/wallpapers/repos.toml",
         "[[repo]]\nid = \"mine\"\n",
+    );
+}
+
+/// Nothing followed is enabled: `repo sync` has nothing to read.
+fn no_repository_enabled(sandbox: &Sandbox) {
+    sandbox.put_in_home(
+        ".config/rachi/wallpapers/repos.toml",
+        "[[repo]]\nid = \"public\"\nenabled = false\n",
+    );
+}
+
+/// The built-in repository is private and no token can be found.
+fn a_private_repository(sandbox: &Sandbox) {
+    sandbox.put_in_home(
+        ".config/rachi/wallpapers/repos.toml",
+        "[[repo]]\nid = \"public\"\nkind = \"private\"\n",
     );
 }
 
@@ -625,6 +642,10 @@ const TABLE: &[Row] = &[
     gives("wallpaper repo add", 0).with(&["rachi-os/rachi-wallpapers"]),
     refuses("wallpaper repo add", 2, "input.invalid").with(&["not a repository"]),
     refuses("wallpaper repo add", 1, "net.unavailable").with(&["ann/walls"]),
+    gives("wallpaper repo sync", 0).on(no_repository_enabled),
+    refuses("wallpaper repo sync", 1, "net.unavailable"),
+    refuses("wallpaper repo sync", 3, "auth.required").on(a_private_repository),
+    refuses("wallpaper repo sync", 2, "input.invalid").with(&["nowhere"]),
     refuses("wallpaper repo add", 3, "auth.required").with(&["ann/walls", "--private"]),
     gives("wallpaper repo remove", 0).with(&["public"]),
     refuses("wallpaper repo remove", 2, "input.invalid").with(&["ghost"]),
