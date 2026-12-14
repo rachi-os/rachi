@@ -244,6 +244,7 @@ enum SchemaName {
     Notify,
     Summon,
     Osd,
+    Input,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -266,6 +267,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Notify => notify::schema(),
         SchemaName::Summon => summon::schema(),
         SchemaName::Osd => Ok(rachi_osd_core::topics::schemas()),
+        SchemaName::Input => Ok(rachi_input_core::schema()),
     }?;
     Ok(Report::ok(document, ""))
 }

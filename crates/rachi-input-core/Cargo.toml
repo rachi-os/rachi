@@ -1,0 +1,21 @@
+[package]
+name = "rachi-input-core"
+description = "The per-device keyboard rules of input.toml: model, validation, schema and the match of an evdev device"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rachi-agent = { workspace = true }
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+toml = "1.2.3"
+
+[dev-dependencies]
+proptest = "1.12.0"

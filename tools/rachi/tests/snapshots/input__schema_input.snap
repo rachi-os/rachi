@@ -1,0 +1,94 @@
+---
+source: tools/rachi/tests/input.rs
+expression: document
+---
+{
+  "$defs": {
+    "Keyboard": {
+      "additionalProperties": false,
+      "description": "One `[[keyboard]]` entry.",
+      "properties": {
+        "layouts": {
+          "description": "xkb layout names in switching order, at least one (`[\"us\", \"ru\"]`).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "match": {
+          "$ref": "#/$defs/KeyboardMatch"
+        },
+        "options": {
+          "description": "xkb options such as `caps:escape`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "variant": {
+          "description": "xkb variant, if any.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "match",
+        "layouts"
+      ],
+      "type": "object"
+    },
+    "KeyboardMatch": {
+      "additionalProperties": false,
+      "description": "Which keyboard an entry is about: evdev `vendor:product` and, to tell two equal ones apart, `phys`.",
+      "properties": {
+        "phys": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "product": {
+          "$ref": "#/$defs/UsbId"
+        },
+        "vendor": {
+          "$ref": "#/$defs/UsbId"
+        }
+      },
+      "required": [
+        "vendor",
+        "product"
+      ],
+      "type": "object"
+    },
+    "UsbId": {
+      "anyOf": [
+        {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "description": "A USB vendor or product id: a number, or a hex string with or without `0x` (`\"046d\"`)."
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The whole file.",
+  "properties": {
+    "keyboard": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Keyboard"
+      },
+      "type": "array"
+    }
+  },
+  "title": "InputConfig",
+  "type": "object"
+}

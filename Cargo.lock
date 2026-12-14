@@ -964,6 +964,7 @@ dependencies = [
  "rachi-config",
  "rachi-doctor",
  "rachi-host",
+ "rachi-input-core",
  "rachi-ipc",
  "rachi-module",
  "rachi-osd-core",
@@ -1086,6 +1087,18 @@ version = "0.0.0"
 dependencies = [
  "rustix",
  "tempfile",
+]
+
+[[package]]
+name = "rachi-input-core"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "rachi-agent",
+ "schemars",
+ "serde",
+ "serde_json",
+ "toml",
 ]
 
 [[package]]
