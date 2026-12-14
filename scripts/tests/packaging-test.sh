@@ -36,4 +36,19 @@ expect "rachi does not ship the niri manifest" bash -c "! grep -q 'modules/wm/ni
 expect "the rachi licence list has no GPL" bash -c "! grep -q 'GPL' distributions/arch/packaging/rachi/PKGBUILD"
 expect "build-package.sh builds both packages" grep -qF 'for package in rachi rachi-mod-wm-niri' scripts/build-package.sh
 
+# Every program the package ships is built wherever the package is made; agentctl
+# is a workspace of its own and has its own build line.
+programs="$(sed -n '/^\[\[program\]\]/{n;s/^name = "\(.*\)"$/\1/p}' "$rachi_files")"
+expect "files.toml lists programs" test -n "$programs"
+for program in $programs; do
+    [ "$program" = agentctl ] && continue
+    manifest="$(grep -lx "name = \"$program\"" tools/*/Cargo.toml crates/*/Cargo.toml | head -1)"
+    expect "the program $program belongs to a crate" test -n "$manifest"
+    crate="$(sed -n 's/^name = "\(.*\)"$/\1/p' "$manifest" | head -1)"
+    for build in scripts/ci-build-image.sh .github/workflows/iso.yml scripts/vmtest-prebuild.sh \
+        distributions/arch/packaging/rachi/README.md; do
+        expect "$build builds $crate for $program" grep -qE -- "-p $crate( |\\\\|\$)" "$build"
+    done
+done
+
 [ "$failures" = 0 ] || { echo "$failures failed" >&2; exit 1; }

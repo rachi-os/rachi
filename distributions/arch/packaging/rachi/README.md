@@ -18,7 +18,7 @@ was not set up by it must not start counting its starts.
 ## Check
 
 ```
-cargo build --release -p rachi -p rachi-snapboot -p rachi-pkgd \
+cargo build --release -p rachi -p rachi-snapboot -p rachi-pkgd -p rachi-inputd \
     -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci \
     -p rachi-niri-bridge
 cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl
