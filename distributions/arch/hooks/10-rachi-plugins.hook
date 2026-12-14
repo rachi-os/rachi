@@ -1,0 +1,15 @@
+# After a transaction that installs, upgrades or removes files of a system plugin: write the
+# receipts of the system plugins and raise the system plugin revision once, so that the running
+# shell rereads the set. See README.md.
+# PostTransaction: the files are in place, and a failure here cannot undo the transaction.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/share/rachi/plugins/*
+
+[Action]
+Description = Refreshing the receipts of the system plugins
+When = PostTransaction
+Exec = /usr/share/rachi/hooks/plugin-revision

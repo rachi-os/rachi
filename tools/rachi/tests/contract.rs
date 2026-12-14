@@ -505,6 +505,30 @@ fn an_updated_package(sandbox: &Sandbox) {
     sandbox.update_package("a.clock");
 }
 
+fn an_installed_package_then_an_older_one(sandbox: &Sandbox) {
+    a_package_with_an_update(sandbox);
+    sandbox.update_package("a.clock");
+    sandbox.package_plugin("a.clock", "1.5.0", "old");
+}
+
+fn a_system_plugin(sandbox: &Sandbox) {
+    sandbox.put(
+        "usr/share/rachi/plugins/a.clock/manifest.json",
+        r#"{"schemaVersion":1,"id":"a.clock","version":"1.0.0","api":"1","kinds":["service"]}"#,
+    );
+}
+
+fn an_interrupted_update(sandbox: &Sandbox) {
+    an_installed_package(sandbox);
+    std::fs::write(
+        sandbox
+            .plugin_receipt("a.clock")
+            .with_file_name(".a.clock.change-journal.json"),
+        r#"{"id":"a.clock","kind":"update","ops":[],"discard":[],"raised":false}"#,
+    )
+    .unwrap();
+}
+
 fn an_installed_package_with_a_note(sandbox: &Sandbox) {
     an_installed_package(sandbox);
     std::fs::write(sandbox.user_plugin_dir("a.clock").join("note.txt"), "mine").unwrap();
@@ -803,6 +827,34 @@ const TABLE: &[Row] = &[
     gives("plugin update", 0)
         .with(&["@packages/a.clock", "--dry-run"])
         .on(a_package_with_an_update),
+    refuses("plugin update", 2, "plugin.downgrade_refused")
+        .with(&["@packages/a.clock"])
+        .on(an_installed_package_then_an_older_one),
+    refuses("plugin update", 2, "plugin.downgrade_refused")
+        .with(&["@packages/a.clock", "--dry-run"])
+        .on(an_installed_package_then_an_older_one),
+    gives("plugin update", 0)
+        .with(&["@packages/a.clock", "--allow-downgrade"])
+        .on(an_installed_package_then_an_older_one),
+    refuses("plugin update", 1, "plugin.recovery_pending")
+        .with(&["@packages/a.clock"])
+        .on(an_interrupted_update),
+    gives("plugin recover", 0)
+        .with(&["a.clock"])
+        .on(an_interrupted_update),
+    gives("plugin recover", 0)
+        .with(&["a.clock", "--dry-run"])
+        .on(an_interrupted_update),
+    gives("plugin recover", 0).with(&["ghost"]),
+    gives("plugin revision bump", 0)
+        .with(&["--system", "--transaction", "42-1"])
+        .on(a_system_plugin),
+    gives("plugin revision bump", 0)
+        .with(&["--system", "--dry-run"])
+        .on(a_system_plugin),
+    refuses("plugin revision bump", 2, "input.invalid").with(&["--system", "--transaction", "a b"]),
+    refuses("plugin revision bump", 2, "input.invalid"),
+    refuses("plugin recover", 2, "input.invalid"),
     refuses("plugin update", 4, "plugin.manifest_invalid")
         .with(&["@packages/a.clock"])
         .on(an_installed_package_then_one_with_findings),

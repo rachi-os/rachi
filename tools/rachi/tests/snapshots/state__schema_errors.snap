@@ -617,6 +617,28 @@ expression: schema
       "summary": "A directory or a receipt of this plugin id is already there; nothing was changed"
     },
     {
+      "code": 2,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        },
+        {
+          "description": "The installed version",
+          "name": "installed",
+          "required": true
+        },
+        {
+          "description": "The version of the source",
+          "name": "offered",
+          "required": true
+        }
+      ],
+      "id": "plugin.downgrade_refused",
+      "summary": "The source has an older version than the installed one; `rachi plugin update --allow-downgrade` takes it; nothing was written"
+    },
+    {
       "code": 1,
       "details": [
         {
@@ -736,6 +758,18 @@ expression: schema
       ],
       "id": "plugin.path_outside_whitelist",
       "summary": "A file of the plugin has a path or a kind the install does not place; nothing was written"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        }
+      ],
+      "id": "plugin.recovery_pending",
+      "summary": "An earlier update, rollback or uninstall of this plugin was interrupted and left its journal; it must be recovered before another change"
     },
     {
       "code": 2,

@@ -289,3 +289,141 @@ fn a_manifest_with_findings_is_refused_before_any_write() {
         Vec::<String>::new()
     );
 }
+
+fn crash_at(target: Step) -> impl FnMut(Step) -> io::Result<()> {
+    move |step| {
+        if step == target {
+            Err(change::Crash::error())
+        } else {
+            Ok(())
+        }
+    }
+}
+
+fn tree(machine: &Machine) -> (Vec<String>, Vec<String>) {
+    let layout = machine.layout();
+    (
+        machine.files_under(&layout.plugins_dir),
+        machine.files_under(&layout.receipts_dir),
+    )
+}
+
+#[test]
+fn update_crash_recovers() {
+    let steps = [
+        Step::Journal,
+        Step::Stage(0),
+        Step::Stage(1),
+        Step::Promote,
+        Step::Receipt,
+        Step::Revision,
+        Step::Commit,
+    ];
+    for crash in steps {
+        let machine = Machine::new();
+        machine.with_two_versions();
+        let layout = machine.layout();
+        let intact = tree(&machine);
+        let before = machine.revision();
+        let source = machine.source("3.0.0", "three");
+        let result = change::update_with(&source, &layout, &mut crash_at(crash));
+        assert!(
+            matches!(result, Err(InstallError::Failed { .. })),
+            "{crash:?}"
+        );
+        if crash != Step::Journal {
+            assert!(layout.change_journal_path("a.clock").is_file(), "{crash:?}");
+            let refused = change::rollback("a.clock", &layout).unwrap_err();
+            assert_eq!(refused.id(), "plugin.recovery_pending", "{crash:?}");
+        }
+        change::recover(&layout, "a.clock").unwrap();
+        assert!(!layout.change_journal_path("a.clock").exists(), "{crash:?}");
+        if crash == Step::Commit {
+            assert_eq!(machine.installed_version().as_deref(), Some("3.0.0"));
+            assert_eq!(machine.body(), "three");
+            assert_eq!(
+                fs::read_to_string(layout.previous_dir("a.clock").join("Widget.qml")).unwrap(),
+                "two"
+            );
+            assert_eq!(machine.files_under(&layout.plugins_dir).len(), 2);
+            assert_eq!(machine.revision(), before + 1);
+        } else {
+            assert_eq!(machine.installed_version().as_deref(), Some("2.0.0"));
+            assert_eq!(machine.body(), "two", "{crash:?}");
+            assert_eq!(tree(&machine), intact, "{crash:?}");
+        }
+        assert!(change::recover(&layout, "a.clock").is_ok());
+    }
+}
+
+#[test]
+fn uninstall_crash_recovers() {
+    for crash in [Step::Promote, Step::Revision, Step::Commit] {
+        let machine = Machine::new();
+        machine.with_two_versions();
+        let layout = machine.layout();
+        let intact = tree(&machine);
+        let result = change::uninstall_with("a.clock", &layout, &mut crash_at(crash));
+        assert!(
+            matches!(result, Err(InstallError::Failed { .. })),
+            "{crash:?}"
+        );
+        change::recover(&layout, "a.clock").unwrap();
+        if crash == Step::Commit {
+            assert_eq!(machine.installed_version(), None);
+            assert_eq!(
+                machine.files_under(&layout.plugins_dir),
+                Vec::<String>::new()
+            );
+            assert_eq!(machine.files_under(&layout.receipts_dir), ["revision.json"]);
+        } else {
+            assert_eq!(machine.installed_version().as_deref(), Some("2.0.0"));
+            assert_eq!(tree(&machine), intact, "{crash:?}");
+        }
+    }
+}
+
+#[test]
+fn rollback_crash_recovers() {
+    for crash in [Step::Promote, Step::Revision] {
+        let machine = Machine::new();
+        machine.with_two_versions();
+        let layout = machine.layout();
+        let intact = tree(&machine);
+        let result = change::rollback_with("a.clock", &layout, &mut crash_at(crash));
+        assert!(matches!(result, Err(InstallError::Failed { .. })));
+        change::recover(&layout, "a.clock").unwrap();
+        assert_eq!(machine.installed_version().as_deref(), Some("2.0.0"));
+        assert_eq!(tree(&machine), intact, "{crash:?}");
+    }
+}
+
+#[test]
+fn update_refuses_an_older_version_unless_downgrade_is_allowed() {
+    let machine = Machine::new();
+    install::install(&machine.source("2.0.0", "two"), &machine.layout()).unwrap();
+    let older = machine.source("1.9.0", "old");
+    let layout = machine.layout();
+    let refused = change::update(&older, &layout).unwrap_err();
+    assert_eq!(refused.id(), "plugin.downgrade_refused");
+    assert_eq!(
+        change::check_update(&older, &layout).unwrap_err().id(),
+        "plugin.downgrade_refused"
+    );
+    assert_eq!(machine.installed_version().as_deref(), Some("2.0.0"));
+    let allowed =
+        change::update_with_policy(&older, &layout, change::Downgrade::Allow, &mut |_| Ok(()))
+            .unwrap();
+    assert_eq!(allowed.version.as_deref(), Some("1.9.0"));
+    assert_eq!(machine.body(), "old");
+}
+
+#[test]
+fn versions_are_ordered_by_their_numbers() {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    assert_eq!(change::version_order("1.10.0", "1.9.0"), Some(Greater));
+    assert_eq!(change::version_order("1.0", "1.0.0"), Some(Equal));
+    assert_eq!(change::version_order("0.3.1", "0.4.0"), Some(Less));
+    assert_eq!(change::version_order("1.0.0-rc1", "1.0.0"), Some(Equal));
+    assert_eq!(change::version_order("nightly", "1.0.0"), None);
+}

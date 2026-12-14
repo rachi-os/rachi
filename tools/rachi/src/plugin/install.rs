@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use rachi_agent::{AgentError, Report};
-use rachi_plugin::change::{self, Changed};
+use rachi_plugin::change::{self, Changed, Downgrade};
 use rachi_plugin::install::{self, check_source};
 use serde_json::Value;
 
@@ -20,6 +20,7 @@ pub enum Put {
 pub fn run(
     put: Put,
     source: &Path,
+    policy: Downgrade,
     dry_run: bool,
     environment: &Environment,
 ) -> Result<Report<Value>, AgentError> {
@@ -29,14 +30,16 @@ pub fn run(
         .map_err(install::InstallError::into_agent_error)?;
     let changed: Result<Changed, _> = match (put, dry_run) {
         (Put::Install, true) => change::check_install(source, &layout),
-        (Put::Update, true) => change::check_update(source, &layout),
+        (Put::Update, true) => change::check_update_with_policy(source, &layout, policy),
         (Put::Install, false) => install::install(source, &layout).map(|installed| Changed {
             id: installed.id,
             version: Some(installed.version),
             replaced: None,
             changed: true,
         }),
-        (Put::Update, false) => change::update(source, &layout),
+        (Put::Update, false) => {
+            change::update_with_policy(source, &layout, policy, &mut |_| Ok(()))
+        }
     };
     let changed = changed.map_err(install::InstallError::into_agent_error)?;
     let action = match put {

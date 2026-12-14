@@ -1,0 +1,18 @@
+#!/bin/sh
+# Run by the package manager after a transaction that touched a system plugin
+# (10-rachi-plugins.hook). Refreshes the receipts of the system plugins and raises
+# the system plugin revision, once per transaction.
+#
+# The transaction is told apart by the package manager's own process: this script's
+# parent is pacman, and the start time of that process (the time of its entry in the
+# process table) separates a reused process id. The marker lives in a directory that
+# is emptied at every start, so a restart cannot mistake an old transaction for this one.
+#
+# usage: plugin-revision
+#   RACHI_BIN  the rachi program; given by tests only.
+
+rachi=${RACHI_BIN:-/usr/bin/rachi}
+parent=$PPID
+started=$(stat -c %Y "/proc/$parent" 2>/dev/null)
+
+exec "$rachi" plugin revision bump --system --transaction "$parent-$started"

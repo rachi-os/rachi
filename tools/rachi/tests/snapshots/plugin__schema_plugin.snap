@@ -280,6 +280,113 @@ expression: report
       "title": "Scaffolded",
       "type": "object"
     },
+    "recover": {
+      "$defs": {
+        "Settled": {
+          "oneOf": [
+            {
+              "const": "nothing",
+              "description": "No journal of this plugin.",
+              "type": "string"
+            },
+            {
+              "const": "undone",
+              "description": "The change was taken back; the plugin is as before it.",
+              "type": "string"
+            },
+            {
+              "const": "finished",
+              "description": "The change was completed.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `recover` prints.",
+      "properties": {
+        "dry_run": {
+          "description": "Nothing was written: this is what would be done.",
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "settled": {
+          "$ref": "#/$defs/Settled"
+        }
+      },
+      "required": [
+        "dry_run",
+        "plugin",
+        "settled"
+      ],
+      "title": "Recovered",
+      "type": "object"
+    },
+    "revision bump": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What the command prints.",
+      "properties": {
+        "dry_run": {
+          "description": "Nothing was written: this is what would be done.",
+          "type": "boolean"
+        },
+        "refreshed": {
+          "description": "Plugins whose receipt was written, by id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "removed": {
+          "description": "Plugins whose receipt was removed because the package is gone.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "revision": {
+          "description": "The revision of the system place afterwards (null when it has never been raised).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "scope": {
+          "type": "string"
+        },
+        "skipped": {
+          "description": "This transaction was bumped already: nothing was written.",
+          "type": "boolean"
+        },
+        "transaction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unreadable": {
+          "description": "Plugin directories whose manifest does not read; they get no receipt.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "dry_run",
+        "scope",
+        "skipped",
+        "refreshed",
+        "removed",
+        "unreadable"
+      ],
+      "title": "Bump",
+      "type": "object"
+    },
     "rollback": {
       "$defs": {
         "Action": {
@@ -590,6 +697,8 @@ expression: report
     "plugin.receipt_file_extra",
     "plugin.installed_manifest_unreadable",
     "plugin.place_unknown",
+    "plugin.journal_pending",
+    "plugin.leftover",
     "plugin.incompatible_with_shell"
   ]
 }

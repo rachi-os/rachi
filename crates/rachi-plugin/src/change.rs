@@ -10,13 +10,20 @@
 //! install) and keeps them until the next update replaces them. A rollback swaps current and
 //! previous, so a second rollback goes forward again. An uninstall removes both.
 
+use std::cmp::Ordering;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::install::{InstallError, Layout, Step, copy_planned, plan, preflight};
+use crate::install::{self, InstallError, Layout, Step, copy_planned, plan, preflight};
 use crate::receipt::{self, Receipt, ReceiptState};
 use crate::revision;
+
+mod journal;
+
+pub use install::Recovery;
+pub use journal::ChangeJournal;
+use journal::{Kind, Op, exists, remove_any};
 
 /// What a change did, or with a dry run would do.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,23 +37,100 @@ pub struct Changed {
     pub changed: bool,
 }
 
-/// One thing done that a failure takes back.
-enum Done {
-    Moved { from: PathBuf, to: PathBuf },
-    Created(PathBuf),
+/// A test seam: a checkpoint that returns [`Crash::error`] stops the change on the spot, as if
+/// the process died there. Nothing is undone and the journal stays for [`recover`].
+#[derive(Debug)]
+pub struct Crash;
+
+impl Crash {
+    pub fn error() -> io::Error {
+        io::Error::other(Self)
+    }
+
+    fn is(cause: &io::Error) -> bool {
+        cause
+            .get_ref()
+            .is_some_and(|inner| inner.downcast_ref::<Self>().is_some())
+    }
 }
 
-/// The steps taken so far, in order.
+impl std::fmt::Display for Crash {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("simulated crash")
+    }
+}
+
+impl std::error::Error for Crash {}
+
+/// What `recover` would do for `id`, writing nothing: a change journal is settled forward once
+/// its revision was raised and back before; an install journal as [`install::recover`] does.
+pub fn recovery_of(layout: &Layout, id: &str) -> io::Result<Recovery> {
+    match ChangeJournal::read(layout, id)? {
+        Some(journal) if journal.raised => Ok(Recovery::Finished),
+        Some(_) => Ok(Recovery::Undone),
+        None => install::install_recovery_of(layout, id),
+    }
+}
+
+/// Settles an interrupted install, update, rollback or uninstall by its journal; the direction
+/// rules are in the module of [`ChangeJournal`]. Safe to run again.
+pub fn recover(layout: &Layout, id: &str) -> io::Result<Recovery> {
+    let Some(journal) = ChangeJournal::read(layout, id)? else {
+        let recovery = install::install_recovery_of(layout, id)?;
+        install::recover(layout, id)?;
+        return Ok(recovery);
+    };
+    let recovery = recovery_of(layout, id)?;
+    if recovery == Recovery::Finished {
+        journal.finish()?;
+    } else {
+        journal.undo()?;
+    }
+    ChangeJournal::remove(layout, id)?;
+    Ok(recovery)
+}
+
+/// Whether an update to an older version is taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Downgrade {
+    Refuse,
+    Allow,
+}
+
+/// The order of two plugin versions by their dotted numbers (`1.10.0` after `1.9.0`; missing
+/// parts are 0; a `-pre` or `+build` tail is ignored); none when either is not made of numbers.
+pub fn version_order(left: &str, right: &str) -> Option<Ordering> {
+    fn numbers(version: &str) -> Option<Vec<u64>> {
+        let core = version.split(['-', '+']).next()?;
+        let mut parts: Vec<u64> = core
+            .split('.')
+            .map(|part| part.parse().ok())
+            .collect::<Option<_>>()?;
+        while parts.last() == Some(&0) {
+            parts.pop();
+        }
+        Some(parts)
+    }
+    Some(numbers(left)?.cmp(&numbers(right)?))
+}
+
+/// The steps taken so far, each written ahead to the journal.
 struct Undo<'step> {
-    done: Vec<Done>,
+    layout: &'step Layout,
+    journal: ChangeJournal,
     checkpoint: &'step mut dyn FnMut(Step) -> io::Result<()>,
     current: Step,
 }
 
 impl<'step> Undo<'step> {
-    fn new(checkpoint: &'step mut dyn FnMut(Step) -> io::Result<()>) -> Self {
+    fn new(
+        layout: &'step Layout,
+        journal: ChangeJournal,
+        checkpoint: &'step mut dyn FnMut(Step) -> io::Result<()>,
+    ) -> Self {
         Self {
-            done: Vec::new(),
+            layout,
+            journal,
             checkpoint,
             current: Step::Journal,
         }
@@ -57,33 +141,57 @@ impl<'step> Undo<'step> {
         (self.checkpoint)(step)
     }
 
+    /// The first step: the journal exists before anything else is touched.
+    fn open(&mut self) -> io::Result<()> {
+        self.reach(Step::Journal)?;
+        self.journal.write(self.layout)
+    }
+
     fn mv(&mut self, from: &Path, to: &Path) -> io::Result<()> {
-        fs::rename(from, to)?;
-        self.done.push(Done::Moved {
+        self.journal.ops.push(Op::Move {
             from: from.to_owned(),
             to: to.to_owned(),
         });
-        Ok(())
+        self.journal.write(self.layout)?;
+        fs::rename(from, to)
     }
 
-    fn created(&mut self, path: &Path) {
-        self.done.push(Done::Created(path.to_owned()));
+    fn created(&mut self, path: &Path) -> io::Result<()> {
+        self.journal.ops.push(Op::Create {
+            path: path.to_owned(),
+        });
+        self.journal.write(self.layout)
+    }
+
+    /// Raises the revision and notes it: from here a crash is settled forward.
+    fn raise(&mut self) -> io::Result<()> {
+        self.reach(Step::Revision)?;
+        revision::bump(&self.layout.revision_file).map_err(io::Error::other)?;
+        self.journal.raised = true;
+        self.journal.write(self.layout)
+    }
+
+    /// Drops what was moved aside, then the journal.
+    fn commit(&mut self) -> io::Result<()> {
+        self.reach(Step::Commit)?;
+        self.journal.finish()?;
+        ChangeJournal::remove(self.layout, &self.journal.id)
     }
 
     fn undo(&mut self) -> io::Result<()> {
-        while let Some(step) = self.done.pop() {
-            match step {
-                Done::Moved { from, to } => fs::rename(to, from)?,
-                Done::Created(path) => remove_any(&path)?,
-            }
-        }
-        Ok(())
+        self.journal.undo()?;
+        ChangeJournal::remove(self.layout, &self.journal.id)
     }
 
     fn finish(mut self, id: &str, outcome: io::Result<Changed>) -> Result<Changed, InstallError> {
         let step = self.current;
         match outcome {
             Ok(changed) => Ok(changed),
+            Err(cause) if Crash::is(&cause) => Err(InstallError::Failed {
+                id: id.to_owned(),
+                step,
+                cause,
+            }),
             Err(cause) => match self.undo() {
                 Ok(()) => Err(InstallError::Failed {
                     id: id.to_owned(),
@@ -101,24 +209,12 @@ impl<'step> Undo<'step> {
     }
 }
 
-fn remove_any(path: &Path) -> io::Result<()> {
-    let result = match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(path),
-        Ok(_) => fs::remove_file(path),
-        Err(cause) => Err(cause),
-    };
-    match result {
-        Err(cause) if cause.kind() == io::ErrorKind::NotFound => Ok(()),
-        other => other,
-    }
-}
-
-fn exists(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
-}
-
-/// The receipt and the directory of an installed plugin, or `NotInstalled`.
+/// The receipt and the directory of an installed plugin, or `NotInstalled`; a journal of an
+/// interrupted change is `RecoveryPending`.
 fn installed(layout: &Layout, id: &str) -> Result<Receipt, InstallError> {
+    if layout.change_journal_path(id).exists() || layout.journal_path(id).exists() {
+        return Err(InstallError::RecoveryPending(id.to_owned()));
+    }
     match receipt::read(&layout.receipts_dir, id) {
         ReceiptState::Valid(found) if layout.plugins_dir.join(id).is_dir() => Ok(found),
         _ => Err(InstallError::NotInstalled(id.to_owned())),
@@ -139,6 +235,22 @@ fn side(layout: &Layout, id: &str, name: &str) -> (PathBuf, PathBuf) {
     )
 }
 
+fn refuse_older(
+    id: &str,
+    installed: &str,
+    offered: &str,
+    policy: Downgrade,
+) -> Result<(), InstallError> {
+    if policy == Downgrade::Refuse && version_order(offered, installed) == Some(Ordering::Less) {
+        return Err(InstallError::DowngradeRefused {
+            id: id.to_owned(),
+            installed: installed.to_owned(),
+            offered: offered.to_owned(),
+        });
+    }
+    Ok(())
+}
+
 /// The checks of an install, writing nothing; `source` must already have passed `check_source`.
 pub fn check_install(source: &Path, layout: &Layout) -> Result<Changed, InstallError> {
     let plan = preflight(source, layout)?;
@@ -152,10 +264,21 @@ pub fn check_install(source: &Path, layout: &Layout) -> Result<Changed, InstallE
 
 /// The checks of an update, writing nothing. The source must already have passed `check_source`.
 pub fn check_update(source: &Path, layout: &Layout) -> Result<Changed, InstallError> {
+    check_update_with_policy(source, layout, Downgrade::Refuse)
+}
+
+pub fn check_update_with_policy(
+    source: &Path,
+    layout: &Layout,
+    policy: Downgrade,
+) -> Result<Changed, InstallError> {
     let plan = plan(source)?;
     let id = plan.manifest.id;
     let current = installed(layout, &id)?;
     let changed = current.version != plan.manifest.version;
+    if changed {
+        refuse_older(&id, &current.version, &plan.manifest.version, policy)?;
+    }
     Ok(Changed {
         id,
         version: Some(plan.manifest.version),
@@ -165,6 +288,7 @@ pub fn check_update(source: &Path, layout: &Layout) -> Result<Changed, InstallEr
 }
 
 /// Replaces the installed plugin by the one in `source`, keeping the old files for a rollback.
+/// An older version than the installed one is refused (`Downgrade::Refuse`).
 pub fn update(source: &Path, layout: &Layout) -> Result<Changed, InstallError> {
     update_with(source, layout, &mut |_| Ok(()))
 }
@@ -173,6 +297,15 @@ pub fn update(source: &Path, layout: &Layout) -> Result<Changed, InstallError> {
 pub fn update_with(
     source: &Path,
     layout: &Layout,
+    checkpoint: &mut dyn FnMut(Step) -> io::Result<()>,
+) -> Result<Changed, InstallError> {
+    update_with_policy(source, layout, Downgrade::Refuse, checkpoint)
+}
+
+pub fn update_with_policy(
+    source: &Path,
+    layout: &Layout,
+    policy: Downgrade,
     checkpoint: &mut dyn FnMut(Step) -> io::Result<()>,
 ) -> Result<Changed, InstallError> {
     let plan = plan(source)?;
@@ -186,11 +319,19 @@ pub fn update_with(
             changed: false,
         });
     }
-    let mut undo = Undo::new(checkpoint);
+    refuse_older(&id, &current.version, &plan.manifest.version, policy)?;
+    let (dropped_dir, dropped_receipt) = side(layout, &id, "dropped");
+    let journal = ChangeJournal::new(
+        &id,
+        Kind::Update,
+        vec![dropped_dir.clone(), dropped_receipt.clone()],
+    );
+    let mut undo = Undo::new(layout, journal, checkpoint);
     let outcome = (|| {
+        undo.open()?;
         let staging = layout.staging_path(&id);
         remove_any(&staging)?;
-        undo.created(&staging);
+        undo.created(&staging)?;
         fs::create_dir_all(&layout.plugins_dir)?;
         fs::create_dir(&staging)?;
         copy_planned(source, &plan, &staging, &mut |index| {
@@ -203,7 +344,6 @@ pub fn update_with(
             plan.manifest.kinds.clone(),
         )?;
         undo.reach(Step::Promote)?;
-        let (dropped_dir, dropped_receipt) = side(layout, &id, "dropped");
         let (previous_dir, previous_receipt) =
             (layout.previous_dir(&id), layout.previous_receipt(&id));
         if exists(&previous_dir) {
@@ -218,13 +358,10 @@ pub fn update_with(
         undo.mv(&receipt_file, &previous_receipt)?;
         undo.mv(&staging, &plugin_dir)?;
         undo.reach(Step::Receipt)?;
-        undo.created(&receipt_file);
+        undo.created(&receipt_file)?;
         receipt::write(&layout.receipts_dir, &fresh)?;
-        undo.reach(Step::Revision)?;
-        revision::bump(&layout.revision_file).map_err(io::Error::other)?;
-        undo.reach(Step::Commit)?;
-        remove_any(&dropped_dir)?;
-        remove_any(&dropped_receipt)?;
+        undo.raise()?;
+        undo.commit()?;
         Ok(Changed {
             id: id.clone(),
             version: Some(fresh.version),
@@ -259,8 +396,13 @@ pub fn rollback_with(
     checkpoint: &mut dyn FnMut(Step) -> io::Result<()>,
 ) -> Result<Changed, InstallError> {
     let outcome = check_rollback(id, layout)?;
-    let mut undo = Undo::new(checkpoint);
+    let mut undo = Undo::new(
+        layout,
+        ChangeJournal::new(id, Kind::Rollback, Vec::new()),
+        checkpoint,
+    );
     let result = (|| {
+        undo.open()?;
         let (swap_dir, swap_receipt) = side(layout, id, "swapping");
         let plugin_dir = layout.plugins_dir.join(id);
         let receipt_file = receipt::path_of(&layout.receipts_dir, id);
@@ -273,8 +415,8 @@ pub fn rollback_with(
         undo.mv(&previous_receipt, &receipt_file)?;
         undo.mv(&swap_dir, &previous_dir)?;
         undo.mv(&swap_receipt, &previous_receipt)?;
-        undo.reach(Step::Revision)?;
-        revision::bump(&layout.revision_file).map_err(io::Error::other)?;
+        undo.raise()?;
+        undo.commit()?;
         Ok(outcome.clone())
     })();
     undo.finish(id, result)
@@ -315,10 +457,21 @@ pub fn uninstall_with(
     checkpoint: &mut dyn FnMut(Step) -> io::Result<()>,
 ) -> Result<Changed, InstallError> {
     let outcome = check_uninstall(id, layout)?;
-    let mut undo = Undo::new(checkpoint);
+    let (removing_dir, removing_receipt) = side(layout, id, "removing");
+    let (dropped_dir, dropped_receipt) = side(layout, id, "dropped");
+    let journal = ChangeJournal::new(
+        id,
+        Kind::Uninstall,
+        vec![
+            removing_dir.clone(),
+            removing_receipt.clone(),
+            dropped_dir.clone(),
+            dropped_receipt.clone(),
+        ],
+    );
+    let mut undo = Undo::new(layout, journal, checkpoint);
     let result = (|| {
-        let (removing_dir, removing_receipt) = side(layout, id, "removing");
-        let (dropped_dir, dropped_receipt) = side(layout, id, "dropped");
+        undo.open()?;
         let (previous_dir, previous_receipt) =
             (layout.previous_dir(id), layout.previous_receipt(id));
         undo.reach(Step::Promote)?;
@@ -333,12 +486,8 @@ pub fn uninstall_with(
         if exists(&previous_receipt) {
             undo.mv(&previous_receipt, &dropped_receipt)?;
         }
-        undo.reach(Step::Revision)?;
-        revision::bump(&layout.revision_file).map_err(io::Error::other)?;
-        undo.reach(Step::Commit)?;
-        for leftover in [removing_dir, removing_receipt, dropped_dir, dropped_receipt] {
-            remove_any(&leftover)?;
-        }
+        undo.raise()?;
+        undo.commit()?;
         Ok(outcome.clone())
     })();
     undo.finish(id, result)

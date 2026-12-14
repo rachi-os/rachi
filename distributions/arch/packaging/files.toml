@@ -89,6 +89,16 @@ to = "/usr/share/rachi/hooks/pacman-guard"
 mode = "755"
 
 [[file]]
+from = "hooks/10-rachi-plugins.hook"
+to = "/usr/share/libalpm/hooks/10-rachi-plugins.hook"
+mode = "644"
+
+[[file]]
+from = "hooks/plugin-revision"
+to = "/usr/share/rachi/hooks/plugin-revision"
+mode = "755"
+
+[[file]]
 from = "packaging/snapboot/initcpio-install"
 to = "/usr/lib/initcpio/install/rachi-snapboot"
 mode = "644"

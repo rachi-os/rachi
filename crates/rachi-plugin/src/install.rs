@@ -46,6 +46,15 @@ impl Layout {
             .join(format!(".{id}.install-journal.json"))
     }
 
+    /// The journal of an update, rollback or uninstall (`change::ChangeJournal`).
+    pub fn change_journal_path(&self, id: &str) -> PathBuf {
+        self.receipts_dir.join(format!(".{id}.change-journal.json"))
+    }
+
+    pub(crate) fn change_journal_temp(&self, id: &str) -> PathBuf {
+        self.receipts_dir.join(format!(".{id}.change-journal.tmp"))
+    }
+
     /// Where the version replaced by the last update waits for a rollback (05.3 is silent on the
     /// place): next to the plugin, hidden by its leading dot.
     pub fn previous_dir(&self, id: &str) -> PathBuf {
@@ -102,6 +111,14 @@ pub enum InstallError {
     /// The id has no valid receipt and directory: nothing to update, roll back or remove.
     NotInstalled(String),
     NoPrevious(String),
+    /// A journal of an interrupted change is there; `change::recover` settles it first.
+    RecoveryPending(String),
+    /// The source is older than the installed version and the downgrade was not allowed.
+    DowngradeRefused {
+        id: String,
+        installed: String,
+        offered: String,
+    },
     /// Files in the plugin directory the receipt does not list.
     UnlistedFiles {
         id: String,
@@ -142,6 +159,8 @@ impl InstallError {
             Self::ManifestInvalid(_) => errors::MANIFEST_INVALID,
             Self::NotInstalled(_) => errors::NOT_INSTALLED,
             Self::NoPrevious(_) => errors::NO_PREVIOUS,
+            Self::RecoveryPending(_) => errors::RECOVERY_PENDING,
+            Self::DowngradeRefused { .. } => errors::DOWNGRADE_REFUSED,
             Self::UnlistedFiles { .. } => errors::UNLISTED_FILES,
             Self::Failed { .. } => errors::INSTALL_FAILED,
             Self::RollbackFailed { .. } => errors::ROLLBACK_FAILED,
@@ -162,9 +181,18 @@ impl InstallError {
                 "findings",
                 serde_json::to_value(findings).unwrap_or_default(),
             ),
-            Self::AlreadyInstalled(id) | Self::NotInstalled(id) | Self::NoPrevious(id) => {
-                error.detail("plugin", id)
-            }
+            Self::AlreadyInstalled(id)
+            | Self::NotInstalled(id)
+            | Self::NoPrevious(id)
+            | Self::RecoveryPending(id) => error.detail("plugin", id),
+            Self::DowngradeRefused {
+                id,
+                installed,
+                offered,
+            } => error
+                .detail("plugin", id)
+                .detail("installed", installed)
+                .detail("offered", offered),
             Self::UnlistedFiles { id, files } => error.detail("plugin", id).detail("files", files),
             Self::Failed { id, step, .. } => error
                 .detail("plugin", id)
@@ -194,6 +222,18 @@ impl fmt::Display for InstallError {
             }
             Self::NotInstalled(id) => write!(formatter, "plugin `{id}` is not installed"),
             Self::NoPrevious(id) => write!(formatter, "no earlier version of `{id}` is kept"),
+            Self::RecoveryPending(id) => write!(
+                formatter,
+                "an earlier change of `{id}` was interrupted; recover it first"
+            ),
+            Self::DowngradeRefused {
+                id,
+                installed,
+                offered,
+            } => write!(
+                formatter,
+                "`{id}` {offered} is older than the installed {installed}; pass --allow-downgrade to take it"
+            ),
             Self::UnlistedFiles { id, files } => write!(
                 formatter,
                 "`{id}` has files its receipt does not list: {}",
@@ -275,6 +315,7 @@ pub(crate) fn preflight(source: &Path, layout: &Layout) -> Result<Plan, InstallE
             ReceiptState::Missing
         )
         || layout.journal_path(id).exists()
+        || layout.change_journal_path(id).exists()
     {
         return Err(InstallError::AlreadyInstalled(id.clone()));
     }
@@ -299,20 +340,43 @@ pub(crate) fn copy_planned(
     Ok(())
 }
 
-/// Finishes what a crashed install left: with a receipt in place the install was complete and only
-/// the journal goes; without one everything the journal names is removed.
+/// How an interrupted change is settled (`recover`), or what `recover` would do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Recovery {
+    /// No journal: nothing to settle.
+    Nothing,
+    /// The change is taken back.
+    Undone,
+    /// The change is completed.
+    Finished,
+}
+
+/// What `recover` does with the install journal of `id`: with a receipt in place the install was
+/// complete and only the journal goes; without one everything the journal names is removed.
+pub fn install_recovery_of(layout: &Layout, id: &str) -> io::Result<Recovery> {
+    let Some(journal) = Journal::read(layout, id)? else {
+        return Ok(Recovery::Nothing);
+    };
+    let complete = matches!(
+        receipt::read(&layout.receipts_dir, id),
+        ReceiptState::Valid(_)
+    ) && journal.plugin_dir.is_dir();
+    Ok(if complete {
+        Recovery::Finished
+    } else {
+        Recovery::Undone
+    })
+}
+
+/// Finishes what a crashed install left, by [`install_recovery_of`].
 pub fn recover(layout: &Layout, id: &str) -> io::Result<()> {
     let Some(journal) = Journal::read(layout, id)? else {
         return Ok(());
     };
-    if matches!(
-        receipt::read(&layout.receipts_dir, id),
-        ReceiptState::Valid(_)
-    ) && journal.plugin_dir.is_dir()
-    {
-        return Journal::remove(layout, id);
+    match install_recovery_of(layout, id)? {
+        Recovery::Finished => Journal::remove(layout, id),
+        _ => rollback(layout, &journal),
     }
-    rollback(layout, &journal)
 }
 
 fn run(

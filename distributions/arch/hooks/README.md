@@ -8,9 +8,20 @@ the words of the package manager stay here and out of the code.
 | File | Goes to | Does |
 |---|---|---|
 | `00-rachi-guard.hook` | `/usr/share/libalpm/hooks/` | before any transaction that installs, upgrades or removes a package, runs `pacman-guard`; a failure cancels the transaction (`AbortOnFail`) |
+| `10-rachi-plugins.hook` | `/usr/share/libalpm/hooks/` | after a transaction that installs, upgrades or removes a file under the system plugins directory (`usr/share/rachi/plugins/*`), runs `plugin-revision`; it cannot abort the transaction (`PostTransaction`) |
+| `plugin-revision` | `/usr/share/rachi/hooks/`, executable | runs `rachi plugin revision bump --system --transaction <pacman pid>-<its start time>`: the receipts of the system plugins are rewritten and the system revision raised once per transaction (the same id again does nothing) |
 | `pacman-guard` | `/usr/share/rachi/hooks/`, executable | exits 1 with the reason on stderr while `/run/rachi/reboot-pending` or `/run/rachi/snapboot` exists, else 0 |
 
 The `rachi` package ([packaging/rachi](../packaging/rachi/README.md)) installs them.
+
+## Plugin receipts
+
+A hook runs once per transaction however many plugin packages it holds, so the revision is raised once; the transaction id
+is only a guard against a second entry for the same transaction. `plugin-revision` derives it from its parent (pacman)
+because pacman gives a hook no id of its own. The text of the hook is checked by `tools/rachi/tests/plugin_hook.rs` against
+the format and `packaging/files.toml`; that the package manager really runs it (and that `$PPID` is pacman's, also with
+`pacman -r`, where `/proc` of the target may be missing and the id ends in `-`) has **not** been run under a real pacman yet:
+add it next to `guard_hook.rs`.
 
 ## Why
 

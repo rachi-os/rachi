@@ -100,6 +100,12 @@ impl SystemPaths {
         self.plugin_receipts_dir().join("revision.json")
     }
 
+    /// The id of the last transaction the pacman hook raised the system plugin revision for; in the
+    /// volatile directory, so a restart forgets it (`rachi plugin revision bump --system`).
+    pub fn plugin_transaction_marker(&self) -> PathBuf {
+        self.runtime_dir().join("plugin-transaction.json")
+    }
+
     /// Mutable state of system services.
     pub fn state_dir(&self) -> PathBuf {
         self.root.join("var/lib/rachi")
@@ -589,6 +595,10 @@ mod tests {
         assert_eq!(
             user.plugin_revision_file(),
             Path::new("/home/ann/.local/state/rachi/plugins/revision.json")
+        );
+        assert_eq!(
+            SystemPaths::default().plugin_transaction_marker(),
+            Path::new("/run/rachi/plugin-transaction.json")
         );
         assert_eq!(
             SystemPaths::default().plugin_packages_dir(),

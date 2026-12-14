@@ -5,12 +5,14 @@
 //! scopes; changing it raises the revision of the user's place (`revision.json`) so that the
 //! shell rereads the set.
 
+mod bump;
 mod doctor;
 mod enable;
 mod install;
 mod inventory;
 mod list;
 mod new;
+mod recover;
 mod remove;
 mod revision;
 mod shell;
@@ -22,6 +24,7 @@ use std::path::PathBuf;
 use clap::{ArgGroup, Subcommand};
 use rachi_agent::{AgentError, DryRunFlag, Report, output_schema};
 use rachi_paths::UserPaths;
+use rachi_plugin::change::Downgrade;
 use serde_json::{Value, json};
 
 use crate::Environment;
@@ -54,6 +57,9 @@ pub enum Command {
     Update {
         /// The plugin directory under the packages directory of our repository
         source: PathBuf,
+        /// Take a version older than the installed one (refused by default)
+        #[arg(long)]
+        allow_downgrade: bool,
         #[command(flatten)]
         dry_run: DryRunFlag,
     },
@@ -70,6 +76,19 @@ pub enum Command {
         plugin: String,
         #[command(flatten)]
         dry_run: DryRunFlag,
+    },
+    /// Settle an interrupted install, update, rollback or uninstall by its journal: taken back
+    /// before the revision was raised, completed after
+    Recover {
+        /// The plugin id
+        plugin: String,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
+    /// The revision counter of a place
+    Revision {
+        #[command(subcommand)]
+        command: RevisionCommand,
     },
     /// Write a new plugin that passes `validate`: manifest, service, UI file, README, LICENSE, AGENTS.md
     New {
@@ -97,6 +116,22 @@ pub enum Command {
     },
 }
 
+#[derive(Subcommand)]
+pub enum RevisionCommand {
+    /// Refresh the receipts of the system plugins the package manager laid down and raise the
+    /// system revision, once per transaction; run by the pacman hook, as root
+    Bump {
+        /// The system place (`/var/lib/rachi/plugins`)
+        #[arg(long, required = true)]
+        system: bool,
+        /// The id of the package transaction; the same id twice does nothing the second time
+        #[arg(long)]
+        transaction: Option<String>,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
+}
+
 pub(crate) fn user_paths(environment: &Environment) -> Option<UserPaths> {
     UserPaths::from_env_or_home(|| home_in_user_database(environment))
 }
@@ -107,12 +142,37 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
         Command::Validate { path, installed } => {
             validate::run(path.as_deref(), *installed, environment)
         }
-        Command::Install { source, dry_run } => {
-            install::run(install::Put::Install, source, dry_run.dry_run, environment)
-        }
-        Command::Update { source, dry_run } => {
-            install::run(install::Put::Update, source, dry_run.dry_run, environment)
-        }
+        Command::Install { source, dry_run } => install::run(
+            install::Put::Install,
+            source,
+            Downgrade::Refuse,
+            dry_run.dry_run,
+            environment,
+        ),
+        Command::Update {
+            source,
+            allow_downgrade,
+            dry_run,
+        } => install::run(
+            install::Put::Update,
+            source,
+            if *allow_downgrade {
+                Downgrade::Allow
+            } else {
+                Downgrade::Refuse
+            },
+            dry_run.dry_run,
+            environment,
+        ),
+        Command::Revision {
+            command:
+                RevisionCommand::Bump {
+                    transaction,
+                    dry_run,
+                    ..
+                },
+        } => bump::run(transaction.as_deref(), dry_run.dry_run, environment),
+        Command::Recover { plugin, dry_run } => recover::run(plugin, dry_run.dry_run, environment),
         Command::Rollback { plugin, dry_run } => {
             remove::run(remove::Take::Rollback, plugin, dry_run.dry_run, environment)
         }
@@ -148,6 +208,8 @@ pub fn schema() -> Result<Value, AgentError> {
             "update": output_schema::<transaction::Transaction>(),
             "rollback": output_schema::<transaction::Transaction>(),
             "uninstall": output_schema::<transaction::Transaction>(),
+            "revision bump": output_schema::<bump::Bump>(),
+            "recover": output_schema::<recover::Recovered>(),
             "new": output_schema::<new::Scaffolded>(),
             "enable": output_schema::<enable::Changed>(),
             "disable": output_schema::<enable::Changed>(),

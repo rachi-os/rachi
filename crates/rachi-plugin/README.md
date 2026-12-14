@@ -14,9 +14,11 @@ receipt, the install transaction, update, rollback, uninstall and the scaffold o
 | `installed` | `check_installed` (files against the receipt), `scan` (which plugin directories may be loaded; the version is the receipt's) | written |
 | `install` | `install(source, &Layout)` and `install_with` (a hook before every `Step` for fault injection), `recover`, `classify` (the whitelist), `Journal` | written |
 | `install::check_source` | what «our repositories» means (ADR-0038): a source is a direct child of `SystemPaths::plugin_packages_dir`, symlinks and `..` resolved; else `InstallError::SourceForeign` | written |
-| `change` | `update`, `rollback`, `uninstall` (and `*_with` fault hooks, `check_*` for `--dry-run`); `Changed` | written |
+| `change` | `update`, `rollback`, `uninstall` (and `*_with` fault hooks, `check_*` for `--dry-run`, `update_with_policy`/`Downgrade`, `version_order`), `recover`/`recovery_of`, `Crash` (test seam: a hook returning `Crash::error()` stops the change as a dead process would), `ChangeJournal`; `Changed` | written |
+| `system` | `bump(&Layout, marker, transaction)`/`plan`: receipts of the system plugins from their directories, revision raised once per transaction (marker file), for the pacman hook; `Bumped` | written |
+| `pending` | `scan(plugins_dir, receipts_dir)`: journals of interrupted changes and hidden `.<id>.*` leftovers (the kept `.previous` pair is not one); ids `plugin.journal_pending`, `plugin.leftover` | written |
 | `scaffold` | `files(id)`: the six files of `rachi plugin new`, clean under `validate` | written |
-| `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1), `plugin.source_foreign` (2), `plugin.no_previous` (1), `plugin.has_unlisted_files` (1), `plugin.target_not_empty` (2), `plugin.manifest_invalid` (4, the `validate` findings of the source manifest, checked in the plan of install and update); `ALL` | written |
+| `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1), `plugin.source_foreign` (2), `plugin.no_previous` (1), `plugin.has_unlisted_files` (1), `plugin.target_not_empty` (2), `plugin.manifest_invalid` (4, the `validate` findings of the source manifest, checked in the plan of install and update), `plugin.recovery_pending` (1), `plugin.downgrade_refused` (2); `ALL` | written |
 | `generations` | `Generations`: `start`, `advance(revision, &Scan)`, `release`, `current`, `path_of`; the per-generation symlinks of the shell | written |
 | `host` | `TABLE` (extension point -> required `shell.*`), `requirement_of`, `compatibility` -> `Verdict` | written |
 
@@ -81,8 +83,37 @@ is raised: what is replaced is moved aside first.
 - **uninstall** removes the directory, the receipt and the kept version, by the receipt: a file the receipt does
   not list makes it refuse (`plugin.has_unlisted_files`), because 05.3 removes only listed files.
 
-Not done: a crash journal for these three (an interrupted process leaves the `.<id>.*` leftovers; `install` has
-its journal and `recover`).
+**Journal and recovery.** Update, rollback and uninstall write `.<id>.change-journal.json` next to the receipt
+before their first step and record every step *before* doing it (a move, or a file created). A pending journal
+makes another change of that plugin `plugin.recovery_pending`. `change::recover(layout, id)` settles it, and may
+itself be interrupted and run again:
+
+| Where it stopped | Direction | Why |
+|---|---|---|
+| before the revision was raised (any step: staging, moves, receipt) | undone: recorded steps are taken back last first; a step that never ran is skipped (a move is undone only when its target is there and its origin is not) | nobody has seen the change; `recover` has no source to go forward with |
+| after the revision was raised (journal says `raised`) | finished: what was moved aside (`.<id>.dropped`, `.<id>.removing`) is deleted | the new state is complete and visible; going back would raise the revision again for nothing |
+| between the raise and the journal noting it | undone; the counter stays one too high, which is harmless | the shell rereads and finds the same set |
+
+An install journal is settled as before (`install::recover`: receipt in place, completed; else removed);
+`change::recover` covers both and reports `Recovery::{Nothing, Undone, Finished}`. In-process failures still
+undo the same way through the same journal (also after the raise: a fault at `Commit` leaves the old version,
+counter raised).
+
+**Downgrade.** `update` refuses a source whose version is older than the installed one by
+`version_order` (dotted numbers; a `-pre`/`+build` tail ignored; not numbers: unordered, taken) with
+`plugin.downgrade_refused`, unless `Downgrade::Allow` (`--allow-downgrade`). Rollback is not an update and is
+not checked.
+
+## System plugins (the pacman hook)
+
+Packages lay system plugins down in `SystemPaths::plugins_dir`; nobody installs them with `rachi plugin`, so
+`system::bump` (called by `rachi plugin revision bump --system`, from `distributions/arch/hooks/plugin-revision`)
+writes their receipts from the directories (version and kinds from `manifest.json`; a receipt that already equals
+the files is not rewritten), removes the receipt of a plugin whose directory is gone, and then raises the system
+revision once. Order of several plugins in one transaction does not matter: receipts come from the disk, not from
+a list. The receipts are written before the raise, so a crash between them is repaired by running the hook again.
+Idempotence: the caller's transaction id is kept in a marker in the volatile directory; the same id again does
+nothing, no id always raises. 05.3 open question 3 stays a proposal: the name of the command and this ordering.
 
 ## The revision
 

@@ -120,6 +120,24 @@ pub const NOT_LOADABLE: ErrorSpec = ErrorSpec {
     ],
 };
 
+pub const RECOVERY_PENDING: ErrorSpec = ErrorSpec {
+    id: "plugin.recovery_pending",
+    code: ExitCode::Failure,
+    summary: "An earlier update, rollback or uninstall of this plugin was interrupted and left its journal; it must be recovered before another change",
+    details: &[DetailField::required("plugin", "The plugin id")],
+};
+
+pub const DOWNGRADE_REFUSED: ErrorSpec = ErrorSpec {
+    id: "plugin.downgrade_refused",
+    code: ExitCode::InvalidInput,
+    summary: "The source has an older version than the installed one; `rachi plugin update --allow-downgrade` takes it; nothing was written",
+    details: &[
+        DetailField::required("plugin", "The plugin id"),
+        DetailField::required("installed", "The installed version"),
+        DetailField::required("offered", "The version of the source"),
+    ],
+};
+
 /// Every id of the plugin install, in the order they are published.
 pub const ALL: &[ErrorSpec] = &[
     PATH_OUTSIDE_WHITELIST,
@@ -134,4 +152,6 @@ pub const ALL: &[ErrorSpec] = &[
     TARGET_NOT_EMPTY,
     NOT_INSTALLED,
     NOT_LOADABLE,
+    RECOVERY_PENDING,
+    DOWNGRADE_REFUSED,
 ];

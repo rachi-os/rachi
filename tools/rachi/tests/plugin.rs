@@ -243,6 +243,61 @@ fn doctor_reports_the_plugin_layer() {
 }
 
 #[test]
+fn leftovers_are_a_doctor_finding() {
+    let sandbox = Sandbox::new();
+    sandbox.install_plugin("b.sync", SERVICE, "0.3.1");
+    let plugins = sandbox
+        .user_plugin_dir("b.sync")
+        .parent()
+        .unwrap()
+        .to_owned();
+    let receipts = sandbox
+        .plugin_receipt("b.sync")
+        .parent()
+        .unwrap()
+        .to_owned();
+    std::fs::create_dir(plugins.join(".b.sync.staging")).unwrap();
+    std::fs::create_dir(plugins.join(".b.sync.previous")).unwrap();
+    std::fs::write(receipts.join(".b.sync.previous.json"), "{}").unwrap();
+    std::fs::write(receipts.join(".b.sync.change-journal.json"), "{}").unwrap();
+    let report = assert_json_ok(&sandbox.rachi(&["doctor"]), ExitCode::ProblemsFound);
+    let findings: Vec<(&str, &str)> = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| {
+            finding["id"]
+                .as_str()
+                .is_some_and(|id| id.starts_with("plugin."))
+        })
+        .map(|finding| {
+            (
+                finding["id"].as_str().unwrap(),
+                finding["evidence"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(findings.len(), 2, "{findings:?}");
+    assert!(
+        findings
+            .iter()
+            .any(|(id, evidence)| *id == "plugin.leftover" && evidence.contains(".b.sync.staging"))
+    );
+    assert!(
+        findings
+            .iter()
+            .any(|(id, evidence)| *id == "plugin.journal_pending" && evidence.contains("b.sync"))
+    );
+    let journal = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|finding| finding["id"] == "plugin.journal_pending")
+        .unwrap();
+    assert_eq!(journal["fix"]["command"], "rachi plugin recover b.sync");
+}
+
+#[test]
 fn schema_plugin_is_stable() {
     let sandbox = Sandbox::new();
     let report = assert_json_ok(&sandbox.rachi(&["schema", "plugin"]), ExitCode::Ok);

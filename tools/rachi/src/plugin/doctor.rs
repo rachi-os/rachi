@@ -6,6 +6,7 @@
 
 use rachi_doctor::{Check, CheckError, Context, Finding, Fix, Severity};
 use rachi_plugin::installed::scan;
+use rachi_plugin::pending::{self, JOURNAL_PENDING, LEFTOVER};
 use rachi_plugin::revision::{self, PlaceState};
 use rachi_plugin::validate::FindingId;
 
@@ -26,6 +27,8 @@ pub fn finding_ids() -> Vec<&'static str> {
         FindingId::ReceiptFileExtra.as_str(),
         FindingId::ManifestUnreadable.as_str(),
         revision::PLACE_UNKNOWN,
+        JOURNAL_PENDING,
+        LEFTOVER,
         INCOMPATIBLE,
     ]
 }
@@ -56,6 +59,34 @@ fn of_place(place: &Place, findings: &mut Vec<Finding>) {
     }
 }
 
+fn of_pending(place: &Place, findings: &mut Vec<Finding>) {
+    let found = pending::scan(&place.plugins_dir, &place.receipts_dir);
+    for (id, path) in found.journals {
+        findings.push(warning(
+            JOURNAL_PENDING,
+            format!(
+                "{:?}: {} is a journal of an interrupted change of {id}",
+                place.scope,
+                path.display()
+            ),
+            "The change stopped half way; it is finished or taken back by its journal",
+            Some(&format!("rachi plugin recover {id}")),
+        ));
+    }
+    for path in found.leftovers {
+        findings.push(warning(
+            LEFTOVER,
+            format!(
+                "{:?}: {} is left from a change",
+                place.scope,
+                path.display()
+            ),
+            "Scratch of an interrupted change with no journal; remove it by hand after looking",
+            None,
+        ));
+    }
+}
+
 fn of_revision(place: &Place, findings: &mut Vec<Finding>) {
     let file = place.receipts_dir.join("revision.json");
     if let PlaceState::Unknown(reason) = revision::read(&file) {
@@ -78,6 +109,7 @@ impl Check for PluginLayer {
         let mut findings = Vec::new();
         for place in &places {
             of_place(place, &mut findings);
+            of_pending(place, &mut findings);
             of_revision(place, &mut findings);
         }
         let mut host = &mut *context.host;
