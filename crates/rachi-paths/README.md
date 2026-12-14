@@ -10,6 +10,7 @@ place and lets tests point a tool at a temporary root.
 |---|---|
 | `SystemPaths::new(root)` | system-wide files under a root: configuration, the install record, module and plugin directories, state and runtime directories, `os-release`, the boot partition, the snapshots directory |
 | transactions and rollback | `tx_state_file` (the open transaction), `rollback_record` (what the last rollback did), `snapboot_flag` and `reboot_flag` (while they exist, changes are refused), `top_level_mount` (where the top of the root file system is mounted during a rollback), `lock_file` (held by the one rachi that is changing the system) |
+| plugin packages | `SystemPaths::plugin_packages_dir` (`/usr/share/rachi/plugin-packages`): where the packages of our repository lay plugins; the only source `rachi plugin install` and `update` accept (ADR-0038) |
 | plugin receipts | `plugin_receipts_dir` on both `SystemPaths` (`/var/lib/rachi/plugins`) and `UserPaths` (`~/.local/state/rachi/plugins`): one `<id>.json` per installed plugin (05.3) |
 | the kernel's tables | `kernel_release`, `cpu_table`, `memory_table`, `swap_table`, `efi_interface` |
 | how the system starts | `kernel_preset` |

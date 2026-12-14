@@ -11,13 +11,13 @@ use rachi_agent::{AgentError, Report};
 use rachi_paths::UserPaths;
 use rachi_plugin::errors::{NOT_INSTALLED, NOT_LOADABLE};
 use rachi_plugin::host::require_shell;
-use rachi_plugin::revision::{PlaceState, Unknown};
 use rachi_plugin::{enabled, revision};
 use schemars::JsonSchema;
 use serde::Serialize;
 use serde_json::Value;
 
 use super::inventory::{Found, inspect_all, places};
+use super::revision::next_revision;
 use super::shell::enabled_shell;
 use super::user_paths;
 use crate::Environment;
@@ -131,13 +131,7 @@ pub fn run(
 
 fn record(user: &UserPaths, set: &BTreeSet<String>, dry_run: bool) -> Result<u64, AgentError> {
     if dry_run {
-        return match revision::read(&user.plugin_revision_file()) {
-            PlaceState::Known(found) => Ok(found.revision + 1),
-            PlaceState::Absent | PlaceState::Unknown(Unknown::Corrupt(_)) => Ok(1),
-            PlaceState::Unknown(other) => Err(AgentError::internal(format!(
-                "the plugin place is unknown: {other:?}"
-            ))),
-        };
+        return next_revision(&user.plugin_revision_file());
     }
     enabled::write(&user.plugin_enabled_file(), set).map_err(AgentError::internal)?;
     let raised = revision::bump(&user.plugin_revision_file()).map_err(AgentError::internal)?;

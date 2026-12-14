@@ -187,7 +187,7 @@ enum Command {
         #[command(subcommand)]
         command: bar::Command,
     },
-    /// The plugins of the shell: list, validate, enable, disable
+    /// The plugins of the shell: install, update, rollback, uninstall, new, list, validate, enable, disable
     Plugin {
         #[command(subcommand)]
         command: plugin::Command,

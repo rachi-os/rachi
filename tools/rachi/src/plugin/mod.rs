@@ -1,5 +1,5 @@
-//! `rachi plugin` (05.3): `list`, `validate`, `enable`, `disable`. Install, update and the rest
-//! come with their own tasks.
+//! `rachi plugin` (05.3): `list`, `validate`, `install`, `update`, `rollback`, `uninstall`, `new`,
+//! `enable`, `disable`.
 //!
 //! The enabled set is one file of the user (`UserPaths::plugin_enabled_file`) for plugins of both
 //! scopes; changing it raises the revision of the user's place (`revision.json`) so that the
@@ -7,9 +7,14 @@
 
 mod doctor;
 mod enable;
+mod install;
 mod inventory;
 mod list;
+mod new;
+mod remove;
+mod revision;
 mod shell;
+mod transaction;
 mod validate;
 
 use std::path::PathBuf;
@@ -37,6 +42,45 @@ pub enum Command {
         #[arg(long)]
         installed: bool,
     },
+    /// Install a plugin from a package of our repository; nothing is enabled
+    Install {
+        /// The plugin directory under the packages directory of our repository
+        source: PathBuf,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
+    /// Replace an installed plugin by the version in a package of our repository; the old files
+    /// are kept for `rollback` until the next update
+    Update {
+        /// The plugin directory under the packages directory of our repository
+        source: PathBuf,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
+    /// Put back the version the last update replaced (a second rollback goes forward again)
+    Rollback {
+        /// The plugin id
+        plugin: String,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
+    /// Remove an installed plugin, by its receipt, and the version kept for a rollback
+    Uninstall {
+        /// The plugin id
+        plugin: String,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
+    /// Write a new plugin that passes `validate`: manifest, service, UI file, README, LICENSE, AGENTS.md
+    New {
+        /// The plugin id
+        plugin: String,
+        /// Where to write it (default: a directory named by the id, here); must be empty or absent
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
     /// Enable an installed plugin; refused when the enabled shell cannot host it
     Enable {
         /// The plugin id
@@ -63,6 +107,26 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
         Command::Validate { path, installed } => {
             validate::run(path.as_deref(), *installed, environment)
         }
+        Command::Install { source, dry_run } => {
+            install::run(install::Put::Install, source, dry_run.dry_run, environment)
+        }
+        Command::Update { source, dry_run } => {
+            install::run(install::Put::Update, source, dry_run.dry_run, environment)
+        }
+        Command::Rollback { plugin, dry_run } => {
+            remove::run(remove::Take::Rollback, plugin, dry_run.dry_run, environment)
+        }
+        Command::Uninstall { plugin, dry_run } => remove::run(
+            remove::Take::Uninstall,
+            plugin,
+            dry_run.dry_run,
+            environment,
+        ),
+        Command::New {
+            plugin,
+            dir,
+            dry_run,
+        } => new::run(plugin, dir.as_deref(), dry_run.dry_run),
         Command::Enable { plugin, dry_run } => {
             enable::run(enable::Change::Enable, plugin, dry_run.dry_run, environment)
         }
@@ -80,6 +144,11 @@ pub fn schema() -> Result<Value, AgentError> {
         "commands": {
             "list": output_schema::<list::Listing>(),
             "validate": output_schema::<validate::Validated>(),
+            "install": output_schema::<transaction::Transaction>(),
+            "update": output_schema::<transaction::Transaction>(),
+            "rollback": output_schema::<transaction::Transaction>(),
+            "uninstall": output_schema::<transaction::Transaction>(),
+            "new": output_schema::<new::Scaffolded>(),
             "enable": output_schema::<enable::Changed>(),
             "disable": output_schema::<enable::Changed>(),
         },

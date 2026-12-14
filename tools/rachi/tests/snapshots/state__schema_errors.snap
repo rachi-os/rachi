@@ -625,13 +625,30 @@ expression: schema
           "required": true
         },
         {
+          "description": "The unlisted files, relative to the plugin directory",
+          "name": "files",
+          "required": true
+        }
+      ],
+      "id": "plugin.has_unlisted_files",
+      "summary": "The plugin directory holds files its receipt does not list; uninstall removes only listed files and so refuses"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        },
+        {
           "description": "The step that failed",
           "name": "step",
           "required": true
         }
       ],
       "id": "plugin.install_failed",
-      "summary": "The install failed and was rolled back; nothing of the plugin is left"
+      "summary": "An install, update, rollback or uninstall failed and was rolled back; the plugin is as it was"
     },
     {
       "code": 1,
@@ -648,7 +665,31 @@ expression: schema
         }
       ],
       "id": "plugin.install_rollback_failed",
-      "summary": "The install failed and the rollback did not finish; the journal is kept for recovery"
+      "summary": "A step failed and so did its rollback; for an install the journal is kept for recovery"
+    },
+    {
+      "code": 4,
+      "details": [
+        {
+          "description": "The findings, each `{id, evidence}`, as `rachi plugin validate` prints them",
+          "name": "findings",
+          "required": true
+        }
+      ],
+      "id": "plugin.manifest_invalid",
+      "summary": "The manifest of the source has findings of `rachi plugin validate`; nothing was written"
+    },
+    {
+      "code": 1,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        }
+      ],
+      "id": "plugin.no_previous",
+      "summary": "There is no earlier version kept to roll back to (it is kept from one update to the next)"
     },
     {
       "code": 2,
@@ -700,6 +741,23 @@ expression: schema
       "code": 2,
       "details": [
         {
+          "description": "The source as given",
+          "name": "source",
+          "required": true
+        },
+        {
+          "description": "The directory the packages of our repository lay plugins in",
+          "name": "allowed",
+          "required": true
+        }
+      ],
+      "id": "plugin.source_foreign",
+      "summary": "The source is not a package of our repository (ADR-0038: third-party plugins and catalogs come after v1.0); nothing was written"
+    },
+    {
+      "code": 2,
+      "details": [
+        {
           "description": "What is wrong with it",
           "name": "reason",
           "required": true
@@ -707,6 +765,18 @@ expression: schema
       ],
       "id": "plugin.source_invalid",
       "summary": "The source directory is not an installable plugin; nothing was written"
+    },
+    {
+      "code": 2,
+      "details": [
+        {
+          "description": "The target directory",
+          "name": "path",
+          "required": true
+        }
+      ],
+      "id": "plugin.target_not_empty",
+      "summary": "`rachi plugin new` will not write into a directory that has files in it; nothing was written"
     },
     {
       "code": 1,

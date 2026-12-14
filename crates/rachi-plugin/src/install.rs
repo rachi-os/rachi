@@ -6,6 +6,7 @@
 //! down; it never enables a widget and never starts a service.
 
 mod journal;
+mod source;
 mod whitelist;
 
 use std::fmt;
@@ -19,8 +20,10 @@ use crate::errors;
 use crate::manifest::Manifest;
 use crate::receipt::{self, Receipt, ReceiptState};
 use crate::revision;
+use crate::validate::{Finding, validate};
 
 pub use journal::Journal;
+pub use source::check_source;
 pub use whitelist::{Content, Reason, classify};
 
 const MANIFEST_FILE: &str = "manifest.json";
@@ -43,7 +46,18 @@ impl Layout {
             .join(format!(".{id}.install-journal.json"))
     }
 
-    fn staging_path(&self, id: &str) -> PathBuf {
+    /// Where the version replaced by the last update waits for a rollback (05.3 is silent on the
+    /// place): next to the plugin, hidden by its leading dot.
+    pub fn previous_dir(&self, id: &str) -> PathBuf {
+        self.plugins_dir.join(format!(".{id}.previous"))
+    }
+
+    /// The receipt that goes with [`Layout::previous_dir`].
+    pub fn previous_receipt(&self, id: &str) -> PathBuf {
+        self.receipts_dir.join(format!(".{id}.previous.json"))
+    }
+
+    pub(crate) fn staging_path(&self, id: &str) -> PathBuf {
         self.plugins_dir.join(format!(".{id}.staging"))
     }
 }
@@ -77,7 +91,22 @@ pub enum InstallError {
         reason: Reason,
     },
     SourceInvalid(String),
+    /// The source is not inside the directory of the packages of our repository (ADR-0038).
+    SourceForeign {
+        source: String,
+        allowed: String,
+    },
+    /// The manifest has findings of `validate` (T6).
+    ManifestInvalid(Vec<Finding>),
     AlreadyInstalled(String),
+    /// The id has no valid receipt and directory: nothing to update, roll back or remove.
+    NotInstalled(String),
+    NoPrevious(String),
+    /// Files in the plugin directory the receipt does not list.
+    UnlistedFiles {
+        id: String,
+        files: Vec<String>,
+    },
     /// A step failed; the rollback finished.
     Failed {
         id: String,
@@ -108,7 +137,12 @@ impl InstallError {
         match self {
             Self::OutsideWhitelist { .. } => errors::PATH_OUTSIDE_WHITELIST,
             Self::SourceInvalid(_) => errors::SOURCE_INVALID,
+            Self::SourceForeign { .. } => errors::SOURCE_FOREIGN,
             Self::AlreadyInstalled(_) => errors::ALREADY_INSTALLED,
+            Self::ManifestInvalid(_) => errors::MANIFEST_INVALID,
+            Self::NotInstalled(_) => errors::NOT_INSTALLED,
+            Self::NoPrevious(_) => errors::NO_PREVIOUS,
+            Self::UnlistedFiles { .. } => errors::UNLISTED_FILES,
             Self::Failed { .. } => errors::INSTALL_FAILED,
             Self::RollbackFailed { .. } => errors::ROLLBACK_FAILED,
         }
@@ -121,7 +155,17 @@ impl InstallError {
                 error.detail("path", path).detail("reason", reason.as_str())
             }
             Self::SourceInvalid(reason) => error.detail("reason", reason),
-            Self::AlreadyInstalled(id) => error.detail("plugin", id),
+            Self::SourceForeign { source, allowed } => {
+                error.detail("source", source).detail("allowed", allowed)
+            }
+            Self::ManifestInvalid(findings) => error.detail(
+                "findings",
+                serde_json::to_value(findings).unwrap_or_default(),
+            ),
+            Self::AlreadyInstalled(id) | Self::NotInstalled(id) | Self::NoPrevious(id) => {
+                error.detail("plugin", id)
+            }
+            Self::UnlistedFiles { id, files } => error.detail("plugin", id).detail("files", files),
             Self::Failed { id, step, .. } => error
                 .detail("plugin", id)
                 .detail("step", format!("{step:?}")),
@@ -139,7 +183,22 @@ impl fmt::Display for InstallError {
                 write!(formatter, "`{path}` is not placed by the install: {reason}")
             }
             Self::SourceInvalid(reason) => write!(formatter, "not an installable plugin: {reason}"),
+            Self::SourceForeign { source, allowed } => write!(
+                formatter,
+                "`{source}` is not a package of our repository: only plugins under `{allowed}` are installed (third-party plugins come after v1.0, ADR-0038)"
+            ),
             Self::AlreadyInstalled(id) => write!(formatter, "plugin `{id}` is already installed"),
+            Self::ManifestInvalid(findings) => {
+                let ids: Vec<&str> = findings.iter().map(|finding| finding.id.as_str()).collect();
+                write!(formatter, "the manifest has findings: {}", ids.join(", "))
+            }
+            Self::NotInstalled(id) => write!(formatter, "plugin `{id}` is not installed"),
+            Self::NoPrevious(id) => write!(formatter, "no earlier version of `{id}` is kept"),
+            Self::UnlistedFiles { id, files } => write!(
+                formatter,
+                "`{id}` has files its receipt does not list: {}",
+                files.join(", ")
+            ),
             Self::Failed { id, step, cause } => {
                 write!(
                     formatter,
@@ -161,9 +220,9 @@ impl fmt::Display for InstallError {
 
 impl std::error::Error for InstallError {}
 
-struct Plan {
-    manifest: Manifest,
-    files: Vec<String>,
+pub(crate) struct Plan {
+    pub(crate) manifest: Manifest,
+    pub(crate) files: Vec<String>,
 }
 
 /// Installs the plugin in `source` and puts nothing else anywhere.
@@ -178,18 +237,9 @@ pub fn install_with(
     layout: &Layout,
     checkpoint: &mut dyn FnMut(Step) -> io::Result<()>,
 ) -> Result<Installed, InstallError> {
-    let plan = plan(source)?;
+    let plan = preflight(source, layout)?;
     let id = plan.manifest.id.clone();
     let plugin_dir = layout.plugins_dir.join(&id);
-    if plugin_dir.exists()
-        || !matches!(
-            receipt::read(&layout.receipts_dir, &id),
-            ReceiptState::Missing
-        )
-        || layout.journal_path(&id).exists()
-    {
-        return Err(InstallError::AlreadyInstalled(id));
-    }
     let journal = Journal {
         id: id.clone(),
         staging: layout.staging_path(&id),
@@ -212,6 +262,41 @@ pub fn install_with(
             }),
         },
     }
+}
+
+/// Every check of an install, writing nothing: the source, the whitelist, and that no plugin of
+/// this id is there. `rachi plugin install --dry-run` stops here.
+pub(crate) fn preflight(source: &Path, layout: &Layout) -> Result<Plan, InstallError> {
+    let plan = plan(source)?;
+    let id = &plan.manifest.id;
+    if layout.plugins_dir.join(id).exists()
+        || !matches!(
+            receipt::read(&layout.receipts_dir, id),
+            ReceiptState::Missing
+        )
+        || layout.journal_path(id).exists()
+    {
+        return Err(InstallError::AlreadyInstalled(id.clone()));
+    }
+    Ok(plan)
+}
+
+/// Copies the planned files of `source` into `target`; `before` runs before each, by index.
+pub(crate) fn copy_planned(
+    source: &Path,
+    plan: &Plan,
+    target: &Path,
+    before: &mut dyn FnMut(usize) -> io::Result<()>,
+) -> io::Result<()> {
+    for (index, relative) in plan.files.iter().enumerate() {
+        before(index)?;
+        let destination = target.join(relative);
+        if let Some(parent) = destination.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(source.join(relative), destination)?;
+    }
+    Ok(())
 }
 
 /// Finishes what a crashed install left: with a receipt in place the install was complete and only
@@ -246,14 +331,9 @@ fn run(
     journal.write(layout)?;
     fs::create_dir_all(&layout.plugins_dir)?;
     fs::create_dir(&journal.staging)?;
-    for (index, relative) in plan.files.iter().enumerate() {
-        reach(Step::Stage(index))?;
-        let target = journal.staging.join(relative);
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        fs::copy(source.join(relative), target)?;
-    }
+    copy_planned(source, plan, &journal.staging, &mut |index| {
+        reach(Step::Stage(index))
+    })?;
     reach(Step::Promote)?;
     let receipt = Receipt::of_directory(
         &plan.manifest.id,
@@ -290,12 +370,16 @@ fn rollback(layout: &Layout, journal: &Journal) -> io::Result<()> {
 }
 
 /// Reads the source and checks every path against the whitelist; writes nothing.
-fn plan(source: &Path) -> Result<Plan, InstallError> {
+pub(crate) fn plan(source: &Path) -> Result<Plan, InstallError> {
     let text = fs::read_to_string(source.join(MANIFEST_FILE))
         .map_err(|cause| InstallError::SourceInvalid(format!("{MANIFEST_FILE}: {cause}")))?;
     let manifest = Manifest::parse(&text)
         .map_err(|cause| InstallError::SourceInvalid(cause.message().to_owned()))?;
     check_id(&manifest.id)?;
+    let findings = validate(&manifest);
+    if !findings.is_empty() {
+        return Err(InstallError::ManifestInvalid(findings));
+    }
     let mut files = Vec::new();
     collect(source, "", &mut files)?;
     files.sort();
@@ -327,7 +411,7 @@ fn declared_paths(manifest: &Manifest) -> Vec<&str> {
     .collect()
 }
 
-fn check_id(id: &str) -> Result<(), InstallError> {
+pub(crate) fn check_id(id: &str) -> Result<(), InstallError> {
     let allowed = |character: char| {
         character.is_ascii_lowercase()
             || character.is_ascii_digit()

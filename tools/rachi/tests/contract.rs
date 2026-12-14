@@ -173,7 +173,12 @@ impl Row {
             };
             return world.rachi(&arguments[1..]);
         }
-        let mut command = sandbox.command(self.uid, &arguments);
+        let resolved: Vec<String> = arguments
+            .iter()
+            .map(|argument| sandbox.resolve(argument))
+            .collect();
+        let resolved: Vec<&str> = resolved.iter().map(String::as_str).collect();
+        let mut command = sandbox.command(self.uid, &resolved);
         if !self.home_known {
             command.env_remove("HOME").env_remove("XDG_CONFIG_HOME");
         }
@@ -481,6 +486,60 @@ fn a_service_plugin(sandbox: &Sandbox) {
     sandbox.install_plugin("b.sync", "service", "0.3.1");
 }
 
+fn a_package(sandbox: &Sandbox) {
+    sandbox.package_plugin("a.clock", "1.0.0", "one");
+}
+
+fn an_installed_package(sandbox: &Sandbox) {
+    a_package(sandbox);
+    sandbox.install_package("a.clock");
+}
+
+fn a_package_with_an_update(sandbox: &Sandbox) {
+    an_installed_package(sandbox);
+    sandbox.package_plugin("a.clock", "2.0.0", "two");
+}
+
+fn an_updated_package(sandbox: &Sandbox) {
+    a_package_with_an_update(sandbox);
+    sandbox.update_package("a.clock");
+}
+
+fn an_installed_package_with_a_note(sandbox: &Sandbox) {
+    an_installed_package(sandbox);
+    std::fs::write(sandbox.user_plugin_dir("a.clock").join("note.txt"), "mine").unwrap();
+}
+
+fn a_package_with_a_binary(sandbox: &Sandbox) {
+    a_package(sandbox);
+    std::fs::write(sandbox.package_dir("a.clock").join("run.exe"), "MZ").unwrap();
+}
+
+fn a_package_with_findings(sandbox: &Sandbox) {
+    a_package(sandbox);
+    sandbox.package_plugin_manifest(
+        "a.clock",
+        r#"{"schemaVersion":1,"id":"a.clock","version":"1.0.0","api":"1","kinds":["shell"]}"#,
+    );
+}
+
+fn an_installed_package_then_one_with_findings(sandbox: &Sandbox) {
+    an_installed_package(sandbox);
+    sandbox.package_plugin_manifest(
+        "a.clock",
+        r#"{"schemaVersion":1,"id":"a.clock","version":"2.0.0","api":"1","kinds":["shell"]}"#,
+    );
+}
+
+fn a_package_without_a_manifest(sandbox: &Sandbox) {
+    std::fs::create_dir_all(sandbox.package_dir("a.clock")).unwrap();
+}
+
+fn a_full_target(sandbox: &Sandbox) {
+    std::fs::create_dir_all(sandbox.home().join("taken")).unwrap();
+    std::fs::write(sandbox.home().join("taken/file"), "x").unwrap();
+}
+
 fn a_changed_plugin(sandbox: &Sandbox) {
     a_service_plugin(sandbox);
     std::fs::write(
@@ -715,6 +774,75 @@ const TABLE: &[Row] = &[
     gives("plugin list", 0),
     gives("plugin list", 0).on(a_service_plugin),
     refuses("plugin list", 2, "input.invalid").with(&["everything"]),
+    gives("plugin install", 0)
+        .with(&["@packages/a.clock"])
+        .on(a_package),
+    gives("plugin install", 0)
+        .with(&["@packages/a.clock", "--dry-run"])
+        .on(a_package),
+    refuses("plugin install", 2, "plugin.source_foreign").with(&["/nowhere"]),
+    refuses("plugin install", 2, "plugin.source_invalid")
+        .with(&["@packages/a.clock"])
+        .on(a_package_without_a_manifest),
+    refuses("plugin install", 2, "plugin.path_outside_whitelist")
+        .with(&["@packages/a.clock"])
+        .on(a_package_with_a_binary),
+    refuses("plugin install", 4, "plugin.manifest_invalid")
+        .with(&["@packages/a.clock"])
+        .on(a_package_with_findings),
+    refuses("plugin install", 4, "plugin.manifest_invalid")
+        .with(&["@packages/a.clock", "--dry-run"])
+        .on(a_package_with_findings),
+    refuses("plugin install", 1, "plugin.already_installed")
+        .with(&["@packages/a.clock"])
+        .on(an_installed_package),
+    refuses("plugin install", 2, "input.invalid"),
+    gives("plugin update", 0)
+        .with(&["@packages/a.clock"])
+        .on(a_package_with_an_update),
+    gives("plugin update", 0)
+        .with(&["@packages/a.clock", "--dry-run"])
+        .on(a_package_with_an_update),
+    refuses("plugin update", 4, "plugin.manifest_invalid")
+        .with(&["@packages/a.clock"])
+        .on(an_installed_package_then_one_with_findings),
+    refuses("plugin update", 4, "plugin.manifest_invalid")
+        .with(&["@packages/a.clock", "--dry-run"])
+        .on(an_installed_package_then_one_with_findings),
+    refuses("plugin update", 2, "plugin.not_installed")
+        .with(&["@packages/a.clock"])
+        .on(a_package),
+    refuses("plugin update", 2, "plugin.source_foreign").with(&["/nowhere"]),
+    refuses("plugin update", 2, "input.invalid"),
+    gives("plugin rollback", 0)
+        .with(&["a.clock"])
+        .on(an_updated_package),
+    gives("plugin rollback", 0)
+        .with(&["a.clock", "--dry-run"])
+        .on(an_updated_package),
+    refuses("plugin rollback", 1, "plugin.no_previous")
+        .with(&["a.clock"])
+        .on(an_installed_package),
+    refuses("plugin rollback", 2, "plugin.not_installed").with(&["ghost"]),
+    refuses("plugin rollback", 2, "input.invalid"),
+    gives("plugin uninstall", 0)
+        .with(&["a.clock"])
+        .on(an_installed_package),
+    gives("plugin uninstall", 0)
+        .with(&["a.clock", "--dry-run"])
+        .on(an_installed_package),
+    refuses("plugin uninstall", 1, "plugin.has_unlisted_files")
+        .with(&["a.clock"])
+        .on(an_installed_package_with_a_note),
+    refuses("plugin uninstall", 2, "plugin.not_installed").with(&["ghost"]),
+    refuses("plugin uninstall", 2, "input.invalid"),
+    gives("plugin new", 0).with(&["a.clock", "--dir", "@home/fresh"]),
+    gives("plugin new", 0).with(&["a.clock", "--dir", "@home/fresh", "--dry-run"]),
+    refuses("plugin new", 2, "plugin.target_not_empty")
+        .with(&["a.clock", "--dir", "@home/taken"])
+        .on(a_full_target),
+    refuses("plugin new", 2, "input.invalid").with(&["Bad Id", "--dir", "@home/fresh"]),
+    refuses("plugin new", 2, "input.invalid"),
     gives("plugin validate", 0).with(&["--installed"]),
     gives("plugin validate", 4)
         .with(&["--installed"])

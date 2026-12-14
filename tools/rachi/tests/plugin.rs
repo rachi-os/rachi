@@ -303,3 +303,245 @@ fn enable_dry_run_keeps_the_refusals() {
         "plugin.not_installed",
     );
 }
+
+fn path_arg(path: &std::path::Path) -> String {
+    path.to_str().unwrap().to_owned()
+}
+
+fn tree_of(directory: &std::path::Path) -> Vec<String> {
+    use std::os::unix::fs::PermissionsExt;
+    let mut found = Vec::new();
+    let mut pending = vec![directory.to_owned()];
+    while let Some(next) = pending.pop() {
+        for entry in std::fs::read_dir(&next).unwrap().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                pending.push(path);
+            } else {
+                let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+                let relative = path.strip_prefix(directory).unwrap().display();
+                found.push(format!("{mode:o} {relative}"));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn plugin_new_then_validate_is_clean() {
+    let sandbox = Sandbox::new();
+    let target = sandbox.home().join("a.clock");
+    let report = assert_json_ok(
+        &sandbox.rachi(&["plugin", "new", "a.clock", "--dir", &path_arg(&target)]),
+        ExitCode::Ok,
+    );
+    assert_eq!(report["dry_run"], false);
+    insta::assert_json_snapshot!("new_tree", tree_of(&target));
+    let validated = assert_json_ok(
+        &sandbox.rachi(&["plugin", "validate", &path_arg(&target)]),
+        ExitCode::Ok,
+    );
+    assert_eq!(validated["ok"], true);
+    assert_eq!(validated["findings"].as_array().unwrap().len(), 0);
+}
+
+#[test]
+fn new_dry_run_writes_nothing_and_a_full_directory_is_refused() {
+    let sandbox = Sandbox::new();
+    let target = sandbox.home().join("a.clock");
+    let report = assert_json_ok(
+        &sandbox.rachi(&[
+            "plugin",
+            "new",
+            "a.clock",
+            "--dir",
+            &path_arg(&target),
+            "--dry-run",
+        ]),
+        ExitCode::Ok,
+    );
+    assert_eq!(report["files"].as_array().unwrap().len(), 6);
+    assert!(!target.exists());
+    sandbox.rachi(&["plugin", "new", "a.clock", "--dir", &path_arg(&target)]);
+    let output = sandbox.rachi(&["plugin", "new", "a.clock", "--dir", &path_arg(&target)]);
+    let envelope = assert_json_error(&output, &catalog(), "plugin.target_not_empty");
+    assert_eq!(envelope.error.code, ExitCode::InvalidInput);
+}
+
+#[test]
+fn a_scaffolded_plugin_installs_from_our_packages() {
+    let sandbox = Sandbox::new();
+    let target = sandbox.package_dir("a.clock");
+    sandbox.rachi(&["plugin", "new", "a.clock", "--dir", &path_arg(&target)]);
+    let report = assert_json_ok(
+        &sandbox.rachi(&["plugin", "install", &path_arg(&target)]),
+        ExitCode::Ok,
+    );
+    assert_eq!(report["version"], "0.1.0");
+}
+
+#[test]
+fn install_foreign_source_is_refused() {
+    let sandbox = Sandbox::new();
+    sandbox.plugin_directory("elsewhere", SERVICE);
+    let foreign = [
+        sandbox.user_plugin_dir("elsewhere"),
+        sandbox.root().join("nowhere"),
+        sandbox.root().join("usr/share/rachi/plugin-packages"),
+    ];
+    for source in foreign {
+        let output = sandbox.rachi(&["plugin", "install", &path_arg(&source)]);
+        let envelope = assert_json_error(&output, &catalog(), "plugin.source_foreign");
+        assert_eq!(envelope.error.code, ExitCode::InvalidInput);
+        assert_eq!(envelope.error.details["source"], path_arg(&source));
+    }
+    assert!(!sandbox.plugin_revision_file().exists());
+    let output = sandbox.rachi(&["plugin", "update", "/nowhere"]);
+    assert_json_error(&output, &catalog(), "plugin.source_foreign");
+}
+
+#[test]
+fn install_writes_files_receipt_and_revision_and_enables_nothing() {
+    let sandbox = Sandbox::new();
+    sandbox.package_plugin("a.clock", "1.0.0", "one");
+    let source = path_arg(&sandbox.package_dir("a.clock"));
+    let planned = assert_json_ok(
+        &sandbox.rachi(&["plugin", "install", &source, "--dry-run"]),
+        ExitCode::Ok,
+    );
+    assert_eq!(planned["revision"], 1);
+    assert!(!sandbox.user_plugin_dir("a.clock").exists());
+    let report = assert_json_ok(
+        &sandbox.rachi(&["plugin", "install", &source]),
+        ExitCode::Ok,
+    );
+    insta::assert_json_snapshot!("install", report);
+    assert!(sandbox.plugin_receipt("a.clock").exists());
+    assert!(!sandbox.plugin_enabled_file().exists());
+    let listed = assert_json_ok(&sandbox.rachi(&["plugin", "list"]), ExitCode::Ok);
+    assert_eq!(
+        plugins(&listed),
+        [("a.clock".to_owned(), "ready".to_owned())]
+    );
+    let validated = assert_json_ok(
+        &sandbox.rachi(&["plugin", "validate", "--installed"]),
+        ExitCode::Ok,
+    );
+    assert_eq!(validated["ok"], true);
+}
+
+#[test]
+fn install_twice_is_refused() {
+    let sandbox = Sandbox::new();
+    sandbox.package_plugin("a.clock", "1.0.0", "one");
+    sandbox.install_package("a.clock");
+    let source = path_arg(&sandbox.package_dir("a.clock"));
+    let output = sandbox.rachi(&["plugin", "install", &source]);
+    let envelope = assert_json_error(&output, &catalog(), "plugin.already_installed");
+    assert_eq!(envelope.error.code, ExitCode::Failure);
+}
+
+#[test]
+fn update_then_rollback_then_uninstall_walk_the_versions() {
+    let sandbox = Sandbox::new();
+    sandbox.package_plugin("a.clock", "1.0.0", "one");
+    sandbox.install_package("a.clock");
+    sandbox.package_plugin("a.clock", "2.0.0", "two");
+    let source = path_arg(&sandbox.package_dir("a.clock"));
+    let updated = assert_json_ok(&sandbox.rachi(&["plugin", "update", &source]), ExitCode::Ok);
+    insta::assert_json_snapshot!("update", updated);
+    let qml = sandbox.user_plugin_dir("a.clock").join("Widget.qml");
+    assert_eq!(std::fs::read_to_string(&qml).unwrap(), "two");
+    let again = assert_json_ok(&sandbox.rachi(&["plugin", "update", &source]), ExitCode::Ok);
+    assert_eq!(again["changed"], false);
+    let planned = assert_json_ok(
+        &sandbox.rachi(&["plugin", "rollback", "a.clock", "--dry-run"]),
+        ExitCode::Ok,
+    );
+    assert_eq!(planned["version"], "1.0.0");
+    assert_eq!(std::fs::read_to_string(&qml).unwrap(), "two");
+    let back = assert_json_ok(
+        &sandbox.rachi(&["plugin", "rollback", "a.clock"]),
+        ExitCode::Ok,
+    );
+    insta::assert_json_snapshot!("rollback", back);
+    assert_eq!(std::fs::read_to_string(&qml).unwrap(), "one");
+    sandbox.rachi(&["plugin", "enable", "a.clock"]);
+    let gone = assert_json_ok(
+        &sandbox.rachi(&["plugin", "uninstall", "a.clock"]),
+        ExitCode::Ok,
+    );
+    insta::assert_json_snapshot!("uninstall", gone);
+    assert!(!sandbox.user_plugin_dir("a.clock").exists());
+    assert!(!sandbox.plugin_receipt("a.clock").exists());
+    assert!(
+        !std::fs::read_to_string(sandbox.plugin_enabled_file())
+            .unwrap()
+            .contains("a.clock")
+    );
+}
+
+#[test]
+fn refusals_of_update_rollback_and_uninstall() {
+    let sandbox = Sandbox::new();
+    sandbox.package_plugin("a.clock", "1.0.0", "one");
+    let source = path_arg(&sandbox.package_dir("a.clock"));
+    let output = sandbox.rachi(&["plugin", "update", &source]);
+    assert_json_error(&output, &catalog(), "plugin.not_installed");
+    sandbox.install_package("a.clock");
+    let output = sandbox.rachi(&["plugin", "rollback", "a.clock"]);
+    let envelope = assert_json_error(&output, &catalog(), "plugin.no_previous");
+    assert_eq!(envelope.error.code, ExitCode::Failure);
+    std::fs::write(sandbox.user_plugin_dir("a.clock").join("note.txt"), "mine").unwrap();
+    let output = sandbox.rachi(&["plugin", "uninstall", "a.clock"]);
+    let envelope = assert_json_error(&output, &catalog(), "plugin.has_unlisted_files");
+    assert_eq!(envelope.error.details["files"][0], "note.txt");
+    assert!(sandbox.plugin_receipt("a.clock").exists());
+}
+
+#[test]
+fn install_and_update_refuse_a_manifest_with_findings() {
+    let sandbox = Sandbox::new();
+    sandbox.package_plugin("a.clock", "1.0.0", "one");
+    sandbox.install_package("a.clock");
+    sandbox.package_plugin("a.clock", "2.0.0", "two");
+    sandbox.package_plugin_manifest(
+        "a.clock",
+        r#"{"schemaVersion":1,"id":"a.clock","version":"2.0.0","api":"1","kinds":["service","shell"],"requires":{"caps":["no.such.cap"]}}"#,
+    );
+    let source = path_arg(&sandbox.package_dir("a.clock"));
+    for arguments in [
+        ["plugin", "update", source.as_str()],
+        ["plugin", "update", source.as_str()],
+    ] {
+        let output = sandbox.rachi(&arguments);
+        let envelope = assert_json_error(&output, &catalog(), "plugin.manifest_invalid");
+        assert_eq!(envelope.error.code, ExitCode::ProblemsFound);
+        assert_eq!(
+            envelope.error.details["findings"].as_array().unwrap().len(),
+            2
+        );
+    }
+    let output = sandbox.rachi(&["plugin", "update", &source, "--dry-run"]);
+    assert_json_error(&output, &catalog(), "plugin.manifest_invalid");
+    let fresh = Sandbox::new();
+    fresh.package_plugin("b.clock", "1.0.0", "one");
+    fresh.package_plugin_manifest(
+        "b.clock",
+        r#"{"schemaVersion":1,"id":"b.clock","version":"1.0.0","api":"1","kinds":["shell"]}"#,
+    );
+    let source = path_arg(&fresh.package_dir("b.clock"));
+    for flag in [None, Some("--dry-run")] {
+        let mut arguments = vec!["plugin", "install", source.as_str()];
+        arguments.extend(flag);
+        let output = fresh.rachi(&arguments);
+        assert_json_error(&output, &catalog(), "plugin.manifest_invalid");
+    }
+    assert!(!fresh.user_plugin_dir("b.clock").exists());
+    assert!(!fresh.plugin_revision_file().exists());
+    assert_eq!(
+        std::fs::read_to_string(sandbox.user_plugin_dir("a.clock").join("Widget.qml")).unwrap(),
+        "one"
+    );
+}

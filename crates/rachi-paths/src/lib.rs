@@ -84,6 +84,12 @@ impl SystemPaths {
         self.data_dir().join("plugins")
     }
 
+    /// Plugins of the packages of our repository, laid out by the package manager: one directory per
+    /// plugin id. `rachi plugin install` and `update` read only from here (ADR-0038).
+    pub fn plugin_packages_dir(&self) -> PathBuf {
+        self.data_dir().join("plugin-packages")
+    }
+
     /// Receipts of the plugins installed for the whole machine: `<id>.json` (05.3).
     pub fn plugin_receipts_dir(&self) -> PathBuf {
         self.state_dir().join("plugins")
@@ -583,6 +589,10 @@ mod tests {
         assert_eq!(
             user.plugin_revision_file(),
             Path::new("/home/ann/.local/state/rachi/plugins/revision.json")
+        );
+        assert_eq!(
+            SystemPaths::default().plugin_packages_dir(),
+            Path::new("/usr/share/rachi/plugin-packages")
         );
         assert_eq!(
             user.plugins_dir(),

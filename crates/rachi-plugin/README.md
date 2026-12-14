@@ -1,7 +1,7 @@
 # rachi-plugin
 
 Plugins of the shell (spec 05.3). This crate holds the model of `manifest.json`, its static rules and the host requirement; the
-receipt and the install transaction are here; the CLI comes in later tasks of M9.
+receipt, the install transaction, update, rollback, uninstall and the scaffold of `plugin new` are here; the CLI is `tools/rachi`.
 
 ## What is inside
 
@@ -13,7 +13,10 @@ receipt and the install transaction are here; the CLI comes in later tasks of M9
 | `receipt` | `Receipt` (`schemaVersion`, id, version, files with `sha256`/mode/size, components), `read` -> `ReceiptState`, atomic `write`; paths come from `rachi-paths` | written |
 | `installed` | `check_installed` (files against the receipt), `scan` (which plugin directories may be loaded; the version is the receipt's) | written |
 | `install` | `install(source, &Layout)` and `install_with` (a hook before every `Step` for fault injection), `recover`, `classify` (the whitelist), `Journal` | written |
-| `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1); `ALL` | written |
+| `install::check_source` | what «our repositories» means (ADR-0038): a source is a direct child of `SystemPaths::plugin_packages_dir`, symlinks and `..` resolved; else `InstallError::SourceForeign` | written |
+| `change` | `update`, `rollback`, `uninstall` (and `*_with` fault hooks, `check_*` for `--dry-run`); `Changed` | written |
+| `scaffold` | `files(id)`: the six files of `rachi plugin new`, clean under `validate` | written |
+| `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1), `plugin.source_foreign` (2), `plugin.no_previous` (1), `plugin.has_unlisted_files` (1), `plugin.target_not_empty` (2), `plugin.manifest_invalid` (4, the `validate` findings of the source manifest, checked in the plan of install and update); `ALL` | written |
 | `generations` | `Generations`: `start`, `advance(revision, &Scan)`, `release`, `current`, `path_of`; the per-generation symlinks of the shell | written |
 | `host` | `TABLE` (extension point -> required `shell.*`), `requirement_of`, `compatibility` -> `Verdict` | written |
 
@@ -52,6 +55,34 @@ that is not regular or of an unknown kind, and a manifest entry point or `settin
 so, is refused with `plugin.path_outside_whitelist` (exit code 2) before anything is written. An
 id that is not a safe directory name is `plugin.source_invalid`; an id already installed is
 `plugin.already_installed`. The install never enables a widget and never starts a service.
+
+## Only our packages (ADR-0038)
+
+`check_source(source, packages_dir)` is the whole meaning of «only packages from our repositories» in v1.0.
+The package manager checks the channel signature and lays each plugin out as a directory of its own in
+`SystemPaths::plugin_packages_dir` (`<data>/plugin-packages/<id>`); nothing else writes there, so a source is
+ours when, canonicalised, it is a direct child of that directory. A path elsewhere, a symlink out of it, a
+nested directory, the directory itself, a missing path: `plugin.source_foreign` (code 2) with `source` and
+`allowed`. `rachi plugin install` and `update` call it before they read the source. A catalog or a URL is the
+later milestone. The check does not look at ownership of the directory: it relies on the package manager.
+
+## Update, rollback, uninstall
+
+Each is renames plus one receipt write, the revision raised last, every step undone in reverse order when a
+later one fails (`Step` hooks inject the faults in `tests/change.rs`). Nothing is deleted before the revision
+is raised: what is replaced is moved aside first.
+
+- **update** moves the plugin directory to `.<id>.previous` in `plugins_dir` and its receipt to
+  `.<id>.previous.json` in `receipts_dir` (hidden: `directories_of` skips dot names), then puts the new files
+  and receipt in place. The previous version stays until the next update replaces it (05.3 does not say where
+  a rollback finds it). The same version again changes nothing.
+- **rollback** swaps current and previous, so a second rollback goes forward again. No previous copy:
+  `plugin.no_previous`.
+- **uninstall** removes the directory, the receipt and the kept version, by the receipt: a file the receipt does
+  not list makes it refuse (`plugin.has_unlisted_files`), because 05.3 removes only listed files.
+
+Not done: a crash journal for these three (an interrupted process leaves the `.<id>.*` leftovers; `install` has
+its journal and `recover`).
 
 ## The revision
 

@@ -80,6 +80,68 @@ expression: report
       "title": "Changed",
       "type": "object"
     },
+    "install": {
+      "$defs": {
+        "Action": {
+          "enum": [
+            "install",
+            "update",
+            "rollback",
+            "uninstall"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What the four commands print.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "changed": {
+          "description": "False: the plugin was in the asked state already and nothing was written.",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "Nothing was written: this is what would change.",
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "replaced": {
+          "description": "The version that was replaced, rolled away from or removed; null for `install`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "The revision of the user's place after the change (with `--dry-run`, the one it would\nreach); null when nothing changes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "The version in place afterwards; null after `uninstall`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dry_run",
+        "action",
+        "plugin",
+        "changed"
+      ],
+      "title": "Transaction",
+      "type": "object"
+    },
     "list": {
       "$defs": {
         "Entry": {
@@ -184,6 +246,224 @@ expression: report
         "plugins"
       ],
       "title": "Listing",
+      "type": "object"
+    },
+    "new": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi plugin new` prints.",
+      "properties": {
+        "directory": {
+          "description": "The directory the plugin is (with `--dry-run`, would be) written to.",
+          "type": "string"
+        },
+        "dry_run": {
+          "description": "Nothing was written: this is what would be.",
+          "type": "boolean"
+        },
+        "files": {
+          "description": "The files, relative to the directory, in the order of the scaffold.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "plugin": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dry_run",
+        "plugin",
+        "directory",
+        "files"
+      ],
+      "title": "Scaffolded",
+      "type": "object"
+    },
+    "rollback": {
+      "$defs": {
+        "Action": {
+          "enum": [
+            "install",
+            "update",
+            "rollback",
+            "uninstall"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What the four commands print.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "changed": {
+          "description": "False: the plugin was in the asked state already and nothing was written.",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "Nothing was written: this is what would change.",
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "replaced": {
+          "description": "The version that was replaced, rolled away from or removed; null for `install`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "The revision of the user's place after the change (with `--dry-run`, the one it would\nreach); null when nothing changes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "The version in place afterwards; null after `uninstall`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dry_run",
+        "action",
+        "plugin",
+        "changed"
+      ],
+      "title": "Transaction",
+      "type": "object"
+    },
+    "uninstall": {
+      "$defs": {
+        "Action": {
+          "enum": [
+            "install",
+            "update",
+            "rollback",
+            "uninstall"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What the four commands print.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "changed": {
+          "description": "False: the plugin was in the asked state already and nothing was written.",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "Nothing was written: this is what would change.",
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "replaced": {
+          "description": "The version that was replaced, rolled away from or removed; null for `install`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "The revision of the user's place after the change (with `--dry-run`, the one it would\nreach); null when nothing changes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "The version in place afterwards; null after `uninstall`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dry_run",
+        "action",
+        "plugin",
+        "changed"
+      ],
+      "title": "Transaction",
+      "type": "object"
+    },
+    "update": {
+      "$defs": {
+        "Action": {
+          "enum": [
+            "install",
+            "update",
+            "rollback",
+            "uninstall"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What the four commands print.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Action"
+        },
+        "changed": {
+          "description": "False: the plugin was in the asked state already and nothing was written.",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "description": "Nothing was written: this is what would change.",
+          "type": "boolean"
+        },
+        "plugin": {
+          "type": "string"
+        },
+        "replaced": {
+          "description": "The version that was replaced, rolled away from or removed; null for `install`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "description": "The revision of the user's place after the change (with `--dry-run`, the one it would\nreach); null when nothing changes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "The version in place afterwards; null after `uninstall`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "dry_run",
+        "action",
+        "plugin",
+        "changed"
+      ],
+      "title": "Transaction",
       "type": "object"
     },
     "validate": {

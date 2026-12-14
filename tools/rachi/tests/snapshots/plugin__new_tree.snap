@@ -1,0 +1,12 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: tree_of(&target)
+---
+[
+  "644 AGENTS.md",
+  "644 LICENSE",
+  "644 README.md",
+  "644 Widget.qml",
+  "644 manifest.json",
+  "755 service/run.sh"
+]

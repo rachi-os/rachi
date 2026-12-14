@@ -56,6 +56,54 @@ impl Sandbox {
         self.user_state().join("plugins-enabled.json")
     }
 
+    /// The directory a package of our repository lays plugin `id` in.
+    pub fn package_dir(&self, id: &str) -> PathBuf {
+        self.root().join("usr/share/rachi/plugin-packages").join(id)
+    }
+
+    /// A package of our repository holding plugin `id` at `version` with `body` as its QML; an
+    /// earlier copy of the package is replaced.
+    pub fn package_plugin(&self, id: &str, version: &str, body: &str) {
+        let directory = self.package_dir(id);
+        let _ = fs::remove_dir_all(&directory);
+        fs::create_dir_all(&directory).unwrap();
+        let text = format!(
+            r#"{{"schemaVersion":1,"id":"{id}","version":"{version}","api":"1","kinds":["service"]}}"#
+        );
+        fs::write(directory.join("manifest.json"), text).unwrap();
+        fs::write(directory.join("Widget.qml"), body).unwrap();
+    }
+
+    /// Replaces the `manifest.json` of a package.
+    pub fn package_plugin_manifest(&self, id: &str, text: &str) {
+        fs::write(self.package_dir(id).join("manifest.json"), text).unwrap();
+    }
+
+    /// Installs a package of `package_plugin` through the binary.
+    pub fn install_package(&self, id: &str) {
+        let source = self.package_dir(id);
+        let output = self.rachi(&["plugin", "install", source.to_str().unwrap()]);
+        assert!(output.status.success(), "{output:?}");
+    }
+
+    /// Updates to the package now in place.
+    pub fn update_package(&self, id: &str) {
+        let source = self.package_dir(id);
+        let output = self.rachi(&["plugin", "update", source.to_str().unwrap()]);
+        assert!(output.status.success(), "{output:?}");
+    }
+
+    /// An argument of a contract row: `@packages/<id>` and `@home/<path>` name places of the sandbox.
+    pub fn resolve(&self, argument: &str) -> String {
+        if let Some(id) = argument.strip_prefix("@packages/") {
+            self.package_dir(id).display().to_string()
+        } else if let Some(path) = argument.strip_prefix("@home/") {
+            self.home().join(path).display().to_string()
+        } else {
+            argument.to_owned()
+        }
+    }
+
     /// An enabled shell module declaring `caps`.
     pub fn enabled_shell(&self, id: &str, caps: &[&str]) {
         self.put(

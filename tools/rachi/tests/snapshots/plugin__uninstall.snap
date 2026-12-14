@@ -1,0 +1,13 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: gone
+---
+{
+  "action": "uninstall",
+  "changed": true,
+  "dry_run": false,
+  "plugin": "a.clock",
+  "replaced": "1.0.0",
+  "revision": 5,
+  "version": null
+}

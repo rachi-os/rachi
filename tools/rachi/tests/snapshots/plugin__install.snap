@@ -1,0 +1,13 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: report
+---
+{
+  "action": "install",
+  "changed": true,
+  "dry_run": false,
+  "plugin": "a.clock",
+  "replaced": null,
+  "revision": 1,
+  "version": "1.0.0"
+}

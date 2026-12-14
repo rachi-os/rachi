@@ -1,0 +1,13 @@
+---
+source: tools/rachi/tests/plugin.rs
+expression: back
+---
+{
+  "action": "rollback",
+  "changed": true,
+  "dry_run": false,
+  "plugin": "a.clock",
+  "replaced": "2.0.0",
+  "revision": 3,
+  "version": "1.0.0"
+}

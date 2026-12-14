@@ -165,14 +165,21 @@ pub fn scan(plugins_dir: &Path, receipts_dir: &Path) -> Scan {
     outcome
 }
 
-/// The plugin directories of `plugins_dir` in name order.
+/// Staging and rollback directories (`.<id>.staging`, `.<id>.previous`) start with a dot; a plugin id
+/// never does.
+fn is_hidden(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with('.'))
+}
+
+/// The plugin directories of `plugins_dir` in name order, without the hidden ones.
 pub fn directories_of(plugins_dir: &Path) -> Vec<PathBuf> {
     let mut directories: Vec<PathBuf> = fs::read_dir(plugins_dir)
         .into_iter()
         .flatten()
         .flatten()
         .map(|entry| entry.path())
-        .filter(|path| path.is_dir())
+        .filter(|path| path.is_dir() && !is_hidden(path))
         .collect();
     directories.sort();
     directories
