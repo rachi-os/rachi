@@ -4,5 +4,9 @@
 // test binary drops the crate unless something names it.
 use cxx_qt_lib as _;
 
+pub mod catalog;
 pub mod model;
 pub mod probe;
+pub mod theme;
+pub mod theme_source;
+pub mod watch;

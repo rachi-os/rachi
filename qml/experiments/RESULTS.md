@@ -1,6 +1,6 @@
 # QML experiments: results
 
-Record of the QML-side experiments. Part 1 of experiment 8 (T3) is below; parts 2 and 3 (T4, T5) append here.
+Record of the QML-side experiments. Part 1 of experiment 8 (T3) is below; part 2 (T4) follows it; part 3 (T5) appends here.
 
 ## Experiment 8, part 1: how a host fills the interface singletons (fixture host)
 
@@ -52,3 +52,46 @@ object; it then needs the key check in the host and loses `qmllint` on key names
 ## How to run
 
     QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import qml -input qml/experiments
+
+## Experiment 8, part 2: `Rachi.Core` (cxx-qt) fills the same singletons
+
+Setup: [`apps/rachi-core-qml`](../../apps/rachi-core-qml). Rust has the QObject `ThemeSource` (`Rachi.Core`):
+`start(path)` reads `Theme.json`, checks the whole theme against the key list (`theme.rs`), polls the file every
+50 ms (`watch.rs`) and emits `loaded(flatJson)` (`{"color.bg.base": ..., ...}`, every key) or `failed(message)`;
+`catalog(language)` returns the I18n catalog from a Rust map. The QML host
+([`CoreHost.qml`](../../apps/rachi-core-qml/host/CoreHost.qml), 35 lines) only walks the flat keys and writes the
+typed `Rachi.Ui` properties, as `FixtureHost.fillByCall` does.
+
+**T3's choice held: typed singleton, filled by function call after a whole-theme key check.** What Rust can and
+cannot do:
+
+- Rust cannot reach a QML singleton by itself: a `QObject` made by cxx-qt does not see the `Rachi.Ui` singletons
+  (`QQmlEngine::singletonInstance` is not wrapped by cxx-qt-lib 0.10). The way that works without C++ glue is the
+  second one named in T4: a cxx-qt QObject that the QML host calls into / listens to. Rust owns the rule (the
+  key check, the file, the watch); QML owns the 10-line write loop.
+- The key check lives in Rust only for `Rachi.Core`; the QML fixture host keeps its own copy. One home per host
+  is acceptable for the experiment; production has one home: `rachi-theme` validates, both hosts write.
+- Live change: a rename of a new `Theme.json` over the old one reaches the probe within one poll (test below).
+  A theme with a missing key gives `failed("theme key missing: color.fg.primary")` and the previous theme stays.
+- The same `Probe.qml` (not a copy) is loaded by both hosts. The static module is invisible to the stock
+  `qmltestrunner`, so the Core side runs in `rachi-core-qml tests/core_probe.qml <file>`.
+
+Test `same_component_same_result_on_core_and_fixture` (`apps/rachi-core-qml/tests/same_result.rs`): runs
+`qmltestrunner` on `tst_probe_snapshot.qml` (fixture host: dark, light, missing key) and our binary on
+`core_probe.qml` (the test rewrites the theme file after every printed `SNAPSHOT` line: dark, light, missing key),
+both print one line per step through [`snapshot.js`](snapshot.js); the lists are compared for equality (colour,
+width, scheme, translated label, `Surfaces.windowSurfaces`, load result). Green.
+
+Findings:
+
+- The type name `Probe` exists in `Rachi.Core` (T2 prototype) and in `qml/experiments`: import the directory
+  `as Experiments` when both are in one file.
+- Components of one QML file complete in an order you cannot rely on: set `I18n.catalog` in the host's `start()`,
+  not in `Component.onCompleted`, or the first snapshot still shows the id.
+- No `notify` crate in the container cache; a std polling thread (`CxxQtThread::queue` back to the Qt thread)
+  needs no dependency except `serde_json`. Owner 12 (dynamic plugin or not) is not touched by this part.
+
+## How to run (part 2)
+
+    mise run dev-shell
+    cd apps/rachi-core-qml && cargo test        # includes the comparison test
