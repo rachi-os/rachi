@@ -94,6 +94,50 @@ fn each_forbidden_import_has_its_finding() {
 }
 
 #[test]
+fn each_runtime_boundary_rule_has_its_finding() {
+    let cases = [
+        ("evil_process", "runtime-boundary", 4),
+        ("evil_xhr", "runtime-boundary", 5),
+        ("evil_file_load", "runtime-boundary", 4),
+        ("evil_http_load", "runtime-boundary", 4),
+        ("evil_quickshell_io_outside", "runtime-boundary", 2),
+        ("evil_loop", "js-loop", 6),
+        ("evil_loop_method", "js-loop", 5),
+        ("evil_long_function", "js-function-length", 5),
+    ];
+    for (name, rule, line) in cases {
+        let (code, document) = without_qt(name);
+        assert_eq!(code, ExitCode::ProblemsFound, "{name}");
+        assert_eq!(rules(&document), [rule], "{name}");
+        assert_eq!(document["findings"][0]["line"], line, "{name}");
+    }
+}
+
+#[test]
+fn each_literal_rule_has_its_finding() {
+    let cases = [
+        ("evil_numeric_literal", "numeric-literal", 5),
+        ("evil_horizontal_x", "horizontal-x", 4),
+        ("evil_direction_compare", "direction-compare", 4),
+        ("evil_user_string", "user-string-literal", 5),
+        ("evil_qstr", "qt-translation", 4),
+    ];
+    for (name, rule, line) in cases {
+        let (code, document) = without_qt(name);
+        assert_eq!(code, ExitCode::ProblemsFound, "{name}");
+        assert_eq!(rules(&document), [rule], "{name}");
+        assert_eq!(document["findings"][0]["line"], line, "{name}");
+    }
+}
+
+#[test]
+fn anchors_tokens_minima_and_i18n_are_not_findings() {
+    let (code, document) = without_qt("clean_literals");
+    assert_eq!(code, ExitCode::Ok);
+    assert_eq!(document["findings"].as_array().unwrap().len(), 0);
+}
+
+#[test]
 fn a_missing_qmllint_is_a_failure_with_require_qt() {
     let empty = TempDir::new().unwrap();
     let output = run("clean", Some(&empty), true);

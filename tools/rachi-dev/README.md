@@ -8,7 +8,7 @@ Developer tooling of the monorepo: the checks that keep its structure honest.
 |---|---|
 | `rachi-dev deps` | checks the dependency rule: libraries in `crates/` never depend on binaries in `tools/`, a binary never on a binary; nothing at all on `rachi-niri-bridge`, the repository's only GPL code (ADR-0062); `niri-ipc` only in that bridge |
 | `rachi-dev lint [--root <dir>]` | the isolation lint: literal system paths only in the platform crates |
-| `rachi-dev qml-lint [--root <dir>]` | QML under `qml/`: the import rules of `Rachi.Ui` (only `QtQuick`, `QtQuick.Controls.Basic`, `QtQuick.Layouts`, `QtQuick.Effects`; the singletons `Theme`, `I18n`, `Surfaces` only `QtQuick`; never `Rachi.*` or `Quickshell*`), then `qmllint` with every warning an error |
+| `rachi-dev qml-lint [--root <dir>]` | QML under `qml/`: the import rules of `Rachi.Ui` (only `QtQuick`, `QtQuick.Controls.Basic`, `QtQuick.Layouts`, `QtQuick.Effects`; the singletons `Theme`, `I18n`, `Surfaces` only `QtQuick`; never `Rachi.*` or `Quickshell*`), the runtime-boundary and literal rules (below), then `qmllint` with every warning an error |
 | `rachi-dev affected [--base <rev>] [--files …]` | which packages and tests a change touches, for running only those |
 | `rachi-dev schema <errors\|deps\|lint\|affected>` | the JSON Schema of a command's output, or the error table |
 
@@ -23,6 +23,43 @@ into a finding (exit 4). `qmllint` runs with `-I qml` over every `.qml` file exc
 singleton in qmldir but using pragma Singleton», only for the three singleton files. Test fixtures, one tree per
 violation, are in `tests/qml_lint_fixtures/`; the import rules are tested without Qt, the `qmllint` tests run
 where `qmake6` exists. The QML tests themselves run with `mise run qmltest` (`scripts/qmltest.sh`).
+
+## qml-lint rules (read in Rust from a small tokenizer, no Qt)
+
+Runtime boundary (ADR-0018 p. 7), every `.qml` file under `qml/` except the exception list:
+
+- `runtime-boundary`: the identifier `Process` or `XMLHttpRequest`; a string literal starting with `file:`,
+  `http:` or `https:`; an `import Quickshell.Io` (inside `Rachi.Ui` the import rules report that one).
+- `js-function-length`: a `function` whose text, from the keyword to its closing brace, is over 15 lines.
+- `js-loop`: a loop anywhere in the file, in a function or in a binding: `for (` or `while (`, or a call of
+  `.forEach`, `.map`, `.filter`, `.reduce`, `.reduceRight`, `.some`, `.every`, `.flatMap`, `.find`,
+  `.findIndex`. Operationally «a loop over model data» is any loop: QML has no data of its own that is not
+  model data, so lists are drawn by a model/`Repeater` or filled by Rust.
+- Exempt from the two JS rules only: `qml/tests/` and `tst_*.qml` (tests are not shipped).
+- Exception list (`HOST_ADAPTERS` in `boundary.rs`, exactly two paths, exempt from every rule of this group):
+  `qml/experiments/FixtureHost.qml` (the fixture host, reads `Theme.json` through `XMLHttpRequest`) and
+  `qml/experiments/shell/ShellHost.qml` (the shell adapter, `Quickshell.Io.Socket`). Their key-walk loop in
+  `fill` conflicts with ADR-0018 p. 7 and is kept passing only by this list: 05.2 open question 4, variant (a),
+  waiting for the owner. Variant (b) (typed setters generated from `Theme.json`, M2 T21) removes the loop and
+  then the adapters should lose the loop exemption.
+
+Literals, only in files of `Rachi.Ui` (`qml/Rachi/Ui/*.qml`; version numbers on `import` lines are skipped):
+
+- `numeric-literal`: any number except 0 and 1 (in any context: indexes, flags, `opacity: 0|1`, `scale: 1`; the
+  value counts, so `1.0` is fine) and except `24` or `44` when it is the whole value of `width`, `height`,
+  `implicitWidth`, `implicitHeight`, `minimumWidth` or `minimumHeight` (also `Layout.minimumHeight`): the
+  accessibility minima. `width: 24 * 2` is a finding.
+- `horizontal-x`: a binding `x: ...` or an assignment `item.x = ...`/`+=`/`-=`; reading `item.x` and the
+  anchors `left`, `right`, `horizontalCenter` are not findings.
+- `direction-compare`: `Qt.LeftToRight` or `Qt.RightToLeft` next to `==`, `===`, `!=`, `!==`.
+- `user-string-literal`: a string literal at the top level of the value of `text`, `title`, `subtitle`, `label`,
+  `description`, `placeholder`, `placeholderText`, `helperText`, `errorText`, `hint`, `body`, `detail`, `value`,
+  `valueText`, `actionText`, `stateText`, `noneLabel`, `badge`, `disabledReason`, `accessibleName`,
+  `Accessible.name`, `Accessible.description` or `ToolTip.text` (23.2). A string inside `I18n.t(...)` (or any
+  parentheses) is deeper and passes; `ok ? "a" : "b"` is a finding.
+- `qt-translation`: `qsTr`, `qsTrId`, `qsTranslate`, `QT_TR_NOOP`, `QT_TRID_NOOP`.
+
+Not scanned: `.js` files (the loop and boundary rules read `.qml` only) and comments.
 
 ## Check
 

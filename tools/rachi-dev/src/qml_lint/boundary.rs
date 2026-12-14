@@ -1,0 +1,272 @@
+//! The runtime boundary of QML (ADR-0018 p. 7): QML draws and binds, Rust does the work. No process, no
+//! network, no file read in QML, and no logic over data in JS functions.
+
+use super::rules::is_ui_file;
+use super::tokens::{Kind, Token, tokenize};
+use super::{Finding, QmlLintRule};
+
+/// The host adapters, the only files that may cross the boundary. Paths, not globs.
+///
+/// - `FixtureHost.qml` reads the fixture `Theme.json` with `XMLHttpRequest` over `file:`.
+/// - `ShellHost.qml` talks to `rachi-core-serve` through `Quickshell.Io`.
+///
+/// Both also hold the key-walk loop of `fill` (05.2 open question 4, waiting for the owner): an exception
+/// from every rule of this module, as variant (a) of that question.
+pub const HOST_ADAPTERS: &[&str] = &[
+    "qml/experiments/FixtureHost.qml",
+    "qml/experiments/shell/ShellHost.qml",
+];
+
+/// A JS function longer than this many lines (from `function` to its closing brace) is a finding.
+pub const MAX_FUNCTION_LINES: usize = 15;
+
+const FORBIDDEN_TYPES: &[&str] = &["Process", "XMLHttpRequest"];
+const FORBIDDEN_SCHEMES: &[&str] = &["file:", "http:", "https:"];
+const LOOP_KEYWORDS: &[&str] = &["for", "while"];
+const LOOP_METHODS: &[&str] = &[
+    "forEach",
+    "map",
+    "filter",
+    "reduce",
+    "reduceRight",
+    "some",
+    "every",
+    "flatMap",
+    "find",
+    "findIndex",
+];
+
+/// Test files are not shipped; they may hold loops and long helpers.
+fn is_test_file(relative_file: &str) -> bool {
+    let name = relative_file.rsplit('/').next().unwrap_or(relative_file);
+    relative_file.starts_with("qml/tests/") || name.starts_with("tst_")
+}
+
+pub fn check_boundary(relative_file: &str, source: &str) -> Vec<Finding> {
+    if HOST_ADAPTERS.contains(&relative_file) {
+        return Vec::new();
+    }
+    let tokens = tokenize(source);
+    let mut findings = runtime_findings(relative_file, &tokens);
+    if !is_test_file(relative_file) {
+        findings.extend(loop_findings(relative_file, &tokens));
+        findings.extend(length_findings(relative_file, &tokens));
+    }
+    findings
+}
+
+fn finding(file: &str, line: usize, rule: QmlLintRule, message: String) -> Finding {
+    Finding {
+        file: file.to_owned(),
+        line,
+        rule,
+        message,
+    }
+}
+
+fn runtime_findings(file: &str, tokens: &[Token]) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (index, token) in tokens.iter().enumerate() {
+        let what = match token.kind {
+            Kind::Ident if FORBIDDEN_TYPES.contains(&token.text.as_str()) => {
+                Some(token.text.clone())
+            }
+            Kind::Ident if !is_ui_file(file) && is_quickshell_io(tokens, index) => {
+                Some("Quickshell.Io".to_owned())
+            }
+            Kind::Text => string_scheme(&token.text),
+            _ => None,
+        };
+        if let Some(what) = what {
+            findings.push(finding(
+                file,
+                token.line,
+                QmlLintRule::RuntimeBoundary,
+                format!(
+                    "{what}: QML does no process, network or file work; only the host adapters may (ADR-0018 p. 7)"
+                ),
+            ));
+        }
+    }
+    findings
+}
+
+/// `Quickshell.Io` as an import; inside `Rachi.Ui` the import rules report it already.
+fn is_quickshell_io(tokens: &[Token], index: usize) -> bool {
+    tokens[index].text == "Quickshell"
+        && tokens.get(index + 1).is_some_and(|token| token.is("."))
+        && tokens.get(index + 2).is_some_and(|token| token.is("Io"))
+}
+
+fn string_scheme(literal: &str) -> Option<String> {
+    let body = literal.trim_matches(['"', '\'', '`']);
+    FORBIDDEN_SCHEMES
+        .iter()
+        .find(|scheme| body.starts_with(**scheme))
+        .map(|scheme| format!("a `{scheme}` load"))
+}
+
+fn loop_findings(file: &str, tokens: &[Token]) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (index, token) in tokens.iter().enumerate() {
+        if token.kind != Kind::Ident {
+            continue;
+        }
+        let after_dot = index > 0 && tokens[index - 1].is(".");
+        let called = tokens.get(index + 1).is_some_and(|next| next.is("("));
+        let keyword = LOOP_KEYWORDS.contains(&token.text.as_str()) && !after_dot && called;
+        let method = LOOP_METHODS.contains(&token.text.as_str()) && after_dot && called;
+        if keyword || method {
+            findings.push(finding(
+                file,
+                token.line,
+                QmlLintRule::JsLoop,
+                format!(
+                    "`{}`: no loop over data in QML; a model or Repeater does it, or Rust fills it",
+                    token.text
+                ),
+            ));
+        }
+    }
+    findings
+}
+
+fn length_findings(file: &str, tokens: &[Token]) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (index, token) in tokens.iter().enumerate() {
+        if !(token.kind == Kind::Ident && token.text == "function") {
+            continue;
+        }
+        let Some(last_line) = closing_line(tokens, index) else {
+            continue;
+        };
+        let lines = last_line - token.line + 1;
+        if lines > MAX_FUNCTION_LINES {
+            findings.push(finding(
+                file,
+                token.line,
+                QmlLintRule::JsFunctionLength,
+                format!("a JS function of {lines} lines; the limit is {MAX_FUNCTION_LINES}"),
+            ));
+        }
+    }
+    findings
+}
+
+/// The line of the `}` that closes the body of the function starting at `index`.
+fn closing_line(tokens: &[Token], index: usize) -> Option<usize> {
+    let open = tokens[index..].iter().position(|token| token.is("{"))? + index;
+    let mut depth = 0;
+    for token in &tokens[open..] {
+        if token.is("{") {
+            depth += 1;
+        } else if token.is("}") {
+            depth -= 1;
+            if depth == 0 {
+                return Some(token.line);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WIDGET: &str = "qml/Rachi/Ui/Button.qml";
+
+    fn rules(file: &str, source: &str) -> Vec<QmlLintRule> {
+        check_boundary(file, source)
+            .into_iter()
+            .map(|finding| finding.rule)
+            .collect()
+    }
+
+    #[test]
+    fn process_and_xhr_are_findings() {
+        assert_eq!(
+            rules(WIDGET, "Item { Process {} }"),
+            [QmlLintRule::RuntimeBoundary]
+        );
+        assert_eq!(
+            rules(WIDGET, "Item { function f() { new XMLHttpRequest() } }"),
+            [QmlLintRule::RuntimeBoundary]
+        );
+    }
+
+    #[test]
+    fn schemes_in_strings_are_findings_but_not_in_comments() {
+        for scheme in ["file:///x", "http://x", "https://x"] {
+            let source = format!("Image {{ source: \"{scheme}\" }}");
+            assert_eq!(
+                rules("qml/App.qml", &source),
+                [QmlLintRule::RuntimeBoundary]
+            );
+        }
+        assert!(rules(WIDGET, "// file:///x\nItem { source: \"qrc:/x\" }").is_empty());
+    }
+
+    #[test]
+    fn quickshell_io_is_a_finding_outside_the_adapters() {
+        assert_eq!(
+            rules("qml/App.qml", "import Quickshell.Io\nItem {}"),
+            [QmlLintRule::RuntimeBoundary]
+        );
+    }
+
+    #[test]
+    fn only_the_two_adapters_are_exempt() {
+        let source = "import Quickshell.Io\nItem { function f() { for (const a of b) {} new XMLHttpRequest() } }";
+        for adapter in HOST_ADAPTERS {
+            assert!(rules(adapter, source).is_empty(), "{adapter}");
+        }
+        assert!(!rules("qml/experiments/Probe.qml", source).is_empty());
+        assert_eq!(HOST_ADAPTERS.len(), 2);
+    }
+
+    #[test]
+    fn loops_are_findings_in_functions_and_bindings() {
+        for body in [
+            "for (const a of b) {}",
+            "while (a) {}",
+            "items.forEach(a => a)",
+            "items.map(a => a)",
+        ] {
+            let source = format!("Item {{ function f() {{ {body} }} }}");
+            assert_eq!(rules(WIDGET, &source), [QmlLintRule::JsLoop], "{body}");
+        }
+        assert_eq!(
+            rules(WIDGET, "Item { x: items.filter(a => a) }"),
+            [QmlLintRule::JsLoop]
+        );
+    }
+
+    #[test]
+    fn a_property_called_map_is_not_a_loop() {
+        assert!(
+            rules(
+                WIDGET,
+                "Item { property var map: 1; function f() { return map } }"
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_function_of_sixteen_lines_is_a_finding_and_fifteen_is_not() {
+        let body = |lines: usize| {
+            let inner = "        a = b\n".repeat(lines - 2);
+            format!("Item {{\n    function f() {{\n{inner}    }}\n}}\n")
+        };
+        assert!(rules(WIDGET, &body(15)).is_empty());
+        assert_eq!(rules(WIDGET, &body(16)), [QmlLintRule::JsFunctionLength]);
+    }
+
+    #[test]
+    fn test_files_may_loop() {
+        let source = "Item { function f() { for (const a of b) {} } }";
+        assert!(rules("qml/tests/tst_geometry.qml", source).is_empty());
+        assert!(rules("qml/experiments/tst_x.qml", source).is_empty());
+    }
+}

@@ -1,12 +1,16 @@
-//! `qml-lint`: the import rules of `Rachi.Ui` (05.2, ADR-0018) and `qmllint` with warnings as errors.
+//! `qml-lint`: the import, runtime-boundary and literal rules (05.2, ADR-0018, 17.2, 23.2) and `qmllint`
+//! with warnings as errors.
 //!
 //! The import rules are read in Rust and need no Qt. `qmllint` is found through `qmake6 -query`;
 //! when it is missing that half is skipped with a report, unless `REQUIRE_QT=1` (CI) turns the skip
 //! into a finding.
 
+mod boundary;
 mod imports;
+mod literals;
 mod qmllint;
 mod rules;
+mod tokens;
 
 use std::fs;
 use std::path::Path;
@@ -31,6 +35,22 @@ pub enum QmlLintRule {
     QmllintWarning,
     /// `qmllint` is missing and `REQUIRE_QT=1`.
     QtMissing,
+    /// `Process`, `XMLHttpRequest`, a `file:`/`http:`/`https:` load or `Quickshell.Io` outside the host adapters.
+    RuntimeBoundary,
+    /// A JS function of more than 15 lines.
+    JsFunctionLength,
+    /// A loop in QML: `for`, `while`, `forEach`, `map`, ...
+    JsLoop,
+    /// A number in `Rachi.Ui` that is not a token or an allowed minimum.
+    NumericLiteral,
+    /// Horizontal position through `x` in `Rachi.Ui`.
+    HorizontalX,
+    /// A comparison with `Qt.LeftToRight`/`Qt.RightToLeft` in `Rachi.Ui`.
+    DirectionCompare,
+    /// A string literal in a user-facing property outside `I18n.t`.
+    UserStringLiteral,
+    /// `qsTr` and its relatives.
+    QtTranslation,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
@@ -85,6 +105,8 @@ pub fn run(root: Option<&Path>) -> Result<Report<QmlLintOutput>, AgentError> {
         let relative = relative_path(root, &path);
         let source = fs::read_to_string(&path).map_err(|cause| errors::io_failed(&path, cause))?;
         findings.extend(rules::check_imports(&relative, &source));
+        findings.extend(boundary::check_boundary(&relative, &source));
+        findings.extend(literals::check_literals(&relative, &source));
         if !UNLINTED_DIRS.iter().any(|dir| relative.starts_with(dir)) {
             files.push(relative);
         }
