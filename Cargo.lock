@@ -1168,6 +1168,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-notify-core"
+version = "0.0.0"
+dependencies = [
+ "rachi-paths",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "rachi-paths"
 version = "0.0.0"
 

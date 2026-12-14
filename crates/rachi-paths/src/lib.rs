@@ -481,6 +481,16 @@ impl UserPaths {
         self.state_dir().join("plugins")
     }
 
+    /// What `rachi-notifyd` remembers: the notification history (05.1).
+    pub fn notify_state_dir(&self) -> PathBuf {
+        self.state_dir().join("notify")
+    }
+
+    /// The bounded notification history with the do-not-disturb flag.
+    pub fn notify_history_file(&self) -> PathBuf {
+        self.notify_state_dir().join("history.json")
+    }
+
     /// The revision counter of the plugins of this place: `revision.json` next to the receipts (05.3).
     pub fn plugin_revision_file(&self) -> PathBuf {
         self.plugin_receipts_dir().join("revision.json")
@@ -613,6 +623,10 @@ mod tests {
         assert_eq!(
             user.plugin_revision_file(),
             Path::new("/home/ann/.local/state/rachi/plugins/revision.json")
+        );
+        assert_eq!(
+            user.notify_history_file(),
+            Path::new("/home/ann/.local/state/rachi/notify/history.json")
         );
         assert_eq!(
             SystemPaths::default().plugin_transaction_marker(),
