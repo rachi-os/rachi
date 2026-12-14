@@ -1,0 +1,60 @@
+{
+  "color": {
+    "bg": {
+      "base": "#F7F8FA",
+      "raised": "#1A1E22"
+    },
+    "fg": {},
+    "border": {
+      "focus": "#5B9BFF"
+    }
+  },
+  "space": {
+    "xs": 4,
+    "m": 10,
+    "xl": 16
+  },
+  "radius": {
+    "s": 4,
+    "m": 8
+  },
+  "type": {
+    "family": {
+      "sans": "Inter"
+    },
+    "size": {
+      "body": 14
+    },
+    "weight": {
+      "medium": 500
+    }
+  },
+  "motion": {
+    "duration": {
+      "fast": 120
+    },
+    "easing": {
+      "standard": [
+        0.2,
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  "effects": {
+    "blur": {
+      "panel": 16
+    }
+  },
+  "component": {
+    "button": {
+      "height": 36
+    }
+  },
+  "ui": {
+    "scheme": "light",
+    "effects": "full",
+    "motion": "normal"
+  }
+}

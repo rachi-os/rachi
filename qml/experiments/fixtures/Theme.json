@@ -1,0 +1,10 @@
+{
+  "color": { "bg": { "base": "#0B0D10", "raised": "#1A1E22" }, "fg": { "primary": "#F2F4F7" }, "border": { "focus": "#5B9BFF" } },
+  "space": { "xs": 4, "m": 8, "xl": 16 },
+  "radius": { "s": 4, "m": 8 },
+  "type": { "family": { "sans": "Inter" }, "size": { "body": 14 }, "weight": { "medium": 500 } },
+  "motion": { "duration": { "fast": 120 }, "easing": { "standard": [0.2, 0, 0, 1] } },
+  "effects": { "blur": { "panel": 16 } },
+  "component": { "button": { "height": 32 } },
+  "ui": { "scheme": "dark", "effects": "full", "motion": "normal" }
+}
