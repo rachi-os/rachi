@@ -3,7 +3,8 @@
 //! The order is the point. A wrong password is counted and the record written BEFORE the password
 //! goes to the checking child, and a right answer clears it, so a crash at any moment in between
 //! (of the child, of the bridge, of the whole lock) leaves the attempt counted and gives no free
-//! try. During a pause the child is not asked and nothing is counted.
+//! try. During a pause the child is not asked and nothing is counted. An empty password is asked
+//! but never counted: it guesses nothing.
 
 use std::time::Duration;
 
@@ -83,6 +84,17 @@ impl<Time: Clock, Disk: Store, Child: Checker> Guard<Time, Disk, Child> {
         }
         if !self.checker.ready() {
             return Outcome::Denied { pause: None };
+        }
+        // An Enter in an empty field guesses nothing (owner, 2026-12-15): it is asked, because it
+        // is the password of a user who has none (`nullok`), but it is not counted.
+        if password.is_empty() {
+            return if self.checker.ask(password) {
+                self.ladder.clear();
+                self.persist();
+                Outcome::Granted
+            } else {
+                Outcome::Denied { pause: None }
+            };
         }
         let pause = self.ladder.count_wrong(now);
         self.persist();

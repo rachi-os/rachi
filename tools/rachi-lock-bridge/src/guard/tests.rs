@@ -344,3 +344,43 @@ fn the_record_on_the_disk_carries_no_password() {
     let text = String::from_utf8(disk.content().unwrap()).unwrap();
     assert!(!text.contains("hunter2"));
 }
+
+/// An Enter in an empty field (owner, 2026-12-15): it is no attempt to guess a password, so it is
+/// neither counted nor the start of a pause, and three of them by accident cost nothing.
+#[test]
+fn an_empty_password_is_not_counted() {
+    let (clock, disk) = (TestClock::at(100), Disk::default());
+    let mut guard = guard(&clock, &disk);
+    for _ in 0..5 {
+        assert_eq!(guard.attempt(b""), Outcome::Denied { pause: None });
+    }
+    assert_eq!(disk.content(), None, "an empty password wrote a record");
+    assert_eq!(wrong(&mut guard), Outcome::Denied { pause: None });
+    assert_eq!(guard.attempt(b""), Outcome::Denied { pause: None });
+    assert_eq!(wrong(&mut guard), Outcome::Denied { pause: None });
+    assert_eq!(
+        wrong(&mut guard),
+        Outcome::Denied {
+            pause: Some(secs(300))
+        },
+        "the empty one between them broke the row"
+    );
+}
+
+/// The empty password still goes to the child: for a user without a password (`nullok`) it is the
+/// right one. During a pause it is refused like any other.
+#[test]
+fn an_empty_password_is_asked_and_refused_during_a_pause() {
+    let (clock, disk) = (TestClock::at(100), Disk::default());
+    let child = Child::on(&disk);
+    let asked = child.asked.clone();
+    let mut guard = Guard::open(clock.clone(), disk.clone(), child);
+    assert_eq!(guard.attempt(b""), Outcome::Denied { pause: None });
+    assert_eq!(asked.get(), 1, "the empty password was not asked");
+    for _ in 0..3 {
+        wrong(&mut guard);
+    }
+    let before = asked.get();
+    assert_eq!(guard.attempt(b""), Outcome::Refused { left: secs(300) });
+    assert_eq!(asked.get(), before, "asked during a pause");
+}

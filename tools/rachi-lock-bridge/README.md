@@ -27,7 +27,7 @@ again (the last part is our reading); a right password resets everything. The st
 
 | Module | Does |
 |---|---|
-| `guard` | one attempt, in this order: refuse during a pause (the child is not asked, nothing is counted); make sure a child is running (none: the attempt is `denied`, not counted, nobody saw the password); count it wrong and write the record; ask the child; a right answer clears the record |
+| `guard` | one attempt, in this order: refuse during a pause (the child is not asked, nothing is counted); make sure a child is running (none: the attempt is `denied`, not counted, nobody saw the password); an empty password (an Enter in an empty field) is asked but never counted: it guesses nothing, and it is the password of a user who has none (`nullok`); count it wrong and write the record; ask the child; a right answer clears the record |
 | `conversation` | the lines; tells `paused` on start into a pause, when a wrong password begins one, and instead of an answer to a `check` during one; tells `resumed` when it ends (looks every second, so a pause that ended in suspend is told at once) |
 | `clock` | `CLOCK_BOOTTIME` through `rustix`: a change of the wall clock cannot shorten a pause, sleep keeps counting |
 | `store` | the record file, mode 0600 in a 0700 directory, written to a sibling and renamed |
@@ -81,8 +81,9 @@ image, `kernel.yama.ptrace_scope` 1), each done by a process of the session user
 
 So the pause and the lock protect against a person at the keyboard, not against a program of the same user;
 the user can also put a drop-in over `rachi-lock.service` or change the `PATH` the bridge is found on.
-Whether the two ways in bold are to be closed (the lock's Quickshell would have to be a process the user
-cannot reach, and the compositor would have to bind a lock to its client) is an open question of the owner.
+The owner accepted this limit on 2026-12-15 (22.2): closing the two ways in bold would need a lock process the
+user cannot reach and a compositor that binds a lock to its client, and a program that runs as the user can
+read the user's files and replace the lock anyway.
 
 The pipe closing (the QML died) ends it. It never reads a password from anywhere but the pipe and never
 writes one anywhere.

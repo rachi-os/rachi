@@ -150,8 +150,9 @@ fn an_unknown_line_is_never_a_grant() {
     assert_eq!(
         lines,
         ["denied"],
-        "only the empty check is an attempt, and it is wrong"
+        "only the empty check is asked, and it is wrong"
     );
+    assert_eq!(disk.content(), None, "the empty check was counted");
 }
 
 #[test]
