@@ -375,6 +375,9 @@ expression: bios_plan(&bios_facts())
           "rachi-boot-check.service",
           "rachi-boot-bless.service",
           "rachi-boot-disarm.service"
+        ],
+        "enable_for_users": [
+          "rachi-idle.service"
         ]
       }
     },

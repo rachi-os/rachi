@@ -232,6 +232,9 @@ pub enum Step {
     Browser,
     Services {
         enable: Vec<String>,
+        /// Units of the session, enabled for every user. Only here, not in the packages: the live
+        /// image has the same packages, and its user has no password to open a locked screen with.
+        enable_for_users: Vec<String>,
     },
     Finish {
         /// The install record written to the installed system: the answer file as TOML.

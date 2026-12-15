@@ -295,6 +295,9 @@ fn boots_to_session(kind: ShellKind) {
     )
     .1;
     assert_manager_knows_the_session(&mut agent, &session);
+    // The user of the live image has no password: a screen locked by idle time would stay locked.
+    let (_, idle) = user_manager(&mut agent, &session, "is-active rachi-idle.service");
+    assert_eq!(idle, "inactive", "the idle daemon runs on the live image");
 
     if let Some(module) = kind.module() {
         enable_shell(&mut agent, &session, module);

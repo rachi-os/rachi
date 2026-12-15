@@ -16,8 +16,10 @@ are still only proposed (owner 9), is in `tools/rachi-lock-auth/README.md`.
 ## The idle unit
 
 `rachi-idle.service` is part of `rachi-desktop` (22.1) and **not enabled** by the package (as for every user unit
-of `rachi`): `systemctl --user enable --now rachi-idle` or `systemctl --global enable rachi-idle` does; the session
-setup of `rachi-desktop` is to do it once it exists. It runs `rachi-idled` (`tools/rachi-idled`); `upower` is an optional dependency of the `rachi` package (the power source; without it mains is assumed).
+of `rachi`). The installer enables it for every user of the system it installs (`systemctl --global enable`, the
+step `services` of `crates/install-plan`). The live image does not: its user has no password, so a screen locked by
+idle time could not be opened. An adopted system does not either: there the user does it with
+`systemctl --user enable --now rachi-idle`. It runs `rachi-idled` (`tools/rachi-idled`); `upower` is an optional dependency of the `rachi` package (the power source; without it mains is assumed).
 The daemon needs `WAYLAND_DISPLAY` and `NIRI_SOCKET` in the environment of the user manager (the screens go through
 `niri msg action power-off-monitors`/`power-on-monitors`). Tests: `tools/rachi/tests/idle_unit.rs` (lint),
 `tools/rachi/tests/idle.rs` (the sleep sequence against the real `rachi lock`, the fake lock and fake logind).

@@ -274,6 +274,30 @@ fn assert_rachi_agrees(agent: &mut Agent) {
     }
 }
 
+/// The installer enabled the idle daemon for every user: it came up with the session by itself.
+fn assert_idle_daemon(agent: &mut Agent) {
+    let state = format!(
+        "user=$(id -u {USER}); sudo -u {USER} env XDG_RUNTIME_DIR=/run/user/$user \
+         DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$user/bus systemctl --user"
+    );
+    let started = Instant::now();
+    while ask(
+        agent,
+        &format!("{state} is-active rachi-idle.service; true"),
+    ) != "active"
+    {
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "the idle daemon does not run in the session:\n{}",
+            ask(
+                agent,
+                &format!("{state} status rachi-idle.service 2>&1; true")
+            )
+        );
+        sleep(Duration::from_secs(2));
+    }
+}
+
 fn assert_session_and_units(agent: &mut Agent) {
     let probe = format!("pgrep -u {USER} -x niri | head -n 1");
     let started = Instant::now();
@@ -389,6 +413,7 @@ fn install_erase_uefi() {
         niri,
         "niri did not stay up"
     );
+    assert_idle_daemon(&mut agent);
 
     let failed = ask(&mut agent, "systemctl --failed --no-legend");
     println!("== failed units\n{failed}");

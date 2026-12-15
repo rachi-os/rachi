@@ -445,7 +445,14 @@ impl Job for StepJob {
                 format!("create the users: {}", names.join(", "))
             }
             Step::Session { .. } => "set up the login screen and the session".to_owned(),
-            Step::Services { enable } => format!("enable the services: {}", enable.join(", ")),
+            Step::Services {
+                enable,
+                enable_for_users,
+            } => format!(
+                "enable the services: {}; for every user: {}",
+                enable.join(", "),
+                enable_for_users.join(", ")
+            ),
             Step::Finish { .. } => "write the install record".to_owned(),
             Step::Bootloader { .. } => "install the boot loader".to_owned(),
             Step::Initramfs {
@@ -794,10 +801,18 @@ impl Job for StepJob {
                     .system
                     .write(&paths.greeter_config(), text.as_bytes(), 0o644)
             }
-            Step::Services { enable } => {
-                let mut argv = vec!["systemctl", "enable"];
-                argv.extend(enable.iter().map(String::as_str));
-                context.system.run_in(context.target, &argv, None)?;
+            Step::Services {
+                enable,
+                enable_for_users,
+            } => {
+                for (command, units) in [
+                    (&["systemctl", "enable"][..], enable),
+                    (&["systemctl", "--global", "enable"][..], enable_for_users),
+                ] {
+                    let units = units.iter().map(String::as_str);
+                    let argv: Vec<&str> = command.iter().copied().chain(units).collect();
+                    context.system.run_in(context.target, &argv, None)?;
+                }
                 self.mark(context)
             }
             Step::Bootloader {
