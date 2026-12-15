@@ -1,0 +1,2 @@
+module Rachi.Shell.Plugins
+PluginHost 1.0 PluginHost.qml

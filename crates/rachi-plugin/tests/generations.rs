@@ -115,3 +115,24 @@ fn generations_vanish_with_runtime_dir() {
     assert!(!loads.exists());
     assert!(root.path().join("plugins/alpha/marker").exists());
 }
+
+#[test]
+fn open_resumes_the_session_of_a_one_shot_helper() {
+    let root = TempDir::new().unwrap();
+    let loads = root.path().join("loads");
+    let scan = scan_of(root.path(), &["alpha"]);
+    let mut first_call = Generations::open(&loads).unwrap();
+    assert_eq!(first_call.advance(7, &scan).unwrap(), Some(1));
+    drop(first_call);
+
+    let mut second_call = Generations::open(&loads).unwrap();
+    assert_eq!(second_call.current(), Some(1));
+    assert_eq!(second_call.advance(7, &scan).unwrap(), None);
+    assert_eq!(second_call.advance(8, &scan).unwrap(), Some(2));
+    drop(second_call);
+
+    let mut third_call = Generations::open(&loads).unwrap();
+    assert_eq!(third_call.current(), Some(2));
+    assert!(third_call.release(1).unwrap(), "g1 was in use at the time");
+    assert!(!loads.join("g1").exists());
+}

@@ -36,7 +36,7 @@ pub struct MemShellHost {
 }
 
 impl MemShellHost {
-    /// A shell with all eight declared capabilities and no actions.
+    /// A shell with all nine declared capabilities and no actions.
     pub fn new() -> Self {
         Self::with_caps(CapSet::of(&shell::ALL))
     }

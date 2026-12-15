@@ -11,7 +11,7 @@ must pass. Nothing here draws or links Qt; the real shell lives in `apps/rachi-s
 | `host.rs` | `ShellHost`: show notifications (all or one), ask the daemon to dismiss one, show launcher results, show an OSD event, take a desktop update, run an action of the registry, `summon`; `id()` and `caps()` |
 | `model.rs` | `Notification`, `LauncherResult`, `OsdKind` (topic per indicator), `OsdEvent`, `Desktop`, `DesktopUpdate` |
 | `route.rs` | `route_topic`: the one home of the topic names; `notify.state`/`notify.event`, `wm.workspaces`/`wm.windows`/`wm.outputs` and the OSD topics become calls on the host; a missing `shell.*` cap is code 6, a bad payload `input.invalid`, an unknown topic `Routed::Ignored` |
-| `mem.rs` | `MemShellHost` (`shell.mem`): all eight `shell.*` caps by default, records every `Call`, keeps what it was shown, `restart()` forgets it all |
+| `mem.rs` | `MemShellHost` (`shell.mem`): all nine `shell.*` caps by default, records every `Call`, keeps what it was shown, `restart()` forgets it all |
 | `contract/` | `Fixture`, `CASES`, `run_all` (see below) |
 
 The desktop (workspaces, windows, outputs) comes from `wm.*` topics only; the shell never asks a compositor.

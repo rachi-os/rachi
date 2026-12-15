@@ -1,10 +1,16 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Rachi.Shell.Plugins
 
 // PLACEHOLDER of the shell (M9 T36): one empty layer-shell surface per output, nothing drawn and no input taken.
-// The design comes with the owner. The plugin host (T37) fills it; the adapter `Rachi.Shell.Ipc` is not used yet.
+// The design comes with the owner. `PluginHost` loads the QML of the enabled plugins (M9 T37); the adapter
+// `Rachi.Shell.Ipc` is not used yet.
 ShellRoot {
+    PluginHost {
+        command: ["rachi", "plugin", "loads", "--json"]
+    }
+
     Variants {
         model: Quickshell.screens
 

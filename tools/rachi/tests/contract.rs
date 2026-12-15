@@ -200,6 +200,12 @@ impl Row {
             };
             return world.rachi(&arguments[1..]);
         }
+        if arguments.starts_with(&["plugin", "loads"]) && matches!(self.answer, Answer::Data) {
+            let runtime = tempfile::tempdir().expect("a runtime directory");
+            let mut command = sandbox.command(self.uid, &arguments);
+            command.env("XDG_RUNTIME_DIR", runtime.path());
+            return command.arg("--json").output().expect("rachi starts");
+        }
         let resolved: Vec<String> = arguments
             .iter()
             .map(|argument| sandbox.resolve(argument))
@@ -911,6 +917,8 @@ const TABLE: &[Row] = &[
     refuses("plugin revision bump", 2, "input.invalid").with(&["--system", "--transaction", "a b"]),
     refuses("plugin revision bump", 2, "input.invalid"),
     refuses("plugin recover", 2, "input.invalid"),
+    gives("plugin loads", 0),
+    refuses("plugin loads", 2, "input.invalid"),
     refuses("plugin update", 4, "plugin.manifest_invalid")
         .with(&["@packages/a.clock"])
         .on(an_installed_package_then_one_with_findings),

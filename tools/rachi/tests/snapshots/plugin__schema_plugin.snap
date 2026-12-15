@@ -248,6 +248,90 @@ expression: report
       "title": "Listing",
       "type": "object"
     },
+    "loads": {
+      "$defs": {
+        "Entry": {
+          "description": "One QML file the host loads.",
+          "properties": {
+            "file": {
+              "description": "The file, inside the generation directory.",
+              "type": "string"
+            },
+            "plugin": {
+              "type": "string"
+            },
+            "point": {
+              "description": "The extension point (`bar-widget`, `desktop-widget`, ...).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "plugin",
+            "point",
+            "file"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What the command prints.",
+      "properties": {
+        "changed": {
+          "description": "A generation was made by this run.",
+          "type": "boolean"
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "type": "array"
+        },
+        "generation": {
+          "description": "The number of the newest generation.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pending": {
+          "description": "Some `revision.json` does not exist yet, and a file watch cannot see one appear: the host asks again\nfrom time to time until this is false.",
+          "type": "boolean"
+        },
+        "plugins": {
+          "description": "The ids of the plugins in the generation, in load order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "released": {
+          "description": "The generations this run removed.",
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "watch": {
+          "description": "The `revision.json` files that exist; a change of one makes the host run this again.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "generation",
+        "changed",
+        "watch",
+        "pending",
+        "plugins",
+        "entries",
+        "released"
+      ],
+      "title": "Loads",
+      "type": "object"
+    },
     "new": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "description": "What `rachi plugin new` prints.",

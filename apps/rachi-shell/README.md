@@ -7,6 +7,9 @@ comes with the owner. No Rust crate here; the daemons are Rust, this directory i
 |---|---|
 | `shell.qml` | the entry: one empty layer-shell surface per output (background layer, transparent, empty input region); draws nothing |
 | `Rachi/Shell/Ipc/IpcClient.qml` | the module `Rachi.Shell.Ipc`, a host adapter (in `HOST_ADAPTERS` of `rachi-dev qml-lint`): one Quickshell `Socket` to a `rachi-ipc` daemon |
+| `shell.qml` also holds one `PluginHost` | see "The plugin host" |
+| `Rachi/Shell/Plugins/PluginHost.qml` | the module `Rachi.Shell.Plugins`, a host adapter (in `HOST_ADAPTERS`): runs `rachi plugin loads`, watches `revision.json`, loads the QML it names |
+| `tests/plugins-probe.qml` | the config of `tools/rachi/tests/shell_plugins.rs`: the plugin host and one line per generation |
 | `tests/probe.qml` | the config the tests run: the adapter and `console.log` of what it reports; opens no window |
 
 ## The adapter
@@ -17,11 +20,28 @@ comes with the owner. No Rust crate here; the daemons are Rust, this directory i
 be made, it retries after `minRetryMs` (250), doubling up to `maxRetryMs` (5000); a `hello` resets the delay,
 and every new connection subscribes again, so a restarted daemon gives a fresh `stateReceived`.
 
+## The plugin host (05.3)
+
+`PluginHost { command }` runs `command` (`rachi plugin loads --json`) at start and again when a `revision.json` it was told
+of changes. That command is the logic and it is Rust: it reads the receipts and `revision.json` of both places, keeps
+only enabled plugins the enabled shell can host (`rachi_plugin::host`), makes the generation `g<N>` under
+`$XDG_RUNTIME_DIR/rachi/plugin-loads` when a revision moved, and prints the QML files by their path inside `g<N>` and
+the `revision.json` files to watch. The host creates one `Loader` per file; a new generation means new URLs, so an
+updated plugin is compiled again without a restart. A moment after the switch (`releaseDelayMs`, 500) it runs the command
+with `--release <old N>` and the old directory goes.
+
+How the host learns of a change: Quickshell `FileView` with `watchChanges` on the two `revision.json` files, not a
+`rachi-ipc` topic. No daemon owns plugins (decision 5 of M9), and the writers of the revision (`rachi plugin`, the pacman
+hook, as root) are not daemons either, so the file is the one signal they all already produce. A file watch does not see
+a file appear, so while a `revision.json` is absent (`pending`) the host asks again every `pollMs` (5000): the command is
+cheap and makes no generation when nothing moved. Directories without a receipt never reach the host: the command does
+not list them. Slots (placing the loaded items in the bar) come with the bar; today a loaded file is just created.
+
 ## Tests
 
 `crates/rachi-ipc/tests/shell_adapter.rs` starts a real `rachi-ipc` server in a temporary directory and Quickshell
 offscreen (`QT_QPA_PLATFORM=offscreen`, `QML_IMPORT_PATH=apps/rachi-shell`) with `tests/probe.qml`:
-`adapter_gets_state_then_events`, `adapter_reconnects_after_daemon_restart`. They run in the `qml` job of CI.
+`adapter_gets_state_then_events`, `adapter_reconnects_after_daemon_restart`. They run in the `qml` job of CI. The plugin host is tested in `tools/rachi/tests/shell_plugins.rs` (Quickshell offscreen over a sandbox, the real `rachi plugin loads`) and `plugin_loads.rs` (the command alone).
 `shell.qml` itself needs a compositor (layer-shell), so it is only loaded in the VM (T45, T51).
 
 ## Packaging

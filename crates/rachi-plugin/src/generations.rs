@@ -8,6 +8,9 @@
 //!
 //! Lifecycle of a generation: made by [`Generations::advance`] (current), replaced as current by the
 //! next `advance` (still in use), removed by [`Generations::release`]. The current one is never removed.
+//!
+//! A caller that lives for one command (the helper the shell runs on each revision change) uses
+//! [`Generations::open`]: the state is kept in `state.json` inside the loads directory and read back.
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -15,7 +18,19 @@ use std::io;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 use crate::installed::Scan;
+
+const STATE_FILE: &str = "state.json";
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SavedState {
+    next_number: u64,
+    current: Option<(u64, u64)>,
+    in_use: BTreeSet<u64>,
+}
 
 /// The generations of one session.
 #[derive(Debug)]
@@ -39,6 +54,35 @@ impl Generations {
             next_number: 1,
             current: None,
             in_use: BTreeSet::new(),
+        })
+    }
+
+    fn save(&self) -> io::Result<()> {
+        let state = SavedState {
+            next_number: self.next_number,
+            current: self.current,
+            in_use: self.in_use.clone(),
+        };
+        let text = serde_json::to_string(&state).map_err(io::Error::other)?;
+        let staging = self.loads_dir.join(format!("{STATE_FILE}.tmp"));
+        fs::write(&staging, text)?;
+        fs::rename(staging, self.loads_dir.join(STATE_FILE))
+    }
+
+    /// Continues the session `loads_dir` holds, or begins one (see [`Generations::start`]) when it holds
+    /// none or its state cannot be read.
+    pub fn open(loads_dir: &Path) -> io::Result<Self> {
+        let saved = fs::read_to_string(loads_dir.join(STATE_FILE))
+            .ok()
+            .and_then(|text| serde_json::from_str::<SavedState>(&text).ok());
+        let Some(saved) = saved else {
+            return Self::start(loads_dir);
+        };
+        Ok(Self {
+            loads_dir: loads_dir.to_owned(),
+            next_number: saved.next_number,
+            current: saved.current,
+            in_use: saved.in_use,
         })
     }
 
@@ -73,6 +117,7 @@ impl Generations {
             self.in_use.insert(previous);
         }
         self.current = Some((number, revision));
+        self.save()?;
         Ok(Some(number))
     }
 
@@ -84,6 +129,7 @@ impl Generations {
         }
         fs::remove_dir_all(self.generation_dir(number))?;
         self.in_use.remove(&number);
+        self.save()?;
         Ok(true)
     }
 

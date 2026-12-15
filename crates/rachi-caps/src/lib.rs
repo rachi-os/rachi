@@ -247,13 +247,13 @@ pub mod wm {
 
 /// Capabilities of the modules of kind `shell`: the desktop shell.
 ///
-/// `shell.slots` is not here: its row is declared in the change that brings
-/// the code hosting the slots (01.7), not before.
 pub mod shell {
     use super::Cap;
 
     /// A QML host with `Rachi.Ui`; plugins that draw in the shell need it.
     pub const QML_HOST: Cap = Cap::new("shell.qml_host");
+    /// Hosting of the extension points for plugins (05.3): the shell loads their QML through generations.
+    pub const SLOTS: Cap = Cap::new("shell.slots");
     /// The bar.
     pub const BAR: Cap = Cap::new("shell.bar");
     /// The Control Center.
@@ -270,8 +270,9 @@ pub mod shell {
     pub const LOCK: Cap = Cap::new("shell.lock");
 
     /// Every capability of the kind declared today, in the order of the registry.
-    pub const ALL: [Cap; 8] = [
+    pub const ALL: [Cap; 9] = [
         QML_HOST,
+        SLOTS,
         BAR,
         CONTROL_CENTER,
         LAUNCHER_UI,
@@ -376,6 +377,7 @@ mod tests {
             names,
             [
                 "shell.qml_host",
+                "shell.slots",
                 "shell.bar",
                 "shell.control_center",
                 "shell.launcher_ui",
@@ -388,8 +390,8 @@ mod tests {
     }
 
     #[test]
-    fn shell_slots_not_declared_without_code() {
-        assert!(shell::ALL.iter().all(|cap| cap.name() != "shell.slots"));
+    fn shell_slots_are_declared_with_the_code_that_hosts_them() {
+        assert!(shell::ALL.contains(&shell::SLOTS));
     }
 
     #[test]

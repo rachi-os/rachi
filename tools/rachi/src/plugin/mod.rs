@@ -11,6 +11,7 @@ mod enable;
 mod install;
 mod inventory;
 mod list;
+mod loads;
 mod new;
 mod recover;
 mod remove;
@@ -89,6 +90,13 @@ pub enum Command {
     Revision {
         #[command(subcommand)]
         command: RevisionCommand,
+    },
+    /// What the shell host loads: makes a new generation `g<N>` when a revision moved and prints the
+    /// QML files of the enabled plugins in it, with the files to watch; run by the shell, not by hand
+    Loads {
+        /// Remove this old generation, now that the shell no longer uses it (repeatable)
+        #[arg(long, value_name = "N")]
+        release: Vec<u64>,
     },
     /// Write a new plugin that passes `validate`: manifest, service, UI file, README, LICENSE, AGENTS.md
     New {
@@ -172,6 +180,7 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
                     ..
                 },
         } => bump::run(transaction.as_deref(), dry_run.dry_run, environment),
+        Command::Loads { release } => loads::run(release, environment),
         Command::Recover { plugin, dry_run } => recover::run(plugin, dry_run.dry_run, environment),
         Command::Rollback { plugin, dry_run } => {
             remove::run(remove::Take::Rollback, plugin, dry_run.dry_run, environment)
@@ -209,6 +218,7 @@ pub fn schema() -> Result<Value, AgentError> {
             "rollback": output_schema::<transaction::Transaction>(),
             "uninstall": output_schema::<transaction::Transaction>(),
             "revision bump": output_schema::<bump::Bump>(),
+            "loads": output_schema::<loads::Loads>(),
             "recover": output_schema::<recover::Recovered>(),
             "new": output_schema::<new::Scaffolded>(),
             "enable": output_schema::<enable::Changed>(),

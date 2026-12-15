@@ -10,6 +10,7 @@ pub mod layout;
 pub mod lock;
 pub mod notify;
 pub mod plugin;
+pub mod quickshell;
 pub mod wm;
 
 #[path = "../../../../crates/rachi-wallpaper-net/tests/support/server.rs"]

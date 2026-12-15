@@ -12,6 +12,9 @@ use super::{Finding, QmlLintRule};
 /// - `LockHost.qml` of the lock starts `rachi-lock-bridge` with `Process` (`apps/rachi-lock/README.md`).
 /// - `IpcClient.qml` of the shell talks to a `rachi-ipc` daemon through `Quickshell.Io` (`apps/rachi-shell/README.md`).
 ///
+/// - `PluginHost.qml` of the shell runs `rachi plugin loads` with `Process`, watches `revision.json` with `FileView` and loads
+///   the plugin QML it is told of (`apps/rachi-shell/README.md`).
+///
 /// The first two also hold the key-walk loop of `fill` (05.2 open question 4, waiting for the owner): an exception
 /// from every rule of this module, as variant (a) of that question.
 pub const HOST_ADAPTERS: &[&str] = &[
@@ -19,6 +22,7 @@ pub const HOST_ADAPTERS: &[&str] = &[
     "qml/experiments/shell/ShellHost.qml",
     "apps/rachi-lock/LockHost.qml",
     "apps/rachi-shell/Rachi/Shell/Ipc/IpcClient.qml",
+    "apps/rachi-shell/Rachi/Shell/Plugins/PluginHost.qml",
 ];
 
 /// A JS function longer than this many lines (from `function` to its closing brace) is a finding.
@@ -228,7 +232,7 @@ mod tests {
             assert!(rules(adapter, source).is_empty(), "{adapter}");
         }
         assert!(!rules("qml/experiments/Probe.qml", source).is_empty());
-        assert_eq!(HOST_ADAPTERS.len(), 4);
+        assert_eq!(HOST_ADAPTERS.len(), 5);
     }
 
     #[test]

@@ -9,12 +9,7 @@ use rachi_caps::{Cap, CapSet, boot, fs, pkg, shell, wm};
 
 use crate::manifest::Manifest;
 
-/// The slots of the host: hosting of the extension points.
-///
-/// Pending (T37): the row `shell.slots` is declared in `rachi_caps::shell` in the change that
-/// brings the code hosting the slots (01.7). Until then the name lives here and is not part of
-/// the registry of `rachi-caps`.
-pub const SLOTS: Cap = Cap::new("shell.slots");
+pub use rachi_caps::shell::SLOTS;
 
 /// One row of the table of 05.3: an extension point and what the host must declare for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,7 +51,7 @@ pub fn row_of(point: &str) -> Option<&'static Row> {
     TABLE.iter().find(|row| row.point == point)
 }
 
-/// A capability by its name: the registry of 01.7 plus the pending [`SLOTS`].
+/// A capability by its name in the registry of 01.7.
 pub fn find_cap(name: &str) -> Option<Cap> {
     let registry = [
         &fs::ALL[..],
@@ -65,7 +60,6 @@ pub fn find_cap(name: &str) -> Option<Cap> {
         &pkg::ALL,
         &wm::ALL,
         &shell::ALL,
-        &[SLOTS],
     ];
     registry
         .into_iter()

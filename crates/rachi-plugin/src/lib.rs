@@ -12,6 +12,7 @@ pub mod identity;
 pub mod install;
 pub mod installed;
 pub mod ipc_gate;
+pub mod loads;
 pub mod manifest;
 pub mod negative_tests;
 pub mod pending;
