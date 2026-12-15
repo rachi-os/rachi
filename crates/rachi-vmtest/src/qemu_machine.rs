@@ -13,6 +13,8 @@ use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use serde_json::json;
+
 use crate::agent::AgentClient;
 use crate::error::{Result, VmError};
 use crate::keys;
@@ -384,6 +386,18 @@ impl Machine for QemuMachine {
         // The table is the one set of names both hypervisors accept.
         keys::scancodes(keys)?;
         self.qmp()?.send_keys(keys)
+    }
+
+    fn click(&mut self) -> Result<()> {
+        // The tablet's axes run to 0x7fff whatever the size of the screen.
+        let axis = |name: &str| json!({ "type": "abs", "data": { "axis": name, "value": 0x4000 } });
+        let button =
+            |down: bool| json!({ "type": "btn", "data": { "down": down, "button": "left" } });
+        let mut qmp = self.qmp()?;
+        qmp.send_input(&[axis("x"), axis("y")])?;
+        qmp.send_input(&[button(true)])?;
+        sleep(KEY_GAP);
+        qmp.send_input(&[button(false)])
     }
 
     fn type_text(&mut self, text: &str) -> Result<()> {

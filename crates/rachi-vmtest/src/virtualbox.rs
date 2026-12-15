@@ -413,6 +413,12 @@ impl Machine for VirtualBoxMachine {
         self.control(&arguments)
     }
 
+    fn click(&mut self) -> Result<()> {
+        Err(VmError::Unsupported(
+            "a click of the pointer: VBoxManage has no command for one".to_owned(),
+        ))
+    }
+
     fn type_text(&mut self, text: &str) -> Result<()> {
         // Through a file that only this user reads: what is typed may be a
         // passphrase, and a command line is visible to every process.

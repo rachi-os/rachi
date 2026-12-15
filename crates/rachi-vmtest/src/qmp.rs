@@ -90,6 +90,12 @@ impl<S: Read + Write> Qmp<S> {
             .map(drop)
     }
 
+    /// Sends events of the pointer and the keyboard as QEMU's `input-send-event` takes them.
+    pub fn send_input(&mut self, events: &[Value]) -> Result<()> {
+        self.execute("input-send-event", Some(json!({ "events": events })))
+            .map(drop)
+    }
+
     pub fn quit(&mut self) -> Result<()> {
         self.execute("quit", None).map(drop)
     }
@@ -218,6 +224,23 @@ mod tests {
         });
         let mut qmp = Qmp::handshake(client).unwrap();
         qmp.screendump(Path::new("shots/a.png")).unwrap();
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn send_input_passes_the_events_on() {
+        let (client, server) = fake_server(|reader, writer| {
+            let request = read_request(reader);
+            assert_eq!(
+                request,
+                json!({"execute":"input-send-event","arguments":{"events":[
+                    {"type":"btn","data":{"down":true,"button":"left"}}]}})
+            );
+            writeln!(writer, r#"{{"return":{{}}}}"#).unwrap();
+        });
+        let mut qmp = Qmp::handshake(client).unwrap();
+        let press = json!({"type":"btn","data":{"down":true,"button":"left"}});
+        qmp.send_input(&[press]).unwrap();
         server.join().unwrap();
     }
 

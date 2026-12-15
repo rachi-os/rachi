@@ -243,6 +243,9 @@ pub trait Machine {
     /// Types text on the machine's keyboard.
     fn type_text(&mut self, text: &str) -> Result<()>;
 
+    /// Puts the machine's pointer in the middle of the screen and clicks its left button.
+    fn click(&mut self) -> Result<()>;
+
     /// Saves the machine's disk and firmware settings under a name. QEMU
     /// needs the machine off for it.
     fn snapshot(&mut self, label: &str) -> Result<()>;

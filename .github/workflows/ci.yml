@@ -131,6 +131,9 @@ jobs:
         run: cargo run -q -p rachi-dev -- qml-lint
       - name: Shell adapter against a real rachi-ipc server
         run: cargo test -p rachi-ipc --test shell_adapter
+      # The probe of ui_frame_budget without a compositor: within the budget, and a fake slow frame misses it.
+      - name: Frame probe, headless
+        run: cargo test -p rachi-vmtest --test frame
       - name: Lock adapter against a bridge that dies
         run: cargo test -p rachi-lock-bridge --test lock_host
       - name: Applications

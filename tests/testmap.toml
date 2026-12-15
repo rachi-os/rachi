@@ -63,6 +63,11 @@ tests = ["vm:shell_none_plugin_permission_denied", "vm:shell_rachi_plugin_permis
 paths = ["apps/rachi-shell/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "distributions/arch/packaging/plugin/**", "scripts/vmtest-live.sh"]
 tests = ["vm:shell_none_shell_smoke", "vm:shell_rachi_shell_smoke", "vm:shell_none_two_outputs_are_listed_by_wm_outputs", "vm:shell_rachi_two_outputs_are_listed_by_wm_outputs"]
 
+# The frame after an input, within the budget: the probe is QML of the shell's tests, the scenario its reader.
+[[map]]
+paths = ["apps/rachi-shell/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "scripts/vmtest-live.sh"]
+tests = ["crate:rachi-vmtest", "vm:shell_rachi_ui_frame_budget"]
+
 # The idle daemon locks through the lock screen and runs as a packaged unit: the VM scenarios.
 [[map]]
 paths = ["crates/rachi-idle-core/**", "crates/rachi-idle-daemon/**", "tools/rachi-idled/**", "crates/rachi-config/src/power.rs", "apps/rachi-lock/**", "distributions/arch/packaging/lock/**", "scripts/vmtest-live.sh"]

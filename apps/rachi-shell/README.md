@@ -42,6 +42,14 @@ not list them. Slots (placing the loaded items in the bar) come with the bar; to
 `crates/rachi-ipc/tests/shell_adapter.rs` starts a real `rachi-ipc` server in a temporary directory and Quickshell
 offscreen (`QT_QPA_PLATFORM=offscreen`, `QML_IMPORT_PATH=apps/rachi-shell`) with `tests/probe.qml`:
 `adapter_gets_state_then_events`, `adapter_reconnects_after_daemon_restart`. They run in the `qml` job of CI. The plugin host is tested in `tools/rachi/tests/shell_plugins.rs` (Quickshell offscreen over a sandbox, the real `rachi plugin loads`) and `plugin_loads.rs` (the command alone).
+`tests/FrameProbe.qml` is the item of `ui_frame_budget` (an input gets its frame within 50 ms at the effect level
+`none`): a click changes its colour, and it reports the wall clock of the handler, of the swap of the frame with the
+change and of the swap of the frame after it, with the time the event itself carries. `tests/frame-probe.qml` runs it
+headless with clicks of Qt Test, `tests/frame-probe-layer.qml` on a layer of its own in a session;
+`crates/rachi-vmtest/tests/frame.rs` reads the lines, has the budget and says what is and is not measured (see the
+[README of rachi-vmtest](../../crates/rachi-vmtest/README.md)). The probe is a window of its own Quickshell, not an item
+of `shell.qml`: the placeholder takes no input. The half of `ui_frame_budget` about the cold start of `rachi-hub`
+(800 ms) is NOT RUN, there is no `rachi-hub`.
 `shell.qml` itself needs a compositor (layer-shell), so it is only loaded in the VM: `boots_to_session` (`crates/rachi-vmtest/tests/shell.rs`), and `shell_smoke` and `two_outputs_are_listed_by_wm_outputs` (`tests/surfaces.rs`): one surface on every output, also on one plugged in later, back after the shell is killed, and the session kept when the shell or a plugin service dies.
 
 ## Packaging

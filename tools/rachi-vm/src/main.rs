@@ -653,6 +653,9 @@ mod tests {
         fn type_text(&mut self, _text: &str) -> rachi_vmtest::Result<()> {
             self.note("type")
         }
+        fn click(&mut self) -> rachi_vmtest::Result<()> {
+            self.note("click")
+        }
         fn snapshot(&mut self, _label: &str) -> rachi_vmtest::Result<()> {
             self.note("snapshot")
         }

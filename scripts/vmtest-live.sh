@@ -2,7 +2,9 @@
 # Boots a test live image in a VM and checks that it reaches a working session,
 # carries what the shell needs, stays locked when the lock screen dies and is locked by the idle daemon,
 # gives a plugin service only the rights of its manifest, keeps the session when the shell or a plugin
-# service dies and gives the shell a surface on every output, then installs from it on empty disks and boots what was installed. The
+# service dies, gives the shell a surface on every output and draws the frame after an input within
+# the budget (the half of ui_frame_budget about the cold start of rachi-hub is NOT RUN: there is no
+# rachi-hub), then installs from it on empty disks and boots what was installed. The
 # installations run on UEFI but the two that are about a BIOS machine
 # (install_erase_bios, install_resume_bios_initramfs): those start SeaBIOS
 # and look at what was installed with `rachi` built from the working copy.
@@ -69,6 +71,10 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
         # The shell in a running session: a surface on every output, also on one plugged in later,
         # and the session kept when the shell or a plugin service is killed.
         VMTEST_FIRMWARE=uefi vmtest_run surfaces --ignored --nocapture "${@:3}"
+        # ui_frame_budget, the part of CI: an input gets its frame within 50 ms at the effect level
+        # `none`, drawn by llvmpipe. Last of the session scenarios, so no other machine runs beside it.
+        VMTEST_FIRMWARE=uefi vmtest_run frame --ignored --nocapture "${@:3}"
+        echo "ui_frame_budget: NOT RUN: cold start of rachi-hub within 800 ms (rachi-hub does not exist)"
     fi
 done
 export VMTEST_FIRMWARE="${VMTEST_INSTALL_FIRMWARE:-uefi}"
