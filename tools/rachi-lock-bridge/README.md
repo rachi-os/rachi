@@ -48,5 +48,10 @@ only) and counting goes on in memory for this run.
 The pause is not restarted by an attempt during it, and not shortened by one: the end is fixed when the wrong
 password that began it is counted.
 
+If the bridge itself dies, the QML starts a new one (`LockHost.qml`): it reads the same record, so the count
+and a running pause are the same, and it is told `locked` again. `tests/lock_host.rs` runs that adapter under
+Quickshell (offscreen, skipped without `quickshell`; `REQUIRE_QT=1` makes the skip a failure) with a fake
+bridge that is killed.
+
 The pipe closing (the QML died) ends it. It never reads a password from anywhere but the pipe and never
 writes one anywhere.

@@ -21,7 +21,10 @@ use std::thread::sleep;
 use rachi_vmtest::{Agent, ShellKind, vmtest};
 use serde_json::Value;
 
-use common::session::{SESSION_USER, Session, in_session, wait_for_session};
+use common::session::{
+    SESSION_USER, SHELL_UNIT, Session, enable_shell, enabled_shells, in_session, user_manager,
+    wait_for_session,
+};
 use common::{live_machine_of, power_off, shell};
 
 const LIMIT: Duration = Duration::from_secs(60);
@@ -235,8 +238,6 @@ fn shell_packages_present() {
     power_off(&mut scenario, agent);
 }
 
-/// The unit of `rachi-mod-shell-rachi` that runs the shell.
-const SHELL_UNIT: &str = "rachi-shell.service";
 /// The end of what the unit runs Quickshell with: the place is the package's.
 const SHELL_CONFIGURATION: &str = "/rachi/shell";
 /// How long the shell, or its absence, is watched: a process that starts and
@@ -251,21 +252,6 @@ const TOOLING: [(&str, &[i32]); 3] = [
     ("rachi snap list --json", &[0]),
 ];
 
-/// The shells `rachi module list` says are enabled.
-fn enabled_shells(agent: &mut Agent) -> Vec<String> {
-    let (code, text) = shell(agent, "rachi module list --kind shell --json", LIMIT);
-    assert_eq!(code, Some(0), "`rachi module list` failed:\n{text}");
-    let list: Value = serde_json::from_str(&text)
-        .unwrap_or_else(|error| panic!("`rachi module list --json` is no JSON ({error}):\n{text}"));
-    list["modules"]
-        .as_array()
-        .expect("the list has modules")
-        .iter()
-        .filter(|module| module["enabled"] == true)
-        .filter_map(|module| module["address"].as_str().map(str::to_owned))
-        .collect()
-}
-
 /// The Quickshell processes of the session user, one per line with the command line.
 fn quickshell_processes(agent: &mut Agent) -> String {
     shell(
@@ -274,29 +260,6 @@ fn quickshell_processes(agent: &mut Agent) -> String {
         LIMIT,
     )
     .1
-}
-
-/// A command for the user's own service manager.
-fn user_manager(agent: &mut Agent, session: &Session, command: &str) -> (Option<i32>, String) {
-    let script = format!(
-        "{} systemctl --user {command} 2>&1",
-        session.as_user_of_the_manager()
-    );
-    shell(agent, &script, LIMIT)
-}
-
-/// Turns `module` on the way a user does: the module through `rachi module
-/// enable`, as root, then its unit in the user's session.
-fn enable_shell(agent: &mut Agent, session: &Session, module: &str) {
-    let (code, said) = shell(
-        agent,
-        &format!("rachi module enable {module} --json"),
-        LIMIT,
-    );
-    println!("== rachi module enable {module}\n{said}");
-    assert_eq!(code, Some(0), "{module} was not enabled:\n{said}");
-    let (code, said) = user_manager(agent, session, &format!("enable --now {SHELL_UNIT}"));
-    assert_eq!(code, Some(0), "{SHELL_UNIT} was not started:\n{said}");
 }
 
 /// The environment of the user manager has the session's display and the

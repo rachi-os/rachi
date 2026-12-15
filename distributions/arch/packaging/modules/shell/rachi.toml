@@ -1,8 +1,10 @@
 id = "rachi"
 kind = "shell"
 contract = 1
-# No capability yet: none is declared before the code that provides it exists
-# (the nine rows of 01.7 arrive one by one with apps/rachi-shell). A shell
-# module without `shell.lock` is not enabled (ADR-0042 p. 4), so this one
-# cannot be enabled until the lock screen exists.
-caps = []
+# `shell.lock` is the one capability a shell module must have to be enabled (ADR-0042 p. 4): the
+# lock screen is a process of its own (rachi-lock.service of the package `rachi`), it locks through
+# ext-session-lock-v1, the password is checked by a child of its own PAM service, and a crash of
+# the shell or of the lock leaves the session locked (VM scenarios lock_client_crash and
+# lock_shell_crash). No other capability yet: none is declared before the code that provides it
+# exists (the other rows of 01.7 arrive one by one with apps/rachi-shell).
+caps = ["shell.lock"]

@@ -131,6 +131,8 @@ jobs:
         run: cargo run -q -p rachi-dev -- qml-lint
       - name: Shell adapter against a real rachi-ipc server
         run: cargo test -p rachi-ipc --test shell_adapter
+      - name: Lock adapter against a bridge that dies
+        run: cargo test -p rachi-lock-bridge --test lock_host
       - name: Applications
         run: |
           # The cxx-qt apps the check job skips: format, lints and tests, with Qt and Quickshell at hand.

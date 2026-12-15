@@ -16,6 +16,8 @@ ShellRoot {
     LockHost {
         id: host
 
+        // `secure` is true once the compositor confirmed the lock (ext-session-lock-v1 `locked`).
+        locked: lock.secure
         onGranted: lock.locked = false
         onPaused: seconds => {
             root.secondsLeft = seconds
@@ -38,9 +40,6 @@ ShellRoot {
         id: lock
 
         locked: true
-
-        // `secure` is true once the compositor confirmed the lock (ext-session-lock-v1 `locked`).
-        onSecureChanged: host.report(secure ? "locked" : "unlocked")
 
         WlSessionLockSurface {
             // The surface is made once per output, so its field is not visible from the root by id.

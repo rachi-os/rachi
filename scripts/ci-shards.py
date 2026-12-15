@@ -29,7 +29,7 @@ SCRIPTS = {
     "agentctl": ("scripts/vmtest-agentctl.sh", ["agentctl"]),
     "boot": ("scripts/vmtest-boot.sh", ["boot"]),
     "core": ("scripts/vmtest-core.sh", ["core"]),
-    "live": ("scripts/vmtest-live.sh", ["live", "install", "wm", "shell"]),
+    "live": ("scripts/vmtest-live.sh", ["live", "install", "wm", "shell", "lock"]),
     "pkg": ("scripts/vmtest-pkg.sh", ["pkg"]),
 }
 # Test files that the image workflow does not run, and who does.
@@ -42,6 +42,7 @@ FIRMWARES = {
     "core": ("uefi", "bios"),
     "install": ("uefi",),
     "live": ("uefi", "bios"),
+    "lock": ("uefi",),
     "pkg": ("uefi",),
     "shell": ("uefi",),
     "wm": ("uefi",),
@@ -53,7 +54,6 @@ LEFT_OUT = {
     ("core", "tx_rollback_other_kernel", "*"): "VMTEST_OTHER_KERNEL names no second kernel package",
     ("core", "tx_rollback_secure_boot", "bios"): "BIOS has no Secure Boot",
     ("core", "bios_loader_refuses_a_damaged_side_file", "uefi"): "it is about the BIOS boot loader",
-    ("shell", "shell_rachi_boots_to_session", "*"): "shell.rachi cannot be enabled until its manifest declares shell.lock (ADR-0042 p. 4), which waits for the lock scenarios",
 }
 
 BIOS = {"VMTEST_FIRMWARE": "bios"}
@@ -83,7 +83,7 @@ SHARDS = [
     ("core", {}, ["tx_rollback_root", "tx_rollback_secure_boot", "fs_contract_btrfs"]),
     ("core", BIOS, ["tx_rollback_power_cut"]),
     ("core", BIOS, ["doctor_clean", "doctor_fix_stray_image", "tx_rollback_root", "fs_contract_btrfs", "bios_loader_refuses_a_damaged_side_file"]),
-    ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "shell_packages_present", "shell_none_boots_to_session", "install_erase_uefi", "install_hibernate_resume"]),
+    ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "shell_packages_present", "shell_none_boots_to_session", "shell_rachi_boots_to_session", "shell_none_lock_client_crash", "shell_rachi_lock_client_crash", "shell_rachi_lock_shell_crash", "install_erase_uefi", "install_hibernate_resume"]),
     ("live", LIVE_BIOS, ["live_boots_rachios", "install_erase_bios", "install_resume_bios_initramfs"]),
     ("live", INSTALLS_ONLY, ["install_secure_boot", "install_luks", "install_resume_after_failure"]),
     ("live", INSTALLS_ON_BIOS, ["install_hibernate_resume"]),

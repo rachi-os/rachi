@@ -42,10 +42,47 @@ fn the_unit_runs_quickshell_on_the_installed_directory() {
     );
 }
 
+/// The settings that make the service manager of a user set `NoNewPrivileges` by itself
+/// (systemd.exec(5), `NoNewPrivileges=`): it cannot install a system call filter otherwise.
+const IMPLY_NO_NEW_PRIVILEGES: [&str; 17] = [
+    "NoNewPrivileges",
+    "SystemCallFilter",
+    "SystemCallArchitectures",
+    "SystemCallLog",
+    "RestrictAddressFamilies",
+    "RestrictNamespaces",
+    "RestrictRealtime",
+    "RestrictSUIDSGID",
+    "PrivateDevices",
+    "ProtectKernelTunables",
+    "ProtectKernelModules",
+    "ProtectKernelLogs",
+    "ProtectClock",
+    "ProtectHostname",
+    "MemoryDenyWriteExecute",
+    "LockPersonality",
+    "DynamicUser",
+];
+
+/// `pam_unix` checks the password of a user who is not root through the setuid helper
+/// `unix_chkpwd`. Under `NoNewPrivileges` the helper has no rights, every password is wrong and
+/// the session cannot be unlocked (seen in the VM, scenario `lock_client_crash`).
 #[test]
-fn the_unit_has_no_network() {
+fn the_unit_leaves_the_password_helper_its_setuid() {
     let text = unit();
-    assert_eq!(setting(&text, "RestrictAddressFamilies"), ["AF_UNIX"]);
+    let set: Vec<&str> = IMPLY_NO_NEW_PRIVILEGES
+        .into_iter()
+        .filter(|key| !setting(&text, key).is_empty())
+        .collect();
+    assert!(
+        set.is_empty(),
+        "these settings turn NoNewPrivileges on in a unit of the user: {set:?}"
+    );
+}
+
+#[test]
+fn the_unit_waits_for_no_network() {
+    let text = unit();
     let directives: Vec<&str> = text.lines().filter(|line| !line.starts_with('#')).collect();
     assert!(
         directives.iter().all(|line| !line.contains("network")),

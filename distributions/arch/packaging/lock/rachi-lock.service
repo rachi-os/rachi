@@ -11,9 +11,8 @@ Type=simple
 ExecStart=/usr/bin/quickshell --no-duplicate -p /usr/share/rachi/lock
 Restart=always
 RestartSec=0
-# No network. The Wayland socket, the bus and lock.sock are unix sockets; no setuid is blocked
-# (NoNewPrivileges would stop unix_chkpwd, which pam_unix needs for a user who is not root).
-RestrictAddressFamilies=AF_UNIX
-LockPersonality=yes
-RestrictRealtime=yes
-SystemCallArchitectures=native
+# No sandbox setting here, on purpose. In a unit of the user every setting that needs a system call
+# filter (RestrictAddressFamilies, LockPersonality, RestrictRealtime, SystemCallArchitectures, ...)
+# turns NoNewPrivileges on by itself, and then the setuid helper unix_chkpwd, through which pam_unix
+# checks the password of a user who is not root, has no rights: every password is wrong and the
+# session cannot be unlocked. tools/rachi-lock-bridge/tests/unit_file.rs keeps them out.

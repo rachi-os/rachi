@@ -19,6 +19,7 @@ const SCANCODES: &[(&str, &[u8])] = &[
     ("0", &[0x0b]),
     ("minus", &[0x0c]),
     ("equal", &[0x0d]),
+    ("backspace", &[0x0e]),
     ("tab", &[0x0f]),
     ("q", &[0x10]),
     ("w", &[0x11]),
@@ -121,6 +122,7 @@ mod tests {
             ["e0", "5b", "14", "94", "e0", "db"]
         );
         assert_eq!(scancodes(&["ret"]).unwrap(), ["1c", "9c"]);
+        assert_eq!(scancodes(&["backspace"]).unwrap(), ["0e", "8e"]);
         assert!(scancodes(&["hyper"]).is_err());
     }
 

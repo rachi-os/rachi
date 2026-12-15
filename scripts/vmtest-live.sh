@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Boots a test live image in a VM and checks that it reaches a working session
-# and carries what the shell needs, then installs from it on empty disks and boots what was installed. The
+# Boots a test live image in a VM and checks that it reaches a working session,
+# carries what the shell needs and stays locked when the lock screen dies, then installs from it on empty disks and boots what was installed. The
 # installations run on UEFI but the two that are about a BIOS machine
 # (install_erase_bios, install_resume_bios_initramfs): those start SeaBIOS
 # and look at what was installed with `rachi` built from the working copy.
@@ -51,11 +51,10 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
     if [ "$firmware" = uefi ]; then
         VMTEST_FIRMWARE=uefi vmtest_run wm --ignored --nocapture "${@:3}"
         # What the image carries for the shell and the lock, asked of the live system itself, and the
-        # contract of the kind `shell` in the state without one. With shell.rachi enabled it is left out
-        # (LEFT_OUT of ci-shards.py says why): name the test to try it.
-        left_out=(--skip shell_rachi_)
-        [[ " ${*:3} " == *" shell_rachi_"* ]] && left_out=()
-        VMTEST_FIRMWARE=uefi vmtest_run shell --ignored --nocapture "${left_out[@]}" "${@:3}"
+        # contract of the kind `shell`, with shell.rachi enabled and in the state without a shell.
+        VMTEST_FIRMWARE=uefi vmtest_run shell --ignored --nocapture "${@:3}"
+        # The lock screen: locked whatever dies, opened by the right password only.
+        VMTEST_FIRMWARE=uefi vmtest_run lock --ignored --nocapture "${@:3}"
     fi
 done
 export VMTEST_FIRMWARE="${VMTEST_INSTALL_FIRMWARE:-uefi}"

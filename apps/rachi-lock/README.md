@@ -8,7 +8,8 @@ comes with the owner (M9 T64). No Rust crate here: the code is QML, and the Rust
 | File | Does |
 |---|---|
 | `shell.qml` | the entry: `WlSessionLock` with `locked: true` from the start (a restart after a crash locks again), one `TextField` on the surface, disabled between `paused` and `resumed`, with one plain line of the time left (placeholder, the look comes with the owner) |
-| `LockHost.qml` | the host adapter: starts `rachi-lock-bridge` with `Process`, sends `check <password>`, `locked`, `unlocked` and gets `granted`, `denied`, `paused <seconds>` or `resumed` (an unknown line is ignored, never a grant) |
+| `LockHost.qml` | the host adapter: starts `rachi-lock-bridge` with `Process`, sends `check <password>`, `locked`, `unlocked` (its property `locked`, bound to `WlSessionLock.secure`) and gets `granted`, `denied`, `paused <seconds>` or `resumed` (an unknown line is ignored, never a grant). A bridge that exits is started again half a second later and told `locked` if the session is; the exit of a bridge never unlocks, and the attempts are counted in the bridge's record, so a new bridge goes on with the same count and pause. A new bridge has said nothing yet, so the field is open until it says `paused` |
+| `tests/probe.qml` | not installed: the probe of `tools/rachi-lock-bridge/tests/lock_host.rs`, which runs the adapter offscreen against a bridge that is killed |
 
 Installed to `/usr/share/rachi/lock/`; `rachi-lock.service` (`distributions/arch/packaging/lock/`) runs
 `quickshell -p` on that directory.
@@ -37,9 +38,11 @@ The bridge keeps it as `{"locked": true}` on `lock.sock` (`lock.state`, `lock.ev
 password. `rachi lock` waits for it. After a granted password the QML unlocks and says `unlocked`; the
 bridge stops the unit, so `Restart=always` brings the lock back only after a crash.
 
-## Checks only the VM can make (T45)
+## Checks
 
-QML is not run on the host. To confirm in the VM: that `WlSessionLock.secure` is the property for the
-`locked` event of the Quickshell in use (`onLockedChanged` is only the request); that `Process.write`
-reaches the bridge's standard input; the sandbox of the unit with PAM (`RestrictAddressFamilies=AF_UNIX`);
-`WAYLAND_DISPLAY` in the environment of the user manager; the case where the compositor refuses the lock.
+- `cargo test -p rachi-lock-bridge --test lock_host`: `LockHost.qml` under Quickshell, offscreen, with a fake
+  bridge that is killed twice: each time a new one is started, told `locked` and gets the next attempt, and
+  nothing is granted. No lock is taken there.
+- The lock itself runs only in a VM: `lock_client_crash` of `crates/rachi-vmtest/tests/lock.rs`
+  (`scripts/vmtest-live.sh <image.iso> <dir> lock_client_crash`), on the live image with niri, passwords typed
+  on the machine's keyboard through the real PAM stack.

@@ -1,15 +1,19 @@
 //! The graphical session of the live image: niri of the user `live`, started
-//! by greetd with `niri-session`.
+//! by greetd with `niri-session`; the user's service manager, and the shell
+//! turned on the way a user does it.
 
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use rachi_vmtest::Agent;
+use serde_json::Value;
 
 use super::{ask, shell};
 
 pub const SESSION_USER: &str = "live";
 pub const SESSION_LIMIT: Duration = Duration::from_secs(180);
+/// How long one command of the helpers below may take.
+const COMMAND_LIMIT: Duration = Duration::from_secs(60);
 
 /// What the session of the user holds that a program in it needs.
 pub struct Session {
@@ -85,4 +89,49 @@ pub fn wait_for_session(agent: &mut Agent) -> Session {
         );
         sleep(Duration::from_secs(2));
     }
+}
+
+/// The unit of `rachi-mod-shell-rachi` that runs the shell.
+pub const SHELL_UNIT: &str = "rachi-shell.service";
+
+/// The shells `rachi module list` says are enabled.
+pub fn enabled_shells(agent: &mut Agent) -> Vec<String> {
+    let (code, text) = shell(
+        agent,
+        "rachi module list --kind shell --json",
+        COMMAND_LIMIT,
+    );
+    assert_eq!(code, Some(0), "`rachi module list` failed:\n{text}");
+    let list: Value = serde_json::from_str(&text)
+        .unwrap_or_else(|error| panic!("`rachi module list --json` is no JSON ({error}):\n{text}"));
+    list["modules"]
+        .as_array()
+        .expect("the list has modules")
+        .iter()
+        .filter(|module| module["enabled"] == true)
+        .filter_map(|module| module["address"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// A command for the user's own service manager.
+pub fn user_manager(agent: &mut Agent, session: &Session, command: &str) -> (Option<i32>, String) {
+    let script = format!(
+        "{} systemctl --user {command} 2>&1",
+        session.as_user_of_the_manager()
+    );
+    shell(agent, &script, COMMAND_LIMIT)
+}
+
+/// Turns `module` on the way a user does: the module through `rachi module
+/// enable`, as root, then its unit in the user's session.
+pub fn enable_shell(agent: &mut Agent, session: &Session, module: &str) {
+    let (code, said) = shell(
+        agent,
+        &format!("rachi module enable {module} --json"),
+        COMMAND_LIMIT,
+    );
+    println!("== rachi module enable {module}\n{said}");
+    assert_eq!(code, Some(0), "{module} was not enabled:\n{said}");
+    let (code, said) = user_manager(agent, session, &format!("enable --now {SHELL_UNIT}"));
+    assert_eq!(code, Some(0), "{SHELL_UNIT} was not started:\n{said}");
 }

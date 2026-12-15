@@ -36,11 +36,11 @@ enabled by `rachi module enable`. The unit runs `quickshell --no-duplicate -p /u
 in its import path), restarts after a failure and stops with the session (`PartOf=graphical-session.target`). It
 needs `WAYLAND_DISPLAY` in the environment of the user manager; `niri-session` puts it there.
 
-The manifest declares **no capabilities yet**: a capability is declared with the code that provides it, proven on a
-real session. So the first step is refused today: `rachi module enable shell.rachi` answers `module.has_findings`
-(finding `module.manifest_missing_required_cap`, `shell.lock`) until the lock screen is declared; the lock itself
-(`apps/rachi-lock`, in the `rachi` package) does not need the module.
+The manifest declares one capability, `shell.lock`: a shell module without it is refused (ADR-0042 p. 4; finding
+`module.manifest_missing_required_cap`). The lock screen itself (`apps/rachi-lock`, `rachi-lock.service`) is in the
+`rachi` package and works without the module; what the capability says was seen in a VM (`lock_client_crash`,
+`lock_shell_crash`). Every other capability is declared with the code that provides it, proven on a real session.
 
 `scripts/tests/packaging-test.sh` checks the package's lines and what `apps/rachi-shell` would put in it; the VM
 scenario `shell_packages_present` checks the installed files on the live image, `shell_none_boots_to_session` the
-state without a shell and `shell_rachi_boots_to_session` the two steps above (not run in CI while the first is refused).
+state without a shell and `shell_rachi_boots_to_session` the two steps above.
