@@ -49,12 +49,15 @@ fn plan_comes_from_the_login_files_without_network() {
 // test_yearly_billing_moves_the_renewal_a_year_out
 #[test]
 fn yearly_billing_moves_the_renewal_a_year_out() {
-    let mut rig = Rig::new();
+    // Fixed: in the month before the anniversary both periods renew on the same day.
+    let clock = ManualClock::at(Moment::parse("2026-06-01T00:00:00Z").unwrap());
+    let mut rig = Rig::with_clock(unexpected_renewer(), Box::new(clock));
     let monthly = ends_at(&rig, "bob").unwrap();
+    assert!(monthly.to_string().starts_with("2026-06-15"));
     rig.service.set_billing("bob", "yearly").unwrap();
     let yearly = rig.account("bob").subscription;
     assert_eq!(yearly.period, "yearly");
-    assert!(Moment::parse(&yearly.ends_at).unwrap() > monthly);
+    assert!(yearly.ends_at.starts_with("2027-01-15"));
     rig.service.set_billing("bob", "off").unwrap();
     let off = rig.account("bob").subscription;
     assert_eq!(off.ends_at, "");

@@ -239,7 +239,11 @@ pub struct ManualClock(Arc<AtomicI64>);
 
 impl ManualClock {
     pub fn now() -> Self {
-        Self(Arc::new(AtomicI64::new(Moment::now().millis())))
+        Self::at(Moment::now())
+    }
+
+    pub fn at(moment: Moment) -> Self {
+        Self(Arc::new(AtomicI64::new(moment.millis())))
     }
 
     pub fn advance(&self, millis: i64) {
