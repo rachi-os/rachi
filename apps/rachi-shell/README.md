@@ -42,7 +42,7 @@ not list them. Slots (placing the loaded items in the bar) come with the bar; to
 `crates/rachi-ipc/tests/shell_adapter.rs` starts a real `rachi-ipc` server in a temporary directory and Quickshell
 offscreen (`QT_QPA_PLATFORM=offscreen`, `QML_IMPORT_PATH=apps/rachi-shell`) with `tests/probe.qml`:
 `adapter_gets_state_then_events`, `adapter_reconnects_after_daemon_restart`. They run in the `qml` job of CI. The plugin host is tested in `tools/rachi/tests/shell_plugins.rs` (Quickshell offscreen over a sandbox, the real `rachi plugin loads`) and `plugin_loads.rs` (the command alone).
-`shell.qml` itself needs a compositor (layer-shell), so it is only loaded in the VM (T45, T51).
+`shell.qml` itself needs a compositor (layer-shell), so it is only loaded in the VM: `boots_to_session` (`crates/rachi-vmtest/tests/shell.rs`), and `shell_smoke` and `two_outputs_are_listed_by_wm_outputs` (`tests/surfaces.rs`): one surface on every output, also on one plugged in later, back after the shell is killed, and the session kept when the shell or a plugin service dies.
 
 ## Packaging
 

@@ -57,6 +57,12 @@ tests = ["crate:rachi-lock-bridge", "vm:shell_none_lock_client_crash", "vm:shell
 paths = ["crates/rachi-plugin/**", "crates/rachi-ipc/src/gate.rs", "crates/rachi-dbus/src/callers.rs", "tools/rachi/src/plugin/**", "tools/rachi-wmd/src/rights.rs", "tools/rachi-plugin-gate-probe/**", "distributions/arch/packaging/plugin/**", "scripts/vmtest-live.sh"]
 tests = ["vm:shell_none_plugin_permission_denied", "vm:shell_rachi_plugin_permission_denied"]
 
+# The shell and the plugin services are QML and units: what stays up when one of them dies, and the
+# surfaces of the shell per output.
+[[map]]
+paths = ["apps/rachi-shell/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "distributions/arch/packaging/plugin/**", "scripts/vmtest-live.sh"]
+tests = ["vm:shell_none_shell_smoke", "vm:shell_rachi_shell_smoke", "vm:shell_none_two_outputs_are_listed_by_wm_outputs", "vm:shell_rachi_two_outputs_are_listed_by_wm_outputs"]
+
 # The idle daemon locks through the lock screen and runs as a packaged unit: the VM scenarios.
 [[map]]
 paths = ["crates/rachi-idle-core/**", "crates/rachi-idle-daemon/**", "tools/rachi-idled/**", "crates/rachi-config/src/power.rs", "apps/rachi-lock/**", "distributions/arch/packaging/lock/**", "scripts/vmtest-live.sh"]

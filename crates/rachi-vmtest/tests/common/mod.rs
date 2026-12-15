@@ -7,6 +7,7 @@
 
 pub mod files;
 pub mod lockscreen;
+pub mod plugins;
 pub mod reply;
 pub mod session;
 

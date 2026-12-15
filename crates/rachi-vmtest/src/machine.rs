@@ -155,6 +155,13 @@ pub struct MachineSpec {
     /// A guest that hibernates must do without: Linux refuses to hibernate
     /// on QEMU's 3D card ("S4 not allowed when VIRGL is enabled").
     pub accelerated_3d: bool,
+    /// How many displays the video card has; one unless a scenario is about
+    /// several. The hypervisor offers the further ones to the guest as
+    /// connectors of the same card. QEMU's off-screen display plugs a monitor
+    /// into the first one only: the guest sees the others disconnected until
+    /// it forces them on (`/sys/class/drm/<connector>/status`, then a change
+    /// event of the card).
+    pub outputs: u32,
     /// Leave the machine running when its handle goes away, as a command
     /// line tool must. Otherwise the handle powers it off.
     pub detached: bool,
@@ -175,6 +182,7 @@ impl MachineSpec {
             backing_disk: None,
             window: false,
             accelerated_3d: true,
+            outputs: 1,
             detached: false,
             qemu: QemuHost::default(),
         }

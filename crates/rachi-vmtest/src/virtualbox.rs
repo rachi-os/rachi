@@ -161,6 +161,7 @@ impl VirtualBoxMachine {
         let megabytes = (u64::from(self.spec.disk_gb) * 1024).to_string();
         let (memory, cpus) = (self.spec.memory_mb.to_string(), self.spec.cpus.to_string());
         let directory = shown(&self.spec.directory);
+        let monitors = self.spec.outputs.max(1).to_string();
         vec![
             owned(&[
                 "createvm",
@@ -193,6 +194,8 @@ impl VirtualBoxMachine {
                 "vmsvga",
                 "--vram",
                 "128",
+                "--monitor-count",
+                &monitors,
                 "--accelerate-3d",
                 if self.spec.accelerated_3d {
                     "on"
@@ -556,6 +559,7 @@ mod tests {
         );
         assert!(commands[2].contains("--firmware efi"));
         assert!(commands[2].contains("--graphicscontroller vmsvga"));
+        assert!(commands[2].contains("--monitor-count 1 "));
         assert!(commands[2].contains("--uart-mode1 file /machines/test/console.log"));
         assert_eq!(
             commands[3],

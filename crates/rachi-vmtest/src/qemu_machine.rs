@@ -113,6 +113,7 @@ impl QemuMachine {
         } else {
             Graphics::Framebuffer
         };
+        config.outputs = self.spec.outputs;
         config.disk = Some(self.disk());
         config.read_only_disk = self.read_only_image();
         config.volatile_disk = self.spec.qemu.volatile_disk;
@@ -480,6 +481,16 @@ mod tests {
         let plan = QemuMachine::new(spec).plan().concat();
         assert!(plan.contains("-display none -device virtio-vga "));
         assert!(!plan.contains("virtio-vga-gl"));
+    }
+
+    #[test]
+    fn a_machine_with_two_outputs_gets_one_card_with_two_displays() {
+        let directory = tempfile::tempdir().unwrap();
+        let mut spec = spec(directory.path());
+        spec.outputs = 2;
+        let plan = QemuMachine::new(spec).plan().concat();
+        assert!(plan.contains("-device virtio-vga-gl,max_outputs=2 "));
+        assert_eq!(plan.matches("virtio-vga").count(), 1);
     }
 
     #[test]

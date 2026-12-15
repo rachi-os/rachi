@@ -55,6 +55,9 @@ pub struct MachineConfig {
     pub boot: Boot,
     pub accel: Accel,
     pub graphics: Graphics,
+    /// The displays of the video card (`max_outputs`); the guest finds a
+    /// monitor on the first one only.
+    pub outputs: u32,
     /// A disk next to what the machine boots from, as with a live medium and
     /// the disk it installs on. In the guest: `/dev/disk/by-id/virtio-target`.
     pub disk: Option<PathBuf>,
@@ -97,6 +100,7 @@ impl MachineConfig {
             boot,
             accel: Accel::Kvm,
             graphics: Graphics::Framebuffer,
+            outputs: 1,
             disk: None,
             read_only_disk: None,
             volatile_disk: false,
@@ -147,14 +151,17 @@ impl MachineConfig {
         if self.watchdog {
             push(&["-device", "i6300esb", "-action", "watchdog=reset"]);
         }
-        match (self.graphics, self.window) {
-            (Graphics::Framebuffer, false) => push(&["-display", "none", "-device", "virtio-vga"]),
-            (Graphics::Framebuffer, true) => push(&["-display", "gtk", "-device", "virtio-vga"]),
-            (Graphics::Gl, false) => {
-                push(&["-display", "dbus,p2p=yes,gl=on", "-device", "virtio-vga-gl"])
-            }
-            (Graphics::Gl, true) => push(&["-display", "gtk,gl=on", "-device", "virtio-vga-gl"]),
-        }
+        let (display, card) = match (self.graphics, self.window) {
+            (Graphics::Framebuffer, false) => ("none", "virtio-vga"),
+            (Graphics::Framebuffer, true) => ("gtk", "virtio-vga"),
+            (Graphics::Gl, false) => ("dbus,p2p=yes,gl=on", "virtio-vga-gl"),
+            (Graphics::Gl, true) => ("gtk,gl=on", "virtio-vga-gl"),
+        };
+        let card = match self.outputs {
+            0 | 1 => card.to_owned(),
+            outputs => format!("{card},max_outputs={outputs}"),
+        };
+        push(&["-display", display, "-device", &card]);
         if self.window {
             push(&[
                 "-device",
@@ -523,6 +530,11 @@ mod tests {
                 .any(|pair| pair == ["-device", "virtio-vga-gl"])
         );
         assert!(!arguments.contains(&"virtio-vga".to_owned()));
+        assert!(
+            !arguments
+                .iter()
+                .any(|argument| argument.contains("max_outputs"))
+        );
         assert!(
             !arguments
                 .iter()

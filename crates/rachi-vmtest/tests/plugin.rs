@@ -41,23 +41,20 @@ use std::time::{Duration, Instant};
 
 use rachi_paths::SystemPaths;
 use rachi_vmtest::{Agent, ShellKind, vmtest};
-use serde_json::Value;
 
 use common::files::put;
-use common::session::{
-    SESSION_USER, Session, enable_shell, in_session, user_manager, wait_for_session,
+use common::plugins::{
+    PROBES, PROGRAM_DIRECTORY, install_and_enable, package, package_of, start_wmd, unit_of,
+    user_json,
 };
+use common::session::{SESSION_USER, Session, enable_shell, user_manager, wait_for_session};
 use common::{ask, live_machine_of, power_off, required_path, shell};
 
 const LIMIT: Duration = Duration::from_secs(60);
 /// Twice `rachi_plugin::admission::REFRESH_EVERY`.
 const GATE_REFRESH: Duration = Duration::from_secs(2);
-const PROGRAM_DIRECTORY: &str = "/usr/local/bin";
 /// What the scenario brings into the guest: nothing of it is in a package.
 const PROGRAMS: [&str; 3] = ["rachi-wmd", "rachi-niri-bridge", "rachi-plugin-gate-probe"];
-/// Where the scenario leaves the scripts for the services of the fixtures.
-const PROBES: &str = "/srv/rachi-plugin-probe";
-const SERVICE: &str = include_str!("fixtures/plugin-probe/run");
 
 /// The plugin with rights. The dash is on purpose: the id is the instance name of the unit.
 const GRANTED: &str = "rachi.fixture-granted";
@@ -119,60 +116,11 @@ for line in sys.argv[2:]:
     print(reader.readline().strip())
 "#;
 
-/// Where a package of our repository lays plugin `plugin`.
-fn package_of(plugin: &str) -> String {
-    let packages = SystemPaths::default().plugin_packages_dir();
-    packages.join(plugin).display().to_string()
-}
-
 /// A file in the system's data of all programs, where the bus and polkit read theirs.
 fn shared_data_file(relative: &str) -> String {
     let own = SystemPaths::default().data_dir();
     let shared = own.parent().expect("the data directory has a parent");
     shared.join(relative).display().to_string()
-}
-
-fn unit_of(plugin: &str) -> String {
-    format!("rachi-plugin@{plugin}.service")
-}
-
-fn manifest(plugin: &str, version: &str, permissions: &str) -> String {
-    format!(
-        r#"{{"schemaVersion":1,"id":"{plugin}","version":"{version}","api":"1","kinds":["service"],"services":[{{"exec":"run","unit":"user"}}],"permissions":{permissions}}}"#
-    )
-}
-
-/// Lays the plugin out as a package of our repository does.
-fn package(agent: &mut Agent, plugin: &str, version: &str, permissions: &str) {
-    let directory = package_of(plugin);
-    ask(
-        agent,
-        &format!("mkdir -p {directory}/service {PROBES}/{plugin}"),
-    );
-    agent
-        .write_file(
-            &format!("{directory}/manifest.json"),
-            manifest(plugin, version, permissions).as_bytes(),
-            0o644,
-        )
-        .expect("the manifest is written");
-    agent
-        .write_file(
-            &format!("{directory}/service/run"),
-            SERVICE.as_bytes(),
-            0o755,
-        )
-        .expect("the service is written");
-}
-
-/// A command of the session user that must print one JSON document.
-fn user_json(agent: &mut Agent, session: &Session, command: &str) -> (Option<i32>, Value) {
-    let script = format!("{} {command} 2>/dev/null", session.as_user());
-    let (code, said) = shell(agent, &script, LIMIT);
-    println!("== {command} (code {code:?})\n{said}");
-    let document = serde_json::from_str(&said)
-        .unwrap_or_else(|cause| panic!("`{command}` printed no JSON ({cause}):\n{said}"));
-    (code, document)
 }
 
 /// What a script gave inside the service of a plugin.
@@ -240,33 +188,6 @@ fn assert_doctor_finds(agent: &mut Agent, session: &Session, plugin: &str, right
     );
 }
 
-/// `rachi-wmd` of the working copy in the session, on the system's own module lists.
-fn start_wmd(agent: &mut Agent, session: &Session) {
-    let (code, said) = shell(agent, "rachi module enable wm.niri --json", LIMIT);
-    println!("== rachi module enable wm.niri (code {code:?})\n{said}");
-    ask(
-        agent,
-        &format!(
-            "{} RACHI_NIRI_BRIDGE={PROGRAM_DIRECTORY}/rachi-niri-bridge setsid \
-             {PROGRAM_DIRECTORY}/rachi-wmd --no-layoutd </dev/null >/tmp/rachi-wmd.log 2>&1 &",
-            session.as_user()
-        ),
-    );
-    let started = Instant::now();
-    loop {
-        let (code, said) = in_session(agent, session, "rachi wm state --json", LIMIT);
-        if code == Some(0) {
-            return;
-        }
-        assert!(
-            started.elapsed() < LIMIT,
-            "rachi-wmd did not answer within {LIMIT:?}:\n{said}\n{}",
-            ask(agent, "tail -n 30 /tmp/rachi-wmd.log")
-        );
-        sleep(Duration::from_secs(1));
-    }
-}
-
 /// The privileged side of the polkit row: its bus policy, its action, the program as root.
 fn start_gate_probe(agent: &mut Agent, home: &str) {
     for (file, content) in [
@@ -309,30 +230,6 @@ fn start_gate_probe(agent: &mut Agent, home: &str) {
         );
         sleep(Duration::from_secs(1));
     }
-}
-
-fn install_and_enable(agent: &mut Agent, session: &Session, plugin: &str) {
-    let (code, _) = user_json(
-        agent,
-        session,
-        &format!("rachi plugin install {} --json", package_of(plugin)),
-    );
-    assert_eq!(code, Some(0), "{plugin} was not installed");
-    // Installed is not started (05.3).
-    let (_, state) = user_manager(agent, session, &format!("is-active {}", unit_of(plugin)));
-    assert_eq!(
-        state, "inactive",
-        "the service of {plugin} runs before enable"
-    );
-    let script = format!(
-        "{} rachi plugin enable {plugin} --json 2>&1",
-        session.as_user_of_the_manager()
-    );
-    let (code, said) = shell(agent, &script, LIMIT);
-    println!("== rachi plugin enable {plugin} (code {code:?})\n{said}");
-    assert_eq!(code, Some(0), "{plugin} was not enabled:\n{said}");
-    let (_, state) = user_manager(agent, session, &format!("is-active {}", unit_of(plugin)));
-    assert_eq!(state, "active", "the service of {plugin} does not run");
 }
 
 /// The call of the action inside a service, with what `busctl` says kept in the output of the
