@@ -30,6 +30,10 @@ Three ways were possible:
    respawns the verifier when its child died and waits up to 15 s for an answer.
 
 The QML never holds the verifier, and no file, argument, environment variable or socket carries a password.
+"Only the lock process owns" holds for names: there is nothing with a name to send a password to. The lock's
+Quickshell is an ordinary process of the user, though, and its ends of the pipes can be opened again through
+`/proc/<pid>/fd` by another process of that user; what that gives, as seen in a VM, is in
+[tools/rachi-lock-bridge](../../tools/rachi-lock-bridge/README.md), "What another process of the user can still do".
 
 ## The locked signal
 
@@ -44,6 +48,7 @@ bridge stops the unit, so `Restart=always` brings the lock back only after a cra
   bridge that is killed twice: each time a new one is started, told `locked` and gets the next attempt, and
   nothing is granted; and with a fake bridge that dies right after `granted`: a second one is started, told
   `unlocked`, and no third one follows. No lock is taken there.
-- The lock itself runs only in a VM: `lock_client_crash` of `crates/rachi-vmtest/tests/lock.rs`
+- The lock itself runs only in a VM: `lock_client_crash`, `lock_shell_crash`, `lock_attempt_backoff` and
+  `session_lock_password_isolation` of `crates/rachi-vmtest/tests/lock.rs`
   (`scripts/vmtest-live.sh <image.iso> <dir> lock_client_crash`), on the live image with niri, passwords typed
   on the machine's keyboard through the real PAM stack.

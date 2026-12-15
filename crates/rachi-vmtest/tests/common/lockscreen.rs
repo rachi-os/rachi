@@ -173,10 +173,7 @@ pub fn processes_of_the_lock(agent: &mut Agent) -> String {
 pub fn attempts(agent: &mut Agent, session: &Session) -> (u64, Option<u64>) {
     let (_, text) = shell(
         agent,
-        &format!(
-            "cat {}/rachi/lock-attempts.json 2>/dev/null",
-            session.runtime_dir
-        ),
+        &format!("cat {} 2>/dev/null", record_file(session)),
         LIMIT,
     );
     if text.is_empty() {
@@ -292,4 +289,73 @@ pub fn session_with_witness(name: &str, kind: ShellKind) -> (Scenario, Agent, Se
     );
     open_witness(&mut scenario, &mut agent, &session);
     (scenario, agent, session)
+}
+
+/// The time since boot, as the pause is measured (`CLOCK_BOOTTIME`; no sleep
+/// in between, so `/proc/uptime` says the same).
+pub fn uptime(agent: &mut Agent) -> Duration {
+    Duration::from_secs_f64(
+        ask(agent, "cut -d ' ' -f 1 /proc/uptime")
+            .parse()
+            .expect("the uptime is a number"),
+    )
+}
+
+/// How much of the pause the record names is left.
+pub fn pause_left(agent: &mut Agent, session: &Session) -> Option<Duration> {
+    let end = Duration::from_millis(attempts(agent, session).1?);
+    end.checked_sub(uptime(agent))
+        .filter(|left| !left.is_zero())
+}
+
+/// The file of the attempt record.
+pub fn record_file(session: &Session) -> String {
+    format!("{}/rachi/lock-attempts.json", session.runtime_dir)
+}
+
+/// Gets a scenario past a pause of minutes without waiting for it: the end of
+/// the pause in the record is moved to `left` from now (the count is kept),
+/// and the bridge is killed, so that the lock starts one that reads the
+/// record. The new bridge then closes the input for `left`, opens it by its
+/// own clock when that time is over, and the scenario waits for that.
+///
+/// This is not a faster clock: the guest's `CLOCK_BOOTTIME` cannot be moved
+/// from outside under KVM, and the lock has no switch for tests. So what is
+/// run for real is: the end the bridge wrote for each rung (asserted before
+/// this is called), a pause read back from the record, its end by the clock
+/// after a real wait of seconds, and the count carried over the pause. What is
+/// not: that a bridge keeps the input closed for all of the five, fifteen or
+/// twenty minutes it wrote; that is the pure ladder's unit tests. It is also
+/// what any process of the user can do to lift a pause, see
+/// `session_lock_password_isolation`.
+pub fn shorten_pause(agent: &mut Agent, session: &Session, left: Duration) {
+    let (wrong, paused_until) = attempts(agent, session);
+    assert!(paused_until.is_some(), "no pause to shorten");
+    let end = (uptime(agent) + left).as_millis();
+    let bridges = processes(agent, "rachi-lock-bridge");
+    ask(
+        agent,
+        &format!(
+            "printf '{{\"version\":1,\"wrong\":{wrong},\"paused_until_ms\":{end}}}\\n' | \
+             sudo -u {SESSION_USER} tee {} >/dev/null",
+            record_file(session)
+        ),
+    );
+    for bridge in &bridges {
+        kill(agent, *bridge);
+    }
+    wait_until("the lock started a bridge again", SOON, || {
+        let now = processes(agent, "rachi-lock-bridge");
+        now.len() == 1 && now != bridges
+    });
+    assert_eq!(
+        attempts(agent, session).0,
+        wrong,
+        "the new bridge did not keep the count"
+    );
+    wait_until("the shortened pause is over", SOON, || {
+        pause_left(agent, session).is_none()
+    });
+    // The bridge looks at its clock once a second, then tells the field.
+    sleep(Duration::from_secs(2));
 }

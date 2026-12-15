@@ -5,6 +5,11 @@ requests from its standard input, which the parent made an anonymous `socketpair
 answers yes or no, nothing else. It takes no argument and reads no environment variable; the
 protocol is in `rachi-auth`.
 
+Before it reads anything it makes itself a process that the user's other processes may not look at
+(`PR_SET_DUMPABLE` 0, through `rustix`): they can open neither its files nor its memory through `/proc/<pid>`
+(a password passes through that memory), `ptrace` is refused whatever the system's setting, and a crash
+leaves no core file. Root still can. Test: `the_child_shows_another_process_of_the_user_neither_its_files_nor_its_memory`.
+
 ## Backends
 
 - Release build: `Pam` (`src/pam.rs`): a PAM transaction of the service `rachi-lock` for the user the

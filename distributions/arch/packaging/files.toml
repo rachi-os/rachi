@@ -116,6 +116,11 @@ to = "/usr/lib/systemd/user/rachi-idle.service"
 mode = "644"
 
 [[file]]
+from = "packaging/lock/logind-rachi-lock.conf"
+to = "/usr/lib/systemd/logind.conf.d/50-rachi-lock.conf"
+mode = "644"
+
+[[file]]
 from = "packaging/plugin/rachi-plugin@.service"
 to = "/usr/lib/systemd/user/rachi-plugin@.service"
 mode = "644"

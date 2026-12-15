@@ -84,12 +84,15 @@ SHARDS = [
     ("core", {}, ["tx_rollback_root", "tx_rollback_secure_boot", "fs_contract_btrfs"]),
     ("core", BIOS, ["tx_rollback_power_cut"]),
     ("core", BIOS, ["doctor_clean", "doctor_fix_stray_image", "tx_rollback_root", "fs_contract_btrfs", "bios_loader_refuses_a_damaged_side_file"]),
-    ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "shell_packages_present", "shell_none_boots_to_session", "shell_rachi_boots_to_session", "shell_none_lock_client_crash", "shell_rachi_lock_client_crash", "shell_rachi_lock_shell_crash", "session_lock_idle", "session_lock_logind", "session_lock_before_sleep", "kit_idle_ac_battery", "install_erase_uefi", "install_hibernate_resume"]),
+    ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "shell_packages_present", "shell_none_boots_to_session", "shell_rachi_boots_to_session", "shell_none_session_lock_idle", "shell_rachi_session_lock_idle", "session_lock_logind", "shell_none_session_lock_before_sleep", "shell_rachi_session_lock_before_sleep", "kit_idle_ac_battery", "install_erase_uefi", "install_hibernate_resume"]),
+    # The lock screen has a shard of its own: seven machines with a session, no installation.
+    ("live", LIVE_UEFI, ["shell_none_lock_client_crash", "shell_rachi_lock_client_crash", "shell_rachi_lock_shell_crash", "shell_none_lock_attempt_backoff", "shell_rachi_lock_attempt_backoff", "shell_none_session_lock_password_isolation", "shell_rachi_session_lock_password_isolation"]),
     ("live", LIVE_BIOS, ["live_boots_rachios", "install_erase_bios", "install_resume_bios_initramfs"]),
     ("live", INSTALLS_ONLY, ["install_secure_boot", "install_luks", "install_resume_after_failure"]),
     ("live", INSTALLS_ON_BIOS, ["install_hibernate_resume"]),
-    ("pkg", {}, ["pkg_pacman_tx", "polkit_pkg_denied", "pkg_sync_idempotent", "pkg_backend_crash_mid_install"]),
-    ("pkg", {}, ["pkg_reboot_guard", "pkg_module_disabled_sync", "module_enable_tx", "pkg_all_backends"]),
+    # One shard since the lock screen took a runner (8.0 and 6.9 min as two in run 49477529016,
+    # with the same setup in each): 20 is all a wave has.
+    ("pkg", {}, ["pkg_pacman_tx", "polkit_pkg_denied", "pkg_sync_idempotent", "pkg_backend_crash_mid_install", "pkg_reboot_guard", "pkg_module_disabled_sync", "module_enable_tx", "pkg_all_backends"]),
     ("agentctl", {}, ["agentctl_fake_account"]),
     # No image is installed here: the disks are the stock systems, so the shard is
     # shorter than its six scenarios say. It runs in the `vm-adopt` job. A second adopt shard

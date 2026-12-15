@@ -7,6 +7,10 @@ the Rust verifier (22.2, ADR-0042 p. 4); why a helper process and not a QML modu
 - Its standard input and output are anonymous pipes owned by the QML. Lines in (`rachi_lock_core::lines`):
   `locked`, `unlocked`, `check <password>`; lines out: `granted`, `denied`, `paused <seconds>`, `resumed`.
   Any other line in is ignored; only the exact line `granted` unlocks. No named socket carries a password.
+- Before it reads a line it makes itself a process that the user's other processes may not look at
+  (`PR_SET_DUMPABLE` 0): a pipe, unlike a socketpair, can be opened again through `/proc/<pid>/fd`, and a
+  password passes through the memory. After that neither its files nor its memory can be opened by another
+  process of the user, `ptrace` is refused, and a crash leaves no core file (`tests/closed_process.rs`).
 - It starts `rachi-lock-auth` (the program beside it) with `rachi_auth::Verifier`, one child at a time. A
   child that died or fell out of step is replaced before the next attempt; an attempt on a dying child is a
   failure, never a success. One attempt waits at most 15 s (PAM holds a wrong answer for 3 s).
@@ -52,6 +56,33 @@ If the bridge itself dies, the QML starts a new one (`LockHost.qml`): it reads t
 and a running pause are the same, and it is told `locked` again. `tests/lock_host.rs` runs that adapter under
 Quickshell (offscreen, skipped without `quickshell`; `REQUIRE_QT=1` makes the skip a failure) with a fake
 bridge that is killed.
+
+## What another process of the user can still do
+
+22.2 promises that no named socket, FIFO or bus name takes password attempts, and the VM scenario
+`session_lock_password_isolation` holds the lock to that: `lock.sock` tells the locked state and refuses
+everything else, the pipes and the socket are anonymous and held by the lock, the bridge and the child only,
+the bridge and the child are closed to `/proc`, a second bridge beside the running one exits (the socket
+answers), removing or rewriting the record does not lift a pause of the bridge that runs, and stopping the
+unit does not open the session.
+
+It is not a wall against a program that already runs as the user. Seen in the VM on 2026-12-15 (QEMU, the live
+image, `kernel.yama.ptrace_scope` 1), each done by a process of the session user while locked:
+
+| Way | Result |
+|---|---|
+| ask PAM's helper directly (`unix_chkpwd <user> nullok`, password on its standard input) | exit 0 for the right password, 7 for a wrong one; no pause, no count |
+| an own `rachi-lock-bridge` with another `XDG_RUNTIME_DIR` | answers `denied` and `granted` with a record of its own |
+| `check <password>` written into the lock's Quickshell end of the pipe (`/proc/<quickshell>/fd/<n>`; Quickshell is an ordinary process, a pipe can be opened again there) | taken as an attempt and counted in the record (1 became 2), so it goes through the same guard as a typed one |
+| `granted` written into the Quickshell end of the bridge's output pipe, the same way | **the session opens without a password** |
+| stop the unit, start an own lock client that takes the lock and gives it up (`swaylock`, then `SIGUSR1`) | **the session opens without a password**: `ext-session-lock-v1` lets a new client take over a lock whose client is gone |
+| kill the bridge after rewriting the record | the new bridge believes the record: this is how the scenario `lock_attempt_backoff` gets past a pause |
+| the memory of the lock's Quickshell (`/proc/<pid>/mem`) | refused by the kernel's ptrace restriction (`ptrace_scope` 1), not by us |
+
+So the pause and the lock protect against a person at the keyboard, not against a program of the same user;
+the user can also put a drop-in over `rachi-lock.service` or change the `PATH` the bridge is found on.
+Whether the two ways in bold are to be closed (the lock's Quickshell would have to be a process the user
+cannot reach, and the compositor would have to bind a lock to its client) is an open question of the owner.
 
 The pipe closing (the QML died) ends it. It never reads a password from anywhere but the pipe and never
 writes one anywhere.

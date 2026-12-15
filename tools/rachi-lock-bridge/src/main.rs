@@ -25,6 +25,7 @@ use rachi_ipc::server::{Options, Server};
 use rachi_lock_core::topics::{SERVICE, UNIT};
 use rachi_lock_core::{LockService, LockSignal};
 use rachi_paths::UserPaths;
+use rustix::process::{DumpableBehavior, set_dumpable_behavior};
 
 use crate::attempts::Attempts;
 use crate::clock::Boottime;
@@ -33,6 +34,16 @@ use crate::guard::Guard;
 use crate::store::FileStore;
 
 fn main() -> ExitCode {
+    // Before a line is read. The pipes to the QML are anonymous, but a pipe can be opened again
+    // through the process table by whoever may look at this process: after this, no other process
+    // of the user may, nor read the memory a password passes through, and a crash leaves no core
+    // file. The same pipes are still open in the QML's own process (see the README).
+    if set_dumpable_behavior(DumpableBehavior::NotDumpable).is_err() {
+        eprintln!(
+            "rachi-lock-bridge: this process could not be closed to the user's other processes"
+        );
+        return ExitCode::FAILURE;
+    }
     let user = UserPaths::from_env();
     let Some(socket) = user.as_ref().and_then(|user| user.socket(SERVICE)) else {
         eprintln!("rachi-lock-bridge: there is no session: XDG_RUNTIME_DIR is not set");

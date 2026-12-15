@@ -53,7 +53,9 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
         # What the image carries for the shell and the lock, asked of the live system itself, and the
         # contract of the kind `shell`, with shell.rachi enabled and in the state without a shell.
         VMTEST_FIRMWARE=uefi vmtest_run shell --ignored --nocapture "${@:3}"
-        # The lock screen: locked whatever dies, opened by the right password only.
+        # The lock screen: locked whatever dies, opened by the right password only, closed for
+        # minutes after wrong ones, and with nothing for another program of the user to send a
+        # password to.
         VMTEST_FIRMWARE=uefi vmtest_run lock --ignored --nocapture "${@:3}"
         # The idle daemon: locked after the idle time, before sleep and when logind asks, by the
         # timeouts of the power source.

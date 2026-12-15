@@ -1,6 +1,6 @@
 # rachi-idled
 
-The idle daemon of a user session (spec 22.1, 19.1 row "Простой"); it replaces `swayidle`. Unit:
+The idle daemon of a user session (spec 22.1, 19.1 row "Простой"). Unit:
 `distributions/arch/packaging/lock/rachi-idle.service` (not enabled by the package). The program only wires the
 parts of `rachi-idle-daemon` together: system bus, compositor, signals, loop.
 
@@ -16,7 +16,8 @@ Every lock is a line in the journal with its cause (`on idle`, `asked by logind`
 
 Tests: `tests/daemon.rs` (exit without a bus and without a compositor). The rest is in `rachi-idle-daemon` and
 `tools/rachi/tests/idle.rs`. On a real session: the VM scenarios `session_lock_idle`, `session_lock_logind`,
-`session_lock_before_sleep` (with the kernel's test sleep, not a full one) and `kit_idle_ac_battery` of
+`session_lock_before_sleep` (with the kernel's test sleep, not a full one; also with a lock of eight seconds, which
+logind waits for since the package sets `InhibitDelayMaxSec=15`) and `kit_idle_ac_battery` of
 `crates/rachi-vmtest/tests/idle.rs`.
 
 ```

@@ -25,7 +25,7 @@ mod common;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use rachi_vmtest::{Agent, ShellKind};
+use rachi_vmtest::{Agent, ShellKind, vmtest};
 
 use common::lockscreen::{
     LIMIT, PASSWORD, SOON, answer, assert_compositor_holds_the_lock, assert_held, lock_process,
@@ -35,8 +35,6 @@ use common::session::{SESSION_USER, Session, in_session, user_manager};
 use common::{Scenario, ask, power_off, shell};
 
 const IDLE_UNIT: &str = "rachi-idle.service";
-/// The component the daemon replaced (ADR-0064): it must not run beside it.
-const REPLACED: &str = "swayidle";
 /// No idle time ends in anything.
 const NEVER: &str = "[ac]\nlock_s = 0\nscreen_off_s = 0\nsleep_s = 0\n\
                      [battery]\nlock_s = 0\nscreen_off_s = 0\nsleep_s = 0\n";
@@ -87,13 +85,7 @@ fn start_idle(agent: &mut Agent, session: &Session) -> u32 {
     let process = idle_process(agent, session);
     let journal = idle_journal(agent);
     println!("== {IDLE_UNIT} (process {process:?})\n{journal}");
-    let process = process.unwrap_or_else(|| panic!("{IDLE_UNIT} does not run:\n{journal}"));
-    let (_, others) = shell(agent, &format!("pgrep -a -x {REPLACED}"), LIMIT);
-    assert!(
-        others.is_empty(),
-        "{REPLACED} runs beside the daemon:\n{others}"
-    );
-    process
+    process.unwrap_or_else(|| panic!("{IDLE_UNIT} does not run:\n{journal}"))
 }
 
 /// What the daemon wrote to the journal, with the time since boot.
@@ -168,13 +160,12 @@ fn screens_on(agent: &mut Agent) -> bool {
 /// changed file is taken without a restart; the screens go off later and
 /// input brings them back with the session still locked; an idle inhibitor of
 /// a client holds all of it off.
-#[test]
-#[ignore = "needs a test image, QEMU and OVMF: scripts/vmtest-live.sh runs it"]
-fn session_lock_idle() {
+#[vmtest(shell = [rachi, none])]
+fn session_lock_idle(kind: ShellKind) {
     const LOCK_AFTER: Duration = Duration::from_secs(10);
     const SCREENS_OFF_AFTER: Duration = Duration::from_secs(16);
     let (mut scenario, mut agent, session) =
-        session_with_witness("session_lock_idle", ShellKind::None);
+        session_with_witness(&format!("shell_{kind}_session_lock_idle"), kind);
 
     let started = uptime(&mut agent);
     // `0` is never: nothing happens to an idle session.
@@ -375,16 +366,30 @@ fn session_lock_logind() {
 }
 
 /// `systemctl suspend` locks before the kernel sleeps, and the session is
-/// locked after the wake-up; a lock slower than logind waits is overtaken by
-/// the sleep, which the daemon says in the journal, and the session is locked
-/// right after the wake-up.
-#[test]
-#[ignore = "needs a test image, QEMU and OVMF: scripts/vmtest-live.sh runs it"]
-fn session_lock_before_sleep() {
+/// locked after the wake-up; so does a lock that takes eight seconds, longer
+/// than logind waits by itself: the package raises logind's limit to fifteen.
+/// A lock slower than that is overtaken by the sleep, which logind and the
+/// daemon say in the journal, and the session is locked right after the
+/// wake-up.
+#[vmtest(shell = [rachi, none])]
+fn session_lock_before_sleep(kind: ShellKind) {
     const SLEEP_ENTRY: &str = "PM: suspend entry";
     const SLEEP_EXIT: &str = "PM: suspend exit";
+    const OVERTAKEN: &str = "rachi-idled: the machine slept before the lock was confirmed";
+    /// What logind says when it stops waiting for a delay inhibitor.
+    const GAVE_UP: &str = "but inhibitor timeout is reached";
     let (mut scenario, mut agent, session) =
-        session_with_witness("session_lock_before_sleep", ShellKind::None);
+        session_with_witness(&format!("shell_{kind}_session_lock_before_sleep"), kind);
+    // logind runs with the limit of the package's drop-in (15 s), not its own 5 s.
+    let limit = ask(
+        &mut agent,
+        "busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+         org.freedesktop.login1.Manager InhibitDelayMaxUSec",
+    );
+    assert_eq!(
+        limit, "t 15000000",
+        "logind does not wait for a delay inhibitor as long as the package says"
+    );
     write_power(&mut agent, NEVER);
     let daemon = start_idle(&mut agent, &session);
 
@@ -411,10 +416,10 @@ fn session_lock_before_sleep() {
     assert_eq!(idle_process(&mut agent, &session), Some(daemon));
     open_lock(&mut scenario, &mut agent, &session);
 
-    // A lock slower than logind waits for a delay inhibitor (InhibitDelayMaxSec,
-    // 5 s by default): the machine sleeps with the session still open. It must
-    // not pass without a trace: logind and the daemon both say so, and the lock
-    // is taken right after the wake-up.
+    // A lock that takes eight seconds, longer than logind waits by itself
+    // (5 s) and shorter than `rachi lock` may take (10 s): with the limit of
+    // the package logind waits for it, so the lock is confirmed before the
+    // kernel sleeps, and neither logind nor the daemon says it was overtaken.
     ask(
         &mut agent,
         &format!(
@@ -427,24 +432,70 @@ fn session_lock_before_sleep() {
     let (code, said) = user_manager(&mut agent, &session, "daemon-reload");
     assert_eq!(code, Some(0), "the user manager did not reload:\n{said}");
     let before = uptime(&mut agent);
-    sleep_and_wake(&mut agent, Duration::from_secs(16));
+    sleep_and_wake(&mut agent, Duration::from_secs(20));
     wait_locked(&mut agent, "before sleep", before, SOON);
     let journal = idle_journal(&mut agent);
     println!("== the journal of the daemon after the sleep with a slow lock\n{journal}");
-    let entry = journal_time(&mut agent, SLEEP_ENTRY, before).expect("the kernel went to sleep");
-    let overtaken = journal_time(
+    let locked = journal_time(
         &mut agent,
-        "rachi-idled: the machine slept before the lock was confirmed",
+        "rachi-idled: the lock before sleep locked after",
         before,
     )
-    .unwrap_or_else(|| panic!("the daemon did not say the sleep overtook the lock:\n{journal}"));
-    wait_until("the daemon said how the slow lock ended", SOON, || {
-        journal_time(
-            &mut agent,
-            "rachi-idled: the lock before sleep locked after",
-            before,
-        )
-        .is_some()
+    .expect("the daemon said it locked");
+    wait_until("the kernel went to sleep", SOON, || {
+        journal_time(&mut agent, SLEEP_ENTRY, before).is_some()
+    });
+    let entry = journal_time(&mut agent, SLEEP_ENTRY, before).expect("the kernel went to sleep");
+    println!("slow lock: locked at {locked}, sleep entry at {entry}");
+    assert!(
+        locked - before > 8.0,
+        "the lock was not slow: confirmed {} s after the sleep was asked for",
+        locked - before
+    );
+    assert!(
+        locked < entry,
+        "the kernel went to sleep at {entry}, the slow lock was confirmed only at {locked}"
+    );
+    assert!(
+        journal_time(&mut agent, GAVE_UP, before).is_none(),
+        "logind stopped waiting for the slow lock"
+    );
+    assert!(
+        journal_time(&mut agent, OVERTAKEN, before).is_none(),
+        "the daemon says the sleep overtook the slow lock:\n{journal}"
+    );
+    assert_held(
+        &mut scenario,
+        &mut agent,
+        &session,
+        "after the wake-up with a slow lock",
+    );
+    open_lock(&mut scenario, &mut agent, &session);
+
+    // A lock slower than even that limit (the unit takes seventeen seconds to
+    // start): the machine sleeps with the session still open. It must not pass
+    // without a trace: logind and the daemon both say so, and the lock is taken
+    // right after the wake-up.
+    ask(
+        &mut agent,
+        &format!(
+            "home=$(getent passwd {SESSION_USER} | cut -d: -f6) && \
+             printf '[Service]\\nExecStartPre=/usr/bin/sleep 17\\n' | \
+             sudo -u {SESSION_USER} tee \"$home/.config/systemd/user/rachi-lock.service.d/slow.conf\" >/dev/null"
+        ),
+    );
+    let (code, said) = user_manager(&mut agent, &session, "daemon-reload");
+    assert_eq!(code, Some(0), "the user manager did not reload:\n{said}");
+    let before = uptime(&mut agent);
+    sleep_and_wake(&mut agent, Duration::from_secs(24));
+    wait_locked(&mut agent, "before sleep", before, SOON);
+    let journal = idle_journal(&mut agent);
+    println!(
+        "== the journal of the daemon after the sleep with a lock that is too slow\n{journal}"
+    );
+    let entry = journal_time(&mut agent, SLEEP_ENTRY, before).expect("the kernel went to sleep");
+    let overtaken = journal_time(&mut agent, OVERTAKEN, before).unwrap_or_else(|| {
+        panic!("the daemon did not say the sleep overtook the lock:\n{journal}")
     });
     let locked = journal_time(
         &mut agent,
@@ -455,14 +506,14 @@ fn session_lock_before_sleep() {
     println!("sleep entry at {entry}, the daemon's word at {overtaken}, locked at {locked}");
     assert!(entry < locked, "the lock was not slower than logind waits");
     assert!(
-        journal_time(&mut agent, "but inhibitor timeout is reached", before).is_some(),
+        journal_time(&mut agent, GAVE_UP, before).is_some(),
         "logind did not say it stopped waiting for the inhibitor"
     );
     assert_held(
         &mut scenario,
         &mut agent,
         &session,
-        "after the wake-up with a slow lock",
+        "after the wake-up with a lock that is too slow",
     );
     assert_eq!(idle_process(&mut agent, &session), Some(daemon));
     power_off(&mut scenario, agent);

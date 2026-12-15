@@ -97,12 +97,13 @@ fn no_named_socket_is_created() {
     wait_until_started(child);
     assert!(verifier.check(b"correct-horse"));
 
-    let mut inodes = socket_inodes(child);
-    inodes.extend(socket_inodes(std::process::id()));
-    let own_fd_count = inodes.len();
+    // The child lets nobody but root read its table of open files (the last test of this file),
+    // so the pair is looked at from the parent's end; the VM scenario
+    // `session_lock_password_isolation` reads the child's own table as root.
+    let inodes = socket_inodes(std::process::id());
     assert!(
-        own_fd_count >= 2,
-        "the pair must be visible in the fd tables"
+        !inodes.is_empty(),
+        "the parent's end of the pair must be visible in its fd table"
     );
     let table = fs::read_to_string("/proc/net/unix").unwrap();
     for line in table.lines().skip(1) {
@@ -120,7 +121,10 @@ fn no_named_socket_is_created() {
                 .any(|inode| line.split_whitespace().nth(6) == Some(inode))
         })
         .count();
-    assert!(seen >= 2, "both ends of the pair are listed without a path");
+    assert!(
+        seen >= 1,
+        "the parent's end of the pair is listed without a path"
+    );
 }
 
 #[test]
@@ -130,13 +134,42 @@ fn password_not_in_child_argv_or_env() {
     let asking = thread::spawn(move || verifier.check(format!("hang-{NEEDLE}").as_bytes()));
     wait_until_started(pid);
     thread::sleep(Duration::from_millis(200));
-    for name in ["cmdline", "environ"] {
-        let content = fs::read(format!("/proc/{pid}/{name}")).unwrap();
-        assert!(
-            !String::from_utf8_lossy(&content).contains(NEEDLE),
-            "password found in {name}"
-        );
+    let arguments = fs::read(format!("/proc/{pid}/cmdline")).unwrap();
+    assert!(
+        !String::from_utf8_lossy(&arguments).contains(NEEDLE),
+        "password found in the arguments"
+    );
+    // The environment of the child is closed to the user's other processes; where it can be read
+    // (as root), the password is not in it.
+    match fs::read(format!("/proc/{pid}/environ")) {
+        Ok(environment) => assert!(
+            !String::from_utf8_lossy(&environment).contains(NEEDLE),
+            "password found in the environment"
+        ),
+        Err(cause) => assert_eq!(cause.kind(), std::io::ErrorKind::PermissionDenied),
     }
     kill(pid);
     assert!(!asking.join().unwrap());
+}
+
+/// Another process of the same user reaches a running program through `/proc/<pid>`: its open
+/// files (the socketpair cannot be opened again that way, a pipe can), its memory with the
+/// password in it. The child closes that door before it reads anything.
+#[test]
+fn the_child_shows_another_process_of_the_user_neither_its_files_nor_its_memory() {
+    let verifier = Verifier::spawn(child_command()).unwrap();
+    let pid = verifier.child_id();
+    wait_until_started(pid);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let closed = |file: &str| {
+        fs::File::open(format!("/proc/{pid}/{file}"))
+            .is_err_and(|cause| cause.kind() == std::io::ErrorKind::PermissionDenied)
+    };
+    while !(closed("mem") && closed("maps") && fs::read_dir(format!("/proc/{pid}/fd")).is_err()) {
+        assert!(
+            Instant::now() < deadline,
+            "the files and the memory of the checking child are open to the user's other processes"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
 }
