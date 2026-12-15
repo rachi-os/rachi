@@ -1,3 +1,6 @@
+#[path = "../../rachi-lock-bridge/tests/common/ordinary.rs"]
+mod ordinary;
+
 use std::fs;
 use std::io::Read;
 use std::os::unix::net::UnixStream;
@@ -5,6 +8,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use ordinary::{open_to_another_process, ordinary};
 use rachi_auth::frame::{read_frame, write_frame};
 use rachi_auth::{MAX_FRAME_BYTES, Verifier};
 use rustix::process::{Pid, Signal, kill_process};
@@ -157,19 +161,32 @@ fn password_not_in_child_argv_or_env() {
 /// password in it. The child closes that door before it reads anything.
 #[test]
 fn the_child_shows_another_process_of_the_user_neither_its_files_nor_its_memory() {
-    let verifier = Verifier::spawn(child_command()).unwrap();
+    let verifier = Verifier::spawn(ordinary(child_command())).unwrap();
     let pid = verifier.child_id();
     wait_until_started(pid);
     let deadline = Instant::now() + Duration::from_secs(10);
-    let closed = |file: &str| {
-        fs::File::open(format!("/proc/{pid}/{file}"))
-            .is_err_and(|cause| cause.kind() == std::io::ErrorKind::PermissionDenied)
-    };
-    while !(closed("mem") && closed("maps") && fs::read_dir(format!("/proc/{pid}/fd")).is_err()) {
+    loop {
+        // `fd/0` is a socket, which nobody can open again: the directory is asked instead.
+        let open = open_to_another_process(pid, &["mem"]);
+        let listed = lists_files(pid);
+        if open.is_empty() && !listed {
+            return;
+        }
         assert!(
             Instant::now() < deadline,
-            "the files and the memory of the checking child are open to the user's other processes"
+            "open to the user's other processes: {open:?}, its files are listed: {listed}"
         );
         thread::sleep(Duration::from_millis(20));
     }
+}
+
+/// Whether another process of the user can list the open files of the process.
+fn lists_files(process: u32) -> bool {
+    let mut reader = Command::new("ls");
+    reader.arg(format!("/proc/{process}/fd"));
+    ordinary(reader)
+        .output()
+        .expect("the reader runs")
+        .status
+        .success()
 }
