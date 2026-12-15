@@ -1,0 +1,26 @@
+[package]
+name = "rachi-idled"
+description = "The idle daemon: lock, screens off and suspend by idle time, the lock before sleep"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "rachi-idled"
+path = "src/main.rs"
+
+[dependencies]
+rachi-config = { workspace = true }
+rachi-idle-core = { workspace = true }
+rachi-idle-daemon = { workspace = true }
+rachi-paths = { workspace = true }
+signal-hook = "0.4.6"
+zbus = "6.6.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"

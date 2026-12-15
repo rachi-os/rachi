@@ -2,7 +2,7 @@
 //!
 //! The order is the point: take a logind sleep inhibitor (delay), start `rachi-lock.service`, wait until
 //! the lock process reports `locked` on `lock.sock` (the compositor confirmed `ext-session-lock-v1`),
-//! release the inhibitor, return. A caller that goes on to suspend (`swayidle` before-sleep) may do so
+//! release the inhibitor, return. A caller that goes on to suspend (`rachi-idled` before sleep) may do so
 //! the moment this returns. No logind means no inhibitor, not no lock.
 
 mod inhibitor;

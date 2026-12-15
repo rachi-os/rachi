@@ -26,6 +26,9 @@ name = "rachi-lock-auth"
 name = "rachi-lock-bridge"
 
 [[program]]
+name = "rachi-idled"
+
+[[program]]
 name = "agentctl"
 
 [[program]]

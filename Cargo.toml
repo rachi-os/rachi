@@ -14,6 +14,8 @@ publish = false
 [workspace.dependencies]
 rachi-agent = { path = "crates/rachi-agent", version = "0.0.0" }
 rachi-auth = { path = "crates/rachi-auth", version = "0.0.0" }
+rachi-idle-core = { path = "crates/rachi-idle-core", version = "0.0.0" }
+rachi-idle-daemon = { path = "crates/rachi-idle-daemon", version = "0.0.0" }
 rachi-lock-core = { path = "crates/rachi-lock-core", version = "0.0.0" }
 rachi-paths = { path = "crates/rachi-paths", version = "0.0.0" }
 rachi-xkb = { path = "crates/rachi-xkb", version = "0.0.0" }

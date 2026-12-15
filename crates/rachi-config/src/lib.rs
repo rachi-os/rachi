@@ -9,6 +9,7 @@ mod bar;
 mod bar_edit;
 mod bar_resolve;
 mod layers;
+mod power;
 mod snapshots;
 mod ui;
 
@@ -28,6 +29,7 @@ pub use bar::{
     AutoHide, Background, Bar, Edit, Lane, Lanes, Look, MonitorBar, Position, Preset, Resolved,
     Size, Warning,
 };
+pub use power::{IdleTimeouts, Power};
 pub use snapshots::{HomeMode, Snapboot, Snapshots};
 pub use ui::{Effects, Motion, Tempo, ThemeTransition, Ui};
 
@@ -146,6 +148,7 @@ where
 
 const FILES: &[FileSpec] = &[
     file::<Bar>("bar"),
+    file::<Power>("power"),
     file::<Snapshots>("snapshots"),
     file::<Ui>("ui"),
 ];

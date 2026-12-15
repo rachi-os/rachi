@@ -498,3 +498,23 @@ fn ui_value_is_written_to_the_user_layer_and_a_wrong_one_is_refused() {
     let refusal = config.set("ui.effects", "loud", false).unwrap_err();
     assert_eq!(refusal.id(), "input.invalid");
 }
+
+#[test]
+fn power_file_keeps_todays_idle_timeouts_and_reads_the_user_layer() {
+    let sandbox = Sandbox::new();
+    let config = sandbox.config();
+    assert_eq!(
+        config.get("power").unwrap().value,
+        json!({
+            "ac": {"lock_s": 300, "screen_off_s": 330, "sleep_s": 0},
+            "battery": {"lock_s": 300, "screen_off_s": 330, "sleep_s": 0},
+        })
+    );
+    config.set("power.battery.sleep_s", "900", false).unwrap();
+    let power = config.power().unwrap();
+    assert_eq!(power.battery.sleep_s, 900);
+    assert_eq!(power.ac.sleep_s, 0);
+    assert_eq!(power.battery.lock_s, 300);
+    let refusal = config.set("power.ac.lock_s", "-1", false).unwrap_err();
+    assert_eq!(refusal.id(), "input.invalid");
+}

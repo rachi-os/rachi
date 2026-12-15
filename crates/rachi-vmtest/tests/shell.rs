@@ -50,8 +50,9 @@ const FONT_FAMILIES: [&str; 6] = [
 
 /// What the lists of our packages must name, by the end of the path: the
 /// places themselves are the distribution's (`files.toml`, the PKGBUILDs).
-const PACKAGED: [(&str, &str); 12] = [
+const PACKAGED: [(&str, &str); 13] = [
     ("rachi", "/bin/rachi"),
+    ("rachi", "/bin/rachi-idled"),
     ("rachi", "/bin/rachi-lock-auth"),
     ("rachi", "/bin/rachi-lock-bridge"),
     ("rachi", "/pam.d/rachi-lock"),

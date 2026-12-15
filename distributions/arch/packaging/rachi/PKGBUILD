@@ -10,7 +10,7 @@ arch=(x86_64)
 url="https://github.com/rachi-os/rachi"
 license=(MIT Apache-2.0)
 depends=(btrfs-progs dbus glibc mkinitcpio polkit snapper systemd)
-optdepends=('gnome-keyring: the master key of agentctl' 'libnotify: the notices of agentctld' 'quickshell: the lock screen (rachi-lock.service)' 'swayidle: lock on idle and before sleep (rachi-idle.service)')
+optdepends=('gnome-keyring: the master key of agentctl' 'libnotify: the notices of agentctld' 'quickshell: the lock screen (rachi-lock.service)' 'upower: the power source for the idle timeouts of rachi-idled (without it mains is assumed)')
 # The release profile decides what stays in a program.
 options=(!strip !debug)
 # The owner may edit the PAM service of the lock; an update keeps the edit.

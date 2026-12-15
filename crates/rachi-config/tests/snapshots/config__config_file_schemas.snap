@@ -227,6 +227,63 @@ expression: "rachi_config::file_schemas()"
     "title": "Bar",
     "type": "object"
   },
+  "power": {
+    "$defs": {
+      "IdleTimeouts": {
+        "additionalProperties": false,
+        "description": "Seconds of idle time after which each thing happens; `0` means never. They count from the\nstart of the idle time, not from one another.",
+        "properties": {
+          "lock_s": {
+            "default": 300,
+            "description": "Lock the session.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "screen_off_s": {
+            "default": 330,
+            "description": "Switch the screens off.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sleep_s": {
+            "default": 0,
+            "description": "Suspend the machine.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "`power.toml` of the user: when the idle daemon locks, switches the screens off and suspends\n(spec 19.1, row \"Простой\"). The user's own file in `~/.config/rachi`; it is not the system file\n`/etc/rachi/power.toml` that 16.2 plans for `rachi-powerd`.",
+    "properties": {
+      "ac": {
+        "$ref": "#/$defs/IdleTimeouts",
+        "default": {
+          "lock_s": 300,
+          "screen_off_s": 330,
+          "sleep_s": 0
+        },
+        "description": "Used while the machine runs on mains."
+      },
+      "battery": {
+        "$ref": "#/$defs/IdleTimeouts",
+        "default": {
+          "lock_s": 300,
+          "screen_off_s": 330,
+          "sleep_s": 0
+        },
+        "description": "Used while the machine runs on its battery."
+      }
+    },
+    "title": "Power",
+    "type": "object"
+  },
   "snapshots": {
     "$defs": {
       "HomeMode": {

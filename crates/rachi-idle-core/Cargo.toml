@@ -1,0 +1,13 @@
+[package]
+name = "rachi-idle-core"
+description = "The idle daemon without I/O: timeouts per power source and the state machine from events to actions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

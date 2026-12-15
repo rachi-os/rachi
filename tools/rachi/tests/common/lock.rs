@@ -23,9 +23,26 @@ use super::bus::Bus;
 pub struct Seen {
     pub inhibits: Vec<[String; 4]>,
     pub released_at: Option<Instant>,
+    /// Who took each inhibitor that was released, and when it went.
+    pub releases: Vec<(String, Instant)>,
 }
 
+/// The session of the fake logind. As with the real one, signals come from this path and never from `auto`.
+const SESSION_IDENTIFIER: &str = "c7";
+const SESSION_PATH: &str = "/org/freedesktop/login1/session/c7";
+const AUTO_SESSION_PATH: &str = "/org/freedesktop/login1/session/auto";
+
 type Shared = Arc<Mutex<Seen>>;
+
+struct Session;
+
+#[zbus::interface(name = "org.freedesktop.login1.Session")]
+impl Session {
+    #[zbus(property)]
+    fn id(&self) -> &str {
+        SESSION_IDENTIFIER
+    }
+}
 
 struct Logind {
     seen: Shared,
@@ -33,6 +50,14 @@ struct Logind {
 
 #[zbus::interface(name = "org.freedesktop.login1.Manager")]
 impl Logind {
+    fn get_session(&self, identifier: &str) -> zbus::fdo::Result<zbus::OwnedObjectPath> {
+        if identifier == SESSION_IDENTIFIER {
+            Ok(zbus::ObjectPath::from_static_str_unchecked(SESSION_PATH).into())
+        } else {
+            Err(zbus::fdo::Error::Failed(format!("no session {identifier}")))
+        }
+    }
+
     fn inhibit(&self, what: &str, who: &str, why: &str, mode: &str) -> OwnedFd {
         let (mut reader, writer) = std::io::pipe().unwrap();
         self.seen
@@ -41,12 +66,14 @@ impl Logind {
             .inhibits
             .push([what, who, why, mode].map(str::to_owned));
         let seen = Arc::clone(&self.seen);
+        let who = who.to_owned();
         thread::spawn(move || {
             let mut rest = Vec::new();
             let _ = reader.read_to_end(&mut rest);
-            seen.lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .released_at = Some(Instant::now());
+            let moment = Instant::now();
+            let mut seen = seen.lock().unwrap_or_else(PoisonError::into_inner);
+            seen.released_at = Some(moment);
+            seen.releases.push((who, moment));
         });
         std::os::fd::OwnedFd::from(writer).into()
     }
@@ -90,6 +117,7 @@ impl World {
                         seen: Arc::clone(&seen),
                     },
                 )
+                .serve_at(AUTO_SESSION_PATH, Session)
                 .build(),
         )
         .unwrap();
@@ -175,6 +203,44 @@ impl World {
             .stdin(Stdio::null())
             .output()
             .unwrap()
+    }
+
+    /// The bus address of the private system bus the fake logind is on.
+    pub fn bus_address(&self) -> &str {
+        &self.bus.address
+    }
+
+    /// The directory that stands for `XDG_RUNTIME_DIR` and `HOME`, and the fake `systemctl`'s.
+    pub fn runtime_dir(&self) -> &std::path::Path {
+        self.directory.path()
+    }
+
+    pub fn fake_bin_dir(&self) -> PathBuf {
+        self.fake_bin()
+    }
+
+    /// The fake logind sends `PrepareForSleep(starting)`.
+    pub fn prepare_for_sleep(&self, starting: bool) {
+        block_on(self._logind.emit_signal(
+            None::<&str>,
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+            "PrepareForSleep",
+            &starting,
+        ))
+        .unwrap();
+    }
+
+    /// The fake logind sends the `Lock` signal of the session.
+    pub fn logind_lock(&self) {
+        block_on(self._logind.emit_signal(
+            None::<&str>,
+            SESSION_PATH,
+            "org.freedesktop.login1.Session",
+            "Lock",
+            &(),
+        ))
+        .unwrap();
     }
 
     /// Waits until the fake logind saw its descriptor closed; `None` after the patience.
