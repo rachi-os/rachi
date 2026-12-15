@@ -1,6 +1,7 @@
 //! Installed plugins and the shell they are held against, in the sandbox's home and root.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
 use rachi_plugin::receipt::{self, Receipt};
@@ -42,6 +43,22 @@ impl Sandbox {
         )
         .unwrap();
         receipt::write(&self.user_state().join("plugins"), &receipt).unwrap();
+    }
+
+    /// An installed user plugin of kind `service` whose program prints `ran` (mode `mode`).
+    pub fn install_service_plugin(&self, id: &str, exec: &str, mode: u32) {
+        let directory = self.user_plugin_dir(id);
+        fs::create_dir_all(directory.join("service")).unwrap();
+        let manifest = format!(
+            r#"{{"schemaVersion":1,"id":"{id}","version":"1.0.0","api":"1","kinds":["service"],"services":[{{"exec":"{exec}","unit":"user"}}]}}"#
+        );
+        fs::write(directory.join("manifest.json"), manifest).unwrap();
+        let program = directory.join("service/run.sh");
+        fs::write(&program, "#!/bin/sh\necho ran\n").unwrap();
+        fs::set_permissions(&program, fs::Permissions::from_mode(mode)).unwrap();
+        let receipt =
+            Receipt::of_directory(id, "1.0.0", &directory, vec!["service".into()]).unwrap();
+        receipt::write(self.plugin_receipt(id).parent().unwrap(), &receipt).unwrap();
     }
 
     pub fn plugin_receipt(&self, id: &str) -> PathBuf {

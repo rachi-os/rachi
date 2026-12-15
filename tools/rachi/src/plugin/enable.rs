@@ -18,6 +18,7 @@ use serde_json::Value;
 
 use super::inventory::{Found, inspect_all, places};
 use super::revision::next_revision;
+use super::service;
 use super::shell::enabled_shell;
 use super::user_paths;
 use crate::Environment;
@@ -90,28 +91,46 @@ pub fn run(
         .into_iter()
         .find(|found| found.entry.id == plugin);
     let want = change == Change::Enable;
+    let mut has_service = !want;
     if want {
-        let found = found.ok_or_else(|| not_installed(plugin))?;
+        let found = found.as_ref().ok_or_else(|| not_installed(plugin))?;
         let Some(installed) = &found.plugin else {
-            return Err(refuse_unloadable(&found));
+            return Err(refuse_unloadable(found));
         };
         let host_caps = shell
             .as_ref()
             .map(|shell| (shell.address.as_str(), &shell.caps));
         require_shell(&installed.manifest, host_caps)?;
+        has_service = service::has_runnable_service(installed)?;
     } else if found.is_none() && !set.contains(plugin) {
         return Err(not_installed(plugin));
+    } else if let Some(installed) = found.as_ref().and_then(|found| found.plugin.as_ref()) {
+        has_service = !installed.manifest.services.is_empty();
     }
     let changed = if want {
         set.insert(plugin.to_owned())
     } else {
         set.remove(plugin)
     };
+    let running = changed && !dry_run && has_service;
+    if running && want {
+        service::start(host.as_mut(), plugin)?;
+    }
     let revision = if changed {
-        Some(record(&user, &set, dry_run)?)
+        let recorded = record(&user, &set, dry_run);
+        if recorded.is_err() && running && want {
+            let _ = service::stop(host.as_mut(), plugin);
+        }
+        Some(recorded?)
     } else {
         None
     };
+    if running && !want {
+        let stopped = service::stop(host.as_mut(), plugin);
+        if found.as_ref().is_some_and(|found| found.plugin.is_some()) {
+            stopped?;
+        }
+    }
     let verb = if want { "enabled" } else { "disabled" };
     let text = if changed {
         format!("{plugin} {verb}")

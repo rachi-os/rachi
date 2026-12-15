@@ -138,6 +138,27 @@ pub const DOWNGRADE_REFUSED: ErrorSpec = ErrorSpec {
     ],
 };
 
+pub const SERVICE_REFUSED: ErrorSpec = ErrorSpec {
+    id: "plugin.service_refused",
+    code: ExitCode::InvalidInput,
+    summary: "The service of the plugin cannot be run: its program is not a vouched, executable file under the plugin's service/ directory, or the plugin is not enabled; nothing was started or recorded",
+    details: &[
+        DetailField::required("plugin", "The plugin id"),
+        DetailField::required("reason", "What is wrong with the service"),
+    ],
+};
+
+pub const SERVICE_FAILED: ErrorSpec = ErrorSpec {
+    id: "plugin.service_failed",
+    code: ExitCode::Failure,
+    summary: "The user manager did not start or stop the unit of the plugin's service",
+    details: &[
+        DetailField::required("plugin", "The plugin id"),
+        DetailField::required("unit", "The unit, `rachi-plugin@<id>.service`"),
+        DetailField::required("reason", "What systemctl said"),
+    ],
+};
+
 /// Every id of the plugin install, in the order they are published.
 pub const ALL: &[ErrorSpec] = &[
     PATH_OUTSIDE_WHITELIST,
@@ -154,4 +175,6 @@ pub const ALL: &[ErrorSpec] = &[
     NOT_LOADABLE,
     RECOVERY_PENDING,
     DOWNGRADE_REFUSED,
+    SERVICE_REFUSED,
+    SERVICE_FAILED,
 ];

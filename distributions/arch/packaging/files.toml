@@ -113,6 +113,11 @@ to = "/usr/lib/systemd/user/rachi-idle.service"
 mode = "644"
 
 [[file]]
+from = "packaging/plugin/rachi-plugin@.service"
+to = "/usr/lib/systemd/user/rachi-plugin@.service"
+mode = "644"
+
+[[file]]
 from = "../../apps/rachi-lock/shell.qml"
 to = "/usr/share/rachi/lock/shell.qml"
 mode = "644"

@@ -519,6 +519,16 @@ fn a_service_plugin(sandbox: &Sandbox) {
     sandbox.install_plugin("b.sync", "service", "0.3.1");
 }
 
+/// An enabled plugin with a user service whose unit cannot be stopped.
+fn an_enabled_service_whose_unit_fails(sandbox: &Sandbox) {
+    sandbox.install_service_plugin("b.sync", "run.sh", 0o755);
+    sandbox.put_in_home(
+        ".local/state/rachi/plugins-enabled.json",
+        r#"{"schemaVersion":1,"enabled":["b.sync"]}"#,
+    );
+    sandbox.put("sandbox/systemctl-fails", "");
+}
+
 fn a_package(sandbox: &Sandbox) {
     sandbox.package_plugin("a.clock", "1.0.0", "one");
 }
@@ -988,6 +998,9 @@ const TABLE: &[Row] = &[
     gives("plugin disable", 0)
         .with(&["b.sync", "--dry-run"])
         .on(a_service_plugin),
+    refuses("plugin disable", 1, "plugin.service_failed")
+        .with(&["b.sync"])
+        .on(an_enabled_service_whose_unit_fails),
     refuses("plugin disable", 2, "plugin.not_installed").with(&["ghost"]),
     refuses("plugin disable", 2, "plugin.not_installed").with(&["ghost", "--dry-run"]),
     refuses("plugin disable", 2, "input.invalid"),

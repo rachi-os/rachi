@@ -27,6 +27,7 @@ receipt, the install transaction, update, rollback, uninstall and the scaffold o
 | `generations` | `Generations`: `start`, `open` (continue the session a one-shot helper left in `state.json` of the loads directory), `advance(revision, &Scan)`, `release`, `current`, `path_of`; the per-generation symlinks of the shell | written |
 | `loads` | what the shell host needs: `revision_key(&[PlaceState])` (stable across processes; differs when a counter or the trust in a place does), `qml_entries(&Manifest)` (the QML files of the extension points). Used by `rachi plugin loads` | written |
 | `identity` | `PluginIdentity::from_peer(&Resolver, pid)`: pid -> cgroup -> unit `rachi-plugin@<id>.service` -> plugin id; `Resolver` (fake in tests), `ProcResolver` reads `SystemPaths::process_cgroup_file` | written |
+| `service` | `unit_of(id)` = `rachi-plugin@<id>.service`; `resolve(&InstalledPlugin)`: the one program of the manifest's `services`, a file under `<plugin>/service/` that the receipt lists, regular, executable, links resolved, else a `Refusal`; the unit template is `distributions/arch/packaging/plugin/` | written |
 | `gate` | `Allowlist::from_manifests` (generated from the manifests, never written: `ipc` patterns via `rachi_ipc::topics::matches`, `polkit` actions as declared), `Gate::decide(pid, &Right)` -> `Decision::{NotAPlugin, Allowed, Denied{plugin, right}}` | written |
 | `host` | `TABLE` (extension point -> required `shell.*`), `requirement_of`, `compatibility` -> `Verdict` | written |
 

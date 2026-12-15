@@ -806,6 +806,45 @@ expression: schema
       "summary": "An earlier update, rollback or uninstall of this plugin was interrupted and left its journal; it must be recovered before another change"
     },
     {
+      "code": 1,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        },
+        {
+          "description": "The unit, `rachi-plugin@<id>.service`",
+          "name": "unit",
+          "required": true
+        },
+        {
+          "description": "What systemctl said",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "plugin.service_failed",
+      "summary": "The user manager did not start or stop the unit of the plugin's service"
+    },
+    {
+      "code": 2,
+      "details": [
+        {
+          "description": "The plugin id",
+          "name": "plugin",
+          "required": true
+        },
+        {
+          "description": "What is wrong with the service",
+          "name": "reason",
+          "required": true
+        }
+      ],
+      "id": "plugin.service_refused",
+      "summary": "The service of the plugin cannot be run: its program is not a vouched, executable file under the plugin's service/ directory, or the plugin is not enabled; nothing was started or recorded"
+    },
+    {
       "code": 2,
       "details": [
         {

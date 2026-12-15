@@ -21,5 +21,6 @@ pub mod polkit_gate;
 pub mod receipt;
 pub mod revision;
 pub mod scaffold;
+pub mod service;
 pub mod system;
 pub mod validate;

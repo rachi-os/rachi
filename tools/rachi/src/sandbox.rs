@@ -17,10 +17,14 @@ use rachi_snap::{
 const REPLIES: &str = "sandbox/replies";
 const BOOT_ID: &str = "sandbox/boot-id";
 const SNAPSHOTS: &str = "sandbox/snapshots.json";
+const SYSTEMCTL_LOG: &str = "sandbox/systemctl.log";
+const SYSTEMCTL_FAILS: &str = "sandbox/systemctl-fails";
 
 /// Files are the real ones under the root. A reading command is answered
 /// with the content of `sandbox/replies/<program>`; a changing command is
-/// refused. `sandbox/boot-id`, when present, is the id of the boot.
+/// refused, except `systemctl --user ...` (the user's own manager, which a test never reaches): it is
+/// written to `sandbox/systemctl.log`, and fails when `sandbox/systemctl-fails` exists.
+/// `sandbox/boot-id`, when present, is the id of the boot.
 pub struct SandboxHost {
     root: PathBuf,
     uid: Option<u32>,
@@ -37,8 +41,25 @@ impl SandboxHost {
     }
 }
 
+impl SandboxHost {
+    fn record_user_systemctl(&mut self, argv: &[&str]) -> rachi_host::Result<Output> {
+        let log = self.root.join(SYSTEMCTL_LOG);
+        let line = format!("{}\n", argv.join(" "));
+        let mut text = self.files.read(&log)?.unwrap_or_default();
+        text.extend_from_slice(line.as_bytes());
+        self.files.write_atomic(&log, &text, 0o644)?;
+        if self.files.exists(&self.root.join(SYSTEMCTL_FAILS))? {
+            return Ok(Output::failed(1, "the sandbox's user manager refuses"));
+        }
+        Ok(Output::ok(Vec::new()))
+    }
+}
+
 impl Host for SandboxHost {
     fn run(&mut self, argv: &[&str], _stdin: Option<&[u8]>) -> rachi_host::Result<Output> {
+        if argv.starts_with(&["systemctl", "--user"]) {
+            return self.record_user_systemctl(argv);
+        }
         Err(HostError::new(
             argv.join(" "),
             "the sandbox runs no command that changes the machine",

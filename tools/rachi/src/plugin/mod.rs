@@ -1,5 +1,5 @@
 //! `rachi plugin` (05.3): `list`, `validate`, `install`, `update`, `rollback`, `uninstall`, `new`,
-//! `enable`, `disable`.
+//! `enable`, `disable` (which start and stop the plugin's service unit), `run-service`.
 //!
 //! The enabled set is one file of the user (`UserPaths::plugin_enabled_file`) for plugins of both
 //! scopes; changing it raises the revision of the user's place (`revision.json`) so that the
@@ -16,6 +16,7 @@ mod new;
 mod recover;
 mod remove;
 mod revision;
+mod service;
 mod shell;
 mod transaction;
 mod validate;
@@ -115,6 +116,12 @@ pub enum Command {
         #[command(flatten)]
         dry_run: DryRunFlag,
     },
+    /// Run the service of an enabled plugin; the `ExecStart` of `rachi-plugin@.service`, not for hand use
+    #[command(hide = true)]
+    RunService {
+        /// The plugin id (the instance name of the unit)
+        plugin: String,
+    },
     /// Disable a plugin; its files stay
     Disable {
         /// The plugin id
@@ -196,6 +203,9 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
             dir,
             dry_run,
         } => new::run(plugin, dir.as_deref(), dry_run.dry_run),
+        Command::RunService { plugin } => {
+            service::run_service(plugin, environment).map(|never| match never {})
+        }
         Command::Enable { plugin, dry_run } => {
             enable::run(enable::Change::Enable, plugin, dry_run.dry_run, environment)
         }
