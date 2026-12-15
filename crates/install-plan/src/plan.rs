@@ -127,7 +127,6 @@ const SESSION_PACKAGES: &[&str] = &[
     "mako",
     "swaybg",
     "swaylock",
-    "swayidle",
     "alacritty",
     "xdg-desktop-portal-gtk",
     "mesa",

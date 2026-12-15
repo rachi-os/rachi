@@ -187,7 +187,7 @@ impl World {
             .unwrap()
     }
 
-    /// Runs a command line of the idle unit through `sh -c`, as `swayidle` does, with `rachi` standing
+    /// Runs a command line of the idle unit through `sh -c`, with `rachi` standing
     /// for the program of the test; only the fake `systemctl` is on the path.
     pub fn shell(&self, command: &str) -> Output {
         let (program, rest) = command.split_once(' ').expect("a program and arguments");

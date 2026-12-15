@@ -87,12 +87,12 @@ done < <(grep '/qmldir$' <<< "$shell_files")
 
 # The live image: what runs the shell and the lock, and the fonts of the design tokens.
 image_packages=distributions/arch/iso/rachios/packages.x86_64
-for package in quickshell qt6-declarative qt6-wayland qt6-svg pam swayidle \
+for package in quickshell qt6-declarative qt6-wayland qt6-svg pam \
     inter-font ttf-jetbrains-mono ttf-nerd-fonts-symbols ttf-nerd-fonts-symbols-mono noto-fonts; do
     expect "the live image has $package" grep -qxF "$package" "$image_packages"
 done
 # The stand-ins stay until what replaces each of them is accepted.
-for package in waybar fuzzel mako swaybg swaylock swayidle; do
+for package in waybar fuzzel mako swaybg swaylock; do
     expect "the live image keeps the temporary $package" grep -qxF "$package" "$image_packages"
 done
 expect "no package of the live image is named twice" \

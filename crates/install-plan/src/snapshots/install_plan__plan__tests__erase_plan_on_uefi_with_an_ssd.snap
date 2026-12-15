@@ -121,7 +121,6 @@ expression: "plan(&config(), &facts()).unwrap()"
           "mako",
           "swaybg",
           "swaylock",
-          "swayidle",
           "alacritty",
           "xdg-desktop-portal-gtk",
           "mesa",

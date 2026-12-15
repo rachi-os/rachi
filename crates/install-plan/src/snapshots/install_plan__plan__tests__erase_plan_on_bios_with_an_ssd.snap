@@ -119,7 +119,6 @@ expression: bios_plan(&bios_facts())
           "mako",
           "swaybg",
           "swaylock",
-          "swayidle",
           "alacritty",
           "xdg-desktop-portal-gtk",
           "mesa",
