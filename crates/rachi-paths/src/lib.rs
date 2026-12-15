@@ -230,6 +230,16 @@ impl SystemPaths {
         self.root.join("sys/class/watchdog/watchdog0/timeout")
     }
 
+    /// The kernel's list of power sources: batteries and the mains.
+    pub fn power_supply_dir(&self) -> PathBuf {
+        self.root.join("sys/class/power_supply")
+    }
+
+    /// The power profile the firmware runs in (`low-power`, `balanced`, `performance`).
+    pub fn platform_profile(&self) -> PathBuf {
+        self.root.join("sys/firmware/acpi/platform_profile")
+    }
+
     /// Where a service manager that runs already takes changes of its units
     /// for this start only.
     pub fn runtime_units_dir(&self) -> PathBuf {

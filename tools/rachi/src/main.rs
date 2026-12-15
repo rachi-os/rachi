@@ -22,6 +22,7 @@ mod state;
 mod summon;
 mod system_change;
 mod tx;
+mod ui;
 mod wallpaper;
 mod wm;
 
@@ -219,6 +220,11 @@ enum Command {
         #[command(subcommand)]
         command: plugin::Command,
     },
+    /// The effects, tempo and theme transition of the shell
+    Ui {
+        #[command(subcommand)]
+        command: ui::Command,
+    },
     /// Check wallpaper repositories
     Wallpaper {
         #[command(subcommand)]
@@ -256,6 +262,7 @@ enum SchemaName {
     Osd,
     Input,
     Kbd,
+    Ui,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -281,6 +288,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Osd => Ok(rachi_osd_core::topics::schemas()),
         SchemaName::Input => Ok(rachi_input_core::schema()),
         SchemaName::Kbd => kbd::schema(),
+        SchemaName::Ui => ui::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -308,6 +316,7 @@ fn main() -> ExitCode {
         Command::Notify { command } => emit(notify::run(command, &environment), json),
         #[cfg(debug_assertions)]
         Command::Osd { command } => emit(osd::run(command, &environment), json),
+        Command::Ui { command } => emit(ui::run(command, &environment), json),
         Command::Bar { command } => emit(bar::run(command, &environment), json),
         Command::Plugin { command } => emit(plugin::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),

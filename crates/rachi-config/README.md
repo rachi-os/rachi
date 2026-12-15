@@ -10,6 +10,7 @@ per file. Configuration of applications is not here. It is what `rachi config` r
 | `Config` | the configuration of one user on one system: `get`, `set`, `reset`, `diff`, `validate` |
 | `Entry`, `Applied`, `Change`, `Difference`, `Issue`, `Layer` | what those return; all have a JSON Schema |
 | `Snapshots` | the first file, `snapshots.toml`, with `snapboot.home = "rw" \| "overlay"` |
+| `Ui` | `ui.toml` (spec 05.5), keys at the top of the file: `effects = "auto" \| "full" \| "reduced" \| "none"` (default `auto`), `motion = "normal" \| "reduced" \| "none"` (`normal`), `tempo = "quick" \| "standard" \| "calm"` (`standard`; `Tempo::multiplier()` is 0.6, 1, 1.5), `theme_transition = "crossfade" \| "reveal" \| "wipe" \| "instant"` (`crossfade`); the keys are `ui.effects`, `ui.motion`, `ui.tempo`, `ui.theme_transition` |
 | `file_schemas()`, `known_keys()` | the schema of every file and every key that can be set |
 | `ids`, `ERRORS`, `invalid(issues)` | the error ids `config.unknown_key` (exit code 2) and `config.invalid` (exit code 4) for a binary's catalogue; `invalid` is the refusal of an operation that needs a valid configuration, such as the commit of a transaction |
 

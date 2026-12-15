@@ -12,6 +12,7 @@ must pass. Nothing here draws or links Qt; the real shell lives in `apps/rachi-s
 | `model.rs` | `Notification`, `LauncherResult`, `OsdKind` (topic per indicator), `OsdEvent`, `Desktop`, `DesktopUpdate` |
 | `route.rs` | `route_topic`: the one home of the topic names; `notify.state`/`notify.event`, `wm.workspaces`/`wm.windows`/`wm.outputs` and the OSD topics become calls on the host; a missing `shell.*` cap is code 6, a bad payload `input.invalid`, an unknown topic `Routed::Ignored` |
 | `mem.rs` | `MemShellHost` (`shell.mem`): all nine `shell.*` caps by default, records every `Call`, keeps what it was shown, `restart()` forgets it all |
+| `effects.rs` | what `ui.effects = auto` comes to (05.5): `resolve_effects(setting, &impl EffectsEnvironment) -> Resolved { level, reason }` as pure functions; the environment trait asks `gl_renderer`, `on_battery`, `power_saver`, `blur_layer`. `auto`: llvmpipe/softpipe renderer is `none`; on battery with power-saver is `reduced`; no `blur.layer` cap lowers `full` to `reduced`; otherwise `full`. A named level is kept. `effective_theme_transition` applies the 05.5 rule (`reduced` motion turns `reveal`/`wipe` into `crossfade`; `none` motion or effects into `instant`) |
 | `contract/` | `Fixture`, `CASES`, `run_all` (see below) |
 
 The desktop (workspaces, windows, outputs) comes from `wm.*` topics only; the shell never asks a compositor.

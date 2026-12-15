@@ -1056,6 +1056,7 @@ dependencies = [
  "rachi-paths",
  "rachi-pkg-core",
  "rachi-plugin",
+ "rachi-shell-core",
  "rachi-snap",
  "rachi-snapboot-core",
  "rachi-state",
@@ -1554,7 +1555,9 @@ version = "0.0.0"
 dependencies = [
  "rachi-agent",
  "rachi-caps",
+ "rachi-config",
  "rachi-wm",
+ "schemars",
  "serde",
  "serde_json",
 ]

@@ -441,6 +441,13 @@ fn user_layer_refused_by_the_schema(sandbox: &Sandbox) {
     sandbox.write_user_config("[snapboot]\nhome = \"sometimes\"\n");
 }
 
+fn a_user_ui_file_the_schema_refuses(sandbox: &Sandbox) {
+    sandbox.put_in_home(
+        ".config/rachi/ui.toml",
+        "tempo = \"sometimes\"\neffects = \"sometimes\"\ntheme_transition = \"sometimes\"\n",
+    );
+}
+
 fn user_layer_differs_from_the_defaults(sandbox: &Sandbox) {
     sandbox.write_user_config("[snapboot]\nhome = \"overlay\"\n");
 }
@@ -1205,6 +1212,24 @@ const TABLE: &[Row] = &[
     gives("adopt", 0)
         .with(&["--undo", "--from-snapshot"])
         .on(an_arch_machine_that_was_adopted_in_part),
+    gives("ui effects", 0),
+    gives("ui effects", 0).with(&["--set", "full"]),
+    gives("ui effects", 0).with(&["--set", "none", "--dry-run"]),
+    refuses("ui effects", 1, "internal.error").without_home(),
+    refuses("ui effects", 2, "input.invalid").with(&["--set", "loud"]),
+    refuses("ui effects", 4, "config.invalid").on(a_user_ui_file_the_schema_refuses),
+    gives("ui tempo", 0),
+    gives("ui tempo", 0).with(&["--set", "calm"]),
+    gives("ui tempo", 0).with(&["--set", "quick", "--dry-run"]),
+    refuses("ui tempo", 1, "internal.error").without_home(),
+    refuses("ui tempo", 2, "input.invalid").with(&["--set", "fast"]),
+    refuses("ui tempo", 4, "config.invalid").on(a_user_ui_file_the_schema_refuses),
+    gives("ui theme-transition", 0),
+    gives("ui theme-transition", 0).with(&["--set", "wipe"]),
+    gives("ui theme-transition", 0).with(&["--set", "reveal", "--dry-run"]),
+    refuses("ui theme-transition", 1, "internal.error").without_home(),
+    refuses("ui theme-transition", 2, "input.invalid").with(&["--set", "spin"]),
+    refuses("ui theme-transition", 4, "config.invalid").on(a_user_ui_file_the_schema_refuses),
     gives("schema", 0).with(&["errors"]),
     gives("schema", 0).with(&["adopt"]),
     refuses("schema", 2, "input.invalid").with(&["nothing"]),

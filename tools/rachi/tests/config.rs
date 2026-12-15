@@ -153,7 +153,16 @@ fn an_unknown_key_is_exit_code_2_with_the_known_keys() {
         let envelope =
             assert_json_error(&sandbox.rachi(arguments), &catalog(), "config.unknown_key");
         assert_eq!(envelope.error.code.as_u8(), 2);
-        assert_eq!(envelope.error.details["known"], json!([HOME_KEY]));
+        assert_eq!(
+            envelope.error.details["known"],
+            json!([
+                HOME_KEY,
+                "ui.effects",
+                "ui.motion",
+                "ui.tempo",
+                "ui.theme_transition"
+            ])
+        );
     }
     assert!(!sandbox.user_file().exists());
 }

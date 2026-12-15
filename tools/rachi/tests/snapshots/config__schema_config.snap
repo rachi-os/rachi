@@ -1,5 +1,6 @@
 ---
 source: tools/rachi/tests/config.rs
+assertion_line: 293
 expression: schema
 ---
 {
@@ -271,6 +272,108 @@ expression: schema
         }
       },
       "title": "Snapshots",
+      "type": "object"
+    },
+    "ui": {
+      "$defs": {
+        "Effects": {
+          "description": "The level of visual effects the user asks for.",
+          "oneOf": [
+            {
+              "const": "auto",
+              "description": "The system picks the level from what it finds (renderer, power, compositor).",
+              "type": "string"
+            },
+            {
+              "const": "full",
+              "description": "Blur, shadows, spring animations, shaders.",
+              "type": "string"
+            },
+            {
+              "const": "reduced",
+              "description": "Shadows and short transitions; no blur, no shaders.",
+              "type": "string"
+            },
+            {
+              "const": "none",
+              "description": "No animation and no effect.",
+              "type": "string"
+            }
+          ]
+        },
+        "Motion": {
+          "description": "How things move; independent of the effects level.",
+          "oneOf": [
+            {
+              "const": "normal",
+              "description": "The motion tokens as they are.",
+              "type": "string"
+            },
+            {
+              "const": "reduced",
+              "description": "No travel and no scale: opacity only, short.",
+              "type": "string"
+            },
+            {
+              "const": "none",
+              "description": "Every change is instant.",
+              "type": "string"
+            }
+          ]
+        },
+        "Tempo": {
+          "description": "The pace of every duration and delay of the motion tokens.",
+          "oneOf": [
+            {
+              "const": "quick",
+              "description": "Times 0.6.",
+              "type": "string"
+            },
+            {
+              "const": "standard",
+              "description": "Times 1.",
+              "type": "string"
+            },
+            {
+              "const": "calm",
+              "description": "Times 1.5.",
+              "type": "string"
+            }
+          ]
+        },
+        "ThemeTransition": {
+          "description": "How the shell passes from the old theme to the new one.",
+          "enum": [
+            "crossfade",
+            "reveal",
+            "wipe",
+            "instant"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "`ui.toml`: how much the shell shows and how it moves (spec 05.5).",
+      "properties": {
+        "effects": {
+          "$ref": "#/$defs/Effects",
+          "default": "auto"
+        },
+        "motion": {
+          "$ref": "#/$defs/Motion",
+          "default": "normal"
+        },
+        "tempo": {
+          "$ref": "#/$defs/Tempo",
+          "default": "standard"
+        },
+        "theme_transition": {
+          "$ref": "#/$defs/ThemeTransition",
+          "default": "crossfade"
+        }
+      },
+      "title": "Ui",
       "type": "object"
     }
   }

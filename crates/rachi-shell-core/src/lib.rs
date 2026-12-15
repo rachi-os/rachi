@@ -6,12 +6,16 @@
 
 pub mod contract;
 mod degrade;
+mod effects;
 mod host;
 mod mem;
 mod model;
 mod route;
 
 pub use degrade::{Consumer, Degradation, Kept, LOCK_SCENARIOS, degradation};
+pub use effects::{
+    EffectsEnvironment, Level, Reason, Resolved, effective_theme_transition, resolve_effects,
+};
 pub use host::{Result, ShellHost};
 pub use mem::{Call, MemShellHost};
 pub use model::{Desktop, DesktopUpdate, LauncherResult, Notification, OsdEvent, OsdKind};

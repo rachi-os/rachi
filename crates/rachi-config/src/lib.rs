@@ -7,6 +7,7 @@
 
 mod layers;
 mod snapshots;
+mod ui;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -21,6 +22,7 @@ use serde_json::Value as Json;
 use toml::{Table, Value};
 
 pub use snapshots::{HomeMode, Snapboot, Snapshots};
+pub use ui::{Effects, Motion, Tempo, ThemeTransition, Ui};
 
 /// The error ids of this crate; a binary adds them to its catalogue.
 pub mod ids {
@@ -135,7 +137,7 @@ where
     }
 }
 
-const FILES: &[FileSpec] = &[file::<Snapshots>("snapshots")];
+const FILES: &[FileSpec] = &[file::<Snapshots>("snapshots"), file::<Ui>("ui")];
 
 /// The JSON Schema of every configuration file, by its name.
 pub fn file_schemas() -> BTreeMap<&'static str, Json> {

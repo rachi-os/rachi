@@ -152,8 +152,8 @@ fn running(environment: &Environment) -> Option<Connection> {
     Connection::reach(environment, SERVICE, PROGRAM).ok()
 }
 
-fn caps(environment: &Environment) -> Result<Report<Value>, AgentError> {
-    let found = match running(environment) {
+fn capabilities(environment: &Environment) -> Result<Capabilities, AgentError> {
+    Ok(match running(environment) {
         Some(mut daemon) => {
             let said: WmCaps = daemon.ask("wm.caps", json!({}))?;
             Capabilities {
@@ -176,7 +176,16 @@ fn caps(environment: &Environment) -> Result<Report<Value>, AgentError> {
                 source: Source::Registry,
             }
         }
-    };
+    })
+}
+
+/// The capabilities of the compositor the session runs, as `rachi wm caps` names them.
+pub(crate) fn active_caps(environment: &Environment) -> Result<Vec<String>, AgentError> {
+    capabilities(environment).map(|found| found.caps)
+}
+
+fn caps(environment: &Environment) -> Result<Report<Value>, AgentError> {
+    let found = capabilities(environment)?;
     let text = found.caps.join("\n");
     Ok(Report::ok(printed(&found)?, text))
 }

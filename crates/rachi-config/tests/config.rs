@@ -468,3 +468,33 @@ fn reset_drops_a_table_it_emptied_unless_a_comment_stands_over_it() {
         "# Why this table is here.\n[snapboot]\n"
     );
 }
+
+#[test]
+fn ui_file_has_the_defaults_of_the_spec() {
+    let sandbox = Sandbox::new();
+    let entry = sandbox.config().get("ui").unwrap();
+    assert_eq!(
+        entry.value,
+        json!({
+            "effects": "auto",
+            "motion": "normal",
+            "tempo": "standard",
+            "theme_transition": "crossfade",
+        })
+    );
+}
+
+#[test]
+fn ui_value_is_written_to_the_user_layer_and_a_wrong_one_is_refused() {
+    let sandbox = Sandbox::new();
+    let config = sandbox.config();
+    config.set("ui.tempo", "calm", false).unwrap();
+    assert_eq!(config.get("ui.tempo").unwrap().value, json!("calm"));
+    assert_eq!(config.get("ui.tempo").unwrap().layer, Layer::User);
+    assert_eq!(
+        fs::read_to_string(sandbox.user_dir().join("ui.toml")).unwrap(),
+        "tempo = \"calm\"\n"
+    );
+    let refusal = config.set("ui.effects", "loud", false).unwrap_err();
+    assert_eq!(refusal.id(), "input.invalid");
+}

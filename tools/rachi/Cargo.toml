@@ -31,6 +31,7 @@ rachi-pkg-core = { workspace = true }
 rachi-wallpaper = { workspace = true }
 rachi-wallpaper-net = { workspace = true }
 rachi-wm = { workspace = true }
+rachi-shell-core = { workspace = true }
 rachi-osd-core = { workspace = true }
 rachi-input-core = { workspace = true }
 rachi-xkb = { workspace = true }
