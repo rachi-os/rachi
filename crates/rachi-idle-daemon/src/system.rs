@@ -37,7 +37,9 @@ impl System {
     pub fn perform(&mut self, action: Action) {
         match action {
             Action::Arm(schedule) => self.idle.arm(&schedule),
-            Action::RunLock(_) => spawn_lock(self.commands.lock.clone(), self.mailbox.clone()),
+            Action::RunLock(reason) => {
+                spawn_lock(self.commands.lock.clone(), reason, self.mailbox.clone());
+            }
             Action::LockFailed(reason) => Report::say(match reason {
                 LockReason::Sleep => {
                     "the lock before sleep failed: releasing the inhibitor, the session may sleep unlocked"
@@ -58,6 +60,10 @@ impl System {
                 }
             }
             Action::ReleaseInhibitor => self.logind.release_inhibitor(),
+            Action::SleptBeforeLocked => Report::say(
+                "the machine slept before the lock was confirmed: logind waited no longer \
+                 (InhibitDelayMaxSec); the lock is still being taken",
+            ),
         }
     }
 }

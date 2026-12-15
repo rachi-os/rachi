@@ -52,6 +52,11 @@ tests = ["vm:live_boots_rachios", "vm:shell_packages_present", "vm:shell_none_bo
 paths = ["apps/rachi-lock/**", "distributions/arch/packaging/lock/**", "scripts/vmtest-live.sh"]
 tests = ["crate:rachi-lock-bridge", "vm:shell_none_lock_client_crash", "vm:shell_rachi_lock_client_crash", "vm:shell_rachi_lock_shell_crash"]
 
+# The idle daemon locks through the lock screen and runs as a packaged unit: the VM scenarios.
+[[map]]
+paths = ["crates/rachi-idle-core/**", "crates/rachi-idle-daemon/**", "tools/rachi-idled/**", "crates/rachi-config/src/power.rs", "apps/rachi-lock/**", "distributions/arch/packaging/lock/**", "scripts/vmtest-live.sh"]
+tests = ["vm:session_lock_idle", "vm:session_lock_logind", "vm:session_lock_before_sleep", "vm:kit_idle_ac_battery"]
+
 [[map]]
 paths = ["distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/rachi-mod-wm-niri/**", "distributions/arch/packaging/rachi/**", "distributions/arch/packaging/files.toml", "distributions/arch/iso/rachios/packages.x86_64", "scripts/build-package.sh", "scripts/iso-build.sh", "apps/rachi-shell/**", ".github/workflows/iso.yml"]
 tests = ["task:scripts"]

@@ -6,7 +6,7 @@ import Quickshell.Io
 // rachi-lock-bridge and talks to it over that process's anonymous standard input and output. A
 // password goes into the pipe only; the bridge asks the checking child and answers one line: granted,
 // denied, paused <seconds> (input is closed for that long) or resumed (it is open again). A bridge
-// that exits is started again half a second later.
+// that exits is started again half a second later, unless it ended in order after `granted`.
 Scope {
     id: host
 
@@ -23,7 +23,8 @@ Scope {
     // starts while the session is locked is told so at once.
     property bool locked: false
 
-    // True once a password was granted: the bridge then stops the unit and is not started again.
+    // True once a password was granted: the bridge then stops the unit, and one that ends in order
+    // is not started again.
     property bool finished: false
 
     onLockedChanged: bridge.write(locked ? "locked\n" : "unlocked\n")
@@ -47,12 +48,17 @@ Scope {
             host.resumed()
             if (host.locked)
                 bridge.write("locked\n")
+            else if (host.finished)
+                bridge.write("unlocked\n")
         }
         // A bridge that is gone (killed, or it could not take lock.sock yet) is started again:
         // without one the field has nobody to answer and the person stays locked out. Its exit never
-        // unlocks; only the line `granted` does.
-        onExited: {
-            if (!host.finished)
+        // unlocks; only the line `granted` does. After `granted` a bridge that ended in order has
+        // stopped the unit and none is wanted; one that died before it read `unlocked` has not, so
+        // the next one is told `unlocked` and stops the unit in its place. Otherwise the unit would
+        // stay active over an open session and the next `rachi lock` could not start it.
+        onExited: (exitCode, exitStatus) => {
+            if (!host.finished || exitCode !== 0 || exitStatus !== 0)
                 again.start()
         }
 

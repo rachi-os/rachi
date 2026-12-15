@@ -44,6 +44,9 @@ pub enum Action {
     Suspend,
     TakeInhibitor,
     ReleaseInhibitor,
+    /// The machine slept and woke while the lock before sleep had not returned: logind did not wait
+    /// for the inhibitor any longer. The message is for the journal.
+    SleptBeforeLocked,
 }
 
 /// The state: settings, the power source and what is in flight.
@@ -136,7 +139,13 @@ impl Machine {
             }
             Event::PrepareForSleep(false) => {
                 self.release_after_lock = false;
-                let mut actions = self.wake_screens();
+                // No lock starts while the machine sleeps: one that still runs was overtaken.
+                let mut actions = if self.locking.is_some() {
+                    vec![Action::SleptBeforeLocked]
+                } else {
+                    Vec::new()
+                };
+                actions.extend(self.wake_screens());
                 if !self.inhibitor_held {
                     self.inhibitor_held = true;
                     actions.push(Action::TakeInhibitor);
@@ -368,6 +377,31 @@ mod tests {
         assert_eq!(
             machine.handle(Event::LockFinished { succeeded: false }),
             [Action::LockFailed(LockReason::Idle)]
+        );
+    }
+
+    /// logind waits for a delay inhibitor only as long as its `InhibitDelayMaxSec`; a lock slower than
+    /// that is overtaken by the sleep, and the wake-up comes while the lock still runs.
+    #[test]
+    fn a_wake_up_before_the_lock_returned_is_said_and_the_inhibitor_is_kept() {
+        let mut machine = started(PowerSource::Ac);
+        machine.handle(Event::PrepareForSleep(true));
+        assert_eq!(
+            machine.handle(Event::PrepareForSleep(false)),
+            [Action::SleptBeforeLocked]
+        );
+        assert!(
+            machine
+                .handle(Event::LockFinished { succeeded: true })
+                .is_empty()
+        );
+        assert_eq!(
+            machine.handle(Event::PrepareForSleep(true)),
+            [Action::RunLock(LockReason::Sleep)]
+        );
+        assert_eq!(
+            machine.handle(Event::LockFinished { succeeded: true }),
+            [Action::ReleaseInhibitor]
         );
     }
 

@@ -12,8 +12,12 @@ it failed. The daemon needs `WAYLAND_DISPLAY` (the compositor must offer `ext-id
 environment. When the compositor or the bus is not there, or goes away, it exits with code 1 so that the service manager
 starts it again; SIGTERM exits 0.
 
+Every lock is a line in the journal with its cause (`on idle`, `asked by logind`, `before sleep`) and its time.
+
 Tests: `tests/daemon.rs` (exit without a bus and without a compositor). The rest is in `rachi-idle-daemon` and
-`tools/rachi/tests/idle.rs`.
+`tools/rachi/tests/idle.rs`. On a real session: the VM scenarios `session_lock_idle`, `session_lock_logind`,
+`session_lock_before_sleep` (with the kernel's test sleep, not a full one) and `kit_idle_ac_battery` of
+`crates/rachi-vmtest/tests/idle.rs`.
 
 ```
 cargo nextest run -p rachi-idled

@@ -2,8 +2,9 @@ use std::ffi::OsString;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
+use std::time::Instant;
 
-use rachi_idle_core::Event;
+use rachi_idle_core::{Event, LockReason};
 
 use crate::message::{Mailbox, Message, Report};
 
@@ -58,10 +59,22 @@ fn run(words: &Line) -> bool {
     }
 }
 
-/// Runs the lock in a thread and says how it ended.
-pub fn spawn_lock(words: Line, mailbox: Mailbox) {
+/// Runs the lock in a thread, says in the journal how long it took, and posts how it ended. The line
+/// of a lock before sleep is what tells afterwards that the session was locked before the kernel slept.
+pub fn spawn_lock(words: Line, reason: LockReason, mailbox: Mailbox) {
     thread::spawn(move || {
+        let started = Instant::now();
         let succeeded = run(&words);
+        let cause = match reason {
+            LockReason::Idle => "on idle",
+            LockReason::Requested => "asked by logind",
+            LockReason::Sleep => "before sleep",
+        };
+        let outcome = if succeeded { "locked" } else { "failed" };
+        Report::say(&format!(
+            "the lock {cause} {outcome} after {} ms",
+            started.elapsed().as_millis()
+        ));
         let _ = mailbox.send(Message::Event(Event::LockFinished { succeeded }));
     });
 }

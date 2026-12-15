@@ -15,8 +15,15 @@ Decisions are in `rachi-idle-core`. Split from the tool so that the tests of `ra
 ## Sleep
 
 `PrepareForSleep(true)` runs `rachi lock`; the inhibitor is released only after it returned, also when it failed (then the
-journal says so and the machine is not held awake). `PrepareForSleep(false)` switches the screens on and takes a new
-inhibitor. When the compositor connection breaks the daemon exits with code 1 (the unit restarts it); SIGTERM exits 0.
+journal says so and the machine is not held awake). Every lock leaves a line in the journal with its cause and how
+long it took (`the lock before sleep locked after 310 ms`): that line before the kernel's `PM: suspend entry` is what
+shows afterwards that the session was locked before the machine slept. `PrepareForSleep(false)` switches the screens
+on and takes a new inhibitor.
+
+logind waits for a delay inhibitor only for its `InhibitDelayMaxSec` (5 s by default), and `rachi lock` waits for the
+lock up to 10 s. A lock slower than logind's limit is overtaken: the machine sleeps with the session open and the lock
+is taken right after the wake-up. logind says so (`Delay lock is active ... but inhibitor timeout is reached`) and the
+daemon does too when it wakes with the lock still running (`the machine slept before the lock was confirmed`). When the compositor connection breaks the daemon exits with code 1 (the unit restarts it); SIGTERM exits 0.
 
 No `unsafe`. Tests: settings and upower (on a private bus) here; the sleep sequence against the real `rachi lock` is
 `tools/rachi/tests/idle.rs`.

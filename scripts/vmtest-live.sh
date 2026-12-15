@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Boots a test live image in a VM and checks that it reaches a working session,
-# carries what the shell needs and stays locked when the lock screen dies, then installs from it on empty disks and boots what was installed. The
+# carries what the shell needs, stays locked when the lock screen dies and is locked by the idle daemon, then installs from it on empty disks and boots what was installed. The
 # installations run on UEFI but the two that are about a BIOS machine
 # (install_erase_bios, install_resume_bios_initramfs): those start SeaBIOS
 # and look at what was installed with `rachi` built from the working copy.
@@ -55,6 +55,9 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
         VMTEST_FIRMWARE=uefi vmtest_run shell --ignored --nocapture "${@:3}"
         # The lock screen: locked whatever dies, opened by the right password only.
         VMTEST_FIRMWARE=uefi vmtest_run lock --ignored --nocapture "${@:3}"
+        # The idle daemon: locked after the idle time, before sleep and when logind asks, by the
+        # timeouts of the power source.
+        VMTEST_FIRMWARE=uefi vmtest_run idle --ignored --nocapture "${@:3}"
     fi
 done
 export VMTEST_FIRMWARE="${VMTEST_INSTALL_FIRMWARE:-uefi}"

@@ -26,6 +26,26 @@ while IFS= read -r line; do
 done
 "#;
 
+/// Grants the first attempt and dies at once, before it could read `unlocked`: the bridge that is
+/// killed between the two. Every later one writes down what it reads, and ends as the real bridge
+/// does once it read `unlocked`.
+const FAKE_BRIDGE_DYING_AFTER_GRANTED: &str = r#"#!/bin/sh
+echo "start $$" >> "$BRIDGE_LOG"
+while IFS= read -r line; do
+    echo "$$ $line" >> "$BRIDGE_LOG"
+    case "$line" in
+        check\ *)
+            if [ ! -e "$BRIDGE_LOG.granted" ]; then
+                : > "$BRIDGE_LOG.granted"
+                echo granted
+                kill -KILL $$
+            fi
+            echo denied ;;
+        unlocked) exit 0 ;;
+    esac
+done
+"#;
+
 /// Quickshell with the probe; killed when the test ends, also on a panic.
 struct Probe {
     child: Child,
@@ -34,6 +54,10 @@ struct Probe {
 
 impl Probe {
     fn start(directory: &Path, log: &Path) -> Self {
+        Self::start_with(directory, log, "probe.qml")
+    }
+
+    fn start_with(directory: &Path, log: &Path, probe: &str) -> Self {
         let path = format!(
             "{}:{}",
             directory.join("bin").display(),
@@ -41,7 +65,7 @@ impl Probe {
         );
         let mut child = Command::new("sh")
             .args(["-c", "exec quickshell --no-color -p \"$1\" 2>&1", "sh"])
-            .arg(directory.join("probe.qml"))
+            .arg(directory.join(probe))
             .env_remove("WAYLAND_DISPLAY")
             .env("QT_QPA_PLATFORM", "offscreen")
             .env("XDG_RUNTIME_DIR", directory.join("runtime"))
@@ -193,4 +217,53 @@ fn a_bridge_that_died_is_started_again_and_told_the_lock_and_nothing_unlocks() {
         !log_text.contains("unlocked"),
         "a bridge was told the session is unlocked:\n{log_text}"
     );
+}
+
+/// Review of the lock, narrow case: the bridge dies after `granted` and before it read `unlocked`,
+/// so nobody stopped the unit and the lock process stayed with an open session. The adapter starts
+/// a bridge again and tells it `unlocked`: that one stops the unit, as the dead one would have.
+#[test]
+fn a_bridge_that_died_after_granted_is_replaced_by_one_that_is_told_unlocked() {
+    if quickshell_missing() {
+        return;
+    }
+    let root = tempfile::tempdir().unwrap();
+    let directory = root.path();
+    fs::create_dir_all(directory.join("bin")).unwrap();
+    fs::create_dir_all(directory.join("runtime")).unwrap();
+    for (from, to) in [
+        ("apps/rachi-lock/LockHost.qml", "LockHost.qml"),
+        (
+            "apps/rachi-lock/tests/probe_granted.qml",
+            "probe_granted.qml",
+        ),
+    ] {
+        fs::copy(repository_file(from), directory.join(to)).unwrap();
+    }
+    let fake = directory.join("bin/rachi-lock-bridge");
+    fs::write(&fake, FAKE_BRIDGE_DYING_AFTER_GRANTED).unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let log = directory.join("bridge.log");
+
+    let probe = Probe::start_with(directory, &log, "probe_granted.qml");
+    wait_until("a second bridge is told the session is unlocked", || {
+        let bridges = started(&log);
+        bridges.len() >= 2
+            && read_by(&log, bridges[1]).first().map(String::as_str) == Some("unlocked")
+    });
+    let bridges = started(&log);
+    assert!(
+        !read_by(&log, bridges[0])
+            .iter()
+            .any(|line| line == "unlocked"),
+        "the first bridge was to die before it read `unlocked`"
+    );
+    // The second bridge ended as one does that stopped the unit: no third one is started.
+    thread::sleep(Duration::from_millis(1500));
+    assert_eq!(
+        started(&log),
+        bridges,
+        "a bridge that ended in order was started again"
+    );
+    assert_eq!(probe.reports(), ["granted"]);
 }

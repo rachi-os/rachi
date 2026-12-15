@@ -9,7 +9,7 @@ counts idle time and the daemon feeds the result in as events.
 | `Schedule`, `Stage` | what the compositor is asked to watch: only the stages that are not `0` |
 | `Machine` | `start` and `handle(Event) -> Vec<Action>` |
 | `Event` | idle time reached, resumed, power source changed, settings changed, `PrepareForSleep`, logind `Lock`, lock finished, inhibitor refused |
-| `Action` | arm, run the lock, lock failed, screens off, screens on, suspend, take and release the sleep inhibitor |
+| `Action` | arm, run the lock, lock failed, screens off, screens on, suspend, take and release the sleep inhibitor, slept before locked (the wake-up came while the lock before sleep still ran) |
 
 Rules the tests pin: a power source or settings change re-arms the timeouts and puts dark screens on (the new timers start from zero); `0` never fires; the lock runs once at a
 time; before sleep the delay inhibitor is released only after the lock returned, also when it failed (the failure is
