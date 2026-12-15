@@ -15,7 +15,7 @@ Item {
                 id: leaf
                 color: Theme.color.bg.base
                 width: Theme.space.m
-                height: Theme.component.button.height
+                height: Theme.component.barPanel.height.m
             }
         }
     }

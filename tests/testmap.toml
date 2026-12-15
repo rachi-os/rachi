@@ -35,6 +35,12 @@ tests = ["task:scripts"]
 paths = ["qml/**", "scripts/qmltest.sh"]
 tests = ["task:qml-lint", "task:qmltest"]
 
+# The theme: the tokens and the files generated from the schema are checked by the crate that owns the schema,
+# the shell's adapter by the test that runs it under Quickshell.
+[[map]]
+paths = ["design/tokens/**", "qml/Rachi/Ui/Theme.qml", "apps/rachi-shell/Rachi/Shell/Theme/**", "apps/rachi-shell/tests/theme-probe.qml", "qml/experiments/fixtures/**"]
+tests = ["crate:rachi-theme", "crate:rachi"]
+
 [[map]]
 paths = ["scripts/adopt-fixtures.sh", "scripts/vmtest-adopt.sh", "distributions/arch/adopt/**"]
 tests = ["vm:adopt_arch_dry_run", "vm:adopt_arch", "vm:adopt_arch_ext4", "vm:adopt_arch_undo", "vm:adopt_bootloader_takeover", "vm:adopt_bootloader_undo"]
@@ -44,7 +50,7 @@ paths = ["scripts/vmtest-live.sh", "scripts/vmtest-prebuild.sh", "tools/rachi-wm
 tests = ["vm:wm_contract_niri", "vm:layout_modes"]
 
 [[map]]
-paths = ["distributions/arch/iso/**", "scripts/iso-build.sh", "scripts/ci-build-image.sh", "scripts/build-package.sh", "scripts/vmtest-live.sh", "apps/rachi-shell/**", "apps/rachi-lock/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "distributions/arch/packaging/lock/**", "design/tokens/typography.json"]
+paths = ["distributions/arch/iso/**", "scripts/iso-build.sh", "scripts/ci-build-image.sh", "scripts/build-package.sh", "scripts/vmtest-live.sh", "apps/rachi-shell/**", "apps/rachi-lock/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "distributions/arch/packaging/lock/**", "design/tokens/**", "qml/Rachi/Ui/**"]
 tests = ["vm:live_boots_rachios", "vm:shell_packages_present", "vm:shell_none_boots_to_session", "vm:shell_rachi_boots_to_session"]
 
 # The lock screen is QML and packaging beside its Rust: the adapter test of the bridge and the VM scenario.

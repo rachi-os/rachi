@@ -1,0 +1,1087 @@
+---
+source: tools/rachi/tests/theme.rs
+expression: document
+---
+{
+  "commands": {
+    "build": {
+      "$defs": {
+        "BuiltTheme": {
+          "description": "One scheme of the base.",
+          "properties": {
+            "changed": {
+              "description": "The file did not hold this content before.",
+              "type": "boolean"
+            },
+            "file": {
+              "description": "Where it is written; absent without `--out`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "scheme": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "scheme",
+            "changed"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi theme build` prints.",
+      "properties": {
+        "aliases": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "contract": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "keys": {
+          "description": "The number of keys of the schema, each present once in every theme.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "themes": {
+          "items": {
+            "$ref": "#/$defs/BuiltTheme"
+          },
+          "type": "array"
+        },
+        "tokens": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "contract",
+        "tokens",
+        "keys",
+        "aliases",
+        "dry_run",
+        "themes"
+      ],
+      "title": "Built",
+      "type": "object"
+    },
+    "show": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi theme show` prints.",
+      "properties": {
+        "file": {
+          "description": "The file the theme was read from.",
+          "type": "string"
+        },
+        "layer": {
+          "description": "`user` for the applied theme, `base` for the one the package ships, `file` for `--file`.",
+          "type": "string"
+        },
+        "pending": {
+          "description": "The user's theme does not exist yet and a file watch cannot see it appear: ask again from time to time.",
+          "type": "boolean"
+        },
+        "theme": {
+          "additionalProperties": true,
+          "description": "Every property of the `Theme` interface by its path, checked as a whole.",
+          "type": "object"
+        },
+        "watch": {
+          "description": "The files whose change means the theme must be read again.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "layer",
+        "theme",
+        "watch",
+        "pending"
+      ],
+      "title": "Shown",
+      "type": "object"
+    }
+  },
+  "file": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "color": {
+        "properties": {
+          "accent": {
+            "properties": {
+              "bg": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "fg": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "hover": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "press": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "fg",
+              "bg",
+              "hover",
+              "press"
+            ],
+            "type": "object"
+          },
+          "bg": {
+            "properties": {
+              "base": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "overlay": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "raised": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "scrim": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "sunken": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "base",
+              "sunken",
+              "raised",
+              "overlay",
+              "scrim"
+            ],
+            "type": "object"
+          },
+          "border": {
+            "properties": {
+              "focus": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "strong": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "subtle": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "subtle",
+              "strong",
+              "focus"
+            ],
+            "type": "object"
+          },
+          "fg": {
+            "properties": {
+              "disabled": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "muted": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "onAccent": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "primary": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "secondary": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "primary",
+              "secondary",
+              "muted",
+              "onAccent",
+              "disabled"
+            ],
+            "type": "object"
+          },
+          "state": {
+            "properties": {
+              "focusRing": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "hover": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "press": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "selected": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "hover",
+              "press",
+              "selected",
+              "focusRing"
+            ],
+            "type": "object"
+          },
+          "status": {
+            "properties": {
+              "danger": {
+                "properties": {
+                  "bg": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "border": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "fg": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fg",
+                  "bg",
+                  "border"
+                ],
+                "type": "object"
+              },
+              "info": {
+                "properties": {
+                  "bg": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "border": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "fg": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fg",
+                  "bg",
+                  "border"
+                ],
+                "type": "object"
+              },
+              "success": {
+                "properties": {
+                  "bg": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "border": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "fg": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fg",
+                  "bg",
+                  "border"
+                ],
+                "type": "object"
+              },
+              "warning": {
+                "properties": {
+                  "bg": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "border": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "fg": {
+                    "description": "a colour string #RRGGBB or #RRGGBBAA",
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "fg",
+                  "bg",
+                  "border"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "success",
+              "warning",
+              "danger",
+              "info"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "bg",
+          "fg",
+          "border",
+          "accent",
+          "state",
+          "status"
+        ],
+        "type": "object"
+      },
+      "component": {
+        "properties": {
+          "barPanel": {
+            "properties": {
+              "height": {
+                "properties": {
+                  "l": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "m": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "s": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "s",
+                  "m",
+                  "l"
+                ],
+                "type": "object"
+              },
+              "textSize": {
+                "properties": {
+                  "l": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "m": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "s": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "s",
+                  "m",
+                  "l"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "height",
+              "textSize"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "barPanel"
+        ],
+        "type": "object"
+      },
+      "contract": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "effects": {
+        "properties": {
+          "blur": {
+            "properties": {
+              "overlay": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "panel": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "panel",
+              "overlay"
+            ],
+            "type": "object"
+          },
+          "elevation": {
+            "properties": {
+              "0": {
+                "description": "an object {offsetX, offsetY, blur, spread, color}, blur 0 or more",
+                "properties": {
+                  "blur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "color": {
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "offsetX": {
+                    "type": "number"
+                  },
+                  "offsetY": {
+                    "type": "number"
+                  },
+                  "spread": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "offsetX",
+                  "offsetY",
+                  "blur",
+                  "spread",
+                  "color"
+                ],
+                "type": "object"
+              },
+              "1": {
+                "description": "an object {offsetX, offsetY, blur, spread, color}, blur 0 or more",
+                "properties": {
+                  "blur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "color": {
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "offsetX": {
+                    "type": "number"
+                  },
+                  "offsetY": {
+                    "type": "number"
+                  },
+                  "spread": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "offsetX",
+                  "offsetY",
+                  "blur",
+                  "spread",
+                  "color"
+                ],
+                "type": "object"
+              },
+              "2": {
+                "description": "an object {offsetX, offsetY, blur, spread, color}, blur 0 or more",
+                "properties": {
+                  "blur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "color": {
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "offsetX": {
+                    "type": "number"
+                  },
+                  "offsetY": {
+                    "type": "number"
+                  },
+                  "spread": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "offsetX",
+                  "offsetY",
+                  "blur",
+                  "spread",
+                  "color"
+                ],
+                "type": "object"
+              },
+              "3": {
+                "description": "an object {offsetX, offsetY, blur, spread, color}, blur 0 or more",
+                "properties": {
+                  "blur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "color": {
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "offsetX": {
+                    "type": "number"
+                  },
+                  "offsetY": {
+                    "type": "number"
+                  },
+                  "spread": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "offsetX",
+                  "offsetY",
+                  "blur",
+                  "spread",
+                  "color"
+                ],
+                "type": "object"
+              },
+              "4": {
+                "description": "an object {offsetX, offsetY, blur, spread, color}, blur 0 or more",
+                "properties": {
+                  "blur": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "color": {
+                    "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                    "type": "string"
+                  },
+                  "offsetX": {
+                    "type": "number"
+                  },
+                  "offsetY": {
+                    "type": "number"
+                  },
+                  "spread": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "offsetX",
+                  "offsetY",
+                  "blur",
+                  "spread",
+                  "color"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "0",
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
+            "type": "object"
+          },
+          "opacity": {
+            "properties": {
+              "bar": {
+                "description": "a number from 0 to 1",
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "bar"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "elevation",
+          "blur",
+          "opacity"
+        ],
+        "type": "object"
+      },
+      "motion": {
+        "properties": {
+          "delay": {
+            "properties": {
+              "grace": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "hide": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "hold": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "show": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "show",
+              "hide",
+              "grace",
+              "hold"
+            ],
+            "type": "object"
+          },
+          "duration": {
+            "properties": {
+              "fast": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "instant": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "normal": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "slow": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "instant",
+              "fast",
+              "normal",
+              "slow"
+            ],
+            "type": "object"
+          },
+          "easing": {
+            "properties": {
+              "accelerate": {
+                "description": "four numbers of a cubic bezier, the first and the third from 0 to 1",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              "decelerate": {
+                "description": "four numbers of a cubic bezier, the first and the third from 0 to 1",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              "linear": {
+                "description": "four numbers of a cubic bezier, the first and the third from 0 to 1",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              "standard": {
+                "description": "four numbers of a cubic bezier, the first and the third from 0 to 1",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              }
+            },
+            "required": [
+              "standard",
+              "decelerate",
+              "accelerate",
+              "linear"
+            ],
+            "type": "object"
+          },
+          "spring": {
+            "properties": {
+              "snappy": {
+                "description": "an object {stiffness, damping} with numbers above 0",
+                "properties": {
+                  "damping": {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  "stiffness": {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "stiffness",
+                  "damping"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "snappy"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "duration",
+          "delay",
+          "easing",
+          "spring"
+        ],
+        "type": "object"
+      },
+      "radius": {
+        "properties": {
+          "full": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "l": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "m": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "s": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "xs": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "xs",
+          "s",
+          "m",
+          "l",
+          "full"
+        ],
+        "type": "object"
+      },
+      "space": {
+        "properties": {
+          "l": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "m": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "s": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "xl": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "xs": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          },
+          "xxs": {
+            "description": "a number of logical pixels, 0 or more",
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "xxs",
+          "xs",
+          "s",
+          "m",
+          "l",
+          "xl"
+        ],
+        "type": "object"
+      },
+      "type": {
+        "properties": {
+          "family": {
+            "properties": {
+              "mono": {
+                "description": "a font family name",
+                "minLength": 1,
+                "type": "string"
+              },
+              "sans": {
+                "description": "a font family name",
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "sans",
+              "mono"
+            ],
+            "type": "object"
+          },
+          "lineHeight": {
+            "properties": {
+              "normal": {
+                "description": "a number above 0",
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "relaxed": {
+                "description": "a number above 0",
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "tight": {
+                "description": "a number above 0",
+                "exclusiveMinimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "tight",
+              "normal",
+              "relaxed"
+            ],
+            "type": "object"
+          },
+          "size": {
+            "properties": {
+              "body": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "bodyL": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "bodyS": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "caption": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "display": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "title": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "titleS": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "caption",
+              "bodyS",
+              "body",
+              "bodyL",
+              "titleS",
+              "title",
+              "display"
+            ],
+            "type": "object"
+          },
+          "weight": {
+            "properties": {
+              "medium": {
+                "description": "an integer from 100 to 900",
+                "maximum": 900,
+                "minimum": 100,
+                "type": "integer"
+              },
+              "regular": {
+                "description": "an integer from 100 to 900",
+                "maximum": 900,
+                "minimum": 100,
+                "type": "integer"
+              },
+              "semibold": {
+                "description": "an integer from 100 to 900",
+                "maximum": 900,
+                "minimum": 100,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "regular",
+              "medium",
+              "semibold"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "family",
+          "size",
+          "weight",
+          "lineHeight"
+        ],
+        "type": "object"
+      },
+      "ui": {
+        "properties": {
+          "effects": {
+            "enum": [
+              "full",
+              "reduced",
+              "none"
+            ],
+            "type": "string"
+          },
+          "motion": {
+            "enum": [
+              "normal",
+              "reduced",
+              "none"
+            ],
+            "type": "string"
+          },
+          "scheme": {
+            "enum": [
+              "dark",
+              "light"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "scheme",
+          "effects",
+          "motion"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "color",
+      "space",
+      "radius",
+      "type",
+      "motion",
+      "effects",
+      "component",
+      "ui",
+      "contract"
+    ],
+    "title": "Theme",
+    "type": "object"
+  }
+}

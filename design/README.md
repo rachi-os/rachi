@@ -1,6 +1,6 @@
 # design — the RachiOS design system
 
-The source of truth for how the system looks. Tokens here are built into a theme (`rachi theme build` → `theme.toml`) and from there into configuration for the shell, the compositors, GTK, Qt, terminals and editors. No numeric value should exist in code outside this directory.
+The source of truth for how the system looks. Tokens here are checked and built into the base theme (`rachi theme build`) and from there into configuration for the shell, the compositors, GTK, Qt, terminals and editors. No numeric value should exist in code outside this directory.
 
 ```
 design/
@@ -21,7 +21,11 @@ design/
 | [tokens/typography.json](tokens/typography.json) | families, sizes, weights, line heights |
 | [tokens/space.json](tokens/space.json) | grid, radii, density, control sizes |
 | [tokens/motion.json](tokens/motion.json) | durations, easings, delays, springs |
-| [tokens/effects.json](tokens/effects.json) | shadows, blur, effect levels |
+| [tokens/effects.json](tokens/effects.json) | shadows, blur, opacity, effect levels |
+| [tokens/component.json](tokens/component.json) | component tokens: decided values of single components |
+| [tokens/contract.json](tokens/contract.json) | the number of the token contract |
+| [tokens/aliases.json](tokens/aliases.json) | renamed keys: old name to new name |
+| [tokens/CHANGELOG.md](tokens/CHANGELOG.md) | one line per change of the token space |
 
 Rules:
 
@@ -39,6 +43,7 @@ Rules:
 | [D-002](decisions/D-002-color-type.md) | palette: a neutral ramp and a single accent; the type scale |
 | [D-003](decisions/D-003-motion-icons.md) | restrained motion; Lucide as the primary icon set, Nerd Fonts Symbols as a glyph source |
 | [D-004](decisions/D-004-hotkeys-actions.md) | hotkey planes, the action registry, the launcher as a single entry point |
+| [D-005](decisions/D-005-bar-text-glass.md) | the bar: 13 px text, 32 px high, background at 90 % without blur |
 
 A decision records the variants considered, the one chosen, and why. The test for what belongs here: if a decision involves schedules, infrastructure or business, it is not a design decision and belongs in the private specification repository. The specification is private for the sake of plans, not for the sake of how buttons look — these files are exactly what explains the interface to an outside contributor.
 

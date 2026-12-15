@@ -70,6 +70,18 @@ impl Probe {
         self.child.try_wait().unwrap().is_none()
     }
 
+    /// The exit code once Quickshell ends by itself; `None` when it is still running after the wait.
+    pub fn exit_code(&mut self) -> Option<i32> {
+        let deadline = std::time::Instant::now() + SOON;
+        while std::time::Instant::now() < deadline {
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return status.code();
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        None
+    }
+
     /// The next line that starts with `prefix`; the lines before it are dropped.
     pub fn next_matching(&self, prefix: &str) -> String {
         loop {

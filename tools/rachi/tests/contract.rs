@@ -438,6 +438,20 @@ fn user_layer_refused_by_the_schema(sandbox: &Sandbox) {
     sandbox.write_user_config("[snapboot]\nhome = \"sometimes\"\n");
 }
 
+/// The tokens of the repository, and a place nothing can be written to: a directory under a regular file.
+const DESIGN_TOKENS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/tokens");
+const UNDER_A_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml/theme");
+
+/// The base theme of the package, built from the tokens of the repository.
+fn a_base_theme(sandbox: &Sandbox) {
+    let base = rachi_theme::build(Path::new(DESIGN_TOKENS)).expect("design/tokens builds");
+    let theme_dir = rachi_paths::SystemPaths::new("").theme_dir();
+    for (scheme, theme) in &base.themes {
+        let file = theme_dir.join(format!("Theme-{scheme}.json"));
+        sandbox.put(&file.display().to_string(), &theme.to_string());
+    }
+}
+
 fn a_user_ui_file_the_schema_refuses(sandbox: &Sandbox) {
     sandbox.put_in_home(
         ".config/rachi/ui.toml",
@@ -1284,6 +1298,19 @@ const TABLE: &[Row] = &[
     refuses("ui theme-transition", 1, "internal.error").without_home(),
     refuses("ui theme-transition", 2, "input.invalid").with(&["--set", "spin"]),
     refuses("ui theme-transition", 4, "config.invalid").on(a_user_ui_file_the_schema_refuses),
+    gives("theme build", 0).with(&["--tokens", DESIGN_TOKENS]),
+    refuses("theme build", 1, "internal.error").with(&[
+        "--tokens",
+        DESIGN_TOKENS,
+        "--out",
+        UNDER_A_FILE,
+    ]),
+    refuses("theme build", 2, "input.invalid").with(&["--tokens", "no-such-tokens"]),
+    gives("theme show", 0).on(a_base_theme),
+    refuses("theme show", 1, "internal.error")
+        .on(a_base_theme)
+        .without_home(),
+    refuses("theme show", 2, "input.invalid"),
     gives("schema", 0).with(&["errors"]),
     gives("schema", 0).with(&["adopt"]),
     refuses("schema", 2, "input.invalid").with(&["nothing"]),

@@ -1085,6 +1085,7 @@ dependencies = [
  "rachi-snapboot-core",
  "rachi-state",
  "rachi-summon",
+ "rachi-theme",
  "rachi-tx",
  "rachi-wallpaper",
  "rachi-wallpaper-net",
@@ -1706,6 +1707,14 @@ name = "rachi-testagent"
 version = "0.0.0"
 dependencies = [
  "rachi-vmtest",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "rachi-theme"
+version = "0.0.0"
+dependencies = [
  "serde_json",
  "tempfile",
 ]

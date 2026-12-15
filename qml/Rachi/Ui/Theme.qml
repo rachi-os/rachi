@@ -3,79 +3,185 @@ import QtQuick
 
 // Interface only: the host fills it from Theme.json (05.6). No default values on purpose.
 // Groups are inline components so that qmllint sees every key (`Theme.color.bg.base` is typed).
+// Generated from the schema of crates/rachi-theme (see its README); do not edit by hand.
 QtObject {
-    component Background: QtObject {
+    component ColorBgTokens: QtObject {
         property color base
+        property color sunken
         property color raised
+        property color overlay
+        property color scrim
     }
-    component Foreground: QtObject {
+    component ColorFgTokens: QtObject {
         property color primary
+        property color secondary
+        property color muted
+        property color onAccent
+        property color disabled
     }
-    component Border: QtObject {
+    component ColorBorderTokens: QtObject {
+        property color subtle
+        property color strong
         property color focus
     }
-    component ColorGroup: QtObject {
-        property Background bg: Background {}
-        property Foreground fg: Foreground {}
-        property Border border: Border {}
+    component ColorAccentTokens: QtObject {
+        property color fg
+        property color bg
+        property color hover
+        property color press
     }
-    component SpaceGroup: QtObject {
+    component ColorStateTokens: QtObject {
+        property color hover
+        property color press
+        property color selected
+        property color focusRing
+    }
+    component ColorStatusSuccessTokens: QtObject {
+        property color fg
+        property color bg
+        property color border
+    }
+    component ColorStatusWarningTokens: QtObject {
+        property color fg
+        property color bg
+        property color border
+    }
+    component ColorStatusDangerTokens: QtObject {
+        property color fg
+        property color bg
+        property color border
+    }
+    component ColorStatusInfoTokens: QtObject {
+        property color fg
+        property color bg
+        property color border
+    }
+    component ColorStatusTokens: QtObject {
+        property ColorStatusSuccessTokens success: ColorStatusSuccessTokens {}
+        property ColorStatusWarningTokens warning: ColorStatusWarningTokens {}
+        property ColorStatusDangerTokens danger: ColorStatusDangerTokens {}
+        property ColorStatusInfoTokens info: ColorStatusInfoTokens {}
+    }
+    component ColorTokens: QtObject {
+        property ColorBgTokens bg: ColorBgTokens {}
+        property ColorFgTokens fg: ColorFgTokens {}
+        property ColorBorderTokens border: ColorBorderTokens {}
+        property ColorAccentTokens accent: ColorAccentTokens {}
+        property ColorStateTokens state: ColorStateTokens {}
+        property ColorStatusTokens status: ColorStatusTokens {}
+    }
+    component SpaceTokens: QtObject {
+        property real xxs
         property real xs
-        property real m
-        property real xl
-    }
-    component RadiusGroup: QtObject {
         property real s
         property real m
+        property real l
+        property real xl
     }
-    component FamilyGroup: QtObject {
+    component RadiusTokens: QtObject {
+        property real xs
+        property real s
+        property real m
+        property real l
+        property real full
+    }
+    component TypeFamilyTokens: QtObject {
         property string sans
+        property string mono
     }
-    component SizeGroup: QtObject {
+    component TypeSizeTokens: QtObject {
+        property real caption
+        property real bodyS
         property real body
+        property real bodyL
+        property real titleS
+        property real title
+        property real display
     }
-    component WeightGroup: QtObject {
+    component TypeWeightTokens: QtObject {
+        property int regular
         property int medium
+        property int semibold
     }
-    component TypeGroup: QtObject {
-        property FamilyGroup family: FamilyGroup {}
-        property SizeGroup size: SizeGroup {}
-        property WeightGroup weight: WeightGroup {}
+    component TypeLineHeightTokens: QtObject {
+        property real tight
+        property real normal
+        property real relaxed
     }
-    component DurationGroup: QtObject {
+    component TypeTokens: QtObject {
+        property TypeFamilyTokens family: TypeFamilyTokens {}
+        property TypeSizeTokens size: TypeSizeTokens {}
+        property TypeWeightTokens weight: TypeWeightTokens {}
+        property TypeLineHeightTokens lineHeight: TypeLineHeightTokens {}
+    }
+    component MotionDurationTokens: QtObject {
+        property int instant
         property int fast
+        property int normal
+        property int slow
     }
-    component EasingGroup: QtObject {
+    component MotionDelayTokens: QtObject {
+        property int show
+        property int hide
+        property int grace
+        property int hold
+    }
+    component MotionEasingTokens: QtObject {
         property var standard
+        property var decelerate
+        property var accelerate
+        property var linear
     }
-    component MotionGroup: QtObject {
-        property DurationGroup duration: DurationGroup {}
-        property EasingGroup easing: EasingGroup {}
+    component MotionSpringTokens: QtObject {
+        property var snappy
     }
-    component BlurGroup: QtObject {
+    component MotionTokens: QtObject {
+        property MotionDurationTokens duration: MotionDurationTokens {}
+        property MotionDelayTokens delay: MotionDelayTokens {}
+        property MotionEasingTokens easing: MotionEasingTokens {}
+        property MotionSpringTokens spring: MotionSpringTokens {}
+    }
+    component EffectsBlurTokens: QtObject {
         property real panel
+        property real overlay
     }
-    component EffectsGroup: QtObject {
-        property BlurGroup blur: BlurGroup {}
+    component EffectsOpacityTokens: QtObject {
+        property real bar
     }
-    component ButtonTokens: QtObject {
-        property real height
+    component EffectsTokens: QtObject {
+        property var elevation
+        property EffectsBlurTokens blur: EffectsBlurTokens {}
+        property EffectsOpacityTokens opacity: EffectsOpacityTokens {}
     }
-    component ComponentGroup: QtObject {
-        property ButtonTokens button: ButtonTokens {}
+    component ComponentBarPanelHeightTokens: QtObject {
+        property real s
+        property real m
+        property real l
     }
-    component UiState: QtObject {
+    component ComponentBarPanelTextSizeTokens: QtObject {
+        property real s
+        property real m
+        property real l
+    }
+    component ComponentBarPanelTokens: QtObject {
+        property ComponentBarPanelHeightTokens height: ComponentBarPanelHeightTokens {}
+        property ComponentBarPanelTextSizeTokens textSize: ComponentBarPanelTextSizeTokens {}
+    }
+    component ComponentTokens: QtObject {
+        property ComponentBarPanelTokens barPanel: ComponentBarPanelTokens {}
+    }
+    component UiTokens: QtObject {
         property string scheme
         property string effects
         property string motion
     }
 
-    property ColorGroup color: ColorGroup {}
-    property SpaceGroup space: SpaceGroup {}
-    property RadiusGroup radius: RadiusGroup {}
-    property TypeGroup type: TypeGroup {}
-    property MotionGroup motion: MotionGroup {}
-    property EffectsGroup effects: EffectsGroup {}
-    property ComponentGroup component: ComponentGroup {}
-    property UiState ui: UiState {}
+    property ColorTokens color: ColorTokens {}
+    property SpaceTokens space: SpaceTokens {}
+    property RadiusTokens radius: RadiusTokens {}
+    property TypeTokens type: TypeTokens {}
+    property MotionTokens motion: MotionTokens {}
+    property EffectsTokens effects: EffectsTokens {}
+    property ComponentTokens component: ComponentTokens {}
+    property UiTokens ui: UiTokens {}
 }

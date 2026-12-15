@@ -14,6 +14,10 @@
     "panel": { "$value": "24px", "$description": "bar panel, Control Center" },
     "overlay": { "$value": "40px", "$description": "launcher, dialog, lock screen" }
   },
+  "opacity": {
+    "$type": "number",
+    "bar": { "$value": 0.9, "$description": "bar background over the wallpaper, D-005: 0.87 is the lowest value at which every text role holds 4.5:1 over white and over black; fully opaque at reduced and none" }
+  },
   "effects": {
     "tiers": {
       "$description": "What is enabled at each ui.effects level. The level is picked automatically (auto) or by hand.",

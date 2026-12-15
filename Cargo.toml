@@ -37,6 +37,7 @@ rachi-launcher-core = { path = "crates/rachi-launcher-core", version = "0.0.0" }
 rachi-input-core = { path = "crates/rachi-input-core", version = "0.0.0" }
 rachi-osd-core = { path = "crates/rachi-osd-core", version = "0.0.0" }
 rachi-summon = { path = "crates/rachi-summon", version = "0.0.0" }
+rachi-theme = { path = "crates/rachi-theme", version = "0.0.0" }
 rachi-plugin = { path = "crates/rachi-plugin", version = "0.0.0" }
 rachi-module = { path = "crates/rachi-module", version = "0.0.0" }
 rachi-pkg-core = { path = "crates/rachi-pkg-core", version = "0.0.0" }

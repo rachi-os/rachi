@@ -1,8 +1,11 @@
 # The shell module of RachiOS as its own package: the Quickshell configuration
 # of `apps/rachi-shell` and the manifest that tells `rachi module` about
 # `shell.rachi`. It has no program: the shell is QML that `quickshell` runs.
-# Run by scripts/build-package.sh, which says where the layer is (the
-# repository is around it); it builds nothing itself.
+# With it go what the shell cannot start without: the library `Rachi.Ui` it
+# imports and the base theme, which the `rachi` of this build makes of
+# design/tokens (`rachi theme build`).
+# Run by scripts/build-package.sh, which says where the layer and the programs
+# are (the repository is around the layer); it compiles nothing itself.
 # shellcheck shell=bash disable=SC2034,SC2154
 pkgname=rachi-mod-shell-rachi
 pkgver="$RACHI_VERSION"
@@ -26,4 +29,15 @@ package() {
     for file in "${files[@]}"; do
         install -D -m 644 "$shell/$file" "$pkgdir/usr/share/rachi/shell/$file"
     done
+    # `Rachi.Ui` beside the shell's own modules, so the import path of the unit finds it; its test helpers stay.
+    local ui="$RACHI_LAYER/../../qml/Rachi/Ui"
+    mapfile -t files < <(cd "$ui" && find . -maxdepth 1 -type f \( -name '*.qml' -o -name qmldir \) -printf '%f\n' | sort)
+    [ "${#files[@]}" -gt 1 ]
+    for file in "${files[@]}"; do
+        install -D -m 644 "$ui/$file" "$pkgdir/usr/share/rachi/shell/Rachi/Ui/$file"
+    done
+    # The base theme of both schemes: `rachi theme show` reads it until a theme is applied, and the shell
+    # does not start without it.
+    "$RACHI_PROGRAMS/rachi" theme build --tokens "$RACHI_LAYER/../../design/tokens" --out "$pkgdir/usr/share/rachi/theme"
+    chmod 644 "$pkgdir/usr/share/rachi/theme/Theme-dark.json" "$pkgdir/usr/share/rachi/theme/Theme-light.json"
 }

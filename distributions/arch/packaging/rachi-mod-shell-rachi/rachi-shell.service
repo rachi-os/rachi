@@ -9,11 +9,14 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-# The modules `Rachi.Shell.*` lie beside the entry: Qt looks for them in the import path.
+# The modules `Rachi.Shell.*` and `Rachi.Ui` lie beside the entry: Qt looks for them in the import path.
 Environment=QML_IMPORT_PATH=/usr/share/rachi/shell
 ExecStart=/usr/bin/quickshell --no-duplicate -p /usr/share/rachi/shell
 Restart=on-failure
 RestartSec=2
+# 78: the shell found no whole theme to start with (it says which key is missing). Starting it again
+# changes nothing until the theme is repaired.
+RestartPreventExitStatus=78
 LockPersonality=yes
 RestrictRealtime=yes
 SystemCallArchitectures=native

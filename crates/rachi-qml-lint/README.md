@@ -14,7 +14,7 @@ the text of a file and returns findings. Two callers:
 | `plugin::check_source(relative_file, source)` | the runtime-boundary rules for one file of a plugin; no path exempts anything |
 | `plugin::EXTENSIONS`, `plugin::MAX_FILE_BYTES` | what a plugin walk reads: `qml`, `js`, `mjs`, up to 1 MiB each |
 | `Finding`, `QmlLintRule` | `{file, line, rule, message}`; the rule names are the kebab-case ids `rachi-dev qml-lint --json` prints. `qmllint-warning` and `qt-missing` are produced only by the wrapper in `rachi-dev` |
-| `HOST_ADAPTERS`, `MAX_FUNCTION_LINES`, `SINGLETON_FILES` | the exception list of the boundary rules (five paths), the function limit (15), the three singleton files of `Rachi.Ui` |
+| `HOST_ADAPTERS`, `MAX_FUNCTION_LINES`, `SINGLETON_FILES` | the exception list of the boundary rules (seven paths), the function limit (15), the three singleton files of `Rachi.Ui` |
 | `REPO_PLUGIN_DIRS` | the directories of the plugins that ship from this repository; empty until the first one lands |
 | modules `tokens`, `imports` (private) | a small QML/JavaScript tokenizer (comments dropped, a line on every token) and the reader of `pragma`/`import` lines |
 | modules `rules`, `boundary`, `literals`, `accessibility` (private) | the rules; each file holds its unit tests |

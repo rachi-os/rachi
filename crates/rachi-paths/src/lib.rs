@@ -94,6 +94,11 @@ impl SystemPaths {
         self.data_dir().join("defaults")
     }
 
+    /// The base theme a package ships: one whole `Theme-<scheme>.json` per scheme, built by `rachi theme build`.
+    pub fn theme_dir(&self) -> PathBuf {
+        self.data_dir().join("theme")
+    }
+
     /// What the `rachi-wallpapers` package installs (`catalog.json`, previews, the built-in repository).
     pub fn wallpapers_dir(&self) -> PathBuf {
         self.data_dir().join("wallpapers")
@@ -520,6 +525,11 @@ impl UserPaths {
     /// name without the extension: `snapshots` is `snapshots.toml`.
     pub fn config_file(&self, name: &str) -> PathBuf {
         self.config_dir().join(format!("{name}.toml"))
+    }
+
+    /// The theme the QML hosts read (05.6), written by `rachi theme apply`; absent until a theme is applied.
+    pub fn shell_theme_file(&self) -> PathBuf {
+        self.config_dir().join("shell").join("Theme.json")
     }
 
     /// The user's wallpaper repositories, merged over the one the package ships.

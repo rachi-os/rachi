@@ -9,6 +9,9 @@ comes with the owner. No Rust crate here; the daemons are Rust, this directory i
 | `Rachi/Shell/Ipc/IpcClient.qml` | the module `Rachi.Shell.Ipc`, a host adapter (in `HOST_ADAPTERS` of `rachi-dev qml-lint`): one Quickshell `Socket` to a `rachi-ipc` daemon |
 | `shell.qml` also holds one `PluginHost` | see "The plugin host" |
 | `Rachi/Shell/Plugins/PluginHost.qml` | the module `Rachi.Shell.Plugins`, a host adapter (in `HOST_ADAPTERS`): runs `rachi plugin loads`, watches `revision.json`, loads the QML it names |
+| `Rachi/Shell/Theme/ThemeHost.qml` | the module `Rachi.Shell.Theme`, a host adapter (in `HOST_ADAPTERS`): runs `rachi theme show`, fills the `Theme` singleton of `Rachi.Ui`; see "The theme host" |
+| `Rachi/Shell/Theme/ThemeFill.qml` | generated from the schema of `crates/rachi-theme`: `fill(flat)`, one assignment per property of `Theme`. Not edited by hand |
+| `tests/theme-probe.qml` | the config of `tools/rachi/tests/shell_theme.rs`: the theme host and one line per theme loaded or refused |
 | `tests/plugins-probe.qml` | the config of `tools/rachi/tests/shell_plugins.rs`: the plugin host and one line per generation |
 | `tests/probe.qml` | the config the tests run: the adapter and `console.log` of what it reports; opens no window |
 
@@ -37,11 +40,32 @@ a file appear, so while a `revision.json` is absent (`pending`) the host asks ag
 cheap and makes no generation when nothing moved. Directories without a receipt never reach the host: the command does
 not list them. Slots (placing the loaded items in the bar) come with the bar; today a loaded file is just created.
 
+## The theme host (05.2, 05.6)
+
+`ThemeHost { command }` runs `command` (`rachi theme show --json`) at start and again when a file that answer names
+changes (`FileView`, as the plugin host does). The command is the logic and it is Rust (`crates/rachi-theme`): it
+reads the theme in force (the user's `Theme.json`, or the base of the package while no theme was applied), checks
+the whole of it against the schema and prints it by property path. The host reads no file; it hands the answer to
+`ThemeFill.fill`, which writes every property of `Theme` in one call. An answer equal to the one shown writes nothing.
+
+A refused theme (a missing key, a value of the wrong type) writes nothing: the previous theme stays, `error` holds the
+message and `refused(message)` is emitted. With no previous theme the shell has nothing to draw with: the host prints
+the message, which names the key, and ends Quickshell with the exit code 78 (`refusedExitCode`); the unit does not
+start it again for that code. While the user's theme does not exist a file watch cannot see it appear, so the host
+asks again every `pollMs` (30 s). `Theme.ui.effects` and `Theme.ui.motion` are what `rachi ui` says at the moment of
+the load; the host also watches the user's `ui.toml` once it exists.
+
+`shell.qml` only holds the host: the placeholder draws nothing, so nothing reads `Theme` yet.
+
 ## Tests
 
 `crates/rachi-ipc/tests/shell_adapter.rs` starts a real `rachi-ipc` server in a temporary directory and Quickshell
 offscreen (`QT_QPA_PLATFORM=offscreen`, `QML_IMPORT_PATH=apps/rachi-shell`) with `tests/probe.qml`:
 `adapter_gets_state_then_events`, `adapter_reconnects_after_daemon_restart`. They run in the `qml` job of CI. The plugin host is tested in `tools/rachi/tests/shell_plugins.rs` (Quickshell offscreen over a sandbox, the real `rachi plugin loads`) and `plugin_loads.rs` (the command alone).
+The theme host is tested in `tools/rachi/tests/shell_theme.rs` (Quickshell offscreen over a sandbox, the real
+`rachi theme show` and the base built from `design/tokens`): the singleton is filled, a theme applied later is
+loaded, a theme that lost a key is refused and the previous one stays, and with no whole theme at start the shell
+ends with 78 after naming the key.
 `tests/FrameProbe.qml` is the item of `ui_frame_budget` (an input gets its frame within 50 ms at the effect level
 `none`): a click changes its colour, and it reports the wall clock of the handler, of the swap of the frame with the
 change and of the swap of the frame after it, with the time the event itself carries. `tests/frame-probe.qml` runs it
@@ -57,5 +81,7 @@ of `shell.qml`: the placeholder takes no input. The half of `ui_frame_budget` ab
 The package `rachi-mod-shell-rachi` (`distributions/arch/packaging/rachi-mod-shell-rachi`) installs `shell.qml` and
 everything under `Rachi/` to `/usr/share/rachi/shell/`, at the same relative paths: a new file there is shipped
 without a list to edit, so only QML and `qmldir` files belong under `Rachi/` (`scripts/tests/packaging-test.sh`
-checks). `tests/` and this README are not shipped. Run as `quickshell -p /usr/share/rachi/shell` by the
+checks). The same package carries what the shell imports and reads: `Rachi.Ui` (`qml/Rachi/Ui`, to
+`/usr/share/rachi/shell/Rachi/Ui/`) and the base theme (`/usr/share/rachi/theme/`, built by `rachi theme build`
+while the package is made). `tests/` and this README are not shipped. Run as `quickshell -p /usr/share/rachi/shell` by the
 package's unit `rachi-shell.service`, which nothing enables yet (and the module `shell.rachi` is not enabled).

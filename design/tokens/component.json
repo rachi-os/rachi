@@ -1,0 +1,20 @@
+{
+  "$description": "Component tokens: the public values of single components (the key names come from each component's specification). Only decided values live here; a key without a decision is absent, not guessed.",
+  "component": {
+    "barPanel": {
+      "$description": "The bar surface. D-005: the size setting maps to these pairs, m is the default.",
+      "height": {
+        "$type": "dimension",
+        "s": { "$value": "28px" },
+        "m": { "$value": "32px", "$description": "default" },
+        "l": { "$value": "40px" }
+      },
+      "textSize": {
+        "$type": "dimension",
+        "s": { "$value": "{font.size.bodyS}" },
+        "m": { "$value": "{font.size.body}", "$description": "default: the base size of the interface" },
+        "l": { "$value": "{font.size.bodyL}" }
+      }
+    }
+  }
+}

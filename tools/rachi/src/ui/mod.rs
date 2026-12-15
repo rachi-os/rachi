@@ -19,6 +19,7 @@ use crate::config::configuration;
 use environment::MachineEffects;
 
 const EFFECTS_KEY: &str = "ui.effects";
+const MOTION_KEY: &str = "ui.motion";
 const TEMPO_KEY: &str = "ui.tempo";
 const TRANSITION_KEY: &str = "ui.theme_transition";
 
@@ -123,6 +124,14 @@ fn effective_level(setting: &Setting, environment: &Environment) -> Result<Resol
     let chosen: Effects =
         serde_json::from_value(setting.value.clone()).map_err(AgentError::internal)?;
     Ok(resolve_effects(chosen, &MachineEffects::read(environment)))
+}
+
+/// What `Theme.ui` shows besides the scheme: the effect level in force on this machine and the motion level.
+pub(crate) fn live_state(environment: &Environment) -> Result<(Value, Value), AgentError> {
+    let config = configuration(environment)?;
+    let effects = read(&config, EFFECTS_KEY)?;
+    let level = effective_level(&effects, environment)?.level;
+    Ok((json!(level), read(&config, MOTION_KEY)?.value))
 }
 
 fn report(setting: Setting) -> Result<Report<Value>, AgentError> {

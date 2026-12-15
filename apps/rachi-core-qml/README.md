@@ -8,7 +8,8 @@ it in the development container (`mise run dev-shell`), which has Qt 6.
 - `src/model.rs` - the plain model of the probe, no Qt; covered by `cargo test`.
 - `src/probe.rs` - the cxx-qt bridge: QObject `Probe` with the property
   `value`, the signal `bumped(value)` and the method `bump(step)`.
-- `src/theme.rs`, `src/catalog.rs`, `src/watch.rs` - no Qt: whole-theme key check and flattening, the I18n
+- `src/theme.rs`, `src/catalog.rs`, `src/watch.rs` - no Qt: the whole-theme check and flattening (the check and
+  the key list are `crates/rachi-theme`, `theme.rs` only turns its answer into text), the I18n
   map, the file poller; covered by `cargo test`.
 - `src/theme_source.rs` - QObject `ThemeSource` (experiment 8, T4): loads and watches `Theme.json`, emits the
   checked flat theme; `host/CoreHost.qml` writes it into the `Rachi.Ui` singletons.

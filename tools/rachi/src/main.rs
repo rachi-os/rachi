@@ -21,6 +21,7 @@ mod snap;
 mod state;
 mod summon;
 mod system_change;
+mod theme;
 mod tx;
 mod ui;
 mod wallpaper;
@@ -225,6 +226,11 @@ enum Command {
         #[command(subcommand)]
         command: ui::Command,
     },
+    /// Build the base theme from design tokens; print the checked theme the shell shows
+    Theme {
+        #[command(subcommand)]
+        command: theme::Command,
+    },
     /// Check wallpaper repositories
     Wallpaper {
         #[command(subcommand)]
@@ -264,6 +270,7 @@ enum SchemaName {
     Kbd,
     Ui,
     Bar,
+    Theme,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -291,6 +298,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Kbd => kbd::schema(),
         SchemaName::Ui => ui::schema(),
         SchemaName::Bar => bar::schema(),
+        SchemaName::Theme => theme::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -321,6 +329,7 @@ fn main() -> ExitCode {
         Command::Ui { command } => emit(ui::run(command, &environment), json),
         Command::Bar { command } => emit(bar::run(command, &environment), json),
         Command::Plugin { command } => emit(plugin::run(command, &environment), json),
+        Command::Theme { command } => emit(theme::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),
         Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {

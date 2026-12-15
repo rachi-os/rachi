@@ -379,6 +379,14 @@ dependencies = [
  "cxx-qt",
  "cxx-qt-build",
  "cxx-qt-lib",
+ "rachi-theme",
+ "serde_json",
+]
+
+[[package]]
+name = "rachi-theme"
+version = "0.0.0"
+dependencies = [
  "serde_json",
 ]
 

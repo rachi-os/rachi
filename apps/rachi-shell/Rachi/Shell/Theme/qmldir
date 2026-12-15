@@ -1,0 +1,3 @@
+module Rachi.Shell.Theme
+ThemeHost 1.0 ThemeHost.qml
+ThemeFill 1.0 ThemeFill.qml

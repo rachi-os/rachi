@@ -33,6 +33,10 @@ mkdir -p "$work/repo/distributions" "$work/repo/apps"
 cp -r distributions/arch "$work/repo/distributions/arch"
 cp -r apps/rachi-lock "$work/repo/apps/rachi-lock"
 cp -r apps/rachi-shell "$work/repo/apps/rachi-shell"
+# What the shell package ships besides the shell: the library it imports, and the tokens of its base theme.
+mkdir -p "$work/repo/qml/Rachi" "$work/repo/design"
+cp -r qml/Rachi/Ui "$work/repo/qml/Rachi/Ui"
+cp -r design/tokens "$work/repo/design/tokens"
 layer="$work/repo/distributions/arch"
 mkdir "$work/programs" "$work/sources"
 while read -r program; do

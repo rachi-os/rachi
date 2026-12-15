@@ -14,7 +14,7 @@ Item {
         "space.xs", "space.m", "space.xl", "radius.s", "radius.m",
         "type.family.sans", "type.size.body", "type.weight.medium",
         "motion.duration.fast", "motion.easing.standard", "effects.blur.panel",
-        "component.button.height", "ui.scheme", "ui.effects", "ui.motion"
+        "component.barPanel.height.m", "ui.scheme", "ui.effects", "ui.motion"
     ]
 
     function readJson(url) {
@@ -60,6 +60,6 @@ Item {
     Binding { when: host.bindingFill; target: Theme.color.bg; property: "base"; value: host.valueAt(host.tokens, "color.bg.base") }
     Binding { when: host.bindingFill; target: Theme.color.fg; property: "primary"; value: host.valueAt(host.tokens, "color.fg.primary") }
     Binding { when: host.bindingFill; target: Theme.space; property: "m"; value: host.valueAt(host.tokens, "space.m") }
-    Binding { when: host.bindingFill; target: Theme.component.button; property: "height"; value: host.valueAt(host.tokens, "component.button.height") }
+    Binding { when: host.bindingFill; target: Theme.component.barPanel.height; property: "m"; value: host.valueAt(host.tokens, "component.barPanel.height.m") }
     Binding { when: host.bindingFill; target: Theme.ui; property: "scheme"; value: host.valueAt(host.tokens, "ui.scheme") }
 }

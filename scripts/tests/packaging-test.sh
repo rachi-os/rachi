@@ -85,6 +85,25 @@ while read -r qmldir; do
     done < <(awk '$NF ~ /\.qml$/ { print $NF }' "$shell_source/$qmldir")
 done < <(grep '/qmldir$' <<< "$shell_files")
 
+# The shell imports `Rachi.Ui` and fills its `Theme` from the base theme: both must be in the package, or the
+# shell does not start (it ends with 78, and the unit does not start it again).
+expect "the shell package installs Rachi.Ui beside the shell's modules" \
+    grep -qF '"$pkgdir/usr/share/rachi/shell/Rachi/Ui/$file"' "$shell_package"
+expect "the shell package builds the base theme where rachi theme show reads it" \
+    grep -qF '"$RACHI_PROGRAMS/rachi" theme build --tokens "$RACHI_LAYER/../../design/tokens" --out "$pkgdir/usr/share/rachi/theme"' "$shell_package"
+expect "build-package.sh hands Rachi.Ui to the package" \
+    grep -qxF 'cp -r qml/Rachi/Ui "$work/repo/qml/Rachi/Ui"' scripts/build-package.sh
+expect "build-package.sh hands the design tokens to the package" \
+    grep -qxF 'cp -r design/tokens "$work/repo/design/tokens"' scripts/build-package.sh
+expect "Rachi.Ui has its qmldir and the Theme interface" \
+    bash -c "test -f qml/Rachi/Ui/qmldir && grep -qxF 'singleton Theme 1.0 Theme.qml' qml/Rachi/Ui/qmldir"
+expect "the shell fills the theme through its packaged adapter" \
+    grep -qxF 'import Rachi.Shell.Theme' "$shell_source/shell.qml"
+expect "the unit does not start a shell without a theme again" \
+    grep -qxF 'RestartPreventExitStatus=78' "$shell_unit"
+expect "the theme adapter ends with the code the unit knows" \
+    grep -qF 'property int refusedExitCode: 78' "$shell_source/Rachi/Shell/Theme/ThemeHost.qml"
+
 # The live image: what runs the shell and the lock, and the fonts of the design tokens.
 image_packages=distributions/arch/iso/rachios/packages.x86_64
 for package in quickshell qt6-declarative qt6-wayland qt6-svg pam \

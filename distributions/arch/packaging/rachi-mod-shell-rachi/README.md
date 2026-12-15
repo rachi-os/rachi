@@ -11,9 +11,16 @@ design is made) and the manifest; it has no program.
 | `/usr/share/rachi/shell/shell.qml` | the entry of the configuration: `quickshell -p /usr/share/rachi/shell` |
 | `/usr/share/rachi/shell/Rachi/Shell/Ipc/` | the QML module `Rachi.Shell.Ipc` (`qmldir`, `IpcClient.qml`) |
 | `/usr/share/rachi/shell/Rachi/Shell/Plugins/` | the QML module `Rachi.Shell.Plugins` (`qmldir`, `PluginHost.qml`) |
+| `/usr/share/rachi/shell/Rachi/Shell/Theme/` | the QML module `Rachi.Shell.Theme` (`qmldir`, `ThemeHost.qml`, the generated `ThemeFill.qml`) |
+| `/usr/share/rachi/shell/Rachi/Ui/` | the library `Rachi.Ui` of [qml/Rachi/Ui](../../../../qml/Rachi/Ui): `qmldir` and the QML files beside it, without `testing/` |
+| `/usr/share/rachi/theme/Theme-dark.json`, `Theme-light.json` | the base theme of both schemes, built at packaging time by `rachi theme build` of the same build from [design/tokens](../../../../design/README.md) |
 
 Every file under `shell.qml` and `Rachi/` of `apps/rachi-shell` goes in, at the same relative path, so the modules
-sit beside the entry that imports them; `tests/` and the README do not. `depends=(rachi quickshell)`: `quickshell`
+sit beside the entry that imports them; `tests/` and the README do not. The shell imports `Rachi.Ui` and fills its
+`Theme` from the base theme (`rachi theme show`), so both are in this package: without either the shell does not
+start. It then ends with the exit code 78 after naming the missing key, and the unit does not start it again
+(`RestartPreventExitStatus=78`). `Rachi.Ui` lies under the shell's own import path until a second program needs it;
+it then moves to a package of its own. `depends=(rachi quickshell)`: `quickshell`
 brings Qt 6 (`qt6-declarative`, `qt6-wayland`, `qt6-svg`).
 
 `scripts/build-package.sh` makes it together with `rachi` and `rachi-mod-wm-niri`. The live image installs it; the
