@@ -143,7 +143,9 @@ fn shell_packages_present() {
     for (package, end) in expected {
         let (_, found) = shell(
             &mut agent,
-            &format!("pacman -Qlq {package} | grep -F -- '{end}' | grep -c -- '{end}$'"),
+            &format!(
+                "pacman -Qlq {package} 2>/dev/null | grep -F -- '{end}' | grep -c -- '{end}$'"
+            ),
             LIMIT,
         );
         if found != "1" {
