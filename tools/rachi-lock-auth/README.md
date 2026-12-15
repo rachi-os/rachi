@@ -43,26 +43,48 @@ secret; `Zeroizing` keeps the copy in `rachi-auth` clean.
 ## The PAM service
 
 `distributions/arch/packaging/lock/rachi-lock` goes to `/etc/pam.d/rachi-lock` (a `backup` file of the
-package). Its `auth` stack is the one of `system-auth` written out, not `include system-auth`: Arch's
-`system-auth` already runs `pam_faillock` (`preauth`, `authfail`, `authsucc`) with its own limits, so an
-include plus our own lines would count every wrong password twice and the limits would not be ours. The
-`account` stack includes `system-auth`.
+package). Its `auth` stack is the one of `system-auth` written out, not `include system-auth`, and **without
+`pam_faillock`**: the growing pause after wrong passwords (3 wrong in a row: 5 minutes, 2 more: 15, 2 more: 20,
+then every 2 more: 20; owner decision 2026-12-15) belongs to the lock itself (`rachi-lock-bridge`, see its
+README), because `pam_faillock` has one threshold and one unlock time and cannot grow, and its tally in
+`/run/faillock` is shared with `sudo` and the login: a count made by the lock would lock those out, and theirs
+would lock the screen. The `account` stack includes `system-auth`. A wrong answer is still delayed by 3 s
+(`pam_faildelay delay=3000000`, the agent's value; the owner named no number). The child waits the delay
+inside `pam_authenticate`, so the bridge's patience (15 s) is well above it.
 
-**Proposed values, not confirmed by the owner (owner 9):** 5 wrong passwords in a row lock the account for
-600 seconds (`deny=5 unlock_time=600`, on the `preauth` and `authfail` lines; a lint test keeps the two
-equal) and a wrong answer is delayed by 3 s (`pam_faildelay delay=3000000`; the delay is mine, owner 9 named
-no number). To change them edit these lines and the constant `PROPOSED_VALUES` in `tests/pamfile.rs`.
-The failure count is the user's in `/run/faillock`, shared with the login stack. The child waits the
-delay inside `pam_authenticate`, so `rachi-lock` (T34) must not time the child out under about 5 s.
+The stack, and why each jump is where it is (`pam.conf(5)`: `success=N` is `ok` that also skips the next N
+modules of the stack; a skipped line is never run, so the count is of lines, not of modules that exist):
+
+```
+auth  optional                    pam_faildelay.so  delay=3000000
+-auth [success=2 default=ignore]  pam_systemd_home.so
+auth  [success=1 default=die]     pam_unix.so       try_first_pass nullok
+auth  requisite                   pam_deny.so
+auth  required                    pam_permit.so
+```
+
+- `pam_systemd_home` `success=2` skips `pam_unix` and `pam_deny` and lands on `pam_permit`: a user whose
+  home is managed by systemd-homed was authenticated by it. Every other answer is `ignore` (no home record,
+  or the module is not installed: the leading `-`), so the stack goes on to `pam_unix`.
+- `pam_unix` `success=1` skips `pam_deny` and lands on `pam_permit`. Any other answer is `die`: the stack
+  ends at once with a failure, so a wrong password never reaches the lines below it. The usual
+  `default=bad` would also fail, but only after running the rest; `die` leaves no path to success.
+- `pam_deny` (`requisite`, always fails) is what a password falls onto when no jump was taken, so a jump
+  count that is wrong after an edit fails closed instead of reaching `pam_permit`.
+- `pam_permit` is the last line and the only target of any jump; it is reached only by a jump.
+- The `authfail` line that sat where `pam_deny` is now and the `authsucc` line went with `pam_faillock`; the
+  jump counts stay 2 and 1 because one line still stands between `pam_unix` and `pam_permit`.
 
 ## Tests
 
-- Always, on the host: the lint of the pam file text (`tests/pamfile.rs`: `preauth` before `pam_unix`,
-  `authfail` after, both with the limits, `pam_faildelay` first, `account` from `system-auth`, no
-  `auth ... system-auth`), the user-name lookup, and two checks against real libpam with a service the
+- Always, on the host: the lint of the pam file text (`tests/pamfile.rs`: no `pam_faillock` line,
+  `pam_faildelay` before `pam_unix` with its delay, `account` from `system-auth`, no `auth ... system-auth`)
+  and a model of the Linux-PAM rules run over the stack against every answer `pam_systemd_home` and
+  `pam_unix` can give (a wrong password never reaches success, a right one always does, every jump lands on
+  `pam_permit`, `pam_unix` ends the stack on any answer but yes), the user-name lookup, and two checks against real libpam with a service the
   host does not know (PAM falls back to `other` and says no; a password with a NUL byte is a no, not a
   panic).
-- **VM only (T47):** `correct_password_ok`, `wrong_password_no`, `faillock_counts_wrong_attempts`. libpam reads
+- **VM only (T47):** `correct_password_ok`, `wrong_password_no` (the ladder of pauses is the bridge's, tested there). libpam reads
   `/etc/pam.d`; `nonstick` cannot point it at another directory (`pam_start_confdir` is only in the raw
   `libpam-sys`, which needs `unsafe`), and a service name given as a path is cut to its last component
   (tried: PAM then used `other`). Pointing a test at a tmp root is therefore not possible without

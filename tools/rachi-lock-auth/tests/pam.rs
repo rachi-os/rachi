@@ -3,7 +3,7 @@
 //! Linux-PAM reads `/etc/pam.d` and `nonstick` has no way to point it at another directory
 //! (`pam_start_confdir` is only in its raw bindings, which take `unsafe`), and a service name
 //! given as a path is cut to its last component. So `correct_password_ok`, `wrong_password_no`
-//! and `faillock_counts_wrong_attempts` run only in the VM (T47), against the installed
+//! and `lock_attempt_backoff` run only in the VM (T47), against the installed
 //! `/etc/pam.d/rachi-lock`. What runs here: libpam links, a transaction starts and ends, and a
 //! service the host does not know (PAM then uses `other`, which denies) answers no to everything.
 //! No password of a real account is ever checked.

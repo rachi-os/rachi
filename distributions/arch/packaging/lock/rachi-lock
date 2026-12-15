@@ -2,20 +2,30 @@
 # The PAM service of the lock screen (22.2). rachi-lock-auth starts a transaction of this service for
 # the user who runs the lock and answers its password prompt.
 #
-# PROPOSED values, not yet confirmed by the owner (owner 9): 5 wrong passwords in a row lock the
-# account for 600 seconds (deny=5 unlock_time=600, written on the preauth and the authfail line, the
-# lint test keeps the two equal), and a failed answer waits 3 seconds (pam_faildelay, microseconds).
+# Decided by the owner (2026-12-15): wrong passwords bring a growing pause (3 in a row: 5 minutes, 2
+# more: 15, 2 more: 20, then every 2 more: 20), a right password resets it. That ladder belongs to
+# the lock itself (rachi-lock-bridge, rachi-lock-core::ladder), not to this file: pam_faillock has one
+# threshold and one unlock time, so it cannot grow, and its tally in /run/faillock is shared with
+# sudo and the login, so a count made here would lock those out and theirs would lock the screen.
+# So there is no pam_faillock line here. A failed answer still waits 3 seconds (pam_faildelay,
+# microseconds).
 #
-# The auth stack is system-auth's own, with these values; it is not included, because system-auth
-# already counts failures with pam_faillock and an included copy would count each wrong password twice.
+# The auth stack is system-auth's own without its pam_faillock lines; it is not included, because
+# system-auth counts failures with pam_faillock and an included copy would count each wrong password
+# a second time, against the login's tally.
+#
+# The jumps (pam.conf(5): success=N skips the next N modules of the stack, it counts as ok):
+#   pam_systemd_home success=2 skips pam_unix and pam_deny and lands on pam_permit; any other answer
+#     of it is ignored and the stack goes on to pam_unix (a user with no home record, or no module).
+#   pam_unix success=1 skips pam_deny and lands on pam_permit; every other answer ends the stack
+#     with a failure at once (die), so a wrong password never reaches the lines below it.
+#   pam_deny is the line a password falls onto only if no jump was taken: it always fails.
 # The account stack is system-auth's (pam_unix: expired or locked account, pam_time).
 
 auth       optional                    pam_faildelay.so     delay=3000000
-auth       required                    pam_faillock.so      preauth silent deny=5 unlock_time=600
 -auth      [success=2 default=ignore]  pam_systemd_home.so
-auth       [success=1 default=bad]     pam_unix.so          try_first_pass nullok
-auth       [default=die]               pam_faillock.so      authfail deny=5 unlock_time=600
-auth       optional                    pam_permit.so
-auth       required                    pam_faillock.so      authsucc
+auth       [success=1 default=die]     pam_unix.so          try_first_pass nullok
+auth       requisite                   pam_deny.so
+auth       required                    pam_permit.so
 
 account    include                     system-auth

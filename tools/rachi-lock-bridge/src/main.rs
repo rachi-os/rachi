@@ -4,24 +4,37 @@
 //! unit once the QML says the session is unlocked.
 
 mod attempts;
+mod clock;
+mod conversation;
+#[cfg(test)]
+mod fakes;
+mod guard;
 mod program;
+mod store;
 
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead};
+use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
+use std::time::Duration;
 
 use rachi_auth::Verifier;
 use rachi_ipc::server::{Options, Server};
-use rachi_lock_core::lines::{Answer, Request};
 use rachi_lock_core::topics::{SERVICE, UNIT};
 use rachi_lock_core::{LockService, LockSignal};
 use rachi_paths::UserPaths;
 
 use crate::attempts::Attempts;
+use crate::clock::Boottime;
+use crate::conversation::{Event, Source, converse};
+use crate::guard::Guard;
+use crate::store::FileStore;
 
 fn main() -> ExitCode {
-    let Some(socket) = UserPaths::from_env().and_then(|user| user.socket(SERVICE)) else {
+    let user = UserPaths::from_env();
+    let Some(socket) = user.as_ref().and_then(|user| user.socket(SERVICE)) else {
         eprintln!("rachi-lock-bridge: there is no session: XDG_RUNTIME_DIR is not set");
         return ExitCode::FAILURE;
     };
@@ -36,7 +49,10 @@ fn main() -> ExitCode {
     let signal = LockSignal::new(service, server.publisher());
     let stopper = server.stopper();
     let serving = thread::spawn(move || server.run());
-    let unlocked = converse(&signal);
+    let unlocked = match user.and_then(|user| user.lock_attempts_file()) {
+        Some(record) => serve_qml(&signal, record),
+        None => false,
+    };
     stopper.stop();
     let _ = serving.join();
     if unlocked {
@@ -45,36 +61,57 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// The lines of the QML, read on a thread so that the main one can wake up when a pause ends.
+struct Pipe {
+    lines: Receiver<String>,
+}
+
+impl Pipe {
+    fn start() -> Self {
+        let (sender, lines) = mpsc::channel();
+        thread::spawn(move || {
+            for line in io::stdin().lock().lines() {
+                let Ok(line) = line else { break };
+                if sender.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        Self { lines }
+    }
+}
+
+impl Source for Pipe {
+    fn next(&mut self, wait: Option<Duration>) -> Event {
+        let received = match wait {
+            Some(wait) => self.lines.recv_timeout(wait),
+            None => self
+                .lines
+                .recv()
+                .map_err(|_| RecvTimeoutError::Disconnected),
+        };
+        match received {
+            Ok(line) => Event::Line(line),
+            Err(RecvTimeoutError::Timeout) => Event::Waited,
+            Err(RecvTimeoutError::Disconnected) => Event::Closed,
+        }
+    }
+}
+
 /// Reads the QML until it closes the pipe or says unlocked (`true`).
-fn converse(signal: &LockSignal) -> bool {
-    let mut attempts = Attempts::new(|| {
+fn serve_qml(signal: &LockSignal, record: PathBuf) -> bool {
+    let attempts = Attempts::new(|| {
         program::auth_command()
             .ok_or_else(|| io::Error::other("the path of this program is unknown"))
             .and_then(Verifier::spawn)
     });
-    let mut output = io::stdout().lock();
-    for line in io::stdin().lock().lines() {
-        let Ok(line) = line else { return false };
-        match Request::parse(&line) {
-            Some(Request::Locked) => signal.set(true),
-            Some(Request::Unlocked) => {
-                signal.set(false);
-                return true;
-            }
-            Some(Request::Check(password)) => {
-                let answer = if attempts.check(password.as_bytes()) {
-                    Answer::Granted
-                } else {
-                    Answer::Denied
-                };
-                if output.write_all(answer.line().as_bytes()).is_err() || output.flush().is_err() {
-                    return false;
-                }
-            }
-            None => {}
-        }
-    }
-    false
+    let mut guard = Guard::open(Boottime, FileStore::new(record), attempts);
+    converse(
+        &mut Pipe::start(),
+        &mut io::stdout().lock(),
+        &mut guard,
+        |locked| signal.set(locked),
+    )
 }
 
 /// The session is unlocked, so the unit is no longer wanted: a stop is not a failure, and

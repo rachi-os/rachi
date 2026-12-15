@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use rachi_auth::Verifier;
 
+use crate::guard::Checker;
+
 /// How long one attempt waits for the answer. `pam_faildelay` holds a wrong answer for 3 s (the
 /// PAM file of the lock), so this is far above it; a child that is slower is treated as dead.
 pub const PATIENCE: Duration = Duration::from_secs(15);
@@ -22,9 +24,9 @@ impl<Spawn: FnMut() -> io::Result<Verifier>> Attempts<Spawn> {
         }
     }
 
-    /// `true` only when the child said yes. A child that is gone or out of step is replaced
-    /// before the attempt; one that fails during it makes the attempt a failure, not a success.
-    pub fn check(&mut self, password: &[u8]) -> bool {
+    /// Makes sure there is a usable child: a child that is gone or out of step is replaced. `false`
+    /// when none could be started, and then no password has been seen by anyone.
+    pub fn ready(&mut self) -> bool {
         if !self.verifier.as_mut().is_some_and(Verifier::is_usable) {
             self.verifier = None;
             let Ok(mut fresh) = (self.spawn)() else {
@@ -33,9 +35,25 @@ impl<Spawn: FnMut() -> io::Result<Verifier>> Attempts<Spawn> {
             fresh.set_patience(Some(PATIENCE));
             self.verifier = Some(fresh);
         }
+        true
+    }
+
+    /// `true` only when the child said yes. A child that fails during the attempt makes it a
+    /// failure, not a success. Call [`Attempts::ready`] first.
+    pub fn ask(&mut self, password: &[u8]) -> bool {
         self.verifier
             .as_mut()
             .is_some_and(|verifier| verifier.check(password))
+    }
+}
+
+impl<Spawn: FnMut() -> io::Result<Verifier>> Checker for Attempts<Spawn> {
+    fn ready(&mut self) -> bool {
+        Attempts::ready(self)
+    }
+
+    fn ask(&mut self, password: &[u8]) -> bool {
+        Attempts::ask(self, password)
     }
 }
 
@@ -61,12 +79,15 @@ mod tests {
             spawned += 1;
             shell(scripts.next().unwrap())
         });
+        assert!(attempts.ready());
         assert!(
-            !attempts.check(b"x"),
+            !attempts.ask(b"x"),
             "an attempt on a dead child is a failure"
         );
-        assert!(attempts.check(b"x"), "the next one meets a new child");
-        assert!(attempts.check(b"y"), "and keeps it");
+        assert!(attempts.ready(), "the next one meets a new child");
+        assert!(attempts.ask(b"x"));
+        assert!(attempts.ready());
+        assert!(attempts.ask(b"y"), "and keeps it");
         drop(attempts);
         assert_eq!(spawned, 2);
     }
@@ -75,6 +96,6 @@ mod tests {
     fn a_child_that_cannot_start_fails_the_attempt() {
         let mut attempts =
             Attempts::new(|| Err(io::Error::new(io::ErrorKind::NotFound, "no program")));
-        assert!(!attempts.check(b"x"));
+        assert!(!attempts.ready(), "no child: nobody saw a password");
     }
 }

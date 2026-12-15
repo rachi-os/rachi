@@ -7,8 +7,8 @@ comes with the owner (M9 T64). No Rust crate here: the code is QML, and the Rust
 
 | File | Does |
 |---|---|
-| `shell.qml` | the entry: `WlSessionLock` with `locked: true` from the start (a restart after a crash locks again), one `TextField` on the surface |
-| `LockHost.qml` | the host adapter: starts `rachi-lock-bridge` with `Process`, sends `check <password>`, `locked`, `unlocked` and gets `granted` or `denied` |
+| `shell.qml` | the entry: `WlSessionLock` with `locked: true` from the start (a restart after a crash locks again), one `TextField` on the surface, disabled between `paused` and `resumed`, with one plain line of the time left (placeholder, the look comes with the owner) |
+| `LockHost.qml` | the host adapter: starts `rachi-lock-bridge` with `Process`, sends `check <password>`, `locked`, `unlocked` and gets `granted`, `denied`, `paused <seconds>` or `resumed` (an unknown line is ignored, never a grant) |
 
 Installed to `/usr/share/rachi/lock/`; `rachi-lock.service` (`distributions/arch/packaging/lock/`) runs
 `quickshell -p` on that directory.

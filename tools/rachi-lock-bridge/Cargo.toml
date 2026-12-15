@@ -15,3 +15,7 @@ rachi-auth = { workspace = true }
 rachi-ipc = { workspace = true }
 rachi-lock-core = { workspace = true }
 rachi-paths = { workspace = true }
+rustix = { version = "1.1.6", features = ["time"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

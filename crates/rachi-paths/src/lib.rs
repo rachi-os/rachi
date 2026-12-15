@@ -642,6 +642,15 @@ impl UserPaths {
             .map(|runtime| runtime.join("rachi").join("plugin-loads"))
     }
 
+    /// The record of wrong lock-screen passwords and of the pause they brought (22.2): in the runtime
+    /// directory because the lock exists only inside a session and its clock values mean nothing after
+    /// a reboot. `None` outside a session.
+    pub fn lock_attempts_file(&self) -> Option<PathBuf> {
+        self.runtime_dir
+            .as_ref()
+            .map(|runtime| runtime.join("rachi").join("lock-attempts.json"))
+    }
+
     /// Socket of a user daemon; `None` outside a session.
     pub fn socket(&self, service: &str) -> Option<PathBuf> {
         self.runtime_dir
@@ -947,6 +956,21 @@ mod tests {
             user.socket("wmd").unwrap(),
             Path::new("/run/user/1000/rachi/wmd.sock")
         );
+    }
+
+    #[test]
+    fn the_lock_attempt_record_lies_in_the_runtime_dir() {
+        let user = UserPaths::from_lookup(lookup(&[
+            ("HOME", "/home/test"),
+            ("XDG_RUNTIME_DIR", "/run/user/1000"),
+        ]))
+        .unwrap();
+        assert_eq!(
+            user.lock_attempts_file().unwrap(),
+            Path::new("/run/user/1000/rachi/lock-attempts.json")
+        );
+        let none = UserPaths::from_lookup(lookup(&[("HOME", "/home/test")])).unwrap();
+        assert_eq!(none.lock_attempts_file(), None);
     }
 
     #[test]

@@ -33,18 +33,41 @@ impl Request {
     }
 }
 
-/// From the bridge to the QML: the answer to one `check`.
+/// From the bridge to the QML.
+///
+/// `Granted` and `Denied` answer one `check`. `Paused` says that input is closed and for how many
+/// more seconds (rounded up): sent when the bridge starts into a running pause, when a wrong
+/// password begins one, and instead of an answer to a `check` that came during one (the password
+/// is not looked at). `Resumed` says the pause is over. The lines carry no count of attempts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answer {
     Granted,
     Denied,
+    Paused(u64),
+    Resumed,
 }
 
 impl Answer {
-    pub fn line(self) -> &'static str {
+    pub fn line(self) -> String {
         match self {
-            Self::Granted => "granted\n",
-            Self::Denied => "denied\n",
+            Self::Granted => "granted\n".to_owned(),
+            Self::Denied => "denied\n".to_owned(),
+            Self::Paused(seconds) => format!("paused {seconds}\n"),
+            Self::Resumed => "resumed\n".to_owned(),
+        }
+    }
+
+    /// The other end of [`Answer::line`]; `None` for any other line.
+    pub fn parse(line: &str) -> Option<Self> {
+        let line = line.strip_suffix('\n').unwrap_or(line);
+        match line {
+            "granted" => Some(Self::Granted),
+            "denied" => Some(Self::Denied),
+            "resumed" => Some(Self::Resumed),
+            _ => line
+                .strip_prefix("paused ")
+                .and_then(|seconds| seconds.parse().ok())
+                .map(Self::Paused),
         }
     }
 }
@@ -70,8 +93,18 @@ mod tests {
     }
 
     #[test]
-    fn an_answer_is_one_line() {
-        assert_eq!(Answer::Granted.line(), "granted\n");
-        assert_eq!(Answer::Denied.line(), "denied\n");
+    fn an_answer_is_one_line_and_reads_back() {
+        for (answer, line) in [
+            (Answer::Granted, "granted\n"),
+            (Answer::Denied, "denied\n"),
+            (Answer::Paused(300), "paused 300\n"),
+            (Answer::Resumed, "resumed\n"),
+        ] {
+            assert_eq!(answer.line(), line);
+            assert_eq!(Answer::parse(line), Some(answer));
+        }
+        assert_eq!(Answer::parse("paused"), None);
+        assert_eq!(Answer::parse("paused x"), None);
+        assert_eq!(Answer::parse("grantedx"), None);
     }
 }

@@ -1366,6 +1366,8 @@ dependencies = [
  "rachi-ipc",
  "rachi-lock-core",
  "rachi-paths",
+ "rustix",
+ "tempfile",
 ]
 
 [[package]]
