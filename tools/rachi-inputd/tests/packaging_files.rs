@@ -73,3 +73,30 @@ fn the_unit_is_not_enabled_by_the_package() {
     assert!(!files.contains("rachi-inputd.service.d"));
     assert!(!file("rachi-inputd.service").contains("Alias="));
 }
+
+/// The gate of plugin rights reads the manifest and the receipt of the calling user's plugin
+/// (ADR-0066 p. 2): the homes are visible and never writable, and the one capability kept is the
+/// one that lets root read what a user closed to others. Nothing that writes or changes owners.
+#[test]
+fn the_unit_reads_the_homes_and_writes_none() {
+    let text = unit();
+    holds(&text, "ProtectHome=read-only");
+    holds(&text, "CapabilityBoundingSet=CAP_DAC_READ_SEARCH");
+    holds(&text, "NoNewPrivileges=yes");
+    holds(&text, "ProtectSystem=strict");
+    assert_eq!(text.matches("CapabilityBoundingSet=").count(), 1);
+    assert_eq!(text.matches("ProtectHome=").count(), 1);
+    assert!(!text.contains("AmbientCapabilities="));
+    // The journal of denials is under the state directory the unit already writes.
+    let denials = SystemPaths::new("/").plugin_denials_dir();
+    let line = text
+        .lines()
+        .find_map(|found| found.strip_prefix("ReadWritePaths="))
+        .unwrap();
+    assert!(
+        line.split_whitespace()
+            .any(|allowed| denials.starts_with(allowed)),
+        "{} is not writable by the unit",
+        denials.display()
+    );
+}

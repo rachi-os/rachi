@@ -15,7 +15,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::install::{self, InstallError, Layout, Step, copy_planned, plan, preflight};
+use crate::install::{
+    self, InstallError, Layout, QmlRefused, Step, check_staged, copy_planned, plan, preflight,
+};
 use crate::receipt::{self, Receipt, ReceiptState};
 use crate::revision;
 
@@ -193,6 +195,9 @@ impl<'step> Undo<'step> {
                 cause,
             }),
             Err(cause) => match self.undo() {
+                Ok(()) if QmlRefused::of(&cause).is_some() => Err(InstallError::QmlInvalid(
+                    QmlRefused::of(&cause).unwrap_or_default(),
+                )),
                 Ok(()) => Err(InstallError::Failed {
                     id: id.to_owned(),
                     step,
@@ -337,6 +342,7 @@ pub fn update_with_policy(
         copy_planned(source, &plan, &staging, &mut |index| {
             undo.reach(Step::Stage(index))
         })?;
+        check_staged(&staging)?;
         let fresh = Receipt::of_directory(
             &id,
             &plan.manifest.version,

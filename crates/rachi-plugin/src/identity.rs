@@ -57,6 +57,45 @@ impl PluginIdentity {
     }
 }
 
+/// A plugin service as its control group names it: the plugin, and the user whose service manager
+/// runs the unit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PluginUnit {
+    pub id: String,
+    /// The uid of `user@<uid>.service` above the unit; `None` when the unit is not under the
+    /// service manager of a user.
+    pub owner: Option<u32>,
+}
+
+impl PluginUnit {
+    /// The plugin unit the control groups in `text` belong to, with the user above it.
+    pub fn of_groups(text: &str) -> Option<Self> {
+        text.lines()
+            .filter_map(|line| line.rsplit(':').next())
+            .find_map(Self::of_path)
+    }
+
+    fn of_path(path: &str) -> Option<Self> {
+        let mut owner = None;
+        for unit in path.split('/') {
+            if let Some(id) = plugin_id_of_unit(unit) {
+                return Some(Self { id, owner });
+            }
+            if let Some(uid) = uid_of_user_manager(unit) {
+                owner = Some(uid);
+            }
+        }
+        None
+    }
+}
+
+/// `user@1000.service` is the service manager of uid 1000.
+fn uid_of_user_manager(unit: &str) -> Option<u32> {
+    let uid = unit.strip_prefix("user@")?.strip_suffix(UNIT_SUFFIX)?;
+    let canonical = !uid.is_empty() && uid.bytes().all(|byte| byte.is_ascii_digit());
+    canonical.then(|| uid.parse().ok()).flatten()
+}
+
 /// `rachi-plugin@clock.service` is the unit of plugin `clock`; any other name is not a plugin's.
 pub fn plugin_id_of_unit(unit: &str) -> Option<String> {
     let id = unit.strip_prefix(UNIT_PREFIX)?.strip_suffix(UNIT_SUFFIX)?;
@@ -77,6 +116,38 @@ mod tests {
         assert_eq!(plugin_id_of_unit("rachi-wmd.service"), None);
         assert_eq!(plugin_id_of_unit("rachi-plugin@clock.scope"), None);
         assert_eq!(plugin_id_of_unit("xrachi-plugin@clock.service"), None);
+    }
+
+    #[test]
+    fn the_unit_names_the_user_above_it() {
+        let own = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/rachi-plugin@clock.service\n";
+        assert_eq!(
+            PluginUnit::of_groups(own),
+            Some(PluginUnit {
+                id: "clock".into(),
+                owner: Some(1000)
+            })
+        );
+        let system = "0::/system.slice/rachi-plugin@clock.service\n";
+        assert_eq!(
+            PluginUnit::of_groups(system).and_then(|unit| unit.owner),
+            None
+        );
+        // A manager named below the unit, or one that is not a number, names nobody.
+        let below = "0::/app.slice/rachi-plugin@clock.service/user@0.service\n";
+        assert_eq!(
+            PluginUnit::of_groups(below).and_then(|unit| unit.owner),
+            None
+        );
+        let signed = "0::/user@+0.service/rachi-plugin@clock.service\n";
+        assert_eq!(
+            PluginUnit::of_groups(signed).and_then(|unit| unit.owner),
+            None
+        );
+        assert_eq!(
+            PluginUnit::of_groups("0::/user.slice/session-1.scope\n"),
+            None
+        );
     }
 
     #[test]

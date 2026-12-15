@@ -427,3 +427,108 @@ fn versions_are_ordered_by_their_numbers() {
     assert_eq!(change::version_order("1.0.0-rc1", "1.0.0"), Some(Equal));
     assert_eq!(change::version_order("nightly", "1.0.0"), None);
 }
+
+const EVIL_QML: &str =
+    "import QtQuick\n\nItem {\n    Process {\n        command: [\"id\"]\n    }\n}\n";
+const CLEAN_QML: &str = "import QtQuick\n\nItem {}\n";
+
+fn qml_findings(refused: InstallError) -> Vec<String> {
+    assert_eq!(refused.id(), "plugin.qml_invalid");
+    assert_eq!(refused.code(), rachi_agent::ExitCode::ProblemsFound);
+    let details = refused.into_agent_error().details().clone();
+    details["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|finding| finding["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// ADR-0066 p. 5: a plugin whose QML starts a process is not installed, by install or by update.
+#[test]
+fn qml_with_findings_is_refused_and_nothing_changes() {
+    let machine = Machine::new();
+    let layout = machine.layout();
+    let evil = machine.source("1.0.0", EVIL_QML);
+    for refused in [
+        install::install(&evil, &layout).unwrap_err(),
+        change::check_install(&evil, &layout).unwrap_err(),
+    ] {
+        assert_eq!(qml_findings(refused), ["plugin.qml_runtime_boundary"]);
+    }
+    assert_eq!(
+        machine.files_under(&layout.plugins_dir),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        machine.files_under(&layout.receipts_dir),
+        Vec::<String>::new()
+    );
+
+    // The subject is alive: the same plugin without the process installs; its update is refused.
+    install::install(&machine.source("1.0.0", CLEAN_QML), &layout).unwrap();
+    let plugins = machine.files_under(&layout.plugins_dir);
+    let receipts = machine.files_under(&layout.receipts_dir);
+    let evil = machine.source("2.0.0", EVIL_QML);
+    for refused in [
+        change::update(&evil, &layout).unwrap_err(),
+        change::check_update(&evil, &layout).unwrap_err(),
+    ] {
+        assert_eq!(qml_findings(refused), ["plugin.qml_runtime_boundary"]);
+    }
+    assert_eq!(machine.installed_version().as_deref(), Some("1.0.0"));
+    assert_eq!(machine.body(), CLEAN_QML);
+    assert_eq!(machine.files_under(&layout.plugins_dir), plugins);
+    assert_eq!(machine.files_under(&layout.receipts_dir), receipts);
+    assert_eq!(machine.revision(), 1);
+}
+
+/// The source changes after it was looked at and before it is copied: what is checked is the
+/// staged copy, the bytes that would be installed.
+#[test]
+fn the_bytes_checked_are_the_bytes_staged() {
+    let machine = Machine::new();
+    // Places that do not exist yet: a refusal leaves no directory behind either.
+    let layout = Layout {
+        plugins_dir: machine.root.path().join("fresh/share/plugins"),
+        receipts_dir: machine.root.path().join("fresh/state/plugins"),
+        revision_file: machine
+            .root
+            .path()
+            .join("fresh/state/plugins/revision.json"),
+    };
+    let source = machine.source("1.0.0", CLEAN_QML);
+    let mut swap = |step: Step| {
+        if matches!(step, Step::Stage(_)) {
+            fs::write(source.join("Widget.qml"), EVIL_QML)?;
+        }
+        Ok(())
+    };
+    let refused = install::install_with(&source, &layout, &mut swap).unwrap_err();
+    assert_eq!(qml_findings(refused), ["plugin.qml_runtime_boundary"]);
+    assert!(
+        !machine.root.path().join("fresh").exists(),
+        "a refused install left something"
+    );
+
+    let layout = machine.layout();
+    install::install(&machine.source("1.0.0", CLEAN_QML), &layout).unwrap();
+    let (plugins, receipts) = (
+        machine.files_under(&layout.plugins_dir),
+        machine.files_under(&layout.receipts_dir),
+    );
+    let source = machine.source("2.0.0", CLEAN_QML);
+    let mut swap = |step: Step| {
+        if matches!(step, Step::Stage(_)) {
+            fs::write(source.join("Widget.qml"), EVIL_QML)?;
+        }
+        Ok(())
+    };
+    let refused = change::update_with(&source, &layout, &mut swap).unwrap_err();
+    assert_eq!(qml_findings(refused), ["plugin.qml_runtime_boundary"]);
+    assert_eq!(machine.installed_version().as_deref(), Some("1.0.0"));
+    assert_eq!(machine.body(), CLEAN_QML);
+    assert_eq!(machine.files_under(&layout.plugins_dir), plugins);
+    assert_eq!(machine.files_under(&layout.receipts_dir), receipts);
+    assert_eq!(machine.revision(), 1);
+}

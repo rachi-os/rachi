@@ -54,7 +54,7 @@ tests = ["crate:rachi-lock-bridge", "vm:shell_none_lock_client_crash", "vm:shell
 
 # The rights of plugins are checked by the daemons, on the unit of the plugin service: the VM scenario.
 [[map]]
-paths = ["crates/rachi-plugin/**", "crates/rachi-ipc/src/gate.rs", "crates/rachi-dbus/src/callers.rs", "tools/rachi/src/plugin/**", "tools/rachi-wmd/src/rights.rs", "tools/rachi-plugin-gate-probe/**", "distributions/arch/packaging/plugin/**", "scripts/vmtest-live.sh"]
+paths = ["crates/rachi-plugin/**", "crates/rachi-ipc/src/gate.rs", "crates/rachi-dbus/src/callers.rs", "tools/rachi/src/plugin/**", "tools/rachi-wmd/src/rights.rs", "tools/rachi-inputd/**", "tools/rachi-pkgd/src/helper/**", "distributions/arch/packaging/input/**", "distributions/arch/packaging/plugin/**", "scripts/vmtest-live.sh"]
 tests = ["vm:shell_none_plugin_permission_denied", "vm:shell_rachi_plugin_permission_denied"]
 
 # The shell and the plugin services are QML and units: what stays up when one of them dies, and the

@@ -794,6 +794,18 @@ expression: schema
       "summary": "A file of the plugin has a path or a kind the install does not place; nothing was written"
     },
     {
+      "code": 4,
+      "details": [
+        {
+          "description": "The findings, each `{id, evidence}`, as `rachi plugin validate` prints them",
+          "name": "findings",
+          "required": true
+        }
+      ],
+      "id": "plugin.qml_invalid",
+      "summary": "The QML or JavaScript of the plugin has findings of `rachi plugin validate`; nothing was changed"
+    },
+    {
       "code": 1,
       "details": [
         {

@@ -108,7 +108,7 @@ the envelope of `rachi-agent` (`rachi-dbus`).
 
 | Member | Does |
 |---|---|
-| `Apply(operation, ask)` → outcome | checks the request, asks polkit about the caller (`org.rachi.pkg.system`), runs the operation, answers when it has ended; `ask` allows a person to be asked |
+| `Apply(operation, ask)` → outcome | checks the request, asks polkit about the caller (`org.rachi.pkg.system`) through the gate of plugin rights (`rachi_plugin::polkit_gate::system_authority`, ADR-0066: a plugin service that did not declare the action is refused with code 3 before polkit is asked), runs the operation, answers when it has ended; `ask` allows a person to be asked |
 | `Cancel()` → whether something ran | only for the caller whose operation runs; it ends with the package at hand and is rolled back |
 | `GetState()` → state | the running operation and its last step |
 | `Progress(step)` | a signal for every step |

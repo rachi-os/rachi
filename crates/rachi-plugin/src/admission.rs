@@ -107,24 +107,34 @@ impl<R: Resolver> Admission<R> {
             Decision::NotAPlugin | Decision::Allowed => Ok(()),
             Decision::Denied { plugin, right } => {
                 self.journal.record(&plugin, &right.label());
-                Err(AgentError::new(
-                    ids::AUTH_REQUIRED,
-                    format!(
-                        "plugin {plugin} did not declare the right {}",
-                        right.label()
-                    ),
-                )
-                .detail("plugin", plugin)
-                .detail("right", right.label()))
+                Err(denied(&plugin, &right))
             }
-            Decision::Unidentified { right } => Err(AgentError::new(
-                ids::AUTH_REQUIRED,
-                format!(
-                    "the process that asked for {} is gone, so it cannot be told from a plugin service",
-                    right.label()
-                ),
-            )
-            .detail("right", right.label())),
+            Decision::Unidentified { right } => Err(unidentified(&right)),
         }
     }
+}
+
+/// The refusal of a right a plugin did not declare.
+pub(crate) fn denied(plugin: &str, right: &Right) -> AgentError {
+    AgentError::new(
+        ids::AUTH_REQUIRED,
+        format!(
+            "plugin {plugin} did not declare the right {}",
+            right.label()
+        ),
+    )
+    .detail("plugin", plugin)
+    .detail("right", right.label())
+}
+
+/// The refusal of a peer nobody can look up.
+pub(crate) fn unidentified(right: &Right) -> AgentError {
+    AgentError::new(
+        ids::AUTH_REQUIRED,
+        format!(
+            "the process that asked for {} is gone, so it cannot be told from a plugin service",
+            right.label()
+        ),
+    )
+    .detail("right", right.label())
 }

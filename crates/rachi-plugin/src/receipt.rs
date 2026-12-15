@@ -180,13 +180,22 @@ pub(crate) fn fingerprint(path: &Path) -> io::Result<(String, u32, u64)> {
         }
         hasher.update(&chunk[..read]);
     }
-    let mut digest = String::new();
-    for byte in hasher.finalize() {
-        let _ = write!(digest, "{byte:02x}");
-    }
     Ok((
-        digest,
+        hex_of(&hasher.finalize()),
         metadata.permissions().mode() & MODE_MASK,
         metadata.len(),
     ))
+}
+
+fn hex_of(digest: &[u8]) -> String {
+    let mut text = String::new();
+    for byte in digest {
+        let _ = write!(text, "{byte:02x}");
+    }
+    text
+}
+
+/// The sha256 of bytes already read, as a receipt writes it.
+pub(crate) fn digest_of(bytes: &[u8]) -> String {
+    hex_of(&Sha256::digest(bytes))
 }

@@ -21,6 +21,7 @@ rachi-dbus = { workspace = true }
 rachi-input-core = { workspace = true }
 rachi-ipc = { workspace = true }
 rachi-paths = { workspace = true }
+rachi-plugin = { workspace = true }
 rustix = { version = "1.1.6", features = ["event"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

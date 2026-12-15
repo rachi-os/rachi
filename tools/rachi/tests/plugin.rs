@@ -275,6 +275,67 @@ fn a_denied_right_is_a_doctor_finding_once_per_plugin_and_right() {
     );
 }
 
+/// The refusals of system daemons lie under the system's state, one file per uid (ADR-0066): the
+/// doctor shows them next to the ones of the user's own daemons, and only those of its own user.
+#[test]
+fn a_denial_of_a_system_daemon_is_a_doctor_finding_too() {
+    let sandbox = Sandbox::new();
+    let own: u32 = common::USER_UID.parse().unwrap();
+    let denial = |plugin: &str, right: &str| json!({"plugin": plugin, "right": right, "at": 1});
+    let file =
+        |denials: serde_json::Value| json!({"schemaVersion": 1, "denials": denials}).to_string();
+    let user_journal = sandbox
+        .plugin_revision_file()
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("plugin-denials.json");
+    std::fs::create_dir_all(user_journal.parent().unwrap()).unwrap();
+    std::fs::write(
+        &user_journal,
+        file(json!([denial("a.clock", "ipc:wm.focus")])),
+    )
+    .unwrap();
+    let system = sandbox.root().join("var/lib/rachi/plugin-denials");
+    std::fs::create_dir_all(&system).unwrap();
+    let configure = "polkit:org.rachi.input.configure";
+    std::fs::write(
+        system.join(format!("{own}.json")),
+        file(json!([
+            denial("a.clock", configure),
+            denial("a.clock", configure)
+        ])),
+    )
+    .unwrap();
+    std::fs::write(
+        system.join(format!("{}.json", own + 1)),
+        file(json!([denial(
+            "somebody.else",
+            "polkit:org.rachi.pkg.system"
+        )])),
+    )
+    .unwrap();
+    let report = assert_json_ok(
+        &sandbox.rachi_as(common::USER_UID, &["doctor"]),
+        ExitCode::ProblemsFound,
+    );
+    let evidence: Vec<&str> = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["id"] == "plugin.permission_denied")
+        .filter_map(|finding| finding["evidence"].as_str())
+        .collect();
+    assert_eq!(
+        evidence,
+        [
+            "a.clock was denied ipc:wm.focus (1 times in the journal)",
+            "a.clock was denied polkit:org.rachi.input.configure (2 times in the journal)",
+        ]
+    );
+}
+
 #[test]
 fn leftovers_are_a_doctor_finding() {
     let sandbox = Sandbox::new();

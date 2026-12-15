@@ -27,6 +27,12 @@ change ask polkit `org.rachi.input.configure` (`auth_admin`, never kept) about t
 `rachi-dbus::Authority` before anything is written. A refusal is `auth.required`, exit code 3. A text that
 `rachi-input-core` refuses is `input.invalid` and changes nothing.
 
+A plugin service (`rachi-plugin@<id>.service` of the calling user) gets the action only when its manifest declares
+`org.rachi.input.configure` under `permissions.polkit`: the authority is `rachi_plugin::polkit_gate::system_authority`
+(ADR-0066), which refuses with `auth.required` (code 3, `details.plugin`, `details.right`) before polkit is asked and
+journals the refusal in `/var/lib/rachi/plugin-denials/<uid>.json`. Tests: `tests/plugin_gate.rs` (the interface on
+a private bus with the real `GetConnectionCredentials`).
+
 ## Consent
 
 The daemon does nothing with keys until the consent is on (19.2: «включение — явное согласие в хабе»). The consent is a
@@ -63,7 +69,7 @@ physical keyboard, non-key events of a grabbed node. The VM scenarios `kit_input
 `input.layout` is read-only and a layout name is not sensitive, so the socket is served to any local user:
 `Options { peers: Peers::AnyLocal }` (`rachi-ipc`: directory 0755, socket 0666, any uid); the only request on the
 service answers the state. There is no `--user`. The unit is `distributions/arch/packaging/input/rachi-inputd.service`
-(`/usr/lib/systemd/system/`): `Type=dbus` on `dev.rachios.Input1`, no capability, no network, `ProtectSystem=strict`
+(`/usr/lib/systemd/system/`): `Type=dbus` on `dev.rachios.Input1`, one capability that only reads (`CAP_DAC_READ_SEARCH`, with `ProtectHome=read-only`: the manifest of a calling plugin lies in a home closed to others), no network, `ProtectSystem=strict`
 with `ReadWritePaths` of `/etc/rachi`, `/var/lib/rachi`, `/run/rachi`, `DevicePolicy=closed` with `char-input` and
 `/dev/uinput` only. **Not enabled by default**: no preset, no `enable` in the package. The hub enables it with
 the consent: `systemctl enable --now rachi-inputd.service`, then `SetConsent(true)`; until consent the daemon

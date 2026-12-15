@@ -6,7 +6,6 @@ use std::sync::Arc;
 use std::thread;
 
 use rachi_agent::AgentError;
-use rachi_dbus::polkit::SystemAuthority;
 use rachi_inputd::device::{NoKeyboard, VirtualKeyboard};
 use rachi_inputd::engine::{Engine, Journal};
 use rachi_inputd::evdev::EvdevSource;
@@ -17,6 +16,7 @@ use rachi_inputd::uinput::UinputKeyboard;
 use rachi_ipc::peers::Peers;
 use rachi_ipc::server::{Options, Server};
 use rachi_paths::SystemPaths;
+use rachi_plugin::polkit_gate::system_authority;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 use zbus::{Connection, block_on};
@@ -29,9 +29,10 @@ impl Journal for StderrJournal {
     }
 }
 
-async fn serve_bus(settings: Arc<Settings>) -> Result<Connection, AgentError> {
+async fn serve_bus(paths: &SystemPaths, settings: Arc<Settings>) -> Result<Connection, AgentError> {
     let connection = Connection::system().await.map_err(AgentError::internal)?;
-    let configurator = Configurator::new(SystemAuthority::new(connection.clone()), settings);
+    // A plugin service gets the action only when its manifest declares it (ADR-0066).
+    let configurator = Configurator::new(system_authority(&connection, paths), settings);
     connection
         .object_server()
         .at(OBJECT_PATH, configurator)
@@ -61,7 +62,7 @@ fn typing_keyboard(journal: &dyn Journal) -> (Box<dyn VirtualKeyboard + Send>, b
 fn run() -> Result<(), AgentError> {
     let paths = SystemPaths::default();
     let settings = Arc::new(Settings::load(paths.clone())?);
-    let _connection = block_on(serve_bus(Arc::clone(&settings)))?;
+    let _connection = block_on(serve_bus(&paths, Arc::clone(&settings)))?;
     let layout = LayoutService::default();
     let socket = paths.input_socket();
     let options = Options {

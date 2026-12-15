@@ -26,6 +26,7 @@ rachi-host = { workspace = true }
 rachi-ipc = { workspace = true }
 rachi-module = { workspace = true }
 rachi-paths = { workspace = true }
+rachi-plugin = { workspace = true }
 rachi-pkg-core = { workspace = true }
 rachi-snap = { workspace = true }
 rachi-tx = { workspace = true }

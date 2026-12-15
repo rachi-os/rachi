@@ -194,3 +194,81 @@ fn repo_plugins_pass_validate() {
         REPO_PLUGIN_DIRS.len()
     );
 }
+
+const CLEAN_QML: &str = "import QtQuick\n\nItem {}\n";
+
+fn evil_qml() -> String {
+    std::fs::read_to_string(fixture("evil_process").join("Widget.qml")).unwrap()
+}
+
+/// `plugin.qml_invalid`, code 4, the findings of `validate` in the details.
+fn assert_qml_refused(sandbox: &Sandbox, arguments: &[&str]) {
+    use rachi_agent::testing::assert_json_error;
+    let output = sandbox.rachi(arguments);
+    let envelope = assert_json_error(&output, &common::catalog(), "plugin.qml_invalid");
+    assert_eq!(
+        envelope.error.code,
+        ExitCode::ProblemsFound,
+        "{arguments:?}"
+    );
+    let findings = envelope.error.details["findings"].as_array().unwrap();
+    assert_eq!(findings.len(), 1, "{arguments:?}: {findings:?}");
+    assert_eq!(findings[0]["id"], "plugin.qml_runtime_boundary");
+    let evidence = findings[0]["evidence"].as_str().unwrap();
+    assert!(evidence.starts_with("Widget.qml:4: Process:"), "{evidence}");
+}
+
+/// ADR-0066 p. 5: what `validate` refuses, `install` does not install. Nothing on disk changes.
+#[test]
+fn install_refuses_a_plugin_whose_qml_has_findings() {
+    let sandbox = Sandbox::new();
+    sandbox.package_plugin("a.clock", "1.0.0", &evil_qml());
+    let source = sandbox.package_dir("a.clock");
+    let source = source.to_str().unwrap();
+    let before = sandbox.files();
+    assert_qml_refused(&sandbox, &["plugin", "install", source]);
+    assert_qml_refused(&sandbox, &["plugin", "install", source, "--dry-run"]);
+    assert_eq!(
+        sandbox.files(),
+        before,
+        "a refused install changed the disk"
+    );
+    assert!(!sandbox.user_plugin_dir("a.clock").exists());
+    assert!(
+        !sandbox
+            .user_plugin_dir("a.clock")
+            .parent()
+            .unwrap()
+            .exists()
+    );
+
+    // The subject is alive: without the process the same package installs.
+    sandbox.package_plugin("a.clock", "1.0.0", CLEAN_QML);
+    sandbox.install_package("a.clock");
+    assert!(
+        sandbox
+            .user_plugin_dir("a.clock")
+            .join("Widget.qml")
+            .is_file()
+    );
+}
+
+/// The same for `update`: the installed version stays as it is, and stays enabled or not as it was.
+#[test]
+fn update_refuses_a_plugin_whose_qml_has_findings() {
+    let sandbox = Sandbox::new();
+    sandbox.package_plugin("a.clock", "1.0.0", CLEAN_QML);
+    sandbox.install_package("a.clock");
+    sandbox.package_plugin("a.clock", "2.0.0", &evil_qml());
+    let source = sandbox.package_dir("a.clock");
+    let source = source.to_str().unwrap();
+    let before = sandbox.files();
+    assert_qml_refused(&sandbox, &["plugin", "update", source]);
+    assert_qml_refused(&sandbox, &["plugin", "update", source, "--dry-run"]);
+    assert_eq!(sandbox.files(), before, "a refused update changed the disk");
+    let installed = std::fs::read_to_string(sandbox.user_plugin_dir("a.clock").join("Widget.qml"));
+    assert_eq!(installed.unwrap(), CLEAN_QML);
+
+    sandbox.package_plugin("a.clock", "2.0.0", CLEAN_QML);
+    sandbox.update_package("a.clock");
+}

@@ -8,10 +8,12 @@ receipt, the install transaction, update, rollback, uninstall and the scaffold o
 | Module | Holds | State |
 |---|---|---|
 | `manifest` | `Manifest` and its parts, `Manifest::parse` for the JSON text, `schema()` | written |
-| `admission` | `Admission`: the one decision of the privileged side. `admit(pid, &Right)` is `Ok` for a non-plugin peer or a declared right, else `auth.required` (3) with `details.plugin`/`details.right`, journaled. A peer nobody can look up is refused the same way, with `details.right` only and no journal line (there is no plugin to name). Owns the places (`PluginPlace`) and the refresh-on-revision rule (once per second at most) that `ipc_gate` and `polkit_gate` share | written |
-| `polkit_gate` | `GatedAuthority<A: Authority, C: Callers, R>`: wraps the polkit `Authority` of `rachi-dbus`. The caller's bus name becomes a pid (`Callers`), `Admission` checks `polkit:<action>` against the plugin's generated list before polkit is asked; non-plugin callers go straight to polkit. Lives here, not in `rachi-dbus`, so services that do not know plugins keep a small dependency tree. Not wired into a daemon yet (`rachi-pkgd`: wrap its `SystemAuthority`) | written |
+| `admission` | `Admission`: the one decision of the privileged side. `admit(pid, &Right)` is `Ok` for a non-plugin peer or a declared right, else `auth.required` (3) with `details.plugin`/`details.right`, journaled. A peer nobody can look up is refused the same way, with `details.right` only and no journal line (there is no plugin to name). Owns the places (`PluginPlace`) and the refresh-on-revision rule (once per second at most) of `ipc_gate`: the gate of a daemon of one user, whose places are fixed at start | written |
+| `system_admission` | `SystemAdmission<R, H>`: the decision of a system daemon, which serves every user (ADR-0066). `admit(Caller { pid, uid }, &Right)`: the control group of the pid names the plugin unit and the `user@<uid>.service` above it; a unit that is not under the service manager of the caller's own uid is refused (`details.reason` `unit_of_another_user`). The plugin is looked for by id in the system place, then in the place of that uid: home from `Homes` (`DatabaseHomes` reads `SystemPaths::user_database`, never the environment), standard places from `UserPaths::of_home`. Two files per decision, manifest and receipt, read through `foreign`; the manifest counts when the receipt of the same id names its size and sha256. A system plugin that cannot be trusted is not replaced by a user's of the same id. Nothing is cached: a right is known at the next call, no user is answered from another's files, no memory grows. Refusals go to `SystemDenials` under the caller's uid. See «System daemons» below | written |
+| `foreign` | `read_beneath(base, relative, owners, limit)`: a file somebody else may have written. The path is walked name by name over open descriptors with `O_NOFOLLOW` (through `rustix`, no `unsafe`), below the base on one mount only, `O_NONBLOCK`; not `openat2`, which `RestrictSUIDSGID=yes` in a unit turns off; then `fstat` of the open descriptor: regular, owned by one of `owners`, within `limit`; at most `limit + 1` bytes read. `Unread::{Missing, Path, NotRegular, Owner, TooLarge, Io}` | written |
+| `polkit_gate` | `GatedAuthority<A: Authority, C: Callers, R, H>`: wraps the polkit `Authority` of `rachi-dbus`. The bus says the caller's pid and uid (`Callers::peer_of`), `SystemAdmission` checks `polkit:<action>` against the manifest of the plugin before polkit is asked; non-plugin callers go straight to polkit; a caller the bus cannot name is refused with `auth.required`. `system_authority(&connection, &paths)` makes the real one (`SystemGatedAuthority`); `rachi-pkg-helper` and `rachi-inputd` use it, and the test `no_service_asks_polkit_around_the_gate` fails when any source outside `rachi-dbus` and this module makes `SystemAuthority` itself | written |
 | `ipc_gate` | `PluginIpcGate`: `rachi_ipc::gate::Gate` over `Admission` for a daemon. The daemon gives a `Policy` (the right of a subscription, `fn(topic) -> Right` for a request); a denied peer gets `auth.required` with `details.right` `ipc:wm.window_action`. `user_gate(system, policy)` makes the gate of a user's daemon: plugins of the user and of `system`, the control groups always from the real `/proc` (a test root given to the daemon has none) | written |
-| `denials` | the journal of denials: `DenialJournal::record`, `read`; the last 64 in `plugin-denials.json` in the user state directory (`UserPaths::plugin_denials_file`), replaced whole through temp + `rename`; the doctor finding `plugin.permission_denied` reads it | written |
+| `denials` | the journal of denials: `DenialJournal::record`, `read`; the last 64 in `plugin-denials.json` in the user state directory (`UserPaths::plugin_denials_file`), replaced whole through temp + `rename`; the doctor finding `plugin.permission_denied` reads it. `SystemDenials` is the journal of system daemons: `<uid>.json` in `SystemPaths::plugin_denials_dir`, read and replaced under a lock (two daemons write it), the file root's with mode 0600 plus an access list that lets exactly that uid read; `read_system(dir, uid)` is what the doctor reads | written |
 | `validate` | `validate(&Manifest) -> Vec<Finding>`, the static rules of `rachi plugin validate`; ids `plugin.manifest_*` | written |
 | `qml` | `validate_qml(dir) -> Vec<Finding>`: the QML half of `rachi plugin validate <dir>`. Every `.qml`, `.js`, `.mjs` file under the directory is read with `rachi_qml_lint::plugin::check_source`, the checker of `rachi-dev qml-lint`; ids `plugin.qml_runtime_boundary`, `plugin.qml_js_loop`, `plugin.qml_js_function_length`, and `plugin.file_not_checked` for what was not read. `read_text(path, limit)`: a regular file as text, never through a symlink, never past the limit. See «QML of a plugin» below | written |
 | `permissions` | the allowlist rows (`ipc`, `polkit`) a right must expand to | written |
@@ -24,10 +26,10 @@ receipt, the install transaction, update, rollback, uninstall and the scaffold o
 | `system` | `bump(&Layout, marker, transaction)`/`plan`: receipts of the system plugins from their directories, revision raised once per transaction (marker file), for the pacman hook; `Bumped` | written |
 | `pending` | `scan(plugins_dir, receipts_dir)`: journals of interrupted changes and hidden `.<id>.*` leftovers (the kept `.previous` pair is not one); ids `plugin.journal_pending`, `plugin.leftover` | written |
 | `scaffold` | `files(id)`: the six files of `rachi plugin new`, clean under `validate` | written |
-| `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1), `plugin.source_foreign` (2), `plugin.no_previous` (1), `plugin.has_unlisted_files` (1), `plugin.target_not_empty` (2), `plugin.manifest_invalid` (4, the `validate` findings of the source manifest, checked in the plan of install and update), `plugin.recovery_pending` (1), `plugin.downgrade_refused` (2); `ALL` | written |
+| `errors` | the ids `plugin.path_outside_whitelist` (code 2), `plugin.source_invalid` (2), `plugin.already_installed` (1), `plugin.install_failed` (1), `plugin.install_rollback_failed` (1), `plugin.source_foreign` (2), `plugin.no_previous` (1), `plugin.has_unlisted_files` (1), `plugin.target_not_empty` (2), `plugin.manifest_invalid` (4, the `validate` findings of the source manifest, checked in the plan of install and update), `plugin.qml_invalid` (4, the `validate_qml` findings, checked in the plan and again on the staged copy of install and update), `plugin.recovery_pending` (1), `plugin.downgrade_refused` (2); `ALL` | written |
 | `generations` | `Generations`: `start`, `open` (continue the session a one-shot helper left in `state.json` of the loads directory), `advance(revision, &Scan)`, `release`, `current`, `path_of`; the per-generation symlinks of the shell | written |
 | `loads` | what the shell host needs: `revision_key(&[PlaceState])` (stable across processes; differs when a counter or the trust in a place does), `qml_entries(&Manifest)` (the QML files of the extension points). Used by `rachi plugin loads` | written |
-| `identity` | `PluginIdentity::from_peer(&Resolver, pid)`: pid -> cgroup -> unit `rachi-plugin@<id>.service` -> plugin id; `Resolver` (fake in tests), `ProcResolver` reads `SystemPaths::process_cgroup_file` | written |
+| `identity` | `PluginIdentity::from_peer(&Resolver, pid)`: pid -> cgroup -> unit `rachi-plugin@<id>.service` -> plugin id; `Resolver` (fake in tests), `ProcResolver` reads `SystemPaths::process_cgroup_file`; `PluginUnit::of_groups` also gives the uid of the `user@<uid>.service` above the unit | written |
 | `service` | `unit_of(id)` = `rachi-plugin@<id>.service`; `resolve(&InstalledPlugin)`: the one program of the manifest's `services`, a file under `<plugin>/service/` that the receipt lists, regular, executable, links resolved, else a `Refusal`; the unit template is `distributions/arch/packaging/plugin/` | written |
 | `gate` | `Allowlist::from_manifests` (generated from the manifests, never written: `ipc` patterns via `rachi_ipc::topics::matches`, `polkit` actions as declared), `Gate::decide(pid, &Right)` -> `Decision::{NotAPlugin, Allowed, Denied{plugin, right}, Unidentified{right}}`; `Unidentified` is a peer whose control group cannot be read (a child connected and exited): refused with `auth.required`, not served as a non-plugin | written |
 | `host` | `TABLE` (extension point -> required `shell.*`), `requirement_of`, `compatibility` -> `Verdict` | written |
@@ -67,6 +69,36 @@ that is not regular or of an unknown kind, and a manifest entry point or `settin
 so, is refused with `plugin.path_outside_whitelist` (exit code 2) before anything is written. An
 id that is not a safe directory name is `plugin.source_invalid`; an id already installed is
 `plugin.already_installed`. The install never enables a widget and never starts a service.
+
+## System daemons (ADR-0066)
+
+Every service with polkit actions asks through `polkit_gate::system_authority`. What a root daemon does with the
+files of a user, and what it does not:
+
+- the uid and the pid come from the bus, the home from the local user database. A user it does not list
+  (systemd-homed, a directory service) has no plugins of their own for a system daemon; neither has a user who
+  moved `XDG_DATA_HOME` or `XDG_STATE_HOME`: only the standard places under the home are read;
+- no symbolic link is passed at any step, the home's own path included, and no mount is crossed below the home;
+- a file is used when it is regular and belongs to that uid or to root (in the system place: to root or to the
+  daemon's own uid), up to 1 MiB each. A FIFO does not hold the daemon (`O_NONBLOCK`); a hard link to another
+  user's file fails the owner check; a file that grows after the look is cut at the limit;
+- nothing is enumerated, so the number of installed plugins does not matter, and nothing is cached;
+- root writes nothing into a home. The journal is `/var/lib/rachi/plugin-denials/<uid>.json`, root's own, readable
+  by that uid through a POSIX access list (no `chown`: the daemons keep no capability for it, and a file the user
+  owned could be rewritten by any program of the user). Where the file system has no access lists the journal
+  stays readable by root only.
+
+Not closed, as the ADR says: the manifest and the receipt belong to the user, so another program of that user can
+write a right into both. The gate only takes away; polkit is asked after it. Also not closed: the bus names the
+process that opened the connection, so a pid that was reused by a program outside any plugin unit is taken for no
+plugin; and a home on a file system the user serves (FUSE with `allow_other`) could make a read wait.
+
+## Install and update check the QML (ADR-0066 p. 5)
+
+`plan` runs `validate_qml` on the source (the refusal `--dry-run` gives too), and the transaction runs it again on
+the staged copy before anything is promoted, so the bytes checked are the bytes installed. Findings are
+`plugin.qml_invalid` (code 4) with the findings in `details.findings`; the transaction is undone, and an install
+also removes the directories it had to create. An installed plugin is not disabled by this.
 
 ## Only our packages (ADR-0038)
 

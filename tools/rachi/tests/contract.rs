@@ -602,6 +602,17 @@ fn an_installed_package_then_one_with_findings(sandbox: &Sandbox) {
     );
 }
 
+const QML_WITH_A_PROCESS: &str = "import QtQuick\n\nItem {\n    Process {}\n}\n";
+
+fn a_package_with_qml_findings(sandbox: &Sandbox) {
+    sandbox.package_plugin("a.clock", "1.0.0", QML_WITH_A_PROCESS);
+}
+
+fn an_installed_package_then_one_with_qml_findings(sandbox: &Sandbox) {
+    an_installed_package(sandbox);
+    sandbox.package_plugin("a.clock", "2.0.0", QML_WITH_A_PROCESS);
+}
+
 fn a_package_without_a_manifest(sandbox: &Sandbox) {
     std::fs::create_dir_all(sandbox.package_dir("a.clock")).unwrap();
 }
@@ -927,6 +938,12 @@ const TABLE: &[Row] = &[
     refuses("plugin install", 4, "plugin.manifest_invalid")
         .with(&["@packages/a.clock", "--dry-run"])
         .on(a_package_with_findings),
+    refuses("plugin install", 4, "plugin.qml_invalid")
+        .with(&["@packages/a.clock"])
+        .on(a_package_with_qml_findings),
+    refuses("plugin install", 4, "plugin.qml_invalid")
+        .with(&["@packages/a.clock", "--dry-run"])
+        .on(a_package_with_qml_findings),
     refuses("plugin install", 1, "plugin.already_installed")
         .with(&["@packages/a.clock"])
         .on(an_installed_package),
@@ -973,6 +990,12 @@ const TABLE: &[Row] = &[
     refuses("plugin update", 4, "plugin.manifest_invalid")
         .with(&["@packages/a.clock", "--dry-run"])
         .on(an_installed_package_then_one_with_findings),
+    refuses("plugin update", 4, "plugin.qml_invalid")
+        .with(&["@packages/a.clock"])
+        .on(an_installed_package_then_one_with_qml_findings),
+    refuses("plugin update", 4, "plugin.qml_invalid")
+        .with(&["@packages/a.clock", "--dry-run"])
+        .on(an_installed_package_then_one_with_qml_findings),
     refuses("plugin update", 2, "plugin.not_installed")
         .with(&["@packages/a.clock"])
         .on(a_package),

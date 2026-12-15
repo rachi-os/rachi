@@ -47,3 +47,24 @@ fn the_action_is_the_one_the_helper_asks_for_and_shows_the_operation() {
     assert!(policy.contains("$(operation)"));
     assert!(!policy.contains(">yes<"));
 }
+
+/// The gate of plugin rights reads the plugins of the calling user and journals under the state
+/// directory (ADR-0066): the helper's unit hides neither from it.
+#[test]
+fn the_unit_hides_no_home_and_no_state_from_the_helper() {
+    let unit = file("rachi-pkg-helper.service");
+    for setting in [
+        "ProtectHome=",
+        "ProtectSystem=",
+        "CapabilityBoundingSet=",
+        "User=",
+        "DynamicUser=",
+        "InaccessiblePaths=",
+        "ProtectProc=",
+    ] {
+        assert!(
+            !unit.contains(setting),
+            "`{setting}` in the unit of the helper"
+        );
+    }
+}

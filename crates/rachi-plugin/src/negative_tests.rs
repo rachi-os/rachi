@@ -105,6 +105,55 @@ mod tests {
         assert_eq!(tabled.len(), TABLE.len(), "a kind is listed twice");
     }
 
+    /// Where the real polkit may be made: its own crate and the gate. Everything else gets it
+    /// through `polkit_gate::system_authority` (ADR-0066 p. 1).
+    const POLKIT_MAKERS: [&str; 2] = [
+        "crates/rachi-dbus/",
+        "crates/rachi-plugin/src/polkit_gate.rs",
+    ];
+
+    fn asks_polkit_around_the_gate(relative: &str, text: &str) -> bool {
+        let direct = ["SystemAuthority", "::new("].concat();
+        text.contains(&direct)
+            && !POLKIT_MAKERS
+                .iter()
+                .any(|maker| relative.starts_with(maker))
+    }
+
+    /// A service with polkit actions that does not put the gate in front of polkit is not accepted.
+    #[test]
+    fn no_service_asks_polkit_around_the_gate() {
+        let root = workspace_root().canonicalize().expect("the workspace");
+        let mut sources = Vec::new();
+        rust_sources(&root, &mut sources);
+        let mut gated = 0;
+        for path in &sources {
+            let relative = path.strip_prefix(&root).expect("under the root");
+            let relative = relative.to_string_lossy();
+            let text = fs::read_to_string(path).unwrap_or_default();
+            assert!(
+                !asks_polkit_around_the_gate(&relative, &text),
+                "{relative} makes the polkit authority itself: use rachi_plugin::polkit_gate::system_authority"
+            );
+            let in_a_tool = relative.starts_with("tools/");
+            gated += usize::from(in_a_tool && text.contains("system_authority("));
+        }
+        assert!(
+            gated >= 2,
+            "the package helper and the input daemon use the gate, found {gated}"
+        );
+        // The rule itself is alive.
+        let direct = ["let polkit = SystemAuthority", "::new(connection);"].concat();
+        assert!(asks_polkit_around_the_gate(
+            "tools/new-daemon/src/main.rs",
+            &direct
+        ));
+        assert!(!asks_polkit_around_the_gate(
+            "crates/rachi-dbus/src/polkit.rs",
+            &direct
+        ));
+    }
+
     #[test]
     fn a_kind_without_an_entry_is_noticed() {
         let tabled: BTreeSet<&str> = TABLE.iter().map(|entry| entry.kind).collect();

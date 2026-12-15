@@ -130,6 +130,17 @@ impl SystemPaths {
         self.plugin_receipts_dir().join("revision.json")
     }
 
+    /// The denials a system daemon journals for the plugins of each user: `<uid>.json`, written by
+    /// root, readable by that user (ADR-0066 p. 4).
+    pub fn plugin_denials_dir(&self) -> PathBuf {
+        self.state_dir().join("plugin-denials")
+    }
+
+    /// The journal of the denials of the plugins of `uid` in [`SystemPaths::plugin_denials_dir`].
+    pub fn plugin_denials_file(&self, uid: u32) -> PathBuf {
+        self.plugin_denials_dir().join(format!("{uid}.json"))
+    }
+
     /// The id of the last transaction the pacman hook raised the system plugin revision for; in the
     /// volatile directory, so a restart forgets it (`rachi plugin revision bump --system`).
     pub fn plugin_transaction_marker(&self) -> PathBuf {
@@ -454,6 +465,14 @@ impl UserPaths {
             runtime_dir: absolute("XDG_RUNTIME_DIR"),
             defaults_override: absolute(DEFAULTS_DIR_ENV),
         })
+    }
+
+    /// The places of a user as a system daemon sees them: under `home` (taken from the user
+    /// database), at the standard locations. The daemon cannot know what the session of the user
+    /// set the XDG variables to and must not ask its own environment.
+    pub fn of_home(home: &Path) -> Option<Self> {
+        let home = home.as_os_str().to_owned();
+        Self::from_lookup(|name| (name == "HOME").then(|| home.clone()))
     }
 
     /// [`UserPaths::from_env`] for a process that may have no `HOME`, as a

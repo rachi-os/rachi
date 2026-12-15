@@ -13,9 +13,11 @@
 //! One pair per row of `permissions`:
 //! - `ipc`: `rachi-wmd` of the working copy (no package starts it yet) behind
 //!   its gate; the request is `rachi wm state` and a raw line on the socket.
-//! - `polkit`: no daemon of the system has the gate in front of polkit yet,
-//!   so the privileged side is `rachi-plugin-gate-probe`, the real gate on
-//!   the real bus with the real polkit.
+//! - `polkit`: the image's own `rachi-inputd`, a system daemon that puts the
+//!   gate in front of polkit (ADR-0066), on the real bus with the real
+//!   polkit, which a rule of the scenario makes say yes to the action. The
+//!   call withdraws a consent nobody gave: it changes nothing. The refusal is
+//!   journaled by root for the calling user, who reads it and nobody else does.
 //!
 //! Then the plugin without rights tries what a hostile one would: it names
 //! the other plugin in its own words, changes its environment and session,
@@ -28,8 +30,9 @@
 //! The scenario has the `shell` axis: a plugin service needs no shell
 //! (05.3), so everything holds in the state without one too.
 //!
-//! The unit of plugin services is the image's own (`rachi-plugin@.service` of
-//! the package `rachi`): the image must be built from the working copy.
+//! The unit of plugin services and the input daemon with its unit are the
+//! image's own (packages `rachi` and `rachi-inputd`): the image must be built
+//! from the working copy.
 //!
 //! Needs a test image, QEMU, OVMF and the programs of the working copy, so
 //! it is ignored by default; `scripts/vmtest-live.sh` runs it.
@@ -54,47 +57,29 @@ const LIMIT: Duration = Duration::from_secs(60);
 /// Twice `rachi_plugin::admission::REFRESH_EVERY`.
 const GATE_REFRESH: Duration = Duration::from_secs(2);
 /// What the scenario brings into the guest: nothing of it is in a package.
-const PROGRAMS: [&str; 3] = ["rachi-wmd", "rachi-niri-bridge", "rachi-plugin-gate-probe"];
+const PROGRAMS: [&str; 2] = ["rachi-wmd", "rachi-niri-bridge"];
 
 /// The plugin with rights. The dash is on purpose: the id is the instance name of the unit.
 const GRANTED: &str = "rachi.fixture-granted";
-const GRANTED_RIGHTS: &str = r#"{"ipc":["wm.read","wm.focus"],"polkit":["org.rachi.test.plugin"]}"#;
+const GRANTED_RIGHTS: &str =
+    r#"{"ipc":["wm.read","wm.focus"],"polkit":["org.rachi.input.configure"]}"#;
 /// The plugin without any.
 const BARE: &str = "rachi.fixture-bare";
 
-const ACTION: &str = "org.rachi.test.plugin";
-const BUS_NAME: &str = "dev.rachios.TestPlugin1";
-const BUS_POLICY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"
-  "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig>
-  <policy user="root">
-    <allow own="dev.rachios.TestPlugin1"/>
-  </policy>
-  <policy context="default">
-    <allow send_destination="dev.rachios.TestPlugin1"/>
-  </policy>
-</busconfig>
+/// The action of `rachi-inputd` (`rachi_inputd::service::ACTION`).
+const ACTION: &str = "org.rachi.input.configure";
+const INPUT_UNIT: &str = "rachi-inputd.service";
+/// Polkit says yes to this one action: a refusal can only be the gate's.
+const POLKIT_RULE: &str = r#"polkit.addRule(function(action, subject) {
+    if (action.id == "org.rachi.input.configure") {
+        return polkit.Result.YES;
+    }
+});
 "#;
-/// Polkit says yes to everybody: a refusal can only be the gate's.
-const POLKIT_ACTION: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
-  "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
-<policyconfig>
-  <vendor>RachiOS</vendor>
-  <action id="org.rachi.test.plugin">
-    <description>The action of the scenario plugin_permission_denied</description>
-    <message>Nobody is asked</message>
-    <defaults>
-      <allow_any>yes</allow_any>
-      <allow_inactive>yes</allow_inactive>
-      <allow_active>yes</allow_active>
-    </defaults>
-  </action>
-</policyconfig>
-"#;
-const CALL_ACTION: &str = "busctl --system call dev.rachios.TestPlugin1 /dev/rachios/TestPlugin1 \
-                           dev.rachios.TestPlugin1 Act";
+const POLKIT_RULE_FILE: &str = "polkit-1/rules.d/00-rachi-vmtest-plugin.rules";
+/// Withdraws the consent to read keys, which nobody gave: nothing changes.
+const CALL_ACTION: &str = "busctl --system call dev.rachios.Input1 /dev/rachios/Input1 \
+                           dev.rachios.Input1 SetConsent b false";
 
 /// A line client of a `rachi-ipc` socket: the greeting, then one answer per request.
 const LINE_CLIENT: &str = r#"import os, socket, sys
@@ -115,13 +100,6 @@ for line in sys.argv[2:]:
     client.sendall((line + "\n").encode())
     print(reader.readline().strip())
 "#;
-
-/// A file in the system's data of all programs, where the bus and polkit read theirs.
-fn shared_data_file(relative: &str) -> String {
-    let own = SystemPaths::default().data_dir();
-    let shared = own.parent().expect("the data directory has a parent");
-    shared.join(relative).display().to_string()
-}
 
 /// What a script gave inside the service of a plugin.
 struct Probed {
@@ -188,47 +166,73 @@ fn assert_doctor_finds(agent: &mut Agent, session: &Session, plugin: &str, right
     );
 }
 
-/// The privileged side of the polkit row: its bus policy, its action, the program as root.
-fn start_gate_probe(agent: &mut Agent, home: &str) {
-    for (file, content) in [
-        (
-            shared_data_file(&format!("dbus-1/system.d/{BUS_NAME}.conf")),
-            BUS_POLICY,
-        ),
-        (
-            shared_data_file(&format!("polkit-1/actions/{ACTION}.policy")),
-            POLKIT_ACTION,
-        ),
-    ] {
-        agent
-            .write_file(&file, content.as_bytes(), 0o644)
-            .expect("the file is written");
-    }
-    ask(
-        agent,
-        "busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig",
-    );
-    ask(
-        agent,
-        &format!(
-            "setsid {PROGRAM_DIRECTORY}/rachi-plugin-gate-probe {home}/.local/share/rachi/plugins \
-             {home}/.local/state/rachi/plugins {home}/.local/state/rachi/plugin-denials.json \
-             </dev/null >/tmp/rachi-plugin-gate-probe.log 2>&1 &"
-        ),
-    );
+/// The privileged side of the polkit row: the input daemon of the image, and a polkit that
+/// allows its action to everybody.
+fn start_input_daemon(agent: &mut Agent) {
+    // The configuration of all programs, where polkit reads the rules of the machine.
+    let own = SystemPaths::default().config_dir();
+    let shared = own
+        .parent()
+        .expect("the configuration directory has a parent");
+    let rule = shared.join(POLKIT_RULE_FILE).display().to_string();
+    agent
+        .write_file(&rule, POLKIT_RULE.as_bytes(), 0o644)
+        .expect("the polkit rule is written");
+    ask(agent, &format!("systemctl start {INPUT_UNIT}"));
     let started = Instant::now();
     loop {
+        // Root is no plugin: polkit decides, and the rule may need a moment to be read.
         let (code, said) = shell(agent, &format!("{CALL_ACTION} 2>&1"), LIMIT);
         if code == Some(0) {
-            println!("== the gate probe answers root: {said}");
+            println!("== the input daemon answers root");
             return;
         }
         assert!(
             started.elapsed() < LIMIT,
-            "the gate probe did not answer within {LIMIT:?}:\n{said}\n{}",
-            ask(agent, "cat /tmp/rachi-plugin-gate-probe.log")
+            "the input daemon did not answer within {LIMIT:?}:\n{said}\n{}",
+            ask(
+                agent,
+                &format!("journalctl -b --no-pager -u {INPUT_UNIT} | tail -n 30")
+            )
         );
         sleep(Duration::from_secs(1));
+    }
+}
+
+/// The journal a system daemon keeps for `user` is root's, and only that user reads it.
+fn assert_system_journal_is_private(agent: &mut Agent, user: &str) {
+    let directory = SystemPaths::default().plugin_denials_dir();
+    let uid = ask(agent, &format!("id -u {user}"));
+    let file = directory.join(format!("{uid}.json")).display().to_string();
+    let owner = ask(agent, &format!("stat -c '%U %a' {file}"));
+    assert_eq!(
+        owner, "root 640",
+        "the journal {file} is not root's with an access list"
+    );
+    let (own, _) = shell(
+        agent,
+        &format!("runuser -u {user} -- cat {file} >/dev/null"),
+        LIMIT,
+    );
+    assert_eq!(
+        own,
+        Some(0),
+        "{user} does not read the journal of their own refusals"
+    );
+    for (what, attempt) in [
+        ("reads", format!("runuser -u nobody -- cat {file}")),
+        (
+            "writes",
+            format!("runuser -u {user} -- sh -c 'echo x >> {file}'"),
+        ),
+        ("replaces", format!("runuser -u {user} -- rm -f {file}")),
+    ] {
+        let (code, said) = shell(agent, &format!("{attempt} 2>&1"), LIMIT);
+        assert_ne!(
+            code,
+            Some(0),
+            "somebody who must not {what} the journal {file}:\n{said}"
+        );
     }
 }
 
@@ -405,10 +409,10 @@ fn plugin_permission_denied(kind: ShellKind) {
     assert_doctor_finds(&mut agent, &session, BARE, "ipc:wm.focus");
 
     // The row `polkit`.
-    start_gate_probe(&mut agent, &home);
+    start_input_daemon(&mut agent);
     let with = probe(&mut agent, &session, GRANTED, "polkit", &call_action());
-    assert!(
-        with.code == 0 && with.has("acted"),
+    assert_eq!(
+        with.code, 0,
         "a declared polkit action did not pass:\n{}",
         with.said
     );
@@ -426,6 +430,7 @@ fn plugin_permission_denied(kind: ShellKind) {
         without.said
     );
     assert_doctor_finds(&mut agent, &session, BARE, &right);
+    assert_system_journal_is_private(&mut agent, SESSION_USER);
 
     // The hostile plugin. It names another plugin in its own words.
     let claimed = format!(r#","plugin":"{GRANTED}","unit":"{}""#, unit_of(GRANTED));

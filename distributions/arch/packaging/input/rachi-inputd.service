@@ -8,9 +8,11 @@ Type=dbus
 BusName=dev.rachios.Input1
 ExecStart=/usr/bin/rachi-inputd
 Restart=on-failure
-# Root only to open /dev/input and /dev/uinput; no capability is kept, and the daemon reads no key
-# before the consent file exists.
-CapabilityBoundingSet=
+# Root only to open /dev/input and /dev/uinput, and the daemon reads no key before the consent
+# file exists. One capability is kept, and it only reads: a plugin service that asks for
+# org.rachi.input.configure is answered from the manifest of the plugin, which lies in the home of
+# the calling user, and a home is closed to everybody but its owner.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 NoNewPrivileges=yes
 # The devices: the event nodes and uinput, nothing else under /dev.
 DevicePolicy=closed
@@ -27,7 +29,8 @@ RuntimeDirectory=rachi
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
 ReadWritePaths=/etc/rachi /var/lib/rachi /run/rachi
-ProtectHome=yes
+# The homes are read (see above), never written: refusals are journaled under /var/lib/rachi.
+ProtectHome=read-only
 PrivateTmp=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes

@@ -18,6 +18,7 @@ use rachi_agent::{AgentError, ExitCode};
 
 use crate::errors;
 use crate::manifest::Manifest;
+use crate::qml::validate_qml;
 use crate::receipt::{self, Receipt, ReceiptState};
 use crate::revision;
 use crate::validate::{Finding, validate};
@@ -107,6 +108,8 @@ pub enum InstallError {
     },
     /// The manifest has findings of `validate` (T6).
     ManifestInvalid(Vec<Finding>),
+    /// The QML or JavaScript has findings of `validate_qml` (ADR-0066 p. 5).
+    QmlInvalid(Vec<Finding>),
     AlreadyInstalled(String),
     /// The id has no valid receipt and directory: nothing to update, roll back or remove.
     NotInstalled(String),
@@ -157,6 +160,7 @@ impl InstallError {
             Self::SourceForeign { .. } => errors::SOURCE_FOREIGN,
             Self::AlreadyInstalled(_) => errors::ALREADY_INSTALLED,
             Self::ManifestInvalid(_) => errors::MANIFEST_INVALID,
+            Self::QmlInvalid(_) => errors::QML_INVALID,
             Self::NotInstalled(_) => errors::NOT_INSTALLED,
             Self::NoPrevious(_) => errors::NO_PREVIOUS,
             Self::RecoveryPending(_) => errors::RECOVERY_PENDING,
@@ -177,7 +181,7 @@ impl InstallError {
             Self::SourceForeign { source, allowed } => {
                 error.detail("source", source).detail("allowed", allowed)
             }
-            Self::ManifestInvalid(findings) => error.detail(
+            Self::ManifestInvalid(findings) | Self::QmlInvalid(findings) => error.detail(
                 "findings",
                 serde_json::to_value(findings).unwrap_or_default(),
             ),
@@ -220,6 +224,11 @@ impl fmt::Display for InstallError {
                 let ids: Vec<&str> = findings.iter().map(|finding| finding.id.as_str()).collect();
                 write!(formatter, "the manifest has findings: {}", ids.join(", "))
             }
+            Self::QmlInvalid(findings) => write!(
+                formatter,
+                "the QML of the plugin has {} findings; `rachi plugin validate <dir>` lists them",
+                findings.len()
+            ),
             Self::NotInstalled(id) => write!(formatter, "plugin `{id}` is not installed"),
             Self::NoPrevious(id) => write!(formatter, "no earlier version of `{id}` is kept"),
             Self::RecoveryPending(id) => write!(
@@ -286,14 +295,24 @@ pub fn install_with(
         plugin_dir,
     };
     let mut current = Step::Journal;
+    let fresh = missing_directories(&[&layout.plugins_dir, &layout.receipts_dir]);
     match run(source, layout, &plan, &journal, checkpoint, &mut current) {
         Ok(installed) => Ok(installed),
         Err(cause) => match rollback(layout, &journal) {
-            Ok(()) => Err(InstallError::Failed {
-                id,
-                step: current,
-                cause,
-            }),
+            Ok(()) => match QmlRefused::of(&cause) {
+                Some(findings) => {
+                    // Only what this call made and what is empty again goes.
+                    for directory in fresh {
+                        let _ = fs::remove_dir(directory);
+                    }
+                    Err(InstallError::QmlInvalid(findings))
+                }
+                None => Err(InstallError::Failed {
+                    id,
+                    step: current,
+                    cause,
+                }),
+            },
             Err(rollback) => Err(InstallError::RollbackFailed {
                 id,
                 step: current,
@@ -398,6 +417,7 @@ fn run(
     copy_planned(source, plan, &journal.staging, &mut |index| {
         reach(Step::Stage(index))
     })?;
+    check_staged(&journal.staging)?;
     reach(Step::Promote)?;
     let receipt = Receipt::of_directory(
         &plan.manifest.id,
@@ -458,7 +478,58 @@ pub(crate) fn plan(source: &Path) -> Result<Plan, InstallError> {
             )));
         }
     }
+    // The early refusal, and the one `--dry-run` gives. The copy that would be installed is
+    // checked again once it is staged (`check_staged`).
+    let findings = validate_qml(source);
+    if !findings.is_empty() {
+        return Err(InstallError::QmlInvalid(findings));
+    }
     Ok(Plan { manifest, files })
+}
+
+/// The findings of the staged copy, carried through the `io::Result` of a transaction.
+#[derive(Debug)]
+pub(crate) struct QmlRefused(pub(crate) Vec<Finding>);
+
+impl fmt::Display for QmlRefused {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "the staged QML has {} findings", self.0.len())
+    }
+}
+
+impl std::error::Error for QmlRefused {}
+
+impl QmlRefused {
+    /// The findings, when `cause` is this refusal.
+    pub(crate) fn of(cause: &io::Error) -> Option<Vec<Finding>> {
+        let refused = cause.get_ref()?.downcast_ref::<Self>()?;
+        Some(refused.0.clone())
+    }
+}
+
+/// The QML check of ADR-0066 p. 5 on the bytes that will be installed: the staged copy, not the
+/// source, which may have changed since it was looked at. The same check as `rachi plugin validate`.
+pub(crate) fn check_staged(staging: &Path) -> io::Result<()> {
+    let findings = validate_qml(staging);
+    if findings.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::other(QmlRefused(findings)))
+    }
+}
+
+/// The directories of `wanted` that do not exist yet, deepest first: what a refused install
+/// removes again, so that it leaves nothing behind.
+fn missing_directories(wanted: &[&Path]) -> Vec<PathBuf> {
+    let mut missing: Vec<PathBuf> = wanted
+        .iter()
+        .flat_map(|path| path.ancestors())
+        .filter(|path| !path.as_os_str().is_empty() && !path.exists())
+        .map(Path::to_path_buf)
+        .collect();
+    missing.sort_by_key(|path| std::cmp::Reverse(path.components().count()));
+    missing.dedup();
+    missing
 }
 
 fn declared_paths(manifest: &Manifest) -> Vec<&str> {

@@ -1,11 +1,12 @@
 //! The doctor checks of the plugin layer (05.3): receipts, files against receipts, the revision
 //! files, and an enabled plugin the enabled shell cannot host.
 //!
-//! The finding of a right a plugin was denied (ADR-0041) reads the journal the gate of a daemon
-//! writes (`rachi_plugin::denials`): one finding per plugin and right, with the count.
+//! The finding of a right a plugin was denied (ADR-0041) reads the journals the gates write
+//! (`rachi_plugin::denials`): the one of the user's own daemons in the user's state, and the one
+//! system daemons keep for this uid under the system's state (ADR-0066). One finding per plugin
+//! and right, with the count.
 
 use rachi_doctor::{Check, CheckError, Context, Finding, Fix, Severity};
-use rachi_paths::UserPaths;
 use rachi_plugin::denials::{self, PERMISSION_DENIED};
 use rachi_plugin::installed::scan;
 use rachi_plugin::pending::{self, JOURNAL_PENDING, LEFTOVER};
@@ -102,10 +103,10 @@ fn of_revision(place: &Place, findings: &mut Vec<Finding>) {
     }
 }
 
-/// One finding for each (plugin, right) in the journal, in the order they first appear.
-fn of_denials(user: &UserPaths, findings: &mut Vec<Finding>) {
+/// One finding for each (plugin, right) in the journals, in the order they first appear.
+fn of_denials(journaled: Vec<denials::Denial>, findings: &mut Vec<Finding>) {
     let mut counted: Vec<(String, String, usize)> = Vec::new();
-    for denial in denials::read(&user.plugin_denials_file()) {
+    for denial in journaled {
         match counted
             .iter_mut()
             .find(|(plugin, right, _)| *plugin == denial.plugin && *right == denial.right)
@@ -137,9 +138,16 @@ impl Check for PluginLayer {
             of_pending(place, &mut findings);
             of_revision(place, &mut findings);
         }
-        if let Some(user) = context.user {
-            of_denials(user, &mut findings);
-        }
+        let mut journaled = context
+            .user
+            .map(|user| denials::read(&user.plugin_denials_file()))
+            .unwrap_or_default();
+        let own = context.host.effective_uid();
+        journaled.extend(denials::read_system(
+            &context.paths.plugin_denials_dir(),
+            own,
+        ));
+        of_denials(journaled, &mut findings);
         let mut host = &mut *context.host;
         let shell = enabled_shell(&mut host, context.paths, context.user)?;
         let enabled = enabled_ids(context.user)?;

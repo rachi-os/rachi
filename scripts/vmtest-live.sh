@@ -47,7 +47,7 @@ fi
 # The test-only programs of the window manager contract and the daemons of the layout go into the guest
 # of wm_contract_niri and layout_modes; the daemon and the test-only privileged side of
 # plugin_permission_denied too; the daemon lists the outputs of two_outputs_are_listed_by_wm_outputs.
-vmtest_release -p rachi -p rachi-wm-contract -p rachi-niri-bridge -p rachi-wmd -p rachi-layoutd -p rachi-plugin-gate-probe
+vmtest_release -p rachi -p rachi-wm-contract -p rachi-niri-bridge -p rachi-wmd -p rachi-layoutd
 export VMTEST_RACHI="$VMTEST_RELEASE_DIR/rachi" VMTEST_PROGRAMS="$VMTEST_RELEASE_DIR"
 for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
     echo "== the live image on $firmware"

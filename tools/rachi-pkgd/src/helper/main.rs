@@ -8,11 +8,11 @@ use std::time::Duration;
 
 use clap::Parser;
 use rachi_agent::{AgentError, OutputFlags, emit};
-use rachi_dbus::polkit::SystemAuthority;
 use rachi_host::{Host, RealHost};
 use rachi_paths::SystemPaths;
 use rachi_pkgd::helper::service::{BUS_NAME, Helper, Keeper, OBJECT_PATH, RealSteps, leave};
 use rachi_pkgd::mailbox::Mailbox;
+use rachi_plugin::polkit_gate::{SystemGatedAuthority, system_authority};
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 use zbus::{Connection, block_on};
@@ -69,9 +69,11 @@ async fn until_not_needed(keeper: &Keeper, wakes: &Mailbox<Wake>) {
 async fn serve() -> Result<(), AgentError> {
     let wakes = wakes()?;
     let connection = Connection::system().await.map_err(AgentError::internal)?;
+    let paths = SystemPaths::default();
+    // A plugin service gets the action only when its manifest declares it (ADR-0066).
     let helper = Helper::new(
-        SystemAuthority::new(connection.clone()),
-        Arc::new(|| Box::new(RealSteps::new(SystemPaths::default()))),
+        system_authority(&connection, &paths),
+        Arc::new(move || Box::new(RealSteps::new(paths.clone()))),
     );
     let keeper = helper.keeper();
     connection
@@ -92,7 +94,7 @@ async fn serve() -> Result<(), AgentError> {
     while keeper.is_working() {
         wakes.take().await;
     }
-    leave::<SystemAuthority>(connection).await;
+    leave::<SystemGatedAuthority>(connection).await;
     Ok(())
 }
 

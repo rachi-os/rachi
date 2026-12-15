@@ -73,6 +73,16 @@ pub const MANIFEST_INVALID: ErrorSpec = ErrorSpec {
     )],
 };
 
+pub const QML_INVALID: ErrorSpec = ErrorSpec {
+    id: "plugin.qml_invalid",
+    code: ExitCode::ProblemsFound,
+    summary: "The QML or JavaScript of the plugin has findings of `rachi plugin validate`; nothing was changed",
+    details: &[DetailField::required(
+        "findings",
+        "The findings, each `{id, evidence}`, as `rachi plugin validate` prints them",
+    )],
+};
+
 pub const NO_PREVIOUS: ErrorSpec = ErrorSpec {
     id: "plugin.no_previous",
     code: ExitCode::Failure,
@@ -168,6 +178,7 @@ pub const ALL: &[ErrorSpec] = &[
     ROLLBACK_FAILED,
     SOURCE_FOREIGN,
     MANIFEST_INVALID,
+    QML_INVALID,
     NO_PREVIOUS,
     UNLISTED_FILES,
     TARGET_NOT_EMPTY,
