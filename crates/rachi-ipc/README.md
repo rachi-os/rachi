@@ -63,4 +63,7 @@ cargo test -p rachi-ipc
 
 `tests/protocol.rs`: what is written is read back (proptest), snapshots of the schemas and of
 the error ids, the tolerance for unknown fields and kinds, the limit. `tests/socket.rs`: a real
-server and real clients in a temporary directory, one test per rule above.
+server and real clients in a temporary directory, one test per rule above. `tests/shell_adapter.rs`: the QML
+adapter of the shell (`apps/rachi-shell`) under offscreen Quickshell against a real server: state then events,
+and reconnect after a restart of the daemon. It skips without `quickshell`; `REQUIRE_QT=1` (the `qml` job of CI) makes
+a missing one a failure.
