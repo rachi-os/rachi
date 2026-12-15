@@ -7,5 +7,10 @@ if command -v shellcheck >/dev/null 2>&1; then
 else
     echo "shellcheck is not installed, skipping it" >&2
 fi
+# A job that checks out the branch gets another commit than the run is for when somebody pushes meanwhile.
+if grep -nE 'git fetch .*GITHUB_REF' .github/workflows/*.yml; then
+    echo "a workflow checks out the tip of the branch: fetch \$GITHUB_SHA" >&2
+    exit 1
+fi
 scripts/tests/packaging-test.sh
 exec scripts/tests/adopt-sh-test.sh

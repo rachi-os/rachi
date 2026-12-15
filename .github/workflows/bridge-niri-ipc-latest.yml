@@ -35,7 +35,7 @@ jobs:
           git init --quiet --object-format=sha256 .
           git config --global --add safe.directory "$PWD"
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF" '+refs/heads/*:refs/remotes/origin/*'
+          git fetch --quiet origin "$GITHUB_SHA" '+refs/heads/*:refs/remotes/origin/*'
           git checkout --quiet --detach FETCH_HEAD
       - name: Let niri-ipc float to its newest release
         run: |

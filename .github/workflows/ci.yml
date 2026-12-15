@@ -38,7 +38,7 @@ jobs:
           git init --quiet --object-format=sha256 .
           git config --global --add safe.directory "$PWD"
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF" '+refs/heads/*:refs/remotes/origin/*'
+          git fetch --quiet origin "$GITHUB_SHA" '+refs/heads/*:refs/remotes/origin/*'
           git checkout --quiet --detach FETCH_HEAD
       # Best effort: a miss only means a cold build.
       - name: Crates of earlier runs
@@ -107,7 +107,7 @@ jobs:
           git init --quiet --object-format=sha256 .
           git config --global --add safe.directory "$PWD"
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF" '+refs/heads/*:refs/remotes/origin/*'
+          git fetch --quiet origin "$GITHUB_SHA" '+refs/heads/*:refs/remotes/origin/*'
           git checkout --quiet --detach FETCH_HEAD
       - name: Crates of earlier runs
         uses: actions/cache@v4
@@ -184,7 +184,7 @@ jobs:
           git init --quiet --object-format=sha256 .
           git config --global --add safe.directory "$PWD"
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF" '+refs/heads/*:refs/remotes/origin/*'
+          git fetch --quiet origin "$GITHUB_SHA" '+refs/heads/*:refs/remotes/origin/*'
           git checkout --quiet --detach FETCH_HEAD
       - name: Open /dev/kvm to the runner user
         run: |
@@ -213,7 +213,7 @@ jobs:
           git init --quiet --object-format=sha256 .
           git config --global --add safe.directory "$PWD"
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF" '+refs/heads/*:refs/remotes/origin/*'
+          git fetch --quiet origin "$GITHUB_SHA" '+refs/heads/*:refs/remotes/origin/*'
           git checkout --quiet --detach FETCH_HEAD
       # The test binaries are built on the runner (its Rust and podman) and run
       # as root in throw-away containers of the development image, which the

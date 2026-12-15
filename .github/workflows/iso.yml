@@ -32,11 +32,13 @@ jobs:
     steps:
       # Plain git instead of actions/checkout: the repository uses SHA-256
       # object names, and that action initialises a SHA-1 one and fails to fetch.
+      # By commit, not by branch: a push in the middle of a run would give the later
+      # jobs other scripts than the programs of the earlier ones were built from.
       - name: Checkout
         run: |
           git init --quiet --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git fetch --quiet origin "$GITHUB_SHA"
           git checkout --quiet --detach FETCH_HEAD
       - name: Every scenario is in a shard
         run: python3 -I scripts/ci-shards.py check
@@ -54,7 +56,7 @@ jobs:
         run: |
           git init --quiet --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git fetch --quiet origin "$GITHUB_SHA"
           git checkout --quiet --detach FETCH_HEAD
       - name: Image of an earlier run
         id: cache
@@ -88,7 +90,7 @@ jobs:
         run: |
           git init --quiet --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git fetch --quiet origin "$GITHUB_SHA"
           git checkout --quiet --detach FETCH_HEAD
 
       # Everything the image is made of: the layer and profile, every source and
@@ -169,7 +171,7 @@ jobs:
         run: |
           git init --quiet --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git fetch --quiet origin "$GITHUB_SHA"
           git checkout --quiet --detach FETCH_HEAD
       # The packages are whatever the mirrors serve: made again each week.
       - name: Key of the disk
@@ -207,7 +209,7 @@ jobs:
         run: |
           git init --quiet --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git fetch --quiet origin "$GITHUB_SHA"
           git checkout --quiet --detach FETCH_HEAD
       # Stock Arch is whatever the mirrors serve: made again each week. The disks carry the
       # test agent and the repository our package, so the sources count as in the image key.
@@ -285,7 +287,7 @@ jobs:
         run: |
           git init --quiet --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git fetch --quiet origin "$GITHUB_SHA"
           git checkout --quiet --detach FETCH_HEAD
       - name: Fetch the development container
         uses: ./.github/actions/dev-container
@@ -334,7 +336,7 @@ jobs:
         run: |
           git init --quiet --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git fetch --quiet origin "$GITHUB_SHA"
           git checkout --quiet --detach FETCH_HEAD
 
       - name: Fetch the image
@@ -405,7 +407,7 @@ jobs:
         run: |
           git init --quiet --object-format=sha256 .
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet origin "$GITHUB_REF"
+          git fetch --quiet origin "$GITHUB_SHA"
           git checkout --quiet --detach FETCH_HEAD
 
       - name: Fetch the stock disks
