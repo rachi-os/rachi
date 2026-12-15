@@ -1,0 +1,25 @@
+[Unit]
+Description=Lock and screens off on idle, before sleep and on the logind Lock signal (swayidle)
+Documentation=https://github.com/rachi-os/rachi
+# THE ONE PLACE that names the idle utility (22.1: swayidle now, rachi-idled after v1.0). To swap it, change
+# ExecStart here and nothing else: every event ends in `rachi lock`, which returns only once the session is locked.
+# -w (before the events): swayidle waits for a command to exit before it goes on, so before-sleep holds the
+# sleep until the lock reported `locked`.
+# Idle: 300 s -> lock, 330 s -> screens off, any input -> screens on. These are DEFAULTS until the power settings
+# (14) have the key `idle.lock_seconds` in /etc/rachi/power.toml; then a drop-in or the daemon writes the numbers.
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/swayidle -w timeout 300 '/usr/bin/rachi lock' timeout 330 'niri msg action power-off-monitors' resume 'niri msg action power-on-monitors' before-sleep '/usr/bin/rachi lock' lock '/usr/bin/rachi lock'
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=graphical-session.target

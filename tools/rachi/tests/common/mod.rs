@@ -5,6 +5,7 @@
 
 pub mod bus;
 pub mod daemon;
+pub mod idle;
 pub mod layout;
 pub mod lock;
 pub mod notify;

@@ -159,6 +159,24 @@ impl World {
             .unwrap()
     }
 
+    /// Runs a command line of the idle unit through `sh -c`, as `swayidle` does, with `rachi` standing
+    /// for the program of the test; only the fake `systemctl` is on the path.
+    pub fn shell(&self, command: &str) -> Output {
+        let (program, rest) = command.split_once(' ').expect("a program and arguments");
+        assert!(program.ends_with("/rachi"), "{program}");
+        Command::new("/bin/sh")
+            .arg("-c")
+            .arg(format!("{} {rest}", env!("CARGO_BIN_EXE_rachi")))
+            .env_clear()
+            .env("PATH", self.fake_bin())
+            .env("XDG_RUNTIME_DIR", self.directory.path())
+            .env("HOME", self.directory.path())
+            .env("DBUS_SYSTEM_BUS_ADDRESS", &self.bus.address)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    }
+
     /// Waits until the fake logind saw its descriptor closed; `None` after the patience.
     pub fn released_at(&self, patience: Duration) -> Option<Instant> {
         let until = Instant::now() + patience;
