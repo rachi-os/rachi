@@ -18,6 +18,8 @@ package() {
     local shell="$RACHI_LAYER/../../apps/rachi-shell" file
     local -a files
     install -D -m 644 "$RACHI_LAYER/packaging/modules/shell/rachi.toml" "$pkgdir/usr/share/rachi/modules/shell/rachi.toml"
+    # The unit that runs it; nothing enables it here.
+    install -D -m 644 "$RACHI_LAYER/packaging/rachi-mod-shell-rachi/rachi-shell.service" "$pkgdir/usr/lib/systemd/user/rachi-shell.service"
     # The entry and the QML modules beside it; the tests and the README stay in the repository.
     mapfile -t files < <(cd "$shell" && find shell.qml Rachi -type f | sort)
     [ "${#files[@]}" -gt 1 ]

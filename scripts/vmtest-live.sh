@@ -50,8 +50,12 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
     # The session of the live image has no firmware of its own: UEFI is enough.
     if [ "$firmware" = uefi ]; then
         VMTEST_FIRMWARE=uefi vmtest_run wm --ignored --nocapture "${@:3}"
-        # What the image carries for the shell and the lock: asked of the live system itself.
-        VMTEST_FIRMWARE=uefi vmtest_run shell --ignored --nocapture "${@:3}"
+        # What the image carries for the shell and the lock, asked of the live system itself, and the
+        # contract of the kind `shell` in the state without one. With shell.rachi enabled it is left out
+        # (LEFT_OUT of ci-shards.py says why): name the test to try it.
+        left_out=(--skip shell_rachi_)
+        [[ " ${*:3} " == *" shell_rachi_"* ]] && left_out=()
+        VMTEST_FIRMWARE=uefi vmtest_run shell --ignored --nocapture "${left_out[@]}" "${@:3}"
     fi
 done
 export VMTEST_FIRMWARE="${VMTEST_INSTALL_FIRMWARE:-uefi}"

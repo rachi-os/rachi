@@ -44,6 +44,7 @@ rachi-snapboot-core = { path = "crates/rachi-snapboot-core", version = "0.0.0" }
 rachi-state = { path = "crates/rachi-state", version = "0.0.0" }
 rachi-doctor = { path = "crates/rachi-doctor", version = "0.0.0" }
 rachi-vmtest = { path = "crates/rachi-vmtest", version = "0.0.0" }
+rachi-vmtest-macros = { path = "crates/rachi-vmtest-macros", version = "0.0.0" }
 hwprobe = { path = "crates/hwprobe", version = "0.0.0" }
 install-model = { path = "crates/install-model", version = "0.0.0" }
 install-sys = { path = "crates/install-sys", version = "0.0.0" }

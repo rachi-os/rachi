@@ -9,7 +9,7 @@ the format is described in [rachi-module](../../../../crates/rachi-module/README
 | `pkg/mise.toml` | tools of the user, managed by `mise` | `/usr/bin/rachi-pkg-backend-mise` |
 | `pkg/oci.toml` | containers as services of the user | `/usr/bin/rachi-pkg-backend-oci` |
 | `wm/niri.toml` | the niri window manager, through the bridge | `/usr/bin/rachi-niri-bridge` (GPL, see below) |
-| `shell/rachi.toml` | the desktop shell; declares no capability yet, so it cannot be enabled ([package](../rachi-mod-shell-rachi/README.md)) | none: QML in `/usr/share/rachi/shell`, run by `quickshell` |
+| `shell/rachi.toml` | the desktop shell; declares no capability yet, so it cannot be enabled ([package](../rachi-mod-shell-rachi/README.md)) | none: QML in `/usr/share/rachi/shell`, run by `quickshell` from the unit `rachi-shell.service` of the same package |
 
 None of them is enabled by being installed: `rachi module enable pkg.flatpak` does that, for one user. `pacman` is no
 module: the package daemon always has it. The backends for `distrobox` and the AUR have no manifest until they work.

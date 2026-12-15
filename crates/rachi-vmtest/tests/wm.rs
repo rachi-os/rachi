@@ -19,31 +19,20 @@ use rachi_vmtest::Agent;
 use serde_json::Value;
 
 use common::files::put;
+use common::session::{SESSION_LIMIT, SESSION_USER, Session, wait_for_session};
 use common::{ask, live_machine_of, power_off, required_path, shell};
 
-const SESSION_USER: &str = "live";
 const PROGRAMS: [&str; 2] = ["rachi-wm-contract", "rachi-niri-bridge"];
 const PROGRAM_DIRECTORY: &str = "/usr/local/bin";
-const SESSION_LIMIT: Duration = Duration::from_secs(180);
 /// Fifteen seconds for every window of every case, and there are many cases.
 const CONTRACT_LIMIT: Duration = Duration::from_secs(900);
 
-/// What the session of the user holds that a program in it needs.
-struct Session {
-    runtime_dir: String,
-    niri_socket: String,
-    wayland_display: String,
-}
-
 /// The start of a command that runs as the session user, with the session's
-/// environment.
+/// environment and the bridge of the working copy.
 fn as_session_user(session: &Session) -> String {
     format!(
-        "sudo -u {SESSION_USER} env XDG_RUNTIME_DIR={runtime} NIRI_SOCKET={socket} \
-         WAYLAND_DISPLAY={display} RACHI_NIRI_BRIDGE={PROGRAM_DIRECTORY}/rachi-niri-bridge",
-        runtime = session.runtime_dir,
-        socket = session.niri_socket,
-        display = session.wayland_display,
+        "{} RACHI_NIRI_BRIDGE={PROGRAM_DIRECTORY}/rachi-niri-bridge",
+        session.as_user()
     )
 }
 
@@ -56,41 +45,6 @@ fn in_session(
 ) -> (Option<i32>, String) {
     let script = format!("{} {command} 2>&1", as_session_user(session));
     shell(agent, &script, limit)
-}
-
-/// Waits until niri of the user answers on its socket and has an output, and
-/// returns what a client needs to reach it.
-fn wait_for_session(agent: &mut Agent) -> Session {
-    let started = Instant::now();
-    loop {
-        let found = ask(
-            agent,
-            &format!(
-                "dir=/run/user/$(id -u {SESSION_USER}); cd \"$dir\" 2>/dev/null || exit 0; \
-                 socket=$(ls niri*.sock 2>/dev/null | head -n 1); \
-                 display=$(ls 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -n 1); \
-                 [ -n \"$socket\" ] && [ -n \"$display\" ] && echo \"$dir $socket $display\"; exit 0"
-            ),
-        );
-        let parts: Vec<&str> = found.split(' ').collect();
-        if let [runtime_dir, socket, display] = parts[..] {
-            let session = Session {
-                niri_socket: format!("{runtime_dir}/{socket}"),
-                wayland_display: display.to_owned(),
-                runtime_dir: runtime_dir.to_owned(),
-            };
-            let (_, outputs) =
-                in_session(agent, &session, "niri msg outputs", Duration::from_secs(30));
-            if outputs.contains("Output") {
-                return session;
-            }
-        }
-        assert!(
-            started.elapsed() < SESSION_LIMIT,
-            "the niri session of {SESSION_USER} was not up within {SESSION_LIMIT:?}"
-        );
-        sleep(Duration::from_secs(2));
-    }
 }
 
 #[test]

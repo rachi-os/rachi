@@ -1731,11 +1731,16 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "rachi-boot",
+ "rachi-vmtest-macros",
  "serde",
  "serde_json",
  "tempfile",
  "toml",
 ]
+
+[[package]]
+name = "rachi-vmtest-macros"
+version = "0.0.0"
 
 [[package]]
 name = "rachi-wallpaper"

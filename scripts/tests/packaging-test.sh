@@ -56,6 +56,17 @@ expect "the shell package takes the entry and the modules, nothing else" \
     grep -qF 'find shell.qml Rachi -type f' "$shell_package"
 expect "the shell package installs no program" bash -c "! grep -q 'usr/bin' $shell_package"
 expect "the shell manifest exists" test -f distributions/arch/packaging/modules/shell/rachi.toml
+shell_unit=distributions/arch/packaging/rachi-mod-shell-rachi/rachi-shell.service
+expect "the shell package installs its unit for the user manager" \
+    grep -qF '"$pkgdir/usr/lib/systemd/user/rachi-shell.service"' "$shell_package"
+expect "the unit runs Quickshell with the packaged configuration" \
+    grep -qxF 'ExecStart=/usr/bin/quickshell --no-duplicate -p /usr/share/rachi/shell' "$shell_unit"
+expect "the unit tells Qt where the modules beside the entry are" \
+    grep -qxF 'Environment=QML_IMPORT_PATH=/usr/share/rachi/shell' "$shell_unit"
+expect "the unit belongs to the graphical session" \
+    bash -c "grep -qxF 'PartOf=graphical-session.target' $shell_unit && grep -qxF 'WantedBy=graphical-session.target' $shell_unit"
+expect "the shell package enables nothing" \
+    bash -c "! grep -q -e 'install=' -e 'systemctl' -e '\.wants' -e 'ln -s' $shell_package"
 expect "rachi does not ship the shell manifest or the shell" \
     bash -c "! grep -q -e 'modules/shell' -e 'apps/rachi-shell' -e 'share/rachi/shell' $rachi_files"
 expect "build-package.sh hands the shell's files to the package" \

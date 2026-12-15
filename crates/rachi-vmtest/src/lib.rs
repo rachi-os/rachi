@@ -2,6 +2,7 @@
 //! machine over QMP and talks to the guest agent.
 
 pub mod agent;
+pub mod axis;
 pub mod disk_prompt;
 pub mod error;
 pub mod keys;
@@ -15,8 +16,10 @@ pub mod virtualbox;
 pub mod vm;
 
 pub use agent::{AgentClient, ExecOutput, ExecRequest};
+pub use axis::ShellKind;
 pub use error::{Result, VmError};
 pub use machine::{Agent, FirmwareKind, Hypervisor, Machine, MachineSpec, QemuHost, machine};
 pub use qemu::{Accel, Boot, Firmware, Graphics, MachineConfig};
 pub use qmp::Qmp;
+pub use rachi_vmtest_macros::vmtest;
 pub use vm::Vm;

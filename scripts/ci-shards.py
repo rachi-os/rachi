@@ -5,8 +5,8 @@
   ci-shards.py matrix adopt   the same for the `vm-adopt` job: the shards that need the stock Arch disks
   ci-shards.py check    fail when a scenario is in no shard, in two, or left out without a reason
 
-The scenarios are the `#[ignore]` tests of crates/rachi-vmtest/tests/*.rs, read from
-the source. One shard is one machine of the runner: it installs a system and runs the
+The scenarios are the `#[ignore]` tests of crates/rachi-vmtest/tests/*.rs and the tests
+`#[vmtest(shell = [...])]` makes of a scenario with the shell axis, read from the source. One shard is one machine of the runner: it installs a system and runs the
 scenarios listed for it, which share that installation. The free plan runs 20 jobs
 at once, so SHARDS stays at 17 or fewer, balanced by the times measured in CI; a new
 scenario must be put into a shard (the check says so). A scenario that is not run is
@@ -53,6 +53,7 @@ LEFT_OUT = {
     ("core", "tx_rollback_other_kernel", "*"): "VMTEST_OTHER_KERNEL names no second kernel package",
     ("core", "tx_rollback_secure_boot", "bios"): "BIOS has no Secure Boot",
     ("core", "bios_loader_refuses_a_damaged_side_file", "uefi"): "it is about the BIOS boot loader",
+    ("shell", "shell_rachi_boots_to_session", "*"): "shell.rachi cannot be enabled until its manifest declares shell.lock (ADR-0042 p. 4), which waits for the lock scenarios",
 }
 
 BIOS = {"VMTEST_FIRMWARE": "bios"}
@@ -82,7 +83,7 @@ SHARDS = [
     ("core", {}, ["tx_rollback_root", "tx_rollback_secure_boot", "fs_contract_btrfs"]),
     ("core", BIOS, ["tx_rollback_power_cut"]),
     ("core", BIOS, ["doctor_clean", "doctor_fix_stray_image", "tx_rollback_root", "fs_contract_btrfs", "bios_loader_refuses_a_damaged_side_file"]),
-    ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "shell_packages_present", "install_erase_uefi", "install_hibernate_resume"]),
+    ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "shell_packages_present", "shell_none_boots_to_session", "install_erase_uefi", "install_hibernate_resume"]),
     ("live", LIVE_BIOS, ["live_boots_rachios", "install_erase_bios", "install_resume_bios_initramfs"]),
     ("live", INSTALLS_ONLY, ["install_secure_boot", "install_luks", "install_resume_after_failure"]),
     ("live", INSTALLS_ON_BIOS, ["install_hibernate_resume"]),
@@ -99,10 +100,14 @@ SHARDS = [
 MAX_SHARDS = 20
 
 IGNORED_TEST = re.compile(r"^#\[ignore\b.*\]\s*\nfn (\w+)\(", re.MULTILINE)
+# A scenario with the `shell` axis: the attribute makes one test per value, shell_<value>_<function>.
+SHELL_AXIS_TEST = re.compile(r"^#\[vmtest\(shell = \[([\w, ]*)\]\)\]\s*\nfn (\w+)\(", re.MULTILINE)
 
 
 def scenarios_of(file):
-    return IGNORED_TEST.findall((TESTS_DIR / f"{file}.rs").read_text())
+    source = (TESTS_DIR / f"{file}.rs").read_text()
+    with_axis = [f"shell_{value.strip()}_{name}" for values, name in SHELL_AXIS_TEST.findall(source) for value in values.split(",")]
+    return IGNORED_TEST.findall(source) + with_axis
 
 
 def owner(script, scenario):
