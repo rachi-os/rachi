@@ -48,6 +48,18 @@ pub struct UserLayouts {
     pub options: Vec<String>,
 }
 
+/// The effect level the shell runs at, as resolved by the caller (`resolve_effects`, spec 05.5).
+/// The generator does not resolve it: it only needs to know whether the shell's layers may blur.
+/// The default is the safe one: no blur.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ShellEffects {
+    None,
+    #[default]
+    Reduced,
+    Full,
+}
+
 /// `wm.toml` as read from the user's configuration, with the `layouts.toml`
 /// that goes with it, before the compositor's own file is made from them.
 /// Both are raw text; an empty `layouts` means the defaults.
@@ -59,6 +71,9 @@ pub struct WmToml {
     /// The keyboard layouts; where the user's list is kept is not decided (owner 8), so the caller gives it.
     #[serde(default)]
     pub input: UserLayouts,
+    /// The resolved effect level; blur is generated for the shell's namespace only at `full`.
+    #[serde(default)]
+    pub effects: ShellEffects,
 }
 
 /// The files of a compositor's own configuration, by name relative to its

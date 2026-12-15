@@ -173,3 +173,8 @@ niri both use to model the three column actions.
 ## Check
 
 `cargo nextest run -p rachi-wm`
+
+The effect level comes as a typed value too, `WmToml.effects: ShellEffects` (`none|reduced|full`, default `reduced`),
+resolved by the caller (`resolve_effects` in `rachi-shell-core`, which this crate cannot depend on). Only `full`
+writes `layer-rule { match namespace="^rachi-shell$"  background-effect { blur true } }` (niri 26.04 layer rules);
+`SHELL_NAMESPACE` is the namespace of `apps/rachi-shell/shell.qml`, and a test keeps the two equal.

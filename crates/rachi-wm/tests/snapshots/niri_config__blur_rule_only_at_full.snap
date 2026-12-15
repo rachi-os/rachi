@@ -1,0 +1,36 @@
+---
+source: crates/rachi-wm/tests/niri_config.rs
+expression: "[ShellEffects::None, ShellEffects::Reduced,\nShellEffects::Full].map(|level|\nformat!(\"== {level:?}\\n{}\", with_effects(level))).join(\"\\n\")"
+---
+== None
+// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.
+binds {
+    Mod+Alt+S { spawn "rachi" "layout" "set" "scrolling"; }
+    Mod+Alt+T { spawn "rachi" "layout" "set" "tiling"; }
+    Mod+Alt+F { spawn "rachi" "layout" "set" "floating"; }
+    Mod+Alt+L { spawn "rachi" "layout" "next"; }
+}
+
+== Reduced
+// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.
+binds {
+    Mod+Alt+S { spawn "rachi" "layout" "set" "scrolling"; }
+    Mod+Alt+T { spawn "rachi" "layout" "set" "tiling"; }
+    Mod+Alt+F { spawn "rachi" "layout" "set" "floating"; }
+    Mod+Alt+L { spawn "rachi" "layout" "next"; }
+}
+
+== Full
+// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.
+layer-rule {
+    match namespace="^rachi-shell$"
+    background-effect {
+        blur true
+    }
+}
+binds {
+    Mod+Alt+S { spawn "rachi" "layout" "set" "scrolling"; }
+    Mod+Alt+T { spawn "rachi" "layout" "set" "tiling"; }
+    Mod+Alt+F { spawn "rachi" "layout" "set" "floating"; }
+    Mod+Alt+L { spawn "rachi" "layout" "next"; }
+}

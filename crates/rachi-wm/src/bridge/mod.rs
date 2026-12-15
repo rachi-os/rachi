@@ -8,7 +8,7 @@ mod connection;
 pub mod protocol;
 mod xkb;
 
-pub use config::{CONFIG_FILE, MODE_CHORDS, NEXT_CHORD, WmKeys};
+pub use config::{CONFIG_FILE, MODE_CHORDS, NEXT_CHORD, SHELL_NAMESPACE, WmKeys};
 
 use std::io::BufReader;
 use std::path::{Path, PathBuf};

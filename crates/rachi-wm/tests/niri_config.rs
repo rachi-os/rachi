@@ -7,8 +7,8 @@ use std::thread::{self, JoinHandle};
 
 use rachi_agent::ExitCode;
 use rachi_wm::bridge::protocol::{Method, Request, ValidateConfigParams};
-use rachi_wm::bridge::{BridgeCompositor, CONFIG_FILE, MODE_CHORDS, NEXT_CHORD};
-use rachi_wm::{Compositor, IssueLevel, UserLayout, UserLayouts, WmToml};
+use rachi_wm::bridge::{BridgeCompositor, CONFIG_FILE, MODE_CHORDS, NEXT_CHORD, SHELL_NAMESPACE};
+use rachi_wm::{Compositor, IssueLevel, ShellEffects, UserLayout, UserLayouts, WmToml};
 use serde_json::{Value, json};
 
 struct Writer(UnixStream);
@@ -219,4 +219,36 @@ fn niri_never_switches_layouts_on_its_own() {
 fn a_name_that_could_break_the_kdl_is_refused() {
     let error = generated_from(&with_layouts(&[("us\" } evil {", None)], &[])).unwrap_err();
     assert_eq!(error.code(), ExitCode::InvalidInput);
+}
+
+fn with_effects(effects: ShellEffects) -> String {
+    generated_from(&WmToml {
+        effects,
+        ..Default::default()
+    })
+    .unwrap()
+}
+
+#[test]
+fn blur_rule_only_at_full() {
+    insta::assert_snapshot!(
+        "blur_rule_only_at_full",
+        [
+            ShellEffects::None,
+            ShellEffects::Reduced,
+            ShellEffects::Full
+        ]
+        .map(|level| format!("== {level:?}\n{}", with_effects(level)))
+        .join("\n")
+    );
+    assert!(!generated("", "").contains("layer-rule"));
+}
+
+#[test]
+fn the_blur_rule_names_the_namespace_of_shell_qml() {
+    let qml = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/rachi-shell/shell.qml"),
+    )
+    .unwrap();
+    assert!(qml.contains(&format!("namespace: \"{SHELL_NAMESPACE}\"")));
 }

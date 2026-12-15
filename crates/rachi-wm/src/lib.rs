@@ -22,5 +22,5 @@ pub use model::{
 pub use session::{RestoreReport, SessionWindow, SkippedWindow, WindowSession};
 pub use setup::{
     GeneratedConfig, Issue, IssueLevel, KeymapConfig, OutputSetting, OutputsConfig, SessionHandle,
-    SessionOpts, UserLayout, UserLayouts, WmToml,
+    SessionOpts, ShellEffects, UserLayout, UserLayouts, WmToml,
 };

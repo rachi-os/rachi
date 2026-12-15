@@ -18,10 +18,14 @@ use super::xkb;
 use crate::compositor::Result;
 use crate::layout::LayoutsToml;
 use crate::model::LayoutMode;
-use crate::setup::{GeneratedConfig, WmToml};
+use crate::setup::{GeneratedConfig, ShellEffects, WmToml};
 
 /// The name of the generated file, relative to the configuration directory.
 pub const CONFIG_FILE: &str = "rachi-wm.kdl";
+
+/// The layer namespace of the shell (`WlrLayershell.namespace` in `apps/rachi-shell/shell.qml`);
+/// a test keeps the two equal.
+pub const SHELL_NAMESPACE: &str = "rachi-shell";
 
 /// The program the chords run, and its words before the mode.
 const LAYOUT_COMMAND: [&str; 3] = ["rachi", "layout", "set"];
@@ -57,7 +61,12 @@ pub fn generate(source: &WmToml, caps: &CapSet, module: &str) -> Result<Generate
     if keys.blur {
         caps.require(wm::BLUR_LAYER, module)?;
     }
-    let text = kdl(&keys, layouts.default_mode(), &xkb::block(&source.input)?);
+    let text = kdl(
+        &keys,
+        layouts.default_mode(),
+        &xkb::block(&source.input)?,
+        source.effects,
+    );
     Ok(GeneratedConfig {
         files: BTreeMap::from([(CONFIG_FILE.to_owned(), text)]),
     })
@@ -79,7 +88,7 @@ fn bind<'word>(text: &mut String, chord: &str, words: impl IntoIterator<Item = &
     let _ = writeln!(text, "    {chord} {{ spawn {command}; }}");
 }
 
-fn kdl(keys: &WmKeys, mode: LayoutMode, input: &str) -> String {
+fn kdl(keys: &WmKeys, mode: LayoutMode, input: &str, effects: ShellEffects) -> String {
     let mut text =
         String::from("// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.\n");
     text.push_str(input);
@@ -99,6 +108,12 @@ fn kdl(keys: &WmKeys, mode: LayoutMode, input: &str) -> String {
     }
     if mode == LayoutMode::Floating {
         text.push_str("window-rule {\n    open-floating true\n}\n");
+    }
+    if effects == ShellEffects::Full {
+        let _ = write!(
+            text,
+            "layer-rule {{\n    match namespace=\"^{SHELL_NAMESPACE}$\"\n    background-effect {{\n        blur true\n    }}\n}}\n"
+        );
     }
     text.push_str("binds {\n");
     for (chord, name) in MODE_CHORDS {
