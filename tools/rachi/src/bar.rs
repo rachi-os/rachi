@@ -6,12 +6,12 @@
 //! null when there is none. The bar itself is written with the shell.
 
 use clap::{Subcommand, ValueEnum};
-use rachi_agent::{AgentError, Report, ids};
+use rachi_agent::{AgentError, Report, ids, output_schema};
 use rachi_caps::{CapSet, shell};
 use rachi_module::manifest::Kind;
 use rachi_module::registry::Installed;
 use rachi_plugin::host::find_cap;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::Environment;
 use crate::module::load;
@@ -119,4 +119,12 @@ fn unsupported(reason: &str, implementation: Option<&str>) -> AgentError {
     )
     .detail("module", implementation)
     .detail("cap", shell::BAR.name())
+}
+
+/// The schema of `bar.toml` (the user's layer) and of what the shell draws from it.
+pub fn schema() -> Result<Value, AgentError> {
+    Ok(json!({
+        "file": output_schema::<rachi_config::Bar>(),
+        "resolved": output_schema::<rachi_config::Resolved>(),
+    }))
 }

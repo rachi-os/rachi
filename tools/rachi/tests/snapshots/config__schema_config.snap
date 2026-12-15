@@ -1,6 +1,6 @@
 ---
 source: tools/rachi/tests/config.rs
-assertion_line: 293
+assertion_line: 302
 expression: schema
 ---
 {
@@ -231,6 +231,229 @@ expression: schema
     }
   },
   "files": {
+    "bar": {
+      "$defs": {
+        "AutoHide": {
+          "oneOf": [
+            {
+              "enum": [
+                "off",
+                "always"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "smart",
+              "description": "Hides while a window under the bar is maximised.",
+              "type": "string"
+            }
+          ]
+        },
+        "Background": {
+          "enum": [
+            "opaque",
+            "glass",
+            "clear"
+          ],
+          "type": "string"
+        },
+        "Edit": {
+          "description": "One change of the lanes. A module is placed after another module of the\nlane (`after`), not at an index, so the place survives a changed base;\nwithout `after` it goes first in the lane, and when the anchor is gone\nfrom the lane it goes last.",
+          "oneOf": [
+            {
+              "properties": {
+                "after": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "lane": {
+                  "$ref": "#/$defs/Lane"
+                },
+                "op": {
+                  "const": "add",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "op",
+                "id",
+                "lane"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Takes the module out of whatever lane has it.",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "op": {
+                  "const": "remove",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "op",
+                "id"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "after": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "lane": {
+                  "$ref": "#/$defs/Lane"
+                },
+                "op": {
+                  "const": "move",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "op",
+                "id",
+                "lane"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "Lane": {
+          "enum": [
+            "start",
+            "center",
+            "end"
+          ],
+          "type": "string"
+        },
+        "MonitorBar": {
+          "description": "The override of one monitor: edits laid over the lanes of the main bar.",
+          "properties": {
+            "edits": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/Edit"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "Position": {
+          "enum": [
+            "top",
+            "bottom",
+            "start",
+            "end"
+          ],
+          "type": "string"
+        },
+        "Preset": {
+          "description": "The names of the archetypes (05.10); how each looks is the shell's.",
+          "enum": [
+            "fixed",
+            "floating",
+            "islands",
+            "blobs",
+            "island-launcher",
+            "morph-island",
+            "rail"
+          ],
+          "type": "string"
+        },
+        "Size": {
+          "description": "Density.",
+          "enum": [
+            "s",
+            "m",
+            "l"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "`bar.toml` as the user's layer sees it: the look, the lane edits over the\nbase and the overrides of single monitors, each under its own key.",
+      "properties": {
+        "autoHide": {
+          "$ref": "#/$defs/AutoHide",
+          "default": "off"
+        },
+        "background": {
+          "$ref": "#/$defs/Background",
+          "default": "glass"
+        },
+        "edits": {
+          "default": [],
+          "description": "Edits of the base's lanes, replayed in order; empty means the base as it is.",
+          "items": {
+            "$ref": "#/$defs/Edit"
+          },
+          "type": "array"
+        },
+        "inset": {
+          "default": 0.0,
+          "description": "Distance from the edge of the screen.",
+          "format": "double",
+          "type": "number"
+        },
+        "monitor": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MonitorBar"
+          },
+          "default": {},
+          "description": "`monitor.<connector>`: an override for one monitor.",
+          "type": "object"
+        },
+        "opacity": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        },
+        "position": {
+          "$ref": "#/$defs/Position",
+          "default": "top"
+        },
+        "preset": {
+          "$ref": "#/$defs/Preset",
+          "default": "fixed"
+        },
+        "radius": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "scale": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        },
+        "segmentGap": {
+          "default": 0.0,
+          "description": "Gap between segments.",
+          "format": "double",
+          "type": "number"
+        },
+        "size": {
+          "$ref": "#/$defs/Size",
+          "default": "m"
+        }
+      },
+      "title": "Bar",
+      "type": "object"
+    },
     "snapshots": {
       "$defs": {
         "HomeMode": {

@@ -5,6 +5,8 @@
 //! file's type, so every key has one; the user's layer holds only what was
 //! changed. Nothing here prints a path of the user's directory.
 
+mod bar;
+mod bar_resolve;
 mod layers;
 mod snapshots;
 mod ui;
@@ -21,6 +23,10 @@ use serde::de::DeserializeOwned;
 use serde_json::Value as Json;
 use toml::{Table, Value};
 
+pub use bar::{
+    AutoHide, Background, Bar, Edit, Lane, Lanes, Look, MonitorBar, Position, Preset, Resolved,
+    Size, Warning,
+};
 pub use snapshots::{HomeMode, Snapboot, Snapshots};
 pub use ui::{Effects, Motion, Tempo, ThemeTransition, Ui};
 
@@ -137,7 +143,11 @@ where
     }
 }
 
-const FILES: &[FileSpec] = &[file::<Snapshots>("snapshots"), file::<Ui>("ui")];
+const FILES: &[FileSpec] = &[
+    file::<Bar>("bar"),
+    file::<Snapshots>("snapshots"),
+    file::<Ui>("ui"),
+];
 
 /// The JSON Schema of every configuration file, by its name.
 pub fn file_schemas() -> BTreeMap<&'static str, Json> {
@@ -199,7 +209,10 @@ fn locate(key: &str) -> Result<Located<'_>, AgentError> {
         .find(|spec| spec.name == name)
         .ok_or_else(|| unknown_key(key))?;
     let defaults = (spec.defaults)();
-    if !path.is_empty() && layers::lookup(&defaults, &path).is_none() {
+    if !path.is_empty()
+        && layers::lookup(&defaults, &path).is_none()
+        && !layers::in_open_map(&defaults, &path)
+    {
         return Err(unknown_key(key));
     }
     Ok(Located {
@@ -319,20 +332,25 @@ impl Config {
                 .detail("value", raw)
                 .detail("expected", expected)
         };
-        let default = at(&located.defaults, &located.path)
-            .filter(|value| !value.is_table() && !located.path.is_empty())
-            .ok_or_else(|| refuse("the key names a table; set one of the keys in it".to_owned()))?;
+        let default = at(&located.defaults, &located.path);
+        if default.as_ref().is_some_and(Value::is_table) || located.path.is_empty() {
+            return Err(refuse(
+                "the key names a table; set one of the keys in it".to_owned(),
+            ));
+        }
         let value = match (&default, raw.parse::<Value>()) {
-            (Value::String(_), Ok(Value::String(text))) => Value::String(text),
-            (Value::String(_), _) => Value::String(raw.to_owned()),
+            (Some(Value::String(_)), Ok(Value::String(text))) => Value::String(text),
+            (Some(Value::String(_)), _) => Value::String(raw.to_owned()),
             (_, Ok(value)) => value,
+            (None, Err(_)) => Value::String(raw.to_owned()),
             (_, Err(cause)) => return Err(refuse(layers::one_line(&cause.to_string()))),
         };
 
         let user = self.parsed_user_layer(located.spec)?;
         let known = layers::known_only(&user, &located.defaults);
         let before = at(&layers::merged(&located.defaults, &known), &located.path)
-            .unwrap_or_else(|| default.clone());
+            .or_else(|| default.clone())
+            .unwrap_or_else(|| Value::String(String::new()));
         if before == value {
             return Ok(Applied {
                 dry_run,

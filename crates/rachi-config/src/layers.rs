@@ -10,6 +10,20 @@ use toml_edit::{
     DocumentMut, Item, Table as EditedTable, TableLike, TomlError, Value as EditedValue,
 };
 
+/// Whether `path` runs through a map of `known` (a table empty there): the
+/// names below it are the user's to choose, so they have no default.
+pub fn in_open_map(known: &Table, path: &[&str]) -> bool {
+    let mut table = known;
+    for (depth, name) in path.iter().enumerate() {
+        match table.get(*name) {
+            Some(Value::Table(below)) if below.is_empty() => return depth + 1 < path.len(),
+            Some(Value::Table(below)) => table = below,
+            _ => return false,
+        }
+    }
+    false
+}
+
 pub fn lookup<'table>(table: &'table Table, path: &[&str]) -> Option<&'table Value> {
     let (first, rest) = path.split_first()?;
     let value = table.get(*first)?;
@@ -145,13 +159,15 @@ pub fn leaves(prefix: &str, table: &Table) -> Vec<(String, Value)> {
     found
 }
 
-/// The dotted keys of `table` that `known` has no place for.
+/// The dotted keys of `table` that `known` has no place for. A table that is
+/// empty in `known` is a map with keys of the user's choosing: all fit.
 pub fn unknown_keys(prefix: &str, table: &Table, known: &Table) -> Vec<String> {
     let mut found = Vec::new();
     for (key, value) in table {
         let dotted = format!("{prefix}.{key}");
         match (value, known.get(key)) {
             (_, None) => found.push(dotted),
+            (Value::Table(_), Some(Value::Table(known_below))) if known_below.is_empty() => {}
             (Value::Table(below), Some(Value::Table(known_below))) => {
                 found.extend(unknown_keys(&dotted, below, known_below));
             }
@@ -167,6 +183,9 @@ pub fn known_only(table: &Table, known: &Table) -> Table {
     for (key, value) in table {
         match (value, known.get(key)) {
             (_, None) => {}
+            (Value::Table(_), Some(Value::Table(known_below))) if known_below.is_empty() => {
+                result.insert(key.clone(), value.clone());
+            }
             (Value::Table(below), Some(Value::Table(known_below))) => {
                 result.insert(key.clone(), Value::Table(known_only(below, known_below)));
             }

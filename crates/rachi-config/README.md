@@ -11,6 +11,7 @@ per file. Configuration of applications is not here. It is what `rachi config` r
 | `Entry`, `Applied`, `Change`, `Difference`, `Issue`, `Layer` | what those return; all have a JSON Schema |
 | `Snapshots` | the first file, `snapshots.toml`, with `snapboot.home = "rw" \| "overlay"` |
 | `Ui` | `ui.toml` (spec 05.5), keys at the top of the file: `effects = "auto" \| "full" \| "reduced" \| "none"` (default `auto`), `motion = "normal" \| "reduced" \| "none"` (`normal`), `tempo = "quick" \| "standard" \| "calm"` (`standard`; `Tempo::multiplier()` is 0.6, 1, 1.5), `theme_transition = "crossfade" \| "reveal" \| "wipe" \| "instant"` (`crossfade`); the keys are `ui.effects`, `ui.motion`, `ui.tempo`, `ui.theme_transition` |
+| `Bar`, `Look`, `Edit`, `Lanes`, `Resolved`, `Warning` | `bar.toml` (spec 05.10): the look keys `preset` (`fixed` default, `floating`, `islands`, `blobs`, `island-launcher`, `morph-island`, `rail`), `position`, `size`, `background`, `opacity`, `autoHide`, `inset`, `radius`, `segmentGap`, `scale`; `edits`, the lanes' diff over the base; `monitor.<connector>.edits`, one monitor's own diff. The file is the user's layer and holds only what changed, never a set of modules. `edits` is a list of `{op = "add" \| "move", id, lane, after}` and `{op = "remove", id}`, replayed in order over the base's `Lanes` (`Lanes::standard()`); a place is given as `after` another module (not an index), so a module a later base adds stays in the user's bar and an edit whose module is gone does nothing. `Bar::resolve(base, monitor)` gives the look and lanes with the monitor's edits on top, and a `Warning` for each setting the archetype cannot honour (ignored, not an error): `inset`, `radius` on `fixed`; `segmentGap` on `fixed`, `floating`, `island-launcher`, `morph-island`; a `top`/`bottom` position on `rail` (`start` is used) |
 | `file_schemas()`, `known_keys()` | the schema of every file and every key that can be set |
 | `ids`, `ERRORS`, `invalid(issues)` | the error ids `config.unknown_key` (exit code 2) and `config.invalid` (exit code 4) for a binary's catalogue; `invalid` is the refusal of an operation that needs a valid configuration, such as the commit of a transaction |
 
@@ -21,6 +22,7 @@ per file. Configuration of applications is not here. It is what `rachi config` r
 - The defaults are the `Default` of the file's type, so every key has one. No defaults file is
   read from the system yet. The user's layer is `<name>.toml` in the user's configuration
   directory and holds only what was set; a layer that becomes empty is removed.
+- A table that is empty in the defaults (`bar.monitor`) is a map: any name below it is a key, with no default.
 - `set` checks the result against the file's type before writing. A key nobody knows is
   `config.unknown_key`; a value the type refuses is `input.invalid`; both are exit code 2 and
   write nothing. A string key takes the value as typed, any other key reads it as TOML.

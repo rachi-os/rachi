@@ -263,6 +263,7 @@ enum SchemaName {
     Input,
     Kbd,
     Ui,
+    Bar,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -289,6 +290,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Input => Ok(rachi_input_core::schema()),
         SchemaName::Kbd => kbd::schema(),
         SchemaName::Ui => ui::schema(),
+        SchemaName::Bar => bar::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }

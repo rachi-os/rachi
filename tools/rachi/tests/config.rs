@@ -156,6 +156,17 @@ fn an_unknown_key_is_exit_code_2_with_the_known_keys() {
         assert_eq!(
             envelope.error.details["known"],
             json!([
+                "bar.autoHide",
+                "bar.background",
+                "bar.edits",
+                "bar.inset",
+                "bar.opacity",
+                "bar.position",
+                "bar.preset",
+                "bar.radius",
+                "bar.scale",
+                "bar.segmentGap",
+                "bar.size",
                 HOME_KEY,
                 "ui.effects",
                 "ui.motion",
