@@ -20,9 +20,6 @@ use common::{ROOT_UID, Sandbox, USER_UID, catalog, clone_of_fixture};
 use rachi_agent::ExitCode;
 use rachi_agent::testing::{assert_json_error, assert_json_ok};
 
-/// The commands that only refuse so far: `rachi bar *` waits for the shell that draws the bar.
-const WITHOUT_SUCCESS: &str = "bar ";
-
 #[derive(Clone, Copy)]
 enum Answer {
     /// The command's own document: it worked, with or without findings.
@@ -632,6 +629,10 @@ fn a_bar_widget_and_a_shell_without_slots(sandbox: &Sandbox) {
     sandbox.enabled_shell("other", &["shell.lock"]);
 }
 
+fn a_shell_with_a_bar(sandbox: &Sandbox) {
+    sandbox.enabled_shell("rachi", &["shell.bar"]);
+}
+
 const HOME_KEY: &str = "snapshots.snapboot.home";
 
 const TABLE: &[Row] = &[
@@ -855,23 +856,53 @@ const TABLE: &[Row] = &[
         .with(&["niri"])
         .on(a_greeter_toml_nobody_can_read),
     refuses("wm set-default", 6, "module.deferred").with(&["hyprland"]),
+    gives("bar preset", 0)
+        .with(&["floating"])
+        .on(a_shell_with_a_bar),
+    gives("bar preset", 0)
+        .with(&["islands", "--dry-run"])
+        .on(a_shell_with_a_bar),
     refuses("bar preset", 6, "module.unsupported").with(&["compact"]),
     refuses("bar preset", 2, "input.invalid"),
+    gives("bar position", 0)
+        .with(&["bottom"])
+        .on(a_shell_with_a_bar),
     refuses("bar position", 6, "module.unsupported").with(&["top"]),
     refuses("bar position", 2, "input.invalid").with(&["middle"]),
+    gives("bar module list", 0).on(a_shell_with_a_bar),
     refuses("bar module list", 6, "module.unsupported"),
     refuses("bar module list", 2, "input.invalid").with(&["everything"]),
+    gives("bar module add", 0)
+        .with(&["tray", "--lane", "end", "--index", "1"])
+        .on(a_shell_with_a_bar),
     refuses("bar module add", 6, "module.unsupported").with(&["clock", "--lane", "start"]),
     refuses("bar module add", 2, "input.invalid").with(&["clock", "--lane", "middle"]),
+    gives("bar module remove", 0)
+        .with(&["clock", "--dry-run"])
+        .on(a_shell_with_a_bar),
     refuses("bar module remove", 6, "module.unsupported").with(&["clock"]),
     refuses("bar module remove", 2, "input.invalid"),
+    gives("bar module move", 0)
+        .with(&["clock", "--lane", "end", "--monitor", "DP-1"])
+        .on(a_shell_with_a_bar),
     refuses("bar module move", 6, "module.unsupported")
         .with(&["clock", "--lane", "end", "--index", "1"]),
     refuses("bar module move", 2, "input.invalid").with(&["clock"]),
+    gives("bar get", 0).on(a_shell_with_a_bar),
+    gives("bar get", 0)
+        .with(&["position"])
+        .on(a_shell_with_a_bar),
     refuses("bar get", 6, "module.unsupported").with(&["position"]),
-    refuses("bar get", 2, "input.invalid"),
+    refuses("bar get", 2, "input.invalid").with(&["position", "size"]),
+    gives("bar set", 0)
+        .with(&["size", "l"])
+        .on(a_shell_with_a_bar),
     refuses("bar set", 6, "module.unsupported").with(&["position", "top"]),
     refuses("bar set", 2, "input.invalid").with(&["position"]),
+    gives("bar reset", 0).on(a_shell_with_a_bar),
+    gives("bar reset", 0)
+        .with(&["--monitor", "DP-1", "--dry-run"])
+        .on(a_shell_with_a_bar),
     refuses("bar reset", 6, "module.unsupported"),
     refuses("bar reset", 2, "input.invalid").with(&["--monitor"]),
     gives("plugin list", 0),
@@ -1320,9 +1351,8 @@ fn the_table_has_every_subcommand_and_no_other() {
 #[test]
 fn every_subcommand_has_a_row_for_success_and_one_for_invalid_input() {
     for (command, codes) in codes_of_the_table() {
-        let has_success = codes.contains(&0) || command.starts_with(WITHOUT_SUCCESS);
         assert!(
-            has_success && codes.contains(&2),
+            codes.contains(&0) && codes.contains(&2),
             "`{command}` has rows for {codes:?} only"
         );
     }

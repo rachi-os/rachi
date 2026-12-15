@@ -1,0 +1,11 @@
+---
+source: tools/rachi/tests/bar.rs
+expression: text
+---
+position = "bottom"
+edits = [{ id = "clock", op = "remove" }]
+
+[monitor]
+
+[monitor.HDMI-A-1]
+edits = [{ id = "sound", op = "remove" }]

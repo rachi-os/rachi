@@ -1,0 +1,88 @@
+---
+source: tools/rachi/tests/bar.rs
+expression: "[preset, position]"
+---
+[
+  {
+    "changed": true,
+    "changes": [
+      {
+        "after": "floating",
+        "before": "fixed",
+        "key": "bar.preset"
+      }
+    ],
+    "dry_run": false,
+    "entry": null,
+    "monitor": null,
+    "resolved": {
+      "lanes": {
+        "center": [
+          "clock"
+        ],
+        "end": [
+          "network",
+          "sound",
+          "battery"
+        ],
+        "start": [
+          "workspaces"
+        ]
+      },
+      "look": {
+        "autoHide": "off",
+        "background": "glass",
+        "inset": 0.0,
+        "opacity": 1.0,
+        "position": "top",
+        "preset": "floating",
+        "radius": 0.0,
+        "scale": 1.0,
+        "segmentGap": 0.0,
+        "size": "m"
+      },
+      "warnings": []
+    }
+  },
+  {
+    "changed": true,
+    "changes": [
+      {
+        "after": "bottom",
+        "before": "top",
+        "key": "bar.position"
+      }
+    ],
+    "dry_run": false,
+    "entry": null,
+    "monitor": null,
+    "resolved": {
+      "lanes": {
+        "center": [
+          "clock"
+        ],
+        "end": [
+          "network",
+          "sound",
+          "battery"
+        ],
+        "start": [
+          "workspaces"
+        ]
+      },
+      "look": {
+        "autoHide": "off",
+        "background": "glass",
+        "inset": 0.0,
+        "opacity": 1.0,
+        "position": "bottom",
+        "preset": "floating",
+        "radius": 0.0,
+        "scale": 1.0,
+        "segmentGap": 0.0,
+        "size": "m"
+      },
+      "warnings": []
+    }
+  }
+]

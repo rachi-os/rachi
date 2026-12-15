@@ -6,6 +6,7 @@
 //! changed. Nothing here prints a path of the user's directory.
 
 mod bar;
+mod bar_edit;
 mod bar_resolve;
 mod layers;
 mod snapshots;

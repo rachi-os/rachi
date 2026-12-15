@@ -32,7 +32,8 @@ impl Lanes {
         found
     }
 
-    fn contains(&self, id: &str) -> bool {
+    /// Whether `id` is in any lane.
+    pub fn contains(&self, id: &str) -> bool {
         [&self.start, &self.center, &self.end]
             .iter()
             .any(|lane| lane.iter().any(|present| present == id))
@@ -48,6 +49,25 @@ impl Lanes {
                 .map_or(modules.len(), |at| at + 1),
         };
         modules.insert(index, id.to_owned());
+    }
+
+    /// The module an edit names in `after` to land at `index` of `lane`
+    /// (`None`: first). Counted without `skipping`, the module that is about
+    /// to move; an index past the end means the end.
+    pub fn anchor(&self, lane: Lane, index: usize, skipping: Option<&str>) -> Option<String> {
+        let modules = match lane {
+            Lane::Start => &self.start,
+            Lane::Center => &self.center,
+            Lane::End => &self.end,
+        };
+        let others: Vec<&String> = modules
+            .iter()
+            .filter(|present| Some(present.as_str()) != skipping)
+            .collect();
+        let before = index.checked_sub(1)?;
+        others
+            .get(before.min(others.len().checked_sub(1)?))
+            .map(|id| (*id).clone())
     }
 
     /// The lanes with `edits` replayed in order. An edit that no longer

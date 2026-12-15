@@ -1,0 +1,39 @@
+---
+source: tools/rachi/tests/bar.rs
+expression: document
+---
+{
+  "changed": false,
+  "changes": [],
+  "dry_run": false,
+  "entry": null,
+  "monitor": null,
+  "resolved": {
+    "lanes": {
+      "center": [
+        "clock"
+      ],
+      "end": [
+        "network",
+        "sound",
+        "battery"
+      ],
+      "start": [
+        "workspaces"
+      ]
+    },
+    "look": {
+      "autoHide": "off",
+      "background": "glass",
+      "inset": 0.0,
+      "opacity": 1.0,
+      "position": "top",
+      "preset": "fixed",
+      "radius": 0.0,
+      "scale": 1.0,
+      "segmentGap": 0.0,
+      "size": "m"
+    },
+    "warnings": []
+  }
+}
