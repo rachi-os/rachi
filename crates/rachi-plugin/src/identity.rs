@@ -44,7 +44,11 @@ impl Resolver for ProcResolver {
 impl PluginIdentity {
     /// The plugin `pid` runs for, or `None` when it is not a plugin service.
     pub fn from_peer(resolver: &dyn Resolver, pid: u32) -> Option<Self> {
-        let text = resolver.cgroup_of(pid)?;
+        Self::of_groups(&resolver.cgroup_of(pid)?)
+    }
+
+    /// The plugin the control groups in `text` (the `cgroup` file of a process) belong to.
+    pub fn of_groups(text: &str) -> Option<Self> {
         text.lines()
             .filter_map(|line| line.rsplit(':').next())
             .flat_map(|path| path.split('/'))

@@ -52,6 +52,11 @@ tests = ["vm:live_boots_rachios", "vm:shell_packages_present", "vm:shell_none_bo
 paths = ["apps/rachi-lock/**", "distributions/arch/packaging/lock/**", "scripts/vmtest-live.sh"]
 tests = ["crate:rachi-lock-bridge", "vm:shell_none_lock_client_crash", "vm:shell_rachi_lock_client_crash", "vm:shell_rachi_lock_shell_crash", "vm:shell_none_lock_attempt_backoff", "vm:shell_rachi_lock_attempt_backoff", "vm:shell_none_session_lock_password_isolation", "vm:shell_rachi_session_lock_password_isolation"]
 
+# The rights of plugins are checked by the daemons, on the unit of the plugin service: the VM scenario.
+[[map]]
+paths = ["crates/rachi-plugin/**", "crates/rachi-ipc/src/gate.rs", "crates/rachi-dbus/src/callers.rs", "tools/rachi/src/plugin/**", "tools/rachi-wmd/src/rights.rs", "tools/rachi-plugin-gate-probe/**", "distributions/arch/packaging/plugin/**", "scripts/vmtest-live.sh"]
+tests = ["vm:shell_none_plugin_permission_denied", "vm:shell_rachi_plugin_permission_denied"]
+
 # The idle daemon locks through the lock screen and runs as a packaged unit: the VM scenarios.
 [[map]]
 paths = ["crates/rachi-idle-core/**", "crates/rachi-idle-daemon/**", "tools/rachi-idled/**", "crates/rachi-config/src/power.rs", "apps/rachi-lock/**", "distributions/arch/packaging/lock/**", "scripts/vmtest-live.sh"]

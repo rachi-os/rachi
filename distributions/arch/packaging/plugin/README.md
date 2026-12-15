@@ -21,7 +21,18 @@ replaces itself with it, so the process in the cgroup is the plugin's.
 Restart: systemd, `Restart=on-failure`, `RestartSec=2`, at most 5 starts in 60 s (`StartLimit*`), then the unit
 stays `failed`. No process of the host supervises it: the host may be absent (`shell` none) and a second
 supervisor would race with systemd. Hardening: no new privileges, read-only system and home, private `/tmp`, kernel
-and cgroup tunables read-only, `AF_UNIX` only (rachi-ipc and the buses), no namespaces, native syscalls. The
-plugin's own data directory is not writable yet: it comes with the data-directory rule of 05.4.
+and cgroup tunables read-only, `AF_UNIX` only (rachi-ipc and the system bus), no namespaces, native syscalls. The
+plugin's own data directory is not writable yet: it comes with the data-directory rule of 05.4; the private
+`/tmp` is the one place a service can write.
+
+The runtime directory of the user is replaced by an empty read-only one with `rachi/` (the sockets of our
+daemons) bound into it: `TemporaryFileSystem=%t:ro`, `BindReadOnlyPaths=-%t/rachi`. Without that a plugin
+service reached the user's service manager and the session bus and had any program run outside its unit
+(`systemd-run --user`), where no gate takes it for a plugin and the home directory is writable, and it reached
+the socket of the compositor, which asks nobody. So a plugin service has no session bus, no Wayland display and
+no PipeWire: it talks to our daemons over rachi-ipc and to the system bus (05.3). `rachi/` must exist when the
+service starts (a daemon of the session makes it); a service started before it sees no socket until it is
+restarted. All of this needs user namespaces for the user's manager; the VM scenario `plugin_permission_denied`
+reads the profile in the running process.
 
 Tests: `crates/rachi-plugin/tests/service_unit.rs` (lint, restart model), `tools/rachi/tests/plugin_service.rs`.

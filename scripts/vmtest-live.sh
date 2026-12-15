@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Boots a test live image in a VM and checks that it reaches a working session,
-# carries what the shell needs, stays locked when the lock screen dies and is locked by the idle daemon, then installs from it on empty disks and boots what was installed. The
+# carries what the shell needs, stays locked when the lock screen dies and is locked by the idle daemon,
+# gives a plugin service only the rights of its manifest, then installs from it on empty disks and boots what was installed. The
 # installations run on UEFI but the two that are about a BIOS machine
 # (install_erase_bios, install_resume_bios_initramfs): those start SeaBIOS
 # and look at what was installed with `rachi` built from the working copy.
@@ -41,8 +42,9 @@ if [ -n "${VMTEST_INSTALLER-}" ]; then
 fi
 # `rachi` is no package yet: the BIOS scenarios put this one into the system.
 # The test-only programs of the window manager contract and the daemons of the layout go into the guest
-# of wm_contract_niri and layout_modes.
-vmtest_release -p rachi -p rachi-wm-contract -p rachi-niri-bridge -p rachi-wmd -p rachi-layoutd
+# of wm_contract_niri and layout_modes; the daemon and the test-only privileged side of
+# plugin_permission_denied too.
+vmtest_release -p rachi -p rachi-wm-contract -p rachi-niri-bridge -p rachi-wmd -p rachi-layoutd -p rachi-plugin-gate-probe
 export VMTEST_RACHI="$VMTEST_RELEASE_DIR/rachi" VMTEST_PROGRAMS="$VMTEST_RELEASE_DIR"
 for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
     echo "== the live image on $firmware"
@@ -60,6 +62,9 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
         # The idle daemon: locked after the idle time, before sleep and when logind asks, by the
         # timeouts of the power source.
         VMTEST_FIRMWARE=uefi vmtest_run idle --ignored --nocapture "${@:3}"
+        # The rights of plugins: a plugin service gets what its manifest declares and no other,
+        # asked of the privileged side, with and without a shell.
+        VMTEST_FIRMWARE=uefi vmtest_run plugin --ignored --nocapture "${@:3}"
     fi
 done
 export VMTEST_FIRMWARE="${VMTEST_INSTALL_FIRMWARE:-uefi}"

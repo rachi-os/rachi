@@ -2,7 +2,9 @@
 //!
 //! The allowlist is generated from the manifests of the installed plugins, never written by hand:
 //! `ipc` items are topic patterns matched with `rachi_ipc::topics::matches`, `polkit` items are
-//! action ids matched as declared. A peer that is not a plugin service is not gated.
+//! action ids matched as declared. A peer that is not a plugin service is not gated. A peer whose
+//! control group cannot be read is refused: the socket names the process that connected, and a
+//! plugin service that lets a child connect and exit would otherwise be taken for no plugin.
 
 use std::collections::BTreeMap;
 
@@ -41,6 +43,11 @@ pub enum Decision {
     Allowed,
     Denied {
         plugin: String,
+        right: Right,
+    },
+    /// The control group of the peer cannot be read (the process is gone): nobody can say that
+    /// it is not a plugin, so it gets nothing.
+    Unidentified {
         right: Right,
     },
 }
@@ -115,7 +122,12 @@ impl<R: Resolver> Gate<R> {
 
     /// The verdict for process `pid` asking for `right`.
     pub fn decide(&self, pid: u32, right: &Right) -> Decision {
-        let Some(PluginIdentity { id }) = PluginIdentity::from_peer(&self.resolver, pid) else {
+        let Some(groups) = self.resolver.cgroup_of(pid) else {
+            return Decision::Unidentified {
+                right: right.clone(),
+            };
+        };
+        let Some(PluginIdentity { id }) = PluginIdentity::of_groups(&groups) else {
             return Decision::NotAPlugin;
         };
         if self.allowlist.allows(&id, right) {
@@ -167,7 +179,16 @@ mod tests {
     fn not_a_plugin_is_not_gated() {
         let gate = gate("{}");
         assert_eq!(gate.decide(20, &topic("wm.focus")), Decision::NotAPlugin);
-        assert_eq!(gate.decide(99, &topic("wm.focus")), Decision::NotAPlugin);
+    }
+
+    /// A plugin service that lets a child connect and die leaves a peer nobody can look up.
+    #[test]
+    fn a_peer_whose_group_cannot_be_read_is_refused() {
+        let gate = gate(r#"{"ipc":["wm.*"]}"#);
+        let refused = Decision::Unidentified {
+            right: topic("wm.focus"),
+        };
+        assert_eq!(gate.decide(99, &topic("wm.focus")), refused);
     }
 
     #[test]

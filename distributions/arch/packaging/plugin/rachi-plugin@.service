@@ -22,6 +22,12 @@ NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
 PrivateTmp=yes
+# The runtime directory of the user holds the sockets of the user's service manager, of the session
+# bus and of the compositor. A plugin service that reaches one of them has a program run outside
+# this unit, or moves windows, as a program that is no plugin. It sees an empty directory with the
+# sockets of our own daemons in it, which ask what the manifest declares.
+TemporaryFileSystem=%t:ro
+BindReadOnlyPaths=-%t/rachi
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes

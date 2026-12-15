@@ -1,0 +1,19 @@
+#!/bin/bash
+# The service of the fixture plugins of the scenario plugin_permission_denied. It runs every
+# script the scenario leaves for it, once, inside the plugin's own unit: what a plugin that
+# wants more than its manifest says would run. What a script printed and its exit code are left
+# in the temporary directory of the unit, where the scenario reads them through the process.
+directory="/srv/rachi-plugin-probe/$(basename "$PWD")"
+declare -A ran
+while :; do
+    for script in "$directory"/*.sh; do
+        [ -r "$script" ] || continue
+        name="$(basename "$script" .sh)"
+        [ -z "${ran[$name]-}" ] || continue
+        ran[$name]=1
+        bash "$script" > "/tmp/$name.out" 2>&1
+        echo "$?" > "/tmp/$name.code.new"
+        mv "/tmp/$name.code.new" "/tmp/$name.code"
+    done
+    sleep 0.3
+done

@@ -77,6 +77,15 @@ fn template_is_hardened_like_the_other_user_units_and_more() {
     assert_eq!(setting("Service", "SystemCallArchitectures"), ["native"]);
 }
 
+/// The runtime directory of the user holds the sockets of the user's service manager, of the
+/// session bus and of the compositor: through any of them a plugin service acts as a program that
+/// is no plugin (ADR-0041 p. 1). The service sees an empty directory with our own sockets in it.
+#[test]
+fn template_shows_only_our_sockets_of_the_runtime_directory() {
+    assert_eq!(setting("Service", "TemporaryFileSystem"), ["%t:ro"]);
+    assert_eq!(setting("Service", "BindReadOnlyPaths"), ["-%t/rachi"]);
+}
+
 #[test]
 fn package_installs_the_template_and_enables_no_instance() {
     assert!(PACKAGING.contains("to = \"/usr/lib/systemd/user/rachi-plugin@.service\""));

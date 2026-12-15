@@ -2,7 +2,8 @@
 //!
 //! [`Admission`] owns the [`Gate`] and the places plugins are installed to. It asks [`Gate`] over the peer's
 //! cgroup, refuses with `auth.required` (code 3, `details.plugin` and `details.right`) and journals the
-//! denial. A peer that is not a plugin service is never touched.
+//! denial. A peer that is not a plugin service is never touched. A peer nobody can look up (its
+//! process is gone) is refused with the same error, without a plugin to name.
 //!
 //! The allowlist is rebuilt from the installed plugins of the given places when the `revision.json` of
 //! any place changed (05.3); the files are looked at at most once per [`REFRESH_EVERY`], so a busy
@@ -99,7 +100,8 @@ impl<R: Resolver> Admission<R> {
         current.gate.decide(pid, right)
     }
 
-    /// `Ok` for a peer that is not a plugin or declared `right`; else `auth.required`, journaled.
+    /// `Ok` for a peer that is not a plugin or declared `right`; else `auth.required`, journaled
+    /// when there is a plugin to name.
     pub fn admit(&self, pid: u32, right: &Right) -> Result<(), AgentError> {
         match self.decide(pid, right) {
             Decision::NotAPlugin | Decision::Allowed => Ok(()),
@@ -115,6 +117,14 @@ impl<R: Resolver> Admission<R> {
                 .detail("plugin", plugin)
                 .detail("right", right.label()))
             }
+            Decision::Unidentified { right } => Err(AgentError::new(
+                ids::AUTH_REQUIRED,
+                format!(
+                    "the process that asked for {} is gone, so it cannot be told from a plugin service",
+                    right.label()
+                ),
+            )
+            .detail("right", right.label())),
         }
     }
 }

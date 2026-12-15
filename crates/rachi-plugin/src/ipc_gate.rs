@@ -28,6 +28,10 @@ pub struct Policy {
 /// The gate of a daemon of the user: the plugins installed for the user and for the system, the
 /// denials journaled in the state directory of the user. Without a home directory there is no
 /// journal and no user plugins, and no gate is made.
+///
+/// `system` is where the plugins of the system are looked for, and a daemon of tests may be given
+/// another root for it. The peers are processes of the running kernel whatever that root is, so
+/// their control groups are always read from the real one.
 pub fn user_gate(system: &SystemPaths, policy: Policy) -> Option<Arc<dyn IpcGate>> {
     let user = UserPaths::from_env()?;
     let places = vec![
@@ -41,7 +45,7 @@ pub fn user_gate(system: &SystemPaths, policy: Policy) -> Option<Arc<dyn IpcGate
         },
     ];
     Some(Arc::new(PluginIpcGate::new(
-        ProcResolver::new(system.clone()),
+        ProcResolver::new(SystemPaths::default()),
         places,
         policy,
         DenialJournal::new(user.plugin_denials_file()),

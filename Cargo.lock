@@ -1605,6 +1605,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rachi-plugin-gate-probe"
+version = "0.0.0"
+dependencies = [
+ "rachi-agent",
+ "rachi-dbus",
+ "rachi-paths",
+ "rachi-plugin",
+ "zbus",
+]
+
+[[package]]
 name = "rachi-shell-core"
 version = "0.0.0"
 dependencies = [
@@ -1731,6 +1742,7 @@ version = "0.0.0"
 dependencies = [
  "base64",
  "rachi-boot",
+ "rachi-paths",
  "rachi-vmtest-macros",
  "serde",
  "serde_json",

@@ -29,7 +29,7 @@ SCRIPTS = {
     "agentctl": ("scripts/vmtest-agentctl.sh", ["agentctl"]),
     "boot": ("scripts/vmtest-boot.sh", ["boot"]),
     "core": ("scripts/vmtest-core.sh", ["core"]),
-    "live": ("scripts/vmtest-live.sh", ["live", "install", "wm", "shell", "lock", "idle"]),
+    "live": ("scripts/vmtest-live.sh", ["live", "install", "wm", "shell", "lock", "idle", "plugin"]),
     "pkg": ("scripts/vmtest-pkg.sh", ["pkg"]),
 }
 # Test files that the image workflow does not run, and who does.
@@ -45,6 +45,7 @@ FIRMWARES = {
     "live": ("uefi", "bios"),
     "lock": ("uefi",),
     "pkg": ("uefi",),
+    "plugin": ("uefi",),
     "shell": ("uefi",),
     "wm": ("uefi",),
 }
@@ -85,8 +86,9 @@ SHARDS = [
     ("core", BIOS, ["tx_rollback_power_cut"]),
     ("core", BIOS, ["doctor_clean", "doctor_fix_stray_image", "tx_rollback_root", "fs_contract_btrfs", "bios_loader_refuses_a_damaged_side_file"]),
     ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "shell_packages_present", "shell_none_boots_to_session", "shell_rachi_boots_to_session", "shell_none_session_lock_idle", "shell_rachi_session_lock_idle", "session_lock_logind", "shell_none_session_lock_before_sleep", "shell_rachi_session_lock_before_sleep", "kit_idle_ac_battery", "install_erase_uefi", "install_hibernate_resume"]),
-    # The lock screen has a shard of its own: seven machines with a session, no installation.
-    ("live", LIVE_UEFI, ["shell_none_lock_client_crash", "shell_rachi_lock_client_crash", "shell_rachi_lock_shell_crash", "shell_none_lock_attempt_backoff", "shell_rachi_lock_attempt_backoff", "shell_none_session_lock_password_isolation", "shell_rachi_session_lock_password_isolation"]),
+    # The lock screen has a shard of its own, shared with the rights of plugins: nine machines with a
+    # session, no installation.
+    ("live", LIVE_UEFI, ["shell_none_lock_client_crash", "shell_rachi_lock_client_crash", "shell_rachi_lock_shell_crash", "shell_none_lock_attempt_backoff", "shell_rachi_lock_attempt_backoff", "shell_none_session_lock_password_isolation", "shell_rachi_session_lock_password_isolation", "shell_none_plugin_permission_denied", "shell_rachi_plugin_permission_denied"]),
     ("live", LIVE_BIOS, ["live_boots_rachios", "install_erase_bios", "install_resume_bios_initramfs"]),
     ("live", INSTALLS_ONLY, ["install_secure_boot", "install_luks", "install_resume_after_failure"]),
     ("live", INSTALLS_ON_BIOS, ["install_hibernate_resume"]),

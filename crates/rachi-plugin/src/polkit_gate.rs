@@ -140,6 +140,22 @@ mod tests {
     }
 
     #[test]
+    fn a_caller_that_is_gone_is_refused_with_code_3() {
+        let root = tempfile::tempdir().unwrap();
+        let permissions = format!(r#"{{"polkit":["{ACTION}"]}}"#);
+        let mut authority = gated(root.path(), &permissions, Answer::Allowed);
+        authority.callers.0.insert(":1.3", 30);
+        let question = Question::new(":1.3", ACTION, false);
+        let error = zbus::block_on(authority.check(&question)).unwrap_err();
+        assert_eq!(error.id(), "auth.required");
+        assert_eq!(error.details()["right"], format!("polkit:{ACTION}"));
+        assert!(
+            authority.inner.asked().is_empty(),
+            "polkit must not be asked"
+        );
+    }
+
+    #[test]
     fn declared_action_reaches_polkit() {
         let root = tempfile::tempdir().unwrap();
         let permissions = format!(r#"{{"polkit":["{ACTION}"]}}"#);
