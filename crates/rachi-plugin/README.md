@@ -13,6 +13,7 @@ receipt, the install transaction, update, rollback, uninstall and the scaffold o
 | `ipc_gate` | `PluginIpcGate`: `rachi_ipc::gate::Gate` over `Admission` for a daemon. The daemon gives a `Policy` (the right of a subscription, `fn(topic) -> Right` for a request); a denied peer gets `auth.required` with `details.right` `ipc:wm.window_action`. `user_gate(system, policy)` makes the gate of a user's daemon: plugins of the user and of `system`, the control groups always from the real `/proc` (a test root given to the daemon has none) | written |
 | `denials` | the journal of denials: `DenialJournal::record`, `read`; the last 64 in `plugin-denials.json` in the user state directory (`UserPaths::plugin_denials_file`), replaced whole through temp + `rename`; the doctor finding `plugin.permission_denied` reads it | written |
 | `validate` | `validate(&Manifest) -> Vec<Finding>`, the static rules of `rachi plugin validate`; ids `plugin.manifest_*` | written |
+| `qml` | `validate_qml(dir) -> Vec<Finding>`: the QML half of `rachi plugin validate <dir>`. Every `.qml`, `.js`, `.mjs` file under the directory is read with `rachi_qml_lint::plugin::check_source`, the checker of `rachi-dev qml-lint`; ids `plugin.qml_runtime_boundary`, `plugin.qml_js_loop`, `plugin.qml_js_function_length`, and `plugin.file_not_checked` for what was not read. `read_text(path, limit)`: a regular file as text, never through a symlink, never past the limit. See «QML of a plugin» below | written |
 | `permissions` | the allowlist rows (`ipc`, `polkit`) a right must expand to | written |
 | `negative_tests` | `TABLE`: every right kind (`ipc`, `polkit`) -> the name of the test of its negative branch (a plugin without the right gets code 3); `kind_of(&Right)` is an exhaustive `match`. `every_permission_kind_has_a_negative_test` fails when a kind of `permissions::ALLOWLIST` or a `Right` variant has no row, or a named `fn` is missing from the workspace sources (ADR-0041 p. 6) | written |
 | `receipt` | `Receipt` (`schemaVersion`, id, version, files with `sha256`/mode/size, components), `read` -> `ReceiptState`, atomic `write`; paths come from `rachi-paths` | written |
@@ -151,3 +152,36 @@ written outside the runtime directory, so a logout or reboot leaves nothing. The
 ## Licence
 
 MIT OR Apache-2.0.
+
+## QML of a plugin
+
+`qml::validate_qml(dir)` walks the plugin directory and gives each `.qml`, `.js` and `.mjs` file (extension matched
+without case) to `rachi-qml-lint`, the library `rachi-dev qml-lint` uses. Evidence is `<file>:<line>: <message>`,
+the file relative to the plugin directory.
+
+| Finding | Means |
+|---|---|
+| `plugin.qml_runtime_boundary` | `Process`, `XMLHttpRequest`, a string starting with `file:`, `http:` or `https:`, or `Quickshell.Io` |
+| `plugin.qml_js_loop` | a loop: `for (`, `while (`, `.forEach(`, `.map(`, `.filter(`, ... |
+| `plugin.qml_js_function_length` | a JS function of more than 15 lines |
+| `plugin.file_not_checked` | something the walk did not read, so the plugin cannot pass: a symlink of any name (never followed, so nothing outside the directory is read), a file with a checked extension that is not regular (a pipe, a device; never opened), larger than 1 MiB, not UTF-8 or unreadable; an unreadable directory; a directory more than 16 levels deep; more than 4096 entries |
+
+Which rules and why: the runtime boundary (ADR-0018 p. 7; 05.3 and 05.4 name `Quickshell.Io`, `Process`,
+`XMLHttpRequest` and `file:`/`http:` loads) applies, and no file name exempts a file: the repository's exception
+list and its test exemptions are paths of the repository, and a plugin chooses its own paths. The import list,
+the literal rules and the accessibility rules of `rachi-dev qml-lint` are rules of the files of `Rachi.Ui`
+(05.2, 17.2, 23.2); the spec does not ask them of a plugin, so they are not applied.
+
+Where it runs: `rachi plugin validate <dir>` only. `install` and `update` check the manifest (`validate`) and the
+file whitelist as before and do not read QML; `validate --installed` compares files with the receipt and does not
+read QML either.
+
+This is a static check of our own plugins, not a sandbox (ADR-0041 p. 8, ADR-0038): a plugin runs in the shell
+process, bounded only by the surface of the host API, and a text rule misses what does not look like its pattern
+(the list is in `crates/rachi-qml-lint/README.md`). The file is looked at and then opened, so a file swapped
+between the two steps is read as whatever it became, up to the size limit; that is acceptable for a check a
+developer and CI run on a source tree, and is one more reason it is not a security boundary.
+
+Tests: `tests/qml.rs` (the walk: symlinks, size, encoding, depth, pipes), fixtures `tests/fixtures/qml/<name>`
+(one plugin per violation and a clean one), and through the binary `tools/rachi/tests/plugin_qml.rs`
+(`evil_plugin_*`, `repo_plugins_pass_validate`).

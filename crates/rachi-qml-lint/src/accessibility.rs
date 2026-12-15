@@ -2,9 +2,9 @@
 //! component sets `Accessible.role` and `Accessible.name`, and the name comes from the one property
 //! `accessibleName`.
 
-use super::rules::is_ui_file;
-use super::tokens::{Kind, Token, tokenize};
-use super::{Finding, QmlLintRule};
+use crate::rules::is_ui_file;
+use crate::tokens::{Kind, Token, tokenize};
+use crate::{Finding, QmlLintRule};
 
 /// Interactive when written without a prefix: the Qt Quick input items.
 const QUICK_INTERACTIVE: &[&str] = &["MouseArea", "TapHandler", "TextInput", "TextEdit"];

@@ -1,7 +1,7 @@
 //! Import rules of `Rachi.Ui` (05.2): the library knows Qt Quick and nothing of its hosts.
 
-use super::imports::parse_header;
-use super::{Finding, QmlLintRule};
+use crate::imports::parse_header;
+use crate::{Finding, QmlLintRule};
 
 /// Where the `Rachi.Ui` module lives, relative to the repository root.
 pub const UI_DIR: &str = "qml/Rachi/Ui/";

@@ -742,6 +742,26 @@ expression: report
               "const": "plugin.installed_manifest_unreadable",
               "description": "The manifest of an installed plugin cannot be read.",
               "type": "string"
+            },
+            {
+              "const": "plugin.qml_runtime_boundary",
+              "description": "`Process`, `XMLHttpRequest`, a `file:`/`http:`/`https:` load or `Quickshell.Io` in the QML or\nJavaScript of the plugin (ADR-0018 p. 7, 05.4).",
+              "type": "string"
+            },
+            {
+              "const": "plugin.qml_js_loop",
+              "description": "A loop in the QML or JavaScript of the plugin: `for`, `while`, `forEach`, `map`, ...",
+              "type": "string"
+            },
+            {
+              "const": "plugin.qml_js_function_length",
+              "description": "A JS function of more than 15 lines in the plugin.",
+              "type": "string"
+            },
+            {
+              "const": "plugin.file_not_checked",
+              "description": "A file or directory of the plugin that `validate` did not read: a symlink (never followed), not a\nregular file, too large, not UTF-8, unreadable, too deep, or past the entry limit.",
+              "type": "string"
             }
           ]
         }

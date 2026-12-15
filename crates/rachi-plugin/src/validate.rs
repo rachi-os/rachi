@@ -58,6 +58,20 @@ pub enum FindingId {
     /// The manifest of an installed plugin cannot be read.
     #[serde(rename = "plugin.installed_manifest_unreadable")]
     ManifestUnreadable,
+    /// `Process`, `XMLHttpRequest`, a `file:`/`http:`/`https:` load or `Quickshell.Io` in the QML or
+    /// JavaScript of the plugin (ADR-0018 p. 7, 05.4).
+    #[serde(rename = "plugin.qml_runtime_boundary")]
+    QmlRuntimeBoundary,
+    /// A loop in the QML or JavaScript of the plugin: `for`, `while`, `forEach`, `map`, ...
+    #[serde(rename = "plugin.qml_js_loop")]
+    QmlJsLoop,
+    /// A JS function of more than 15 lines in the plugin.
+    #[serde(rename = "plugin.qml_js_function_length")]
+    QmlJsFunctionLength,
+    /// A file or directory of the plugin that `validate` did not read: a symlink (never followed), not a
+    /// regular file, too large, not UTF-8, unreadable, too deep, or past the entry limit.
+    #[serde(rename = "plugin.file_not_checked")]
+    FileNotChecked,
 }
 
 impl FindingId {
@@ -77,6 +91,10 @@ impl FindingId {
             Self::ReceiptFileMissing => "plugin.receipt_file_missing",
             Self::ReceiptFileExtra => "plugin.receipt_file_extra",
             Self::ManifestUnreadable => "plugin.installed_manifest_unreadable",
+            Self::QmlRuntimeBoundary => "plugin.qml_runtime_boundary",
+            Self::QmlJsLoop => "plugin.qml_js_loop",
+            Self::QmlJsFunctionLength => "plugin.qml_js_function_length",
+            Self::FileNotChecked => "plugin.file_not_checked",
         }
     }
 

@@ -5,9 +5,8 @@ use std::process::Command;
 
 use rachi_agent::AgentError;
 
-use super::rules::SINGLETON_FILES;
-use super::{Finding, QmlLintRule};
 use crate::errors;
+use rachi_qml_lint::{Finding, QmlLintRule, SINGLETON_FILES};
 
 /// Warning text of the Qt 6.12 qmllint about a module directory with `pragma Singleton`:
 /// the qmldir declares the singletons, qmllint does not see it for files of the module itself.

@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture.evil-adapter-name",
+  "version": "0.1.0",
+  "api": "1",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Widget.qml" },
+  "barWidget": {
+    "displayName": "Fixture",
+    "category": "system",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "priority": 50,
+    "activity": "always"
+  }
+}

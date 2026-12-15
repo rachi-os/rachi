@@ -18,6 +18,7 @@ pub mod negative_tests;
 pub mod pending;
 pub mod permissions;
 pub mod polkit_gate;
+pub mod qml;
 pub mod receipt;
 pub mod revision;
 pub mod scaffold;

@@ -16,7 +16,8 @@ Every command takes `--json` and follows the agent contract of `rachi-agent`.
 
 ## qml-lint and Qt
 
-The import rules are read in Rust and need no Qt. `qmllint` is found through `qmake6 -query QT_INSTALL_BINS`;
+The rules read in Rust are the library `crates/rachi-qml-lint` (shared with `rachi plugin validate`) and need no Qt;
+this tool walks the tree, calls it and wraps `qmllint`. `qmllint` is found through `qmake6 -query QT_INSTALL_BINS`;
 without it that half is skipped with a report (`qmllint: skipped`, exit 0), and `REQUIRE_QT=1` (CI) turns the skip
 into a finding (exit 4). `qmllint` runs with `-I qml` over every `.qml` file except `qml/experiments/shell/`
 (it needs a built plugin and Quickshell). The one message that is not an error is Qt 6.12's «not declared as
@@ -25,6 +26,8 @@ violation, are in `tests/qml_lint_fixtures/`; the import rules are tested withou
 where `qmake6` exists. The QML tests themselves run with `mise run qmltest` (`scripts/qmltest.sh`).
 
 ## qml-lint rules (read in Rust from a small tokenizer, no Qt)
+
+The code of this section is `crates/rachi-qml-lint`; what a plugin is checked with is in its README.
 
 Runtime boundary (ADR-0018 p. 7), every `.qml` file under `qml/` except the exception list:
 
@@ -36,7 +39,7 @@ Runtime boundary (ADR-0018 p. 7), every `.qml` file under `qml/` except the exce
   `.findIndex`. Operationally «a loop over model data» is any loop: QML has no data of its own that is not
   model data, so lists are drawn by a model/`Repeater` or filled by Rust.
 - Exempt from the two JS rules only: `qml/tests/` and `tst_*.qml` (tests are not shipped).
-- Exception list (`HOST_ADAPTERS` in `boundary.rs`, exactly five paths, exempt from every rule of this group):
+- Exception list (`HOST_ADAPTERS` in `crates/rachi-qml-lint/src/boundary.rs`, exactly five paths, exempt from every rule of this group):
   `qml/experiments/FixtureHost.qml` (the fixture host, reads `Theme.json` through `XMLHttpRequest`) and
   `qml/experiments/shell/ShellHost.qml` (the shell adapter, `Quickshell.Io.Socket`). Their key-walk loop in
   `fill` conflicts with ADR-0018 p. 7 and is kept passing only by this list: 05.2 open question 4, variant (a),
@@ -80,6 +83,10 @@ Accessibility, only in files of `Rachi.Ui` (components README, rule 5 and API co
   allowed there; `qmllint` still runs on them). A `Rachi.Ui` file may not import from it (`import-not-allowed`).
 
 Not scanned: `.js` files (the loop and boundary rules read `.qml` only) and comments.
+
+Plugins of the repository: the directories of `rachi_qml_lint::REPO_PLUGIN_DIRS` (empty now: no plugin ships from
+the repository yet) are walked too, their `.qml`, `.js` and `.mjs` files read with the plugin rules (the runtime
+boundary with no exemption by path), and kept from `qmllint`, which cannot resolve what the shell gives a plugin.
 
 ## Check
 

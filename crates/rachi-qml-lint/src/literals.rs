@@ -1,10 +1,10 @@
 //! Literal rules of `Rachi.Ui` (17.2, 23.2): values come from tokens, text from `I18n.t`, direction from
 //! the root through `LayoutMirroring`.
 
-use super::imports::parse_header;
-use super::rules::is_ui_file;
-use super::tokens::{Kind, Token, tokenize};
-use super::{Finding, QmlLintRule};
+use crate::imports::parse_header;
+use crate::rules::is_ui_file;
+use crate::tokens::{Kind, Token, tokenize};
+use crate::{Finding, QmlLintRule};
 
 /// Allowed everywhere: 0 and 1 (indexes, flags, opacity 0 and 1, scale 1). Any other number is a finding,
 /// except the accessibility minima below.

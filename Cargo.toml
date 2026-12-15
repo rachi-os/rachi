@@ -19,6 +19,7 @@ rachi-idle-daemon = { path = "crates/rachi-idle-daemon", version = "0.0.0" }
 rachi-lock-core = { path = "crates/rachi-lock-core", version = "0.0.0" }
 rachi-paths = { path = "crates/rachi-paths", version = "0.0.0" }
 rachi-xkb = { path = "crates/rachi-xkb", version = "0.0.0" }
+rachi-qml-lint = { path = "crates/rachi-qml-lint", version = "0.0.0" }
 rachi-caps = { path = "crates/rachi-caps", version = "0.0.0" }
 rachi-boot = { path = "crates/rachi-boot", version = "0.0.0" }
 rachi-host = { path = "crates/rachi-host", version = "0.0.0" }

@@ -1,72 +1,22 @@
 //! `qml-lint`: the import, runtime-boundary and literal rules (05.2, ADR-0018, 17.2, 23.2) and `qmllint`
 //! with warnings as errors.
 //!
-//! The import rules are read in Rust and need no Qt. `qmllint` is found through `qmake6 -query`;
+//! The rules read in Rust are the library `rachi-qml-lint` (shared with `rachi plugin validate`) and need no Qt. `qmllint` is found through `qmake6 -query`;
 //! when it is missing that half is skipped with a report, unless `REQUIRE_QT=1` (CI) turns the skip
 //! into a finding.
 
-mod accessibility;
-mod boundary;
-mod imports;
-mod literals;
 mod qmllint;
-mod rules;
-mod tokens;
 
 use std::fs;
 use std::path::Path;
 
 use rachi_agent::{AgentError, Report};
+use rachi_qml_lint::{Finding, QmlLintRule, REPO_PLUGIN_DIRS, check_source, plugin};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::errors;
 use crate::lint::{collect_files, relative_path};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-#[serde(rename_all = "kebab-case")]
-pub enum QmlLintRule {
-    /// `Rachi.*` or `Quickshell*` imported inside `Rachi.Ui`.
-    HostImport,
-    /// A module outside the allowed four.
-    ImportNotAllowed,
-    /// A singleton importing more than `QtQuick`.
-    SingletonImport,
-    /// Any warning or error of `qmllint`, except the whitelisted false positive.
-    QmllintWarning,
-    /// `qmllint` is missing and `REQUIRE_QT=1`.
-    QtMissing,
-    /// `Process`, `XMLHttpRequest`, a `file:`/`http:`/`https:` load or `Quickshell.Io` outside the host adapters.
-    RuntimeBoundary,
-    /// A JS function of more than 15 lines.
-    JsFunctionLength,
-    /// A loop in QML: `for`, `while`, `forEach`, `map`, ...
-    JsLoop,
-    /// A number in `Rachi.Ui` that is not a token or an allowed minimum.
-    NumericLiteral,
-    /// Horizontal position through `x` in `Rachi.Ui`.
-    HorizontalX,
-    /// A comparison with `Qt.LeftToRight`/`Qt.RightToLeft` in `Rachi.Ui`.
-    DirectionCompare,
-    /// A string literal in a user-facing property outside `I18n.t`.
-    UserStringLiteral,
-    /// `qsTr` and its relatives.
-    QtTranslation,
-    /// An interactive element in `Rachi.Ui` without `Accessible.role` or `Accessible.name`.
-    InteractiveWithoutAccessible,
-    /// `Accessible.name` not bound to the one property `accessibleName`, or the property is not declared.
-    AccessibleNameSource,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
-pub struct Finding {
-    /// Relative to the root, forward slashes.
-    pub file: String,
-    /// 0 when the message names no line.
-    pub line: usize,
-    pub rule: QmlLintRule,
-    pub message: String,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
@@ -96,6 +46,26 @@ const UNLINTED_DIRS: &[&str] = &[
 /// Where QML lives: the shared tree, the lock screen and the shell, Quickshell apps of their own.
 const QML_DIRS: &[&str] = &["qml", "apps/rachi-lock", "apps/rachi-shell"];
 
+/// A file of a plugin of the repository: read with the plugin rules (no path exempts it) and kept from
+/// `qmllint`, which cannot resolve the modules a plugin gets from the shell.
+fn in_plugin_dir(relative: &str, plugin_dirs: &[&str]) -> bool {
+    plugin_dirs.iter().any(|directory| {
+        relative
+            .strip_prefix(directory)
+            .is_some_and(|rest| rest.starts_with('/'))
+    })
+}
+
+/// The findings of the rules read in Rust for one file, and whether `qmllint` gets the file too.
+fn check_file(relative: &str, source: &str, plugin_dirs: &[&str]) -> (Vec<Finding>, bool) {
+    if in_plugin_dir(relative, plugin_dirs) {
+        return (plugin::check_source(relative, source), false);
+    }
+    let for_qmllint =
+        relative.ends_with(".qml") && !UNLINTED_DIRS.iter().any(|dir| relative.starts_with(dir));
+    (check_source(relative, source), for_qmllint)
+}
+
 pub fn run(root: Option<&Path>) -> Result<Report<QmlLintOutput>, AgentError> {
     let root = root.unwrap_or(Path::new("."));
     if !root.is_dir() {
@@ -110,17 +80,20 @@ pub fn run(root: Option<&Path>) -> Result<Report<QmlLintOutput>, AgentError> {
     for directory in QML_DIRS {
         collect_files(&root.join(directory), "qml", &mut paths)?;
     }
+    for directory in REPO_PLUGIN_DIRS {
+        for extension in plugin::EXTENSIONS {
+            collect_files(&root.join(directory), extension, &mut paths)?;
+        }
+    }
     paths.sort();
     let mut findings = Vec::new();
     let mut files = Vec::new();
     for path in paths {
         let relative = relative_path(root, &path);
         let source = fs::read_to_string(&path).map_err(|cause| errors::io_failed(&path, cause))?;
-        findings.extend(rules::check_imports(&relative, &source));
-        findings.extend(boundary::check_boundary(&relative, &source));
-        findings.extend(literals::check_literals(&relative, &source));
-        findings.extend(accessibility::check_accessibility(&relative, &source));
-        if !UNLINTED_DIRS.iter().any(|dir| relative.starts_with(dir)) {
+        let (found, for_qmllint) = check_file(&relative, &source, REPO_PLUGIN_DIRS);
+        findings.extend(found);
+        if for_qmllint {
             files.push(relative);
         }
     }
@@ -174,5 +147,60 @@ fn report(
         Report::ok(data, text)
     } else {
         Report::problems(data, text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ADAPTER_LIKE: &str =
+        "import Quickshell.Io\nItem { function f() { for (const a of b) {} } }";
+
+    fn rules(relative: &str, plugin_dirs: &[&str]) -> Vec<QmlLintRule> {
+        check_file(relative, ADAPTER_LIKE, plugin_dirs)
+            .0
+            .into_iter()
+            .map(|finding| finding.rule)
+            .collect()
+    }
+
+    #[test]
+    fn a_file_of_a_repository_plugin_gets_the_plugin_rules_and_no_qmllint() {
+        let dirs = ["plugins/clock"];
+        for file in [
+            "plugins/clock/Widget.qml",
+            "plugins/clock/tst_widget.qml",
+            "plugins/clock/lib/net.js",
+        ] {
+            assert_eq!(
+                rules(file, &dirs),
+                [QmlLintRule::RuntimeBoundary, QmlLintRule::JsLoop],
+                "{file}"
+            );
+            assert!(!check_file(file, ADAPTER_LIKE, &dirs).1, "{file}");
+        }
+    }
+
+    #[test]
+    fn a_directory_that_only_starts_like_a_plugin_is_not_one() {
+        assert!(!in_plugin_dir(
+            "plugins/clock-old/Widget.qml",
+            &["plugins/clock"]
+        ));
+        assert!(!in_plugin_dir("plugins/clock", &["plugins/clock"]));
+    }
+
+    #[test]
+    fn other_files_keep_the_repository_rules() {
+        let dirs = ["plugins/clock"];
+        assert!(rules("qml/experiments/FixtureHost.qml", &dirs).is_empty());
+        assert!(check_file("qml/App.qml", "Item {}", &dirs).1);
+        assert!(!check_file("apps/rachi-shell/Bar.qml", "Item {}", &dirs).1);
+    }
+
+    #[test]
+    fn the_list_of_repository_plugins_is_empty_until_the_first_one_lands() {
+        assert_eq!(REPO_PLUGIN_DIRS, &[] as &[&str]);
     }
 }

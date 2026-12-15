@@ -1,11 +1,14 @@
 //! `rachi plugin validate [<dir>] [--installed]`: findings are a report, code 4, not an error.
+//!
+//! A directory is checked twice: the manifest by `rachi_plugin::validate`, the QML and JavaScript files by
+//! `rachi_plugin::qml` (the checker of `rachi-dev qml-lint`). Static, for our own plugins; not a sandbox.
 
-use std::fs;
 use std::path::Path;
 
 use rachi_agent::{AgentError, Report};
 use rachi_plugin::installed::scan;
 use rachi_plugin::manifest::Manifest;
+use rachi_plugin::qml::{read_text, validate_qml};
 use rachi_plugin::validate::{Finding, validate};
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -24,9 +27,14 @@ pub struct Validated {
     pub findings: Vec<Finding>,
 }
 
+/// A manifest is a page of JSON; more than this is not read.
+const MAX_MANIFEST_BYTES: u64 = 1024 * 1024;
+
+/// The manifest of the directory. A `manifest.json` that is a symlink, not a regular file or too large is
+/// refused, not read.
 fn manifest_of(directory: &Path) -> Result<Manifest, AgentError> {
     let file = directory.join("manifest.json");
-    let text = fs::read_to_string(&file).map_err(|cause| {
+    let text = read_text(&file, MAX_MANIFEST_BYTES).map_err(|cause| {
         AgentError::invalid_input(format!("{}: {cause}", file.display()))
             .detail("argument", "path")
             .detail("value", directory.display().to_string())
@@ -41,10 +49,11 @@ pub fn run(
     environment: &Environment,
 ) -> Result<Report<Value>, AgentError> {
     let (target, findings) = match path {
-        Some(directory) if !installed => (
-            directory.display().to_string(),
-            validate(&manifest_of(directory)?),
-        ),
+        Some(directory) if !installed => {
+            let mut findings = validate(&manifest_of(directory)?);
+            findings.extend(validate_qml(directory));
+            (directory.display().to_string(), findings)
+        }
         _ => {
             let user = user_paths(environment);
             let findings = places(user.as_ref(), &environment.system)

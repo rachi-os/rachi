@@ -1,9 +1,9 @@
 //! The runtime boundary of QML (ADR-0018 p. 7): QML draws and binds, Rust does the work. No process, no
 //! network, no file read in QML, and no logic over data in JS functions.
 
-use super::rules::{TESTING_DIR, is_ui_file};
-use super::tokens::{Kind, Token, tokenize};
-use super::{Finding, QmlLintRule};
+use crate::rules::{TESTING_DIR, is_ui_file};
+use crate::tokens::{Kind, Token, tokenize};
+use crate::{Finding, QmlLintRule};
 
 /// The host adapters, the only files that may cross the boundary. Paths, not globs.
 ///
@@ -57,11 +57,20 @@ pub fn check_boundary(relative_file: &str, source: &str) -> Vec<Finding> {
         return Vec::new();
     }
     let tokens = tokenize(source);
-    let mut findings = runtime_findings(relative_file, &tokens);
+    let mut findings = runtime_findings(relative_file, &tokens, !is_ui_file(relative_file));
     if !is_test_file(relative_file) {
         findings.extend(loop_findings(relative_file, &tokens));
         findings.extend(length_findings(relative_file, &tokens));
     }
+    findings
+}
+
+/// Every rule of this module with no exemption by path: for files whose names their author chooses (a plugin).
+pub fn check_everywhere(file: &str, source: &str) -> Vec<Finding> {
+    let tokens = tokenize(source);
+    let mut findings = runtime_findings(file, &tokens, true);
+    findings.extend(loop_findings(file, &tokens));
+    findings.extend(length_findings(file, &tokens));
     findings
 }
 
@@ -74,14 +83,15 @@ fn finding(file: &str, line: usize, rule: QmlLintRule, message: String) -> Findi
     }
 }
 
-fn runtime_findings(file: &str, tokens: &[Token]) -> Vec<Finding> {
+/// `quickshell_io` is false where the import rules report `Quickshell.Io` already (inside `Rachi.Ui`).
+fn runtime_findings(file: &str, tokens: &[Token], quickshell_io: bool) -> Vec<Finding> {
     let mut findings = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
         let what = match token.kind {
             Kind::Ident if FORBIDDEN_TYPES.contains(&token.text.as_str()) => {
                 Some(token.text.clone())
             }
-            Kind::Ident if !is_ui_file(file) && is_quickshell_io(tokens, index) => {
+            Kind::Ident if quickshell_io && is_quickshell_io(tokens, index) => {
                 Some("Quickshell.Io".to_owned())
             }
             Kind::Text => string_scheme(&token.text),
@@ -142,12 +152,13 @@ fn loop_findings(file: &str, tokens: &[Token]) -> Vec<Finding> {
 }
 
 fn length_findings(file: &str, tokens: &[Token]) -> Vec<Finding> {
+    let closing_lines = closing_lines(tokens);
     let mut findings = Vec::new();
     for (index, token) in tokens.iter().enumerate() {
         if !(token.kind == Kind::Ident && token.text == "function") {
             continue;
         }
-        let Some(last_line) = closing_line(tokens, index) else {
+        let Some(last_line) = closing_lines[index] else {
             continue;
         };
         let lines = last_line - token.line + 1;
@@ -163,21 +174,29 @@ fn length_findings(file: &str, tokens: &[Token]) -> Vec<Finding> {
     findings
 }
 
-/// The line of the `}` that closes the body of the function starting at `index`.
-fn closing_line(tokens: &[Token], index: usize) -> Option<usize> {
-    let open = tokens[index..].iter().position(|token| token.is("{"))? + index;
-    let mut depth = 0;
-    for token in &tokens[open..] {
+/// For every token: the line of the `}` that closes the first `{` at or after it, `None` when there is no
+/// such brace or it is never closed. One pass, so a file of unclosed braces costs no more than a clean one.
+fn closing_lines(tokens: &[Token]) -> Vec<Option<usize>> {
+    let mut closing_of_open: Vec<Option<usize>> = vec![None; tokens.len()];
+    let mut open_braces = Vec::new();
+    for (index, token) in tokens.iter().enumerate() {
         if token.is("{") {
-            depth += 1;
-        } else if token.is("}") {
-            depth -= 1;
-            if depth == 0 {
-                return Some(token.line);
-            }
+            open_braces.push(index);
+        } else if token.is("}")
+            && let Some(open) = open_braces.pop()
+        {
+            closing_of_open[open] = Some(token.line);
         }
     }
-    None
+    let mut lines = vec![None; tokens.len()];
+    let mut next = None;
+    for index in (0..tokens.len()).rev() {
+        if tokens[index].is("{") {
+            next = closing_of_open[index];
+        }
+        lines[index] = next;
+    }
+    lines
 }
 
 #[cfg(test)]
