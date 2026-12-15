@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a live image from a profile under distributions/arch/iso/.
 #
-#   iso-build.sh <profile> <out-dir> [--installer <binary> --packages <dir>] [--test-agent <binary>]
+#   iso-build.sh <profile> <out-dir> [--packages <dir>] [--installer <binary>] [--test-agent <binary>]
 #
 # Needs root and archiso, so it runs in CI or in a privileged Arch container,
 # never on a developer's host.
@@ -9,15 +9,23 @@
 # --installer puts rachi-install on the image together with a package
 # repository holding everything an installation needs, so installing works
 # without a network. The list of packages is asked of the installer itself.
-# --packages names a directory with those of them that are no package of the
-# distribution: the packages `rachi` and `rachi-mod-wm-niri` of scripts/build-package.sh.
+# It needs --packages.
+#
+# --packages names a directory with the packages that are no package of the
+# distribution: `rachi`, `rachi-mod-wm-niri` and `rachi-mod-shell-rachi` of
+# scripts/build-package.sh. The live system itself gets every one of them,
+# installed like the packages of packages.x86_64 (the lock and the shell are
+# tried on the live session), and the installer's repository carries them too.
+#
+# At the end it prints what the image weighs: the image, the compressed root
+# and the root unpacked, and the installed size of what the shell brought.
 #
 # --test-agent makes the test image: it also carries the guest agent of the
 # VM harness, logs to the serial console, and has answers with known
 # passwords for trying the installer. None of that is in a release image.
 set -euo pipefail
 
-usage="usage: iso-build.sh <profile> <out-dir> [--installer <binary> --packages <dir>] [--test-agent <binary>]"
+usage="usage: iso-build.sh <profile> <out-dir> [--packages <dir>] [--installer <binary>] [--test-agent <binary>]"
 profile_name="${1:?$usage}"
 out_dir="$(realpath -m "${2:?$usage}")"
 shift 2
@@ -44,6 +52,27 @@ chmod 755 "$work"
 trap 'rm -rf "$work"' EXIT
 cp -a "$source_profile" "$work/profile"
 root="$work/profile/airootfs"
+
+if [ -n "$own_packages" ]; then
+    # A repository of our packages beside the profile, named last in its pacman.conf:
+    # mkarchiso installs them with the rest. They are not signed, so this one repository
+    # asks for no signature.
+    own_repository="$work/own-repo"
+    mkdir "$own_repository"
+    cp "$own_packages"/*.pkg.tar.zst "$own_repository/"
+    repo-add --quiet "$own_repository/rachi-own.db.tar.zst" "$own_repository"/*.pkg.tar.zst
+    printf '\n[rachi-own]\nSigLevel = Optional TrustAll\nServer = file://%s\n' "$own_repository" >> "$work/profile/pacman.conf"
+    {
+        echo
+        echo "# Our own packages (iso-build.sh --packages)."
+        for file in "$own_packages"/*.pkg.tar.zst; do pacman -Qpq "$file"; done
+    } >> "$work/profile/packages.x86_64"
+    # Our packages keep their version from one build to the next, so a copy an earlier
+    # build left in the package cache has the same name and other content.
+    while read -r cache_dir; do
+        for file in "$own_packages"/*.pkg.tar.zst; do rm -f "$cache_dir/$(basename "$file")"; done
+    done < <(pacman-conf CacheDir)
+fi
 
 if [ -n "$installer" ]; then
     install -D -m 0755 "$installer" "$root/usr/local/bin/rachi-install"
@@ -125,3 +154,17 @@ fi
 mkdir -p "$out_dir"
 mkarchiso -v -w "$work/build" -o "$out_dir" "$work/profile"
 ls -lh "$out_dir"/*.iso
+
+# What the image weighs, to compare one run with another; never a reason to fail.
+{
+    echo "== size of the image"
+    du --block-size=M "$out_dir"/*.iso
+    find "$work/build/iso" -name 'airootfs.sfs' -exec du --block-size=M {} +
+    live_root="$work/build/x86_64/airootfs"
+    echo "root of the live system, unpacked: $(du -s --block-size=M "$live_root" | cut -f1), $(pacman --root "$live_root" -Qq | wc -l) packages"
+    echo "== installed size of what the shell needs"
+    LC_ALL=C pacman --root "$live_root" -Qi quickshell qt6-base qt6-declarative qt6-wayland qt6-svg \
+        inter-font ttf-jetbrains-mono ttf-nerd-fonts-symbols ttf-nerd-fonts-symbols-mono \
+        rachi rachi-mod-wm-niri rachi-mod-shell-rachi \
+        | awk -F' *: ' '$1 == "Name" { name = $2 } $1 == "Installed Size" { print name ": " $2 }'
+} || true

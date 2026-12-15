@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Checks what the packages are made of without makepkg: the file list of
-# `rachi-mod-wm-niri`, its licence line, and that `rachi` has no bridge.
+# `rachi-mod-wm-niri`, its licence line, and that `rachi` has no bridge; what
+# `rachi-mod-shell-rachi` takes from apps/rachi-shell; that the live image
+# names what the shell needs.
 # makepkg itself runs in CI (scripts/build-package.sh).
 # shellcheck disable=SC2016
 set -euo pipefail
@@ -34,7 +36,61 @@ expect "the licence file is the GPL" grep -q 'GNU GENERAL PUBLIC LICENSE' tools/
 expect "rachi has no bridge program" bash -c "! grep -q 'rachi-niri-bridge' $rachi_files"
 expect "rachi does not ship the niri manifest" bash -c "! grep -q 'modules/wm/niri' $rachi_files"
 expect "the rachi licence list has no GPL" bash -c "! grep -q 'GPL' distributions/arch/packaging/rachi/PKGBUILD"
-expect "build-package.sh builds both packages" grep -qF 'for package in rachi rachi-mod-wm-niri' scripts/build-package.sh
+expect "build-package.sh builds the three packages" \
+    grep -qxF 'all_packages=(rachi rachi-mod-wm-niri rachi-mod-shell-rachi)' scripts/build-package.sh
+for package in rachi rachi-mod-wm-niri rachi-mod-shell-rachi; do
+    expect "the package $package has a PKGBUILD and a README" \
+        test -f "distributions/arch/packaging/$package/PKGBUILD" -a -f "distributions/arch/packaging/$package/README.md"
+done
+
+# The shell package: the configuration of apps/rachi-shell beside its manifest, and no program.
+shell_package=distributions/arch/packaging/rachi-mod-shell-rachi/PKGBUILD
+shell_source=apps/rachi-shell
+expect "the package is named rachi-mod-shell-rachi" grep -qxF 'pkgname=rachi-mod-shell-rachi' "$shell_package"
+expect "the shell package depends on rachi and quickshell" grep -qxF 'depends=(rachi quickshell)' "$shell_package"
+expect "the shell package installs the manifest where rachi-module reads it" \
+    grep -qF '"$pkgdir/usr/share/rachi/modules/shell/rachi.toml"' "$shell_package"
+expect "the shell package installs the configuration to /usr/share/rachi/shell" \
+    grep -qF '"$pkgdir/usr/share/rachi/shell/$file"' "$shell_package"
+expect "the shell package takes the entry and the modules, nothing else" \
+    grep -qF 'find shell.qml Rachi -type f' "$shell_package"
+expect "the shell package installs no program" bash -c "! grep -q 'usr/bin' $shell_package"
+expect "the shell manifest exists" test -f distributions/arch/packaging/modules/shell/rachi.toml
+expect "rachi does not ship the shell manifest or the shell" \
+    bash -c "! grep -q -e 'modules/shell' -e 'apps/rachi-shell' -e 'share/rachi/shell' $rachi_files"
+expect "build-package.sh hands the shell's files to the package" \
+    grep -qxF 'cp -r apps/rachi-shell "$work/repo/apps/rachi-shell"' scripts/build-package.sh
+expect "the shell has its entry" test -f "$shell_source/shell.qml"
+shell_files="$(cd "$shell_source" && find shell.qml Rachi -type f | sort)"
+expect "what the shell package takes is QML and qmldir files only" \
+    bash -c "! grep -vE '(\.qml|/qmldir)\$' <<< '$shell_files'"
+# A module the entry or another module imports must be in the package, with its qmldir.
+while read -r module; do
+    expect "the module $module is in the package" grep -qxF "$(tr . / <<< "$module")/qmldir" <<< "$shell_files"
+done < <(grep -rhoE '^import Rachi\.Shell\.[A-Za-z.]+' "$shell_source/shell.qml" "$shell_source/Rachi" | sed 's/^import //' | sort -u)
+while read -r qmldir; do
+    while read -r file; do
+        expect "$qmldir names a file that exists: $file" test -f "$shell_source/$(dirname "$qmldir")/$file"
+    done < <(awk '$NF ~ /\.qml$/ { print $NF }' "$shell_source/$qmldir")
+done < <(grep '/qmldir$' <<< "$shell_files")
+
+# The live image: what runs the shell and the lock, and the fonts of the design tokens.
+image_packages=distributions/arch/iso/rachios/packages.x86_64
+for package in quickshell qt6-declarative qt6-wayland qt6-svg pam swayidle \
+    inter-font ttf-jetbrains-mono ttf-nerd-fonts-symbols ttf-nerd-fonts-symbols-mono noto-fonts; do
+    expect "the live image has $package" grep -qxF "$package" "$image_packages"
+done
+# The stand-ins stay until what replaces each of them is accepted.
+for package in waybar fuzzel mako swaybg swaylock swayidle; do
+    expect "the live image keeps the temporary $package" grep -qxF "$package" "$image_packages"
+done
+expect "no package of the live image is named twice" \
+    bash -c "! grep -vE '^(#|\$)' $image_packages | sort | uniq -d | grep -q ."
+# Our own packages are no package of the distribution: iso-build.sh adds them from --packages.
+expect "the list of the live image names none of our packages" bash -c "! grep -qE '^rachi' $image_packages"
+expect "iso-build.sh installs our packages on the live system" grep -qF '>> "$work/profile/packages.x86_64"' scripts/iso-build.sh
+expect "the adopt fixtures are made without the shell package" \
+    grep -qF 'scripts/build-package.sh /tmp/target/release /tmp/packages rachi rachi-mod-wm-niri' .github/workflows/iso.yml
 
 # Every program the package ships is built wherever the package is made; agentctl
 # is a workspace of its own and has its own build line.

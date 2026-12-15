@@ -46,4 +46,8 @@ offscreen (`QT_QPA_PLATFORM=offscreen`, `QML_IMPORT_PATH=apps/rachi-shell`) with
 
 ## Packaging
 
-Not shipped yet: the shell goes in `rachi-mod-shell-rachi` (T43), which will install `apps/rachi-shell`.
+The package `rachi-mod-shell-rachi` (`distributions/arch/packaging/rachi-mod-shell-rachi`) installs `shell.qml` and
+everything under `Rachi/` to `/usr/share/rachi/shell/`, at the same relative paths: a new file there is shipped
+without a list to edit, so only QML and `qmldir` files belong under `Rachi/` (`scripts/tests/packaging-test.sh`
+checks). `tests/` and this README are not shipped. Run as `quickshell -p /usr/share/rachi/shell`; nothing starts it
+yet (no unit, and the module `shell.rachi` is not enabled).

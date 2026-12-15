@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Boots a test live image in a VM and checks that it reaches a working session,
-# then installs from it on empty disks and boots what was installed. The
+# Boots a test live image in a VM and checks that it reaches a working session
+# and carries what the shell needs, then installs from it on empty disks and boots what was installed. The
 # installations run on UEFI but the two that are about a BIOS machine
 # (install_erase_bios, install_resume_bios_initramfs): those start SeaBIOS
 # and look at what was installed with `rachi` built from the working copy.
@@ -50,6 +50,8 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
     # The session of the live image has no firmware of its own: UEFI is enough.
     if [ "$firmware" = uefi ]; then
         VMTEST_FIRMWARE=uefi vmtest_run wm --ignored --nocapture "${@:3}"
+        # What the image carries for the shell and the lock: asked of the live system itself.
+        VMTEST_FIRMWARE=uefi vmtest_run shell --ignored --nocapture "${@:3}"
     fi
 done
 export VMTEST_FIRMWARE="${VMTEST_INSTALL_FIRMWARE:-uefi}"

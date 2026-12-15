@@ -25,12 +25,28 @@ swayidle
 alacritty
 xdg-desktop-portal-gtk
 
-# Graphics, sound, fonts.
+# The shell and the lock screen: Quickshell runs their QML (apps/rachi-shell,
+# apps/rachi-lock), on the Qt 6 modules that QML imports (QtQuick and its
+# Controls are in qt6-declarative; Quickshell needs the other two); the lock
+# asks PAM. Quickshell depends on all four: they are named for what we use of them.
+quickshell
+qt6-declarative
+qt6-wayland
+qt6-svg
+pam
+
+# Graphics, sound, fonts. The families of design/tokens/typography.json: Inter,
+# JetBrains Mono, Symbols Nerd Font (and its Mono); noto-fonts has their
+# fallbacks Noto Sans and Noto Sans Mono.
 mesa
 pipewire
 wireplumber
 noto-fonts
 otf-font-awesome
+inter-font
+ttf-jetbrains-mono
+ttf-nerd-fonts-symbols
+ttf-nerd-fonts-symbols-mono
 
 # What the installer runs.
 arch-install-scripts

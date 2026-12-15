@@ -1,25 +1,38 @@
 #!/usr/bin/env bash
-# Makes the packages `rachi` and `rachi-mod-wm-niri` of programs that are built already.
+# Makes the packages `rachi`, `rachi-mod-wm-niri` and `rachi-mod-shell-rachi` of programs that are
+# built already.
 #
-#   build-package.sh <programs-dir> <out-dir>
+#   build-package.sh <programs-dir> <out-dir> [<package>...]
+#
+# Without names it makes all three; with names only those (the adopt fixtures take no shell:
+# its dependencies would go into their repository).
 #
 # Needs makepkg: runs in CI or in the development container. makepkg refuses
 # to run as root, so root hands the work to `nobody`.
 set -euo pipefail
 
-usage="usage: build-package.sh <programs-dir> <out-dir>"
+usage="usage: build-package.sh <programs-dir> <out-dir> [<package>...]"
 programs="$(realpath "${1:?$usage}")"
 out_dir="$(realpath -m "${2:?$usage}")"
+shift 2
+all_packages=(rachi rachi-mod-wm-niri rachi-mod-shell-rachi)
+packages=("$@")
+[ "${#packages[@]}" -gt 0 ] || packages=("${all_packages[@]}")
+for package in "${packages[@]}"; do
+    [[ " ${all_packages[*]} " == *" $package "* ]] || { echo "no package $package; there are: ${all_packages[*]}" >&2; exit 1; }
+done
 cd "$(dirname "$0")/.."
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out_dir" "$work/out"
 # A copy: `nobody` may not be allowed into the repository or the build directory.
-# The layer sits where it sits in the repository, so a file of files.toml may come from `../../apps`.
+# The layer sits where it sits in the repository, so a file of files.toml and the shell package may
+# take theirs from `../../apps`.
 mkdir -p "$work/repo/distributions" "$work/repo/apps"
 cp -r distributions/arch "$work/repo/distributions/arch"
 cp -r apps/rachi-lock "$work/repo/apps/rachi-lock"
+cp -r apps/rachi-shell "$work/repo/apps/rachi-shell"
 layer="$work/repo/distributions/arch"
 mkdir "$work/programs" "$work/sources"
 while read -r program; do
@@ -47,7 +60,7 @@ build() {
         (cd "$work/build" && "${command[@]}")
     fi
 }
-for package in rachi rachi-mod-wm-niri; do
+for package in "${packages[@]}"; do
     build "$package"
 done
 cp "$work"/out/rachi-*.pkg.tar.zst "$out_dir/"

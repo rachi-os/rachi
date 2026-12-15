@@ -29,7 +29,7 @@ SCRIPTS = {
     "agentctl": ("scripts/vmtest-agentctl.sh", ["agentctl"]),
     "boot": ("scripts/vmtest-boot.sh", ["boot"]),
     "core": ("scripts/vmtest-core.sh", ["core"]),
-    "live": ("scripts/vmtest-live.sh", ["live", "install", "wm"]),
+    "live": ("scripts/vmtest-live.sh", ["live", "install", "wm", "shell"]),
     "pkg": ("scripts/vmtest-pkg.sh", ["pkg"]),
 }
 # Test files that the image workflow does not run, and who does.
@@ -43,6 +43,7 @@ FIRMWARES = {
     "install": ("uefi",),
     "live": ("uefi", "bios"),
     "pkg": ("uefi",),
+    "shell": ("uefi",),
     "wm": ("uefi",),
 }
 # Scenarios that also run on a firmware outside FIRMWARES.
@@ -81,7 +82,7 @@ SHARDS = [
     ("core", {}, ["tx_rollback_root", "tx_rollback_secure_boot", "fs_contract_btrfs"]),
     ("core", BIOS, ["tx_rollback_power_cut"]),
     ("core", BIOS, ["doctor_clean", "doctor_fix_stray_image", "tx_rollback_root", "fs_contract_btrfs", "bios_loader_refuses_a_damaged_side_file"]),
-    ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "install_erase_uefi", "install_hibernate_resume"]),
+    ("live", LIVE_UEFI, ["live_boots_rachios", "wm_contract_niri", "layout_modes", "shell_packages_present", "install_erase_uefi", "install_hibernate_resume"]),
     ("live", LIVE_BIOS, ["live_boots_rachios", "install_erase_bios", "install_resume_bios_initramfs"]),
     ("live", INSTALLS_ONLY, ["install_secure_boot", "install_luks", "install_resume_after_failure"]),
     ("live", INSTALLS_ON_BIOS, ["install_hibernate_resume"]),

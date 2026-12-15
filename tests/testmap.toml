@@ -42,3 +42,11 @@ tests = ["vm:adopt_arch_dry_run", "vm:adopt_arch", "vm:adopt_arch_ext4", "vm:ado
 [[map]]
 paths = ["scripts/vmtest-live.sh", "scripts/vmtest-prebuild.sh", "tools/rachi-wm-contract/**", "distributions/arch/packaging/modules/wm/**"]
 tests = ["vm:wm_contract_niri", "vm:layout_modes"]
+
+[[map]]
+paths = ["distributions/arch/iso/**", "scripts/iso-build.sh", "scripts/ci-build-image.sh", "scripts/build-package.sh", "scripts/vmtest-live.sh", "apps/rachi-shell/**", "apps/rachi-lock/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "distributions/arch/packaging/lock/**", "design/tokens/typography.json"]
+tests = ["vm:live_boots_rachios", "vm:shell_packages_present"]
+
+[[map]]
+paths = ["distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/rachi-mod-wm-niri/**", "distributions/arch/packaging/rachi/**", "distributions/arch/packaging/files.toml", "distributions/arch/iso/rachios/packages.x86_64", "scripts/build-package.sh", "scripts/iso-build.sh", "apps/rachi-shell/**", ".github/workflows/iso.yml"]
+tests = ["task:scripts"]

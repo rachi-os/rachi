@@ -1,18 +1,27 @@
-# The shell module of RachiOS as its own package: the manifest that tells
-# `rachi module` about `shell.rachi`. It lists no program yet; `apps/rachi-shell`
-# and `apps/rachi-lock` join it with their code. Not made by
-# scripts/build-package.sh before it has something to carry.
+# The shell module of RachiOS as its own package: the Quickshell configuration
+# of `apps/rachi-shell` and the manifest that tells `rachi module` about
+# `shell.rachi`. It has no program: the shell is QML that `quickshell` runs.
+# Run by scripts/build-package.sh, which says where the layer is (the
+# repository is around it); it builds nothing itself.
 # shellcheck shell=bash disable=SC2034,SC2154
 pkgname=rachi-mod-shell-rachi
 pkgver="$RACHI_VERSION"
 pkgrel=1
-pkgdesc="The shell module of RachiOS: the desktop shell (no programs yet)"
+pkgdesc="The shell module of RachiOS: the desktop shell, a Quickshell configuration"
 arch=(x86_64)
 url="https://github.com/rachi-os/rachi"
 license=(MIT Apache-2.0)
-depends=(rachi)
+depends=(rachi quickshell)
 options=(!strip !debug)
 
 package() {
+    local shell="$RACHI_LAYER/../../apps/rachi-shell" file
+    local -a files
     install -D -m 644 "$RACHI_LAYER/packaging/modules/shell/rachi.toml" "$pkgdir/usr/share/rachi/modules/shell/rachi.toml"
+    # The entry and the QML modules beside it; the tests and the README stay in the repository.
+    mapfile -t files < <(cd "$shell" && find shell.qml Rachi -type f | sort)
+    [ "${#files[@]}" -gt 1 ]
+    for file in "${files[@]}"; do
+        install -D -m 644 "$shell/$file" "$pkgdir/usr/share/rachi/shell/$file"
+    done
 }

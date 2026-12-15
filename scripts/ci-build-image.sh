@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the test image from the working copy: the programs, the `rachi` and
-# `rachi-mod-wm-niri` packages and the live image around them. Runs as root in an Arch container with the
+# Builds the test image from the working copy: the programs, the `rachi`,
+# `rachi-mod-wm-niri` and `rachi-mod-shell-rachi` packages and the live image around them. Runs as root in an Arch container with the
 # repository mounted, which is what the `iso` workflow makes of it: mkarchiso
 # needs real root, because a rootless container cannot mount devtmpfs for its
 # chroot.
