@@ -10,7 +10,8 @@ it in the development container (`mise run dev-shell`), which has Qt 6.
   `value`, the signal `bumped(value)` and the method `bump(step)`.
 - `src/theme.rs`, `src/catalog.rs`, `src/watch.rs` - no Qt: the whole-theme check and flattening (the check and
   the key list are `crates/rachi-theme`, `theme.rs` only turns its answer into text), the I18n
-  map, the file poller; covered by `cargo test`.
+  catalog (read from `i18n/<locale>/probe.ftl` through `crates/rachi-i18n`: the reading, the fallback chain and
+  the form of the answer are that crate's, `catalog.rs` only names the directory), the file poller; covered by `cargo test`.
 - `src/theme_source.rs` - QObject `ThemeSource` (experiment 8, T4): loads and watches `Theme.json`, emits the
   checked flat theme; `host/CoreHost.qml` writes it into the `Rachi.Ui` singletons.
 - `tests/same_result.rs` - `same_component_same_result_on_core_and_fixture`: compares this host with the

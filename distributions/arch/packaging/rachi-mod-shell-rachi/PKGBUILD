@@ -2,8 +2,9 @@
 # of `apps/rachi-shell` and the manifest that tells `rachi module` about
 # `shell.rachi`. It has no program: the shell is QML that `quickshell` runs.
 # With it go what the shell cannot start without: the library `Rachi.Ui` it
-# imports and the base theme, which the `rachi` of this build makes of
-# design/tokens (`rachi theme build`).
+# imports, the base theme, which the `rachi` of this build makes of
+# design/tokens (`rachi theme build`), and the shell's translation catalogs,
+# which the same `rachi` checks first (`rachi i18n check`).
 # Run by scripts/build-package.sh, which says where the layer and the programs
 # are (the repository is around the layer); it compiles nothing itself.
 # shellcheck shell=bash disable=SC2034,SC2154
@@ -40,4 +41,12 @@ package() {
     # does not start without it.
     "$RACHI_PROGRAMS/rachi" theme build --tokens "$RACHI_LAYER/../../design/tokens" --out "$pkgdir/usr/share/rachi/theme"
     chmod 644 "$pkgdir/usr/share/rachi/theme/Theme-dark.json" "$pkgdir/usr/share/rachi/theme/Theme-light.json"
+    # The translation catalogs: `rachi i18n show` reads them. A catalog that lacks an id of the other language
+    # stops the build here.
+    "$RACHI_PROGRAMS/rachi" i18n check --dir "$shell/i18n"
+    mapfile -t files < <(cd "$shell/i18n" && find . -type f -name '*.ftl' -printf '%P\n' | sort)
+    [ "${#files[@]}" -gt 1 ]
+    for file in "${files[@]}"; do
+        install -D -m 644 "$shell/i18n/$file" "$pkgdir/usr/share/rachi/i18n/$file"
+    done
 }

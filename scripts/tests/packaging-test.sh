@@ -78,7 +78,7 @@ expect "what the shell package takes is QML and qmldir files only" \
 # A module the entry or another module imports must be in the package, with its qmldir.
 while read -r module; do
     expect "the module $module is in the package" grep -qxF "$(tr . / <<< "$module")/qmldir" <<< "$shell_files"
-done < <(grep -rhoE '^import Rachi\.Shell\.[A-Za-z.]+' "$shell_source/shell.qml" "$shell_source/Rachi" | sed 's/^import //' | sort -u)
+done < <(grep -rhoE '^import Rachi\.Shell\.[A-Za-z0-9.]+' "$shell_source/shell.qml" "$shell_source/Rachi" | sed 's/^import //' | sort -u)
 while read -r qmldir; do
     while read -r file; do
         expect "$qmldir names a file that exists: $file" test -f "$shell_source/$(dirname "$qmldir")/$file"
@@ -103,6 +103,21 @@ expect "the unit does not start a shell without a theme again" \
     grep -qxF 'RestartPreventExitStatus=78' "$shell_unit"
 expect "the theme adapter ends with the code the unit knows" \
     grep -qF 'property int refusedExitCode: 78' "$shell_source/Rachi/Shell/Theme/ThemeHost.qml"
+
+# The shell asks `rachi i18n show` for its texts: the catalogs must be in the package, whole in both languages.
+expect "the shell package checks its catalogs before it ships them" \
+    grep -qF '"$RACHI_PROGRAMS/rachi" i18n check --dir "$shell/i18n"' "$shell_package"
+expect "the shell package installs the catalogs where rachi i18n show reads them" \
+    grep -qF '"$pkgdir/usr/share/rachi/i18n/$file"' "$shell_package"
+shell_catalogs="$(cd "$shell_source/i18n" && find . -type f -printf '%P\n' | sort)"
+expect "the shell's catalog directory holds .ftl files only" \
+    bash -c "! grep -vE '^[A-Za-z-]+/[a-z-]+\.ftl\$' <<< '$shell_catalogs'"
+for language in en ru; do
+    expect "the shell has its $language catalog" grep -qxF "$language/shell.ftl" <<< "$shell_catalogs"
+done
+expect "the shell fills its texts through its packaged adapter" \
+    grep -qxF 'import Rachi.Shell.I18n' "$shell_source/shell.qml"
+expect "Rachi.Ui has the I18n interface" grep -qxF 'singleton I18n 1.0 I18n.qml' qml/Rachi/Ui/qmldir
 
 # The live image: what runs the shell and the lock, and the fonts of the design tokens.
 image_packages=distributions/arch/iso/rachios/packages.x86_64

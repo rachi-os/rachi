@@ -442,6 +442,9 @@ fn user_layer_refused_by_the_schema(sandbox: &Sandbox) {
 const DESIGN_TOKENS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/tokens");
 const UNDER_A_FILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml/theme");
 
+/// The catalogs the shell package ships.
+const SHELL_CATALOGS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/rachi-shell/i18n");
+
 /// The base theme of the package, built from the tokens of the repository.
 fn a_base_theme(sandbox: &Sandbox) {
     let base = rachi_theme::build(Path::new(DESIGN_TOKENS)).expect("design/tokens builds");
@@ -1311,6 +1314,23 @@ const TABLE: &[Row] = &[
         .on(a_base_theme)
         .without_home(),
     refuses("theme show", 2, "input.invalid"),
+    gives("i18n check", 0).with(&["--dir", SHELL_CATALOGS]),
+    refuses("i18n check", 2, "input.invalid").with(&["--dir", "no-such-catalogs"]),
+    gives("i18n build", 0).with(&["--dir", SHELL_CATALOGS, "--out", "catalogs", "--dry-run"]),
+    refuses("i18n build", 1, "internal.error").with(&[
+        "--dir",
+        SHELL_CATALOGS,
+        "--out",
+        UNDER_A_FILE,
+    ]),
+    refuses("i18n build", 2, "input.invalid").with(&[
+        "--dir",
+        "no-such-catalogs",
+        "--out",
+        "catalogs",
+    ]),
+    gives("i18n show", 0),
+    refuses("i18n show", 2, "input.invalid").with(&["--lang", "not a tag"]),
     gives("schema", 0).with(&["errors"]),
     gives("schema", 0).with(&["adopt"]),
     refuses("schema", 2, "input.invalid").with(&["nothing"]),

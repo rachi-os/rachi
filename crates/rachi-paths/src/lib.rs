@@ -99,6 +99,11 @@ impl SystemPaths {
         self.data_dir().join("theme")
     }
 
+    /// The translation catalogs packages ship (spec 23.1): `<locale>/<component>.ftl`.
+    pub fn i18n_dir(&self) -> PathBuf {
+        self.data_dir().join("i18n")
+    }
+
     /// What the `rachi-wallpapers` package installs (`catalog.json`, previews, the built-in repository).
     pub fn wallpapers_dir(&self) -> PathBuf {
         self.data_dir().join("wallpapers")
@@ -527,6 +532,12 @@ impl UserPaths {
         self.config_dir().join(format!("{name}.toml"))
     }
 
+    /// Where the user's language of the session is kept (`language = "<tag>"`); absent until one is chosen,
+    /// and then the environment (`LC_ALL`, `LC_MESSAGES`, `LANG`) says it.
+    pub fn language_file(&self) -> PathBuf {
+        self.config_file("locale")
+    }
+
     /// The theme the QML hosts read (05.6), written by `rachi theme apply`; absent until a theme is applied.
     pub fn shell_theme_file(&self) -> PathBuf {
         self.config_dir().join("shell").join("Theme.json")
@@ -729,6 +740,14 @@ mod tests {
             Path::new("/var/lib/rachi/plugins")
         );
         let user = UserPaths::from_lookup(lookup(&[("HOME", "/home/ann")])).expect("a home");
+        assert_eq!(
+            user.language_file(),
+            Path::new("/home/ann/.config/rachi/locale.toml")
+        );
+        assert_eq!(
+            SystemPaths::new("/").i18n_dir(),
+            Path::new("/usr/share/rachi/i18n")
+        );
         assert_eq!(
             user.plugin_receipts_dir(),
             Path::new("/home/ann/.local/state/rachi/plugins")

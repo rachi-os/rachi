@@ -17,11 +17,15 @@ Item {
         "component.barPanel.height.m", "ui.scheme", "ui.effects", "ui.motion"
     ]
 
-    function readJson(url) {
+    function readText(url) {
         const request = new XMLHttpRequest()
         request.open("GET", url, false)
         request.send()
-        return JSON.parse(request.responseText)
+        return request.responseText
+    }
+
+    function readJson(url) {
+        return JSON.parse(readText(url))
     }
 
     function valueAt(root, path) {

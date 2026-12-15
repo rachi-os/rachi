@@ -79,6 +79,6 @@ impl qobject::ThemeSource {
     }
 
     fn catalog(&self, language: &QString) -> QString {
-        QString::from(catalog_json(&language.to_string()))
+        QString::from(&catalog_json(&language.to_string()))
     }
 }

@@ -1,0 +1,184 @@
+---
+source: tools/rachi/tests/i18n.rs
+expression: document
+---
+{
+  "commands": {
+    "build": {
+      "$defs": {
+        "BuiltCatalog": {
+          "description": "One language of `rachi i18n build`.",
+          "properties": {
+            "changed": {
+              "description": "The file did not hold this content before.",
+              "type": "boolean"
+            },
+            "file": {
+              "type": "string"
+            },
+            "lang": {
+              "type": "string"
+            },
+            "messages": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "lang",
+            "file",
+            "messages",
+            "changed"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi i18n build` prints.",
+      "properties": {
+        "catalogs": {
+          "items": {
+            "$ref": "#/$defs/BuiltCatalog"
+          },
+          "type": "array"
+        },
+        "dry_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dry_run",
+        "catalogs"
+      ],
+      "title": "Built",
+      "type": "object"
+    },
+    "check": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi i18n check` prints.",
+      "properties": {
+        "dirs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "full": {
+          "description": "The languages every id must be in.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "languages": {
+          "additionalProperties": true,
+          "description": "The languages found, with the number of messages of each.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "dirs",
+        "languages",
+        "full"
+      ],
+      "title": "Checked",
+      "type": "object"
+    },
+    "show": {
+      "$defs": {
+        "Problem": {
+          "description": "Something wrong with a catalog.",
+          "properties": {
+            "file": {
+              "description": "Empty when the problem is not of one file.",
+              "type": "string"
+            },
+            "id": {
+              "description": "Empty when the problem is of a file or a language as a whole.",
+              "type": "string"
+            },
+            "locale": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "locale",
+            "file",
+            "id",
+            "message"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi i18n show` prints.",
+      "properties": {
+        "chain": {
+          "description": "The languages a message is looked for in, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "format": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lang": {
+          "description": "The language in force.",
+          "type": "string"
+        },
+        "messages": {
+          "additionalProperties": true,
+          "description": "By id: a text with `{ $name }` placeholders, or the variants of a selector (`by`, `rules`, `when`, `other`).",
+          "type": "object"
+        },
+        "pending": {
+          "description": "The user's language file does not exist and a file watch cannot see it appear: ask again from time to time.",
+          "type": "boolean"
+        },
+        "plurals": {
+          "additionalProperties": true,
+          "description": "By language: the plural category of a whole number below 200; above, of `100 + number % 100`.",
+          "type": "object"
+        },
+        "problems": {
+          "description": "What could not be read; the messages of it come from the next language of the chain.",
+          "items": {
+            "$ref": "#/$defs/Problem"
+          },
+          "type": "array"
+        },
+        "source": {
+          "description": "Who said it: `argument`, `user` (the user's file), `environment` or `default`.",
+          "type": "string"
+        },
+        "watch": {
+          "description": "The files whose change means the catalog must be read again.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "format",
+        "lang",
+        "source",
+        "chain",
+        "messages",
+        "plurals",
+        "problems",
+        "watch",
+        "pending"
+      ],
+      "title": "Shown",
+      "type": "object"
+    }
+  }
+}

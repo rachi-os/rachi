@@ -272,3 +272,21 @@ under `Rtl`) and a gallery snapshot instead.
 23.2 does not give the rule; it is fixed in `Rtl.qml`: the primary subtag of the language tag is one of
 `ar ckb dv fa he ps sd ug ur yi`, so `ar-XB` is right to left and `en-XA` is not. `Rtl` is an `Item` for the
 root of a window; `mirrored` follows the language and may be assigned (the matrix does it).
+
+## M9 T54: what the shell uses for `I18n` (2026-12-16)
+
+Experiment 8 was not run again: parts 1 to 3 above stand (decided 2026-12-14). What changed is which of its ways
+the packaged shell takes. `rachi-shell` fills `Theme` (M9 T53) and now `I18n` by the same third way, which the
+experiment did not have: the host adapter runs a command of `rachi` (`rachi i18n show --json`) with
+`Quickshell.Io.Process`, watches the files the answer names and writes the answer into the singleton
+([`I18nHost.qml`](../../apps/rachi-shell/Rachi/Shell/I18n/I18nHost.qml)). No plugin to rebuild with Qt, no
+second process that stays, and the root workspace still builds without Qt.
+
+- The dynamic plugin `Rachi.Core` (part 3 (a)) is not packaged and the shell does not import it. It stays the
+  way for the apps; `apps/rachi-core-qml` now reads its catalog through `crates/rachi-i18n` as well.
+- The socket adapter (part 3 (b)) stays an experiment (`shell/ShellHost.qml`).
+- Plural forms, which 3 (b) could not do: the Rust side lifts the one selector of a message to the top and ships
+  the plural table of the language, so `I18n.t` picks a variant with no rule of a language in JS
+  ([rachi-i18n](../../crates/rachi-i18n/README.md)). `I18n.t` is two functions, 13 and 7 lines.
+- Tests: `tools/rachi/tests/shell_i18n.rs` (Quickshell 0.3.2 offscreen, the real `rachi i18n show`),
+  `qml/tests/tst_i18n.qml`, `qml/gallery/tst_gallery.qml`.

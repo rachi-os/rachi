@@ -12,6 +12,8 @@ design is made) and the manifest; it has no program.
 | `/usr/share/rachi/shell/Rachi/Shell/Ipc/` | the QML module `Rachi.Shell.Ipc` (`qmldir`, `IpcClient.qml`) |
 | `/usr/share/rachi/shell/Rachi/Shell/Plugins/` | the QML module `Rachi.Shell.Plugins` (`qmldir`, `PluginHost.qml`) |
 | `/usr/share/rachi/shell/Rachi/Shell/Theme/` | the QML module `Rachi.Shell.Theme` (`qmldir`, `ThemeHost.qml`, the generated `ThemeFill.qml`) |
+| `/usr/share/rachi/shell/Rachi/Shell/I18n/` | the QML module `Rachi.Shell.I18n` (`qmldir`, `I18nHost.qml`) |
+| `/usr/share/rachi/i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`) from `apps/rachi-shell/i18n`, checked at packaging time by `rachi i18n check` of the same build; `rachi i18n show` reads them |
 | `/usr/share/rachi/shell/Rachi/Ui/` | the library `Rachi.Ui` of [qml/Rachi/Ui](../../../../qml/Rachi/Ui): `qmldir` and the QML files beside it, without `testing/` |
 | `/usr/share/rachi/theme/Theme-dark.json`, `Theme-light.json` | the base theme of both schemes, built at packaging time by `rachi theme build` of the same build from [design/tokens](../../../../design/README.md) |
 
@@ -19,7 +21,8 @@ Every file under `shell.qml` and `Rachi/` of `apps/rachi-shell` goes in, at the 
 sit beside the entry that imports them; `tests/` and the README do not. The shell imports `Rachi.Ui` and fills its
 `Theme` from the base theme (`rachi theme show`), so both are in this package: without either the shell does not
 start. It then ends with the exit code 78 after naming the missing key, and the unit does not start it again
-(`RestartPreventExitStatus=78`). `Rachi.Ui` lies under the shell's own import path until a second program needs it;
+(`RestartPreventExitStatus=78`). The texts are different: the shell asks `rachi i18n show` for
+them, and a missing or broken catalog never stops it (a text is then shown as its id). `Rachi.Ui` lies under the shell's own import path until a second program needs it;
 it then moves to a package of its own. `depends=(rachi quickshell)`: `quickshell`
 brings Qt 6 (`qt6-declarative`, `qt6-wayland`, `qt6-svg`).
 

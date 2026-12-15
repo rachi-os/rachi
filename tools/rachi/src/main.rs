@@ -6,6 +6,7 @@ mod config;
 mod daemon;
 mod doctor;
 mod errors;
+mod i18n;
 mod kbd;
 mod layout;
 mod lock;
@@ -231,6 +232,11 @@ enum Command {
         #[command(subcommand)]
         command: theme::Command,
     },
+    /// The translation catalogs: check them, build them, print the catalog the shell shows
+    I18n {
+        #[command(subcommand)]
+        command: i18n::Command,
+    },
     /// Check wallpaper repositories
     Wallpaper {
         #[command(subcommand)]
@@ -271,6 +277,7 @@ enum SchemaName {
     Ui,
     Bar,
     Theme,
+    I18n,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -299,6 +306,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Ui => ui::schema(),
         SchemaName::Bar => bar::schema(),
         SchemaName::Theme => theme::schema(),
+        SchemaName::I18n => i18n::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -330,6 +338,7 @@ fn main() -> ExitCode {
         Command::Bar { command } => emit(bar::run(command, &environment), json),
         Command::Plugin { command } => emit(plugin::run(command, &environment), json),
         Command::Theme { command } => emit(theme::run(command, &environment), json),
+        Command::I18n { command } => emit(i18n::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),
         Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {

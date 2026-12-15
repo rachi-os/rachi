@@ -37,7 +37,7 @@ pub fn reply_to(request: &str, theme_file: &Path) -> Option<String> {
     match (request["get"].as_str(), request["watch"].as_str()) {
         (Some("catalog"), _) => {
             let catalog: Value =
-                serde_json::from_str(catalog_json(request["lang"].as_str().unwrap_or("en")))
+                serde_json::from_str(&catalog_json(request["lang"].as_str().unwrap_or("en")))
                     .ok()?;
             Some(json!({ "catalog": catalog }).to_string())
         }
