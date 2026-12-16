@@ -44,6 +44,7 @@ Rules:
 | [D-003](decisions/D-003-motion-icons.md) | restrained motion; Lucide as the primary icon set, Nerd Fonts Symbols as a glyph source |
 | [D-004](decisions/D-004-hotkeys-actions.md) | hotkey planes, the action registry, the launcher as a single entry point |
 | [D-005](decisions/D-005-bar-text-glass.md) | the bar: 13 px text, 32 px high, background at 90 % without blur |
+| [D-006](decisions/D-006-bar-layout.md) | the bar: islands by default, quiet modules, what is on it, its geometry |
 
 A decision records the variants considered, the one chosen, and why. The test for what belongs here: if a decision involves schedules, infrastructure or business, it is not a design decision and belongs in the private specification repository. The specification is private for the sake of plans, not for the sake of how buttons look — these files are exactly what explains the interface to an outside contributor.
 
