@@ -67,6 +67,19 @@ python3 -I scripts/check-links.py .
 step "shell scripts"
 scripts/tests/run.sh
 
+step "QML tests"
+# Without a single font, as in the CI container: a size that depends on the fonts of this machine fails here.
+if [ -x scripts/qmltest.sh ]; then
+    fonts="$(mktemp -d)"
+    printf '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig><cachedir>%s</cachedir></fontconfig>\n' \
+        "$fonts/cache" > "$fonts/fonts.conf"
+    if ! FONTCONFIG_FILE="$fonts/fonts.conf" scripts/qmltest.sh; then
+        rm -rf "$fonts"
+        refuse "the QML tests failed"
+    fi
+    rm -rf "$fonts"
+fi
+
 step "tests of the affected packages"
 filter="$(cargo run -q -p rachi-dev -- affected --base "$base" --json \
     | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["nextest_filter"])')"

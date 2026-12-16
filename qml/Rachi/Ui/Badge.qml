@@ -45,6 +45,7 @@ Item {
 
     implicitHeight: !shown ? 0 : kind === Badge.Dot ? dot : capsule
     implicitWidth: !shown ? 0 : kind === Badge.Dot ? dot
+        : caption.text.length === 1 ? capsule // a circle in every font, also where a digit is wide
         : Math.max(capsule, Math.ceil(caption.implicitWidth) + padding + padding)
     width: implicitWidth
     height: implicitHeight
