@@ -8,11 +8,14 @@ decided here: one column of text, every colour, size and gap a token of `Theme`,
 | File | Holds |
 |---|---|
 | `Gallery.qml` | the root (an `Rtl`): the title, the number of pages, one line per page |
-| `GalleryPages.qml` | the list of pages: one per component of `Rachi.Ui` (the types of [qmldir](../Rachi/Ui/qmldir) that are not singletons), with its page file. Today: `Rtl` (no page, it draws nothing), `Icon`, `BarPanel` |
+| `GalleryPages.qml` | the list of pages: one per component of `Rachi.Ui` (the types of [qmldir](../Rachi/Ui/qmldir) that are not singletons), with its page file. Today: `Rtl` (no page, it draws nothing), `Icon`, `BarPanel`, `Badge` |
 | `pages/IconPage.qml` | `Icon`: the set at the three sizes, the tones, directional icons, a name the set lacks |
+| `pages/BadgePage.qml` | `Badge`: every tone at both sizes with a number below, at and above the limit, a hidden zero, the dots, the mark at the end of a row and on an icon |
 | `pages/BarPanelPage.qml`, `pages/BarDemo.qml` | `BarPanel`: the three shapes with stand-in modules of D-006 at rest and busy, the sizes, bottom, widths too small for everything, the refused vertical bar; over a backdrop that stands for the wallpaper (its colours are the only literals) |
 | `fixtures/theme/Theme-<scheme>.json` | the base theme built from `design/tokens`; `crates/rachi-theme` keeps it equal to the build |
-| `tst_snapshots.qml` | review snapshots (17.2 view 2): writes `design/exports/<Component>/<id>.png` (not kept by the repository), both schemes, effect levels, backdrops, RTL; compares nothing |
+| `SnapshotCase.qml` | the list of review snapshots (17.2 view 2): which page in which scheme, effect level, backdrop and direction |
+| `tst_snapshots.qml` | the test over that list: every page is drawn and grabbed, nothing is written, nothing compared |
+| `export-snapshots.qml` | the same list with `write`: run by [scripts/design-export.sh](../../scripts/design-export.sh) (`mise run design:export`), which puts the pictures into `design/exports/<Component>/<id>.png` (not kept by the repository) |
 | `i18n/<locale>/gallery.ftl` | the texts, `en` and `ru` |
 | `fixtures/<lang>.json` | the catalogs the tests fill `I18n` with, built of the `.ftl`; not edited by hand |
 | `tst_gallery.qml` | the test, run offscreen by [scripts/qmltest.sh](../../scripts/qmltest.sh) |

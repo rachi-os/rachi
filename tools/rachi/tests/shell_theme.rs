@@ -101,6 +101,18 @@ fn shell_fills_the_theme_and_keeps_the_previous_one_when_a_key_is_missing() {
         "{first}"
     );
 
+    // A colour with alpha is `#RRGGBBAA` in the theme and in `rachi theme show`; QML reads eight digits as
+    // `#AARRGGBB`, so the fill turns one into the other: `state.selected` is #4C8EDB29, the shadow #07090C4D.
+    assert!(first.contains(" selected=76,142,219,41 "), "{first}");
+    assert!(first.ends_with(" shadow=7,9,12,77"), "{first}");
+    let mut show = session.sandbox.command(USER_UID, &["theme", "show"]);
+    let shown = show.arg("--json").output().unwrap();
+    let shown = String::from_utf8_lossy(&shown.stdout).into_owned();
+    assert!(
+        shown.contains("#4C8EDB29"),
+        "the command keeps the notation of Theme.json: {shown}"
+    );
+
     // A theme is applied: the user's file appears, the host finds it by asking again.
     let light = fs::read_to_string(session.theme_dir.join("Theme-light.json")).unwrap();
     session

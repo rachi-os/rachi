@@ -15,7 +15,7 @@ mod tokens;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-pub use boundary::{HOST_ADAPTERS, MAX_FUNCTION_LINES};
+pub use boundary::{HOST_ADAPTERS, LAYOUT_CONTAINERS, MAX_FUNCTION_LINES};
 pub use rules::SINGLETON_FILES;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema)]

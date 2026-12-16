@@ -5,7 +5,7 @@
 use std::fmt::Write as _;
 
 use crate::check::leaf_of;
-use crate::schema::{Kind, keys};
+use crate::schema::{Key, Kind, keys};
 
 struct Node {
     name: String,
@@ -133,14 +133,44 @@ pub fn interface() -> String {
     text
 }
 
+/// The value a property is filled with. Theme.json and `rachi theme show` write a colour with alpha as
+/// `#RRGGBBAA`; QML reads eight digits as `#AARRGGBB`. The fill is the one step every QML host passes
+/// through, so the notation is turned here and nowhere else: a colour property, and the colour of every
+/// shadow of a group that is filled as one object.
+fn filled(path: &str) -> String {
+    let members: Vec<Key> = keys()
+        .into_iter()
+        .filter(|key| leaf_of(&key.key) == path)
+        .collect();
+    let value = format!("flat[\"{path}\"]");
+    match members.as_slice() {
+        [only] if only.key == path && only.kind == Kind::Color => format!("color({value})"),
+        [first, ..] if first.key != path && first.kind == Kind::Shadow => {
+            let shadows: Vec<String> = members
+                .iter()
+                .map(|key| {
+                    let name = &key.key[path.len() + 1..];
+                    format!("\"{name}\": shadow({value}[\"{name}\"])")
+                })
+                .collect();
+            format!("({{ {} }})", shadows.join(", "))
+        }
+        _ => value,
+    }
+}
+
 /// The text of the host's fill component: `fill(flat)` writes every property from the flat checked theme.
 pub fn fill() -> String {
     let mut text = String::from(GENERATED);
     text.push_str("import QtQml\nimport Rachi.Ui\n\n");
     text.push_str("// One assignment per property of the Theme interface; `flat` is the checked theme by property path.\n");
-    text.push_str("QtObject {\n    function fill(flat) {\n");
+    text.push_str("QtObject {\n");
+    text.push_str("    // The theme writes a colour with alpha as #RRGGBBAA, QML reads eight digits as #AARRGGBB.\n");
+    text.push_str("    function color(text) {\n        return text.length === 9 ? \"#\" + text.slice(7) + text.slice(1, 7) : text\n    }\n\n");
+    text.push_str("    function shadow(value) {\n        return Object.assign({}, value, { color: color(value.color) })\n    }\n\n");
+    text.push_str("    function fill(flat) {\n");
     for (path, _) in properties() {
-        let _ = writeln!(text, "        Theme.{path} = flat[\"{path}\"]");
+        let _ = writeln!(text, "        Theme.{path} = {}", filled(&path));
     }
     text.push_str("    }\n}\n");
     text
@@ -178,11 +208,24 @@ mod tests {
         let text = fill();
         for (path, _) in properties() {
             assert_eq!(
-                text.matches(&format!("Theme.{path} = flat[\"{path}\"]\n"))
-                    .count(),
+                text.matches(&format!("        Theme.{path} = ")).count(),
                 1,
                 "{path}"
             );
         }
+    }
+
+    #[test]
+    fn fill_turns_the_alpha_notation_for_colours_and_shadows_only() {
+        let text = fill();
+        assert!(
+            text.contains("Theme.color.state.selected = color(flat[\"color.state.selected\"])\n")
+        );
+        assert!(text.contains("Theme.space.m = flat[\"space.m\"]\n"));
+        assert!(text.contains("Theme.motion.spring.snappy = flat[\"motion.spring.snappy\"]\n"));
+        assert!(text.contains(
+            "Theme.effects.elevation = ({ \"0\": shadow(flat[\"effects.elevation\"][\"0\"]), "
+        ));
+        assert!(text.contains("\"4\": shadow(flat[\"effects.elevation\"][\"4\"]) })\n"));
     }
 }

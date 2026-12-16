@@ -17,7 +17,7 @@ Two decisions that are convenient to take together, because both set the system'
 
 ## Options: icons
 
-**A. Lucide** — ISC, 24 grid, a single 1.5 stroke, an even and modestly sized set, SVG.
+**A. Lucide** — ISC, 24 grid, a single stroke of 2, an even and modestly sized set, SVG. (Corrected on 2026-12-16: this line said 1.5; the files of the set and the approved bar mockup draw with 2, and the files are used unchanged.)
 **B. Phosphor** — MIT, six weights, the widest set.
 **C. Material Symbols** — Apache 2.0, a variable font with fill and weight axes.
 

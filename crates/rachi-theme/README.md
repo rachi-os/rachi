@@ -10,7 +10,7 @@ host keeps a key list of its own. No Qt, no paths of the system: the caller says
 | `tokens` | `TokenSet`: W3C Design Tokens as `design/tokens` holds them (nested groups, `$value`, inherited `$type`, `{references}`); a flat map, an unknown reference and a reference cycle are errors |
 | `build` | `build(dir)`: both schemes of the base from a token directory, units turned into numbers (`8px` to `8`, `120ms` to `120`); reads `contract.json` and checks `aliases.json`; writes nothing |
 | `check` | `check`, `parse`, `flatten`: a theme holds every key with a value of its type, or it is refused with the key (rule 1 and 2); `flatten` gives the theme by property path, what a host writes into the singleton |
-| `qml` | `interface()` is the text of `qml/Rachi/Ui/Theme.qml`, `fill()` of `apps/rachi-shell/Rachi/Shell/Theme/ThemeFill.qml`: both files are generated from the schema |
+| `qml` | `interface()` is the text of `qml/Rachi/Ui/Theme.qml`, `fill()` of `apps/rachi-shell/Rachi/Shell/Theme/ThemeFill.qml`: both files are generated from the schema. The fill is where the alpha notation turns: Theme.json and `rachi theme show` write `#RRGGBBAA`, QML reads eight digits as `#AARRGGBB`, so `ThemeFill` reorders every colour and the colour of every shadow on the way in |
 | `contrast` | WCAG contrast of two theme colours, alpha laid over a backdrop |
 | `icons` | the icon set of `Rachi.Ui` (D-003): `load(dir)` reads `design/icons/lucide` (`set.json`, the licence, the SVG files) and refuses a file that is not the one the manifest pins by sha256; `unlisted` names SVG files the manifest does not list; `qml(set)` is the text of `qml/Rachi/Ui/IconSet.qml`. No network |
 | `error` | `ThemeError`; every variant names the key (`key()`) |

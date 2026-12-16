@@ -6,6 +6,9 @@
     "en"
   ],
   "messages": {
+    "badge-over-max": "{ $max }+",
+    "gallery-badge-new": "Новое",
+    "gallery-badge-row": "Непрочитанные сообщения",
     "gallery-bar-name": "Панель",
     "gallery-pages": {
       "by": "count",

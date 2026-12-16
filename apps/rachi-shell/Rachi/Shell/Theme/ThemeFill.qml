@@ -4,40 +4,49 @@ import Rachi.Ui
 
 // One assignment per property of the Theme interface; `flat` is the checked theme by property path.
 QtObject {
+    // The theme writes a colour with alpha as #RRGGBBAA, QML reads eight digits as #AARRGGBB.
+    function color(text) {
+        return text.length === 9 ? "#" + text.slice(7) + text.slice(1, 7) : text
+    }
+
+    function shadow(value) {
+        return Object.assign({}, value, { color: color(value.color) })
+    }
+
     function fill(flat) {
-        Theme.color.bg.base = flat["color.bg.base"]
-        Theme.color.bg.sunken = flat["color.bg.sunken"]
-        Theme.color.bg.raised = flat["color.bg.raised"]
-        Theme.color.bg.overlay = flat["color.bg.overlay"]
-        Theme.color.bg.scrim = flat["color.bg.scrim"]
-        Theme.color.fg.primary = flat["color.fg.primary"]
-        Theme.color.fg.secondary = flat["color.fg.secondary"]
-        Theme.color.fg.muted = flat["color.fg.muted"]
-        Theme.color.fg.onAccent = flat["color.fg.onAccent"]
-        Theme.color.fg.disabled = flat["color.fg.disabled"]
-        Theme.color.border.subtle = flat["color.border.subtle"]
-        Theme.color.border.strong = flat["color.border.strong"]
-        Theme.color.border.focus = flat["color.border.focus"]
-        Theme.color.accent.fg = flat["color.accent.fg"]
-        Theme.color.accent.bg = flat["color.accent.bg"]
-        Theme.color.accent.hover = flat["color.accent.hover"]
-        Theme.color.accent.press = flat["color.accent.press"]
-        Theme.color.state.hover = flat["color.state.hover"]
-        Theme.color.state.press = flat["color.state.press"]
-        Theme.color.state.selected = flat["color.state.selected"]
-        Theme.color.state.focusRing = flat["color.state.focusRing"]
-        Theme.color.status.success.fg = flat["color.status.success.fg"]
-        Theme.color.status.success.bg = flat["color.status.success.bg"]
-        Theme.color.status.success.border = flat["color.status.success.border"]
-        Theme.color.status.warning.fg = flat["color.status.warning.fg"]
-        Theme.color.status.warning.bg = flat["color.status.warning.bg"]
-        Theme.color.status.warning.border = flat["color.status.warning.border"]
-        Theme.color.status.danger.fg = flat["color.status.danger.fg"]
-        Theme.color.status.danger.bg = flat["color.status.danger.bg"]
-        Theme.color.status.danger.border = flat["color.status.danger.border"]
-        Theme.color.status.info.fg = flat["color.status.info.fg"]
-        Theme.color.status.info.bg = flat["color.status.info.bg"]
-        Theme.color.status.info.border = flat["color.status.info.border"]
+        Theme.color.bg.base = color(flat["color.bg.base"])
+        Theme.color.bg.sunken = color(flat["color.bg.sunken"])
+        Theme.color.bg.raised = color(flat["color.bg.raised"])
+        Theme.color.bg.overlay = color(flat["color.bg.overlay"])
+        Theme.color.bg.scrim = color(flat["color.bg.scrim"])
+        Theme.color.fg.primary = color(flat["color.fg.primary"])
+        Theme.color.fg.secondary = color(flat["color.fg.secondary"])
+        Theme.color.fg.muted = color(flat["color.fg.muted"])
+        Theme.color.fg.onAccent = color(flat["color.fg.onAccent"])
+        Theme.color.fg.disabled = color(flat["color.fg.disabled"])
+        Theme.color.border.subtle = color(flat["color.border.subtle"])
+        Theme.color.border.strong = color(flat["color.border.strong"])
+        Theme.color.border.focus = color(flat["color.border.focus"])
+        Theme.color.accent.fg = color(flat["color.accent.fg"])
+        Theme.color.accent.bg = color(flat["color.accent.bg"])
+        Theme.color.accent.hover = color(flat["color.accent.hover"])
+        Theme.color.accent.press = color(flat["color.accent.press"])
+        Theme.color.state.hover = color(flat["color.state.hover"])
+        Theme.color.state.press = color(flat["color.state.press"])
+        Theme.color.state.selected = color(flat["color.state.selected"])
+        Theme.color.state.focusRing = color(flat["color.state.focusRing"])
+        Theme.color.status.success.fg = color(flat["color.status.success.fg"])
+        Theme.color.status.success.bg = color(flat["color.status.success.bg"])
+        Theme.color.status.success.border = color(flat["color.status.success.border"])
+        Theme.color.status.warning.fg = color(flat["color.status.warning.fg"])
+        Theme.color.status.warning.bg = color(flat["color.status.warning.bg"])
+        Theme.color.status.warning.border = color(flat["color.status.warning.border"])
+        Theme.color.status.danger.fg = color(flat["color.status.danger.fg"])
+        Theme.color.status.danger.bg = color(flat["color.status.danger.bg"])
+        Theme.color.status.danger.border = color(flat["color.status.danger.border"])
+        Theme.color.status.info.fg = color(flat["color.status.info.fg"])
+        Theme.color.status.info.bg = color(flat["color.status.info.bg"])
+        Theme.color.status.info.border = color(flat["color.status.info.border"])
         Theme.space.xxs = flat["space.xxs"]
         Theme.space.xs = flat["space.xs"]
         Theme.space.s = flat["space.s"]
@@ -77,7 +86,7 @@ QtObject {
         Theme.motion.easing.accelerate = flat["motion.easing.accelerate"]
         Theme.motion.easing.linear = flat["motion.easing.linear"]
         Theme.motion.spring.snappy = flat["motion.spring.snappy"]
-        Theme.effects.elevation = flat["effects.elevation"]
+        Theme.effects.elevation = ({ "0": shadow(flat["effects.elevation"]["0"]), "1": shadow(flat["effects.elevation"]["1"]), "2": shadow(flat["effects.elevation"]["2"]), "3": shadow(flat["effects.elevation"]["3"]), "4": shadow(flat["effects.elevation"]["4"]) })
         Theme.effects.blur.panel = flat["effects.blur.panel"]
         Theme.effects.blur.overlay = flat["effects.blur.overlay"]
         Theme.effects.opacity.bar = flat["effects.opacity.bar"]

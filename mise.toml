@@ -62,6 +62,10 @@ run = "scripts/dev-shell.sh"
 description = "Versions of qmake6, qmllint, qmltestrunner and quickshell in the development container"
 run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/qt-versions.sh"
 
+[tasks."design:export"]
+description = "Review snapshots of the gallery pages, written to design/exports (not kept by the repository)"
+run = "DEV_SHELL_TTY= scripts/dev-shell.sh scripts/design-export.sh"
+
 [tasks.qmltest]
 description = "QML tests (qmltestrunner, offscreen) over qml/**/tst_*.qml, after the script's self-test; REQUIRE_QT=1 makes a missing Qt a failure"
 run = "DEV_SHELL_TTY= DEV_SHELL_ARGS=\"--env REQUIRE_QT=${REQUIRE_QT:-0}\" scripts/dev-shell.sh bash -c 'scripts/tests/qmltest-sh-test.sh && scripts/qmltest.sh'"

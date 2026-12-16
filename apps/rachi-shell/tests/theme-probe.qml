@@ -8,10 +8,17 @@ import Rachi.Ui
 ShellRoot {
     id: root
 
+    // A colour as its channels, 0 to 255: what QML made of the text the theme holds.
+    function channels(color) {
+        return [Math.round(color.r * 255), Math.round(color.g * 255), Math.round(color.b * 255), Math.round(color.a * 255)].join(",")
+    }
+
     function seen() {
-        const shadow = Theme.effects.elevation ? Theme.effects.elevation["2"].blur : "-"
+        const shadow = Theme.effects.elevation ? Theme.effects.elevation["2"] : null
         return [Theme.ui.scheme, Theme.color.bg.base, Theme.component.barPanel.height.m,
-            Theme.component.barPanel.textSize.m, Theme.effects.opacity.bar, shadow, Theme.ui.effects].join(" ")
+            Theme.component.barPanel.textSize.m, Theme.effects.opacity.bar, shadow ? shadow.blur : "-", Theme.ui.effects,
+            "selected=" + channels(Theme.color.state.selected),
+            "shadow=" + (shadow ? channels(Qt.color(shadow.color)) : "-")].join(" ")
     }
 
     ThemeHost {

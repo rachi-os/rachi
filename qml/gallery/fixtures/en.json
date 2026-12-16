@@ -5,6 +5,9 @@
     "en"
   ],
   "messages": {
+    "badge-over-max": "{ $max }+",
+    "gallery-badge-new": "New",
+    "gallery-badge-row": "Unread messages",
     "gallery-bar-name": "Bar",
     "gallery-pages": {
       "by": "count",

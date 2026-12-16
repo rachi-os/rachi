@@ -13,6 +13,7 @@ design is made) and the manifest; it has no program.
 | `/usr/share/rachi/shell/Rachi/Shell/Plugins/` | the QML module `Rachi.Shell.Plugins` (`qmldir`, `PluginHost.qml`) |
 | `/usr/share/rachi/shell/Rachi/Shell/Theme/` | the QML module `Rachi.Shell.Theme` (`qmldir`, `ThemeHost.qml`, the generated `ThemeFill.qml`) |
 | `/usr/share/rachi/shell/Rachi/Shell/I18n/` | the QML module `Rachi.Shell.I18n` (`qmldir`, `I18nHost.qml`) |
+| `/usr/share/rachi/shell/Rachi/Shell/Surfaces/` | the QML module `Rachi.Shell.Surfaces` (`qmldir`, `SurfaceHost.qml`, `BarSurface.qml`): layer-shell surfaces for `Rachi.Ui.Surfaces`; nothing in `shell.qml` uses it yet |
 | `/usr/share/rachi/i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`) from `apps/rachi-shell/i18n`, checked at packaging time by `rachi i18n check` of the same build; `rachi i18n show` reads them |
 | `/usr/share/rachi/shell/Rachi/Ui/` | the library `Rachi.Ui` of [qml/Rachi/Ui](../../../../qml/Rachi/Ui): `qmldir` and the QML files beside it, without `testing/` |
 | `/usr/share/licenses/rachi-mod-shell-rachi/LICENSE.lucide` | the licence of the icons inside `Rachi/Ui/IconSet.qml` (Lucide: ISC, parts MIT), from [design/icons/lucide](../../../../design/icons/lucide/LICENSE) |

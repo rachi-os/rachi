@@ -257,6 +257,35 @@ GeometryCase {
         clock.width = 40
     }
 
+    // Text has fractional widths; an island of them must still start and end on whole pixels, inside the inset.
+    function test_fractional_module_widths_give_whole_pixel_islands() {
+        bar.size = BarPanel.S
+        const widths = [volume.width, battery.width, clock.width, notifications.width]
+        volume.width = 50.4
+        battery.width = 49.7
+        clock.width = 40.3
+        notifications.width = 60.6
+        settle()
+        for (const lane of [BarPanel.Start, BarPanel.Center, BarPanel.End]) {
+            for (let index = 0; index < 3; index++) {
+                const rect = bar.islandRect(lane, index)
+                if (rect === null)
+                    continue
+                compare(rect.x, Math.round(rect.x), lane + "/" + index + " x")
+                compare(rect.width, Math.round(rect.width), lane + "/" + index + " width")
+            }
+        }
+        const last = bar.islandRect(BarPanel.End, 1)
+        compare(last.x + last.width, 1000 - 8)
+        compare(last.width, 12 + 16 + 20 + 16 + 51 + 50 + 4 * 12 + 12)
+        const at = battery.mapToItem(bar, 0, 0)
+        verify(at.x + battery.width <= 1000 - 8 - 12, "the last module stays inside the padding: " + (at.x + battery.width))
+        volume.width = widths[0]
+        battery.width = widths[1]
+        clock.width = widths[2]
+        notifications.width = widths[3]
+    }
+
     function test_right_to_left_mirrors_the_lanes() {
         const ltr = workspaces.mapToItem(bar, 0, 0).x
         root.mirrored = true

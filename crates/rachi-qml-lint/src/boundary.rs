@@ -51,6 +51,21 @@ const LOOP_METHODS: &[&str] = &[
     "findIndex",
 ];
 
+/// Layout containers of `Rachi.Ui`: components whose job is to place children they do not know, so they
+/// sum and compare the sizes of those children. That arithmetic is drawing, not work over model data, and
+/// it cannot live in Rust (`Rachi.Ui` imports only QtQuick). A file listed here may loop; every other rule
+/// still holds for it. Each entry carries its reason; a new one is a decision, not a convenience.
+pub const LAYOUT_CONTAINERS: &[(&str, &str)] = &[(
+    "qml/Rachi/Ui/BarPanel.qml",
+    "24.22: lays out lanes of islands and hides modules by priority, which needs the widths of all of them",
+)];
+
+fn is_layout_container(relative_file: &str) -> bool {
+    LAYOUT_CONTAINERS
+        .iter()
+        .any(|(container, _)| *container == relative_file)
+}
+
 /// Test files are not shipped; they may hold loops and long helpers.
 fn is_test_file(relative_file: &str) -> bool {
     let name = relative_file.rsplit('/').next().unwrap_or(relative_file);
@@ -66,7 +81,9 @@ pub fn check_boundary(relative_file: &str, source: &str) -> Vec<Finding> {
     let tokens = tokenize(source);
     let mut findings = runtime_findings(relative_file, &tokens, !is_ui_file(relative_file));
     if !is_test_file(relative_file) {
-        findings.extend(loop_findings(relative_file, &tokens));
+        if !is_layout_container(relative_file) {
+            findings.extend(loop_findings(relative_file, &tokens));
+        }
         findings.extend(length_findings(relative_file, &tokens));
     }
     findings
@@ -297,6 +314,44 @@ mod tests {
         };
         assert!(rules(WIDGET, &body(15)).is_empty());
         assert_eq!(rules(WIDGET, &body(16)), [QmlLintRule::JsFunctionLength]);
+    }
+
+    #[test]
+    fn only_the_listed_layout_containers_may_loop() {
+        let source = "Item { function f() { for (const a of b) {} } }";
+        assert_eq!(LAYOUT_CONTAINERS.len(), 1);
+        for (container, reason) in LAYOUT_CONTAINERS {
+            assert!(rules(container, source).is_empty(), "{container}");
+            assert!(!reason.is_empty());
+        }
+        assert!(rules("qml/Rachi/Ui/BarPanel.qml", source).is_empty());
+        for other in [
+            "qml/Rachi/Ui/Icon.qml",
+            "qml/Rachi/Ui/Badge.qml",
+            "qml/Rachi/Ui/Rtl.qml",
+            "qml/Rachi/Ui/Bar/BarPanel.qml",
+            "qml/gallery/pages/BarPanelPage.qml",
+            "apps/rachi-shell/Rachi/Shell/BarPanel.qml",
+        ] {
+            assert_eq!(rules(other, source), [QmlLintRule::JsLoop], "{other}");
+        }
+    }
+
+    #[test]
+    fn a_layout_container_keeps_the_other_rules() {
+        let body = (0..16).map(|_| "        a()\n").collect::<String>();
+        let long = format!("Item {{\n    function f() {{\n{body}    }}\n}}\n");
+        assert_eq!(
+            rules("qml/Rachi/Ui/BarPanel.qml", &long),
+            [QmlLintRule::JsFunctionLength]
+        );
+        assert_eq!(
+            rules(
+                "qml/Rachi/Ui/BarPanel.qml",
+                "Item { property var a: XMLHttpRequest }"
+            ),
+            [QmlLintRule::RuntimeBoundary]
+        );
     }
 
     #[test]

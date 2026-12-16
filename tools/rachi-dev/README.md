@@ -39,6 +39,9 @@ Runtime boundary (ADR-0018 p. 7), every `.qml` file under `qml/` except the exce
   `.findIndex`. Operationally «a loop over model data» is any loop: QML has no data of its own that is not
   model data, so lists are drawn by a model/`Repeater` or filled by Rust.
 - Exempt from the two JS rules only: `qml/tests/` and `tst_*.qml` (tests are not shipped).
+- Exempt from `js-loop` only: the layout containers of `Rachi.Ui` (`LAYOUT_CONTAINERS` in `crates/rachi-qml-lint/src/boundary.rs`,
+  one file: `qml/Rachi/Ui/BarPanel.qml`). Placing children it does not know means summing their widths; that is drawing,
+  not work over model data, and `Rachi.Ui` cannot hand it to Rust. Every other component is still refused a loop.
 - Exception list (`HOST_ADAPTERS` in `crates/rachi-qml-lint/src/boundary.rs`, the paths below, exempt from every rule of this group):
   `qml/experiments/FixtureHost.qml` (the fixture host, reads `Theme.json` through `XMLHttpRequest`) and
   `qml/experiments/shell/ShellHost.qml` (the shell adapter, `Quickshell.Io.Socket`). Their key-walk loop in

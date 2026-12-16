@@ -237,6 +237,28 @@ fn text_roles_hold_contrast_on_their_surfaces() {
     }
 }
 
+/// The pairs `Badge` draws (24.14): the number on the fill of its tone.
+const BADGE_TONES: &[(&str, &str)] = &[
+    ("color.fg.primary", "color.bg.overlay"),
+    ("color.fg.onAccent", "color.accent.bg"),
+    ("color.fg.onAccent", "color.status.success.bg"),
+    ("color.fg.onAccent", "color.status.warning.bg"),
+    ("color.fg.onAccent", "color.status.danger.bg"),
+];
+
+#[test]
+fn badge_text_holds_contrast_in_every_tone() {
+    for (scheme, theme) in &base().themes {
+        for (text, fill) in BADGE_TONES {
+            let found = ratio(color(theme, text), color(theme, fill));
+            assert!(
+                found >= AA_TEXT,
+                "{scheme}: {text} on {fill} is {found:.2}, below {AA_TEXT}"
+            );
+        }
+    }
+}
+
 /// D-005: the bar is `bg.base` at `effects.opacity.bar`; white and black bound any wallpaper.
 fn lowest_bar_contrast(theme: &Value, opacity: f64) -> (f64, String) {
     let mut lowest = (f64::MAX, String::new());

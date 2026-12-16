@@ -6,7 +6,8 @@ import QtQuick.Effects
 // rounded band with a margin, `Islands` a rounded surface per island with the wallpaper between them.
 // The panel knows nothing of its modules but their width and two optional properties a module may declare:
 // `barPriority` (int, 0 when absent; the lowest hides first). A module of no width has nothing to show. The height comes from the
-// size token and never from the content. The sums below are recursive on purpose: a component has no loops.
+// size token and never from the content. Widths are whole pixels: a module's width is rounded up, so an island
+// starts and ends on a pixel whatever text is in it. The file is a layout container of the lint (it may loop).
 Item {
     id: panel
 
@@ -70,7 +71,7 @@ Item {
     }
 
     function hidden() {
-        return startLane.hiddenFrom(0).concat(centerLane.hiddenFrom(0), endLane.hiddenFrom(0))
+        return startLane.hidden().concat(centerLane.hidden(), endLane.hidden())
     }
 
     // The rectangle of an island in the panel's coordinates, for a surface that opens from it; null when absent.
@@ -153,7 +154,7 @@ Item {
         // Read through `var`: a module declares `barPriority` or does not, no type says so.
         readonly property var declared: modelData
         readonly property int priority: declared.barPriority === undefined ? 0 : declared.barPriority
-        readonly property real cost: module.width
+        readonly property real cost: Math.ceil(module.width)
         // A module with nothing to show has no width (D-006): it takes no place and is not counted as hidden.
         readonly property bool present: cost > 0
         readonly property bool shown: present && bar !== null && bar.revision >= 0 && bar.fits(priority)
@@ -179,34 +180,31 @@ Item {
         readonly property var members: group ? group.modules : [modelData]
         readonly property real padding: bar.kind !== BarPanel.Islands ? 0
             : group && group.tight ? Theme.component.barPanel.paddingTight : Theme.component.barPanel.padding
-        readonly property real inner: bar.revision >= 0 ? spanFrom(0) : 0
-        readonly property real span: inner > 0 ? inner - Theme.component.barPanel.gap + padding + padding : 0
+        readonly property real span: bar.revision >= 0 ? extent(slot => slot.shown) : 0
 
-        // Width of the modules from `index` on that are of priority `level` and above, a gap after each.
-        function widthFrom(index, level) {
-            const slot = slots.itemAt(index) as Slot
-            if (!slot)
-                return 0
-            return (slot.present && slot.priority >= level ? slot.cost + Theme.component.barPanel.gap : 0) + widthFrom(index + 1, level)
-        }
-
-        function cost(level) {
-            const inner = widthFrom(0, level)
+        // Width of the island with the modules `counted` says yes to: a gap between them, the padding around.
+        function extent(counted) {
+            let inner = 0
+            for (let index = 0; index < slots.count; index++) {
+                const slot = slots.itemAt(index) as Slot
+                if (slot && slot.present && counted(slot))
+                    inner += slot.cost + Theme.component.barPanel.gap
+            }
             return inner > 0 ? inner - Theme.component.barPanel.gap + padding + padding : 0
         }
 
-        function spanFrom(index) {
-            const slot = slots.itemAt(index) as Slot
-            if (!slot)
-                return 0
-            return (slot.shown ? slot.cost + Theme.component.barPanel.gap : 0) + spanFrom(index + 1)
+        function cost(level) {
+            return extent(slot => slot.priority >= level)
         }
 
-        function hiddenFrom(index) {
-            const slot = slots.itemAt(index) as Slot
-            if (!slot)
-                return []
-            return (slot.shown || !slot.present ? [] : [slot.module]).concat(hiddenFrom(index + 1))
+        function hidden() {
+            const found = []
+            for (let index = 0; index < slots.count; index++) {
+                const slot = slots.itemAt(index) as Slot
+                if (slot && slot.present && !slot.shown)
+                    found.push(slot.module)
+            }
+            return found
         }
 
         drawn: bar.kind === BarPanel.Islands
@@ -238,23 +236,24 @@ Item {
             return islands.itemAt(index) as Island
         }
 
-        // Width of the islands from `index` on at `level`, the separation after each.
-        function widthFrom(index, level) {
-            const island = islandAt(index)
-            if (!island)
-                return 0
-            const cost = island.cost(level)
-            return (cost > 0 ? cost + bar.separation : 0) + widthFrom(index + 1, level)
-        }
-
+        // Width of the lane at `level`: the islands that have something to show, the separation between them.
         function cost(level) {
-            const inner = widthFrom(0, level)
-            return inner > 0 ? inner - bar.separation : 0
+            let inner = 0
+            for (let index = 0; index < islands.count; index++) {
+                const island = islandAt(index)
+                const width = island ? island.cost(level) : 0
+                inner += width > 0 ? width + lane.bar.separation : 0
+            }
+            return inner > 0 ? inner - lane.bar.separation : 0
         }
 
-        function hiddenFrom(index) {
-            const island = islandAt(index)
-            return island ? island.hiddenFrom(0).concat(hiddenFrom(index + 1)) : []
+        function hidden() {
+            let found = []
+            for (let index = 0; index < islands.count; index++) {
+                const island = islandAt(index)
+                found = island ? found.concat(island.hidden()) : found
+            }
+            return found
         }
 
         height: parent.height
@@ -292,7 +291,9 @@ Item {
             id: centerLane
             bar: panel
             entries: panel.centerItems
-            anchors.horizontalCenter: parent.horizontalCenter
+            // The centre of the band, on a whole pixel.
+            anchors.left: parent.left
+            anchors.leftMargin: (parent.width - width) >> 1
         }
 
         LaneRow {

@@ -62,3 +62,14 @@ touches nothing on the machine. It covers the refusals, the fingerprint mismatch
 `--yes` without a terminal, the refusal without a terminal, the questions answered from a file
 and the order of the calls. The VM scenarios do not run `adopt.sh`: the repository image of the
 adopt fixtures is unsigned and has no key.
+
+`run.sh` also runs `scripts/tests/bar-surface-test.sh`: the bar surface of the shell
+(`Rachi.Ui.Surfaces.bar` through the adapter of `apps/rachi-shell`) on a real layer-shell, in a
+headless sway the test starts itself with its own `HOME` and `XDG_RUNTIME_DIR` in a temporary
+directory. Without sway or quickshell it prints a skip.
+
+## design-export.sh
+
+`scripts/design-export.sh` (`mise run design:export`) writes the review snapshots of the gallery
+pages to `design/exports/<Component>/<id>.png`, offscreen with the software renderer. The pictures are
+not kept by the repository. `scripts/qmltest.sh` draws the same list and writes nothing.
