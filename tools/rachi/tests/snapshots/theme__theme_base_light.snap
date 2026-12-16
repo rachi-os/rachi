@@ -60,15 +60,32 @@ expression: light
   },
   "component": {
     "barPanel": {
+      "border": {
+        "width": 1
+      },
+      "floatingInset": 8,
+      "gap": 12,
       "height": {
         "l": 40,
         "m": 32,
         "s": 28
       },
+      "islandGap": 8,
+      "padding": 12,
+      "paddingTight": 4,
+      "radius": 12,
       "textSize": {
         "l": 15,
         "m": 13,
         "s": 12
+      },
+      "zoneGap": 16
+    },
+    "icon": {
+      "size": {
+        "l": 24,
+        "m": 20,
+        "s": 16
       }
     }
   },

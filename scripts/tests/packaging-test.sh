@@ -104,6 +104,23 @@ expect "the unit does not start a shell without a theme again" \
 expect "the theme adapter ends with the code the unit knows" \
     grep -qF 'property int refusedExitCode: 78' "$shell_source/Rachi/Shell/Theme/ThemeHost.qml"
 
+# The components of `Rachi.Ui`: every file its qmldir names is one the package takes (a .qml directly in the
+# module directory), and the icon set goes with its licence.
+while read -r file; do
+    expect "Rachi.Ui names a file the package takes: $file" bash -c "test -f 'qml/Rachi/Ui/$file' && [ '$(dirname "$file")' = . ]"
+done < <(awk '$NF ~ /\.qml$/ { print $NF }' qml/Rachi/Ui/qmldir)
+for component in Icon BarPanel; do
+    expect "Rachi.Ui has the component $component" grep -qxF "$component 1.0 $component.qml" qml/Rachi/Ui/qmldir
+done
+expect "Rachi.Ui has the icon set the Icon draws from" grep -qxF 'singleton IconSet 1.0 IconSet.qml' qml/Rachi/Ui/qmldir
+expect "the icon set carries its licence notice" grep -qF 'ISC License. Copyright (c)' qml/Rachi/Ui/IconSet.qml
+expect "the icon set loads nothing at run time" bash -c "! grep -qE 'source: *\"(file|http|https|qrc):' qml/Rachi/Ui/Icon.qml"
+expect "the shell package installs the licence of the icon set" \
+    grep -qF 'install -D -m 644 "$RACHI_LAYER/../../design/icons/lucide/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.lucide"' "$shell_package"
+expect "build-package.sh hands the icon set's licence to the package" \
+    grep -qxF 'cp -r design/icons "$work/repo/design/icons"' scripts/build-package.sh
+expect "the icon set's licence is in the repository" test -s design/icons/lucide/LICENSE
+
 # The shell asks `rachi i18n show` for its texts: the catalogs must be in the package, whole in both languages.
 expect "the shell package checks its catalogs before it ships them" \
     grep -qF '"$RACHI_PROGRAMS/rachi" i18n check --dir "$shell/i18n"' "$shell_package"

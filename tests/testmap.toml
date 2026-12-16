@@ -38,7 +38,7 @@ tests = ["task:qml-lint", "task:qmltest"]
 # The theme: the tokens and the files generated from the schema are checked by the crate that owns the schema,
 # the shell's adapter by the test that runs it under Quickshell.
 [[map]]
-paths = ["design/tokens/**", "qml/Rachi/Ui/Theme.qml", "apps/rachi-shell/Rachi/Shell/Theme/**", "apps/rachi-shell/tests/theme-probe.qml", "qml/experiments/fixtures/**"]
+paths = ["design/tokens/**", "design/icons/**", "qml/Rachi/Ui/IconSet.qml", "qml/gallery/fixtures/theme/**", "qml/Rachi/Ui/Theme.qml", "apps/rachi-shell/Rachi/Shell/Theme/**", "apps/rachi-shell/tests/theme-probe.qml", "qml/experiments/fixtures/**"]
 tests = ["crate:rachi-theme", "crate:rachi"]
 
 # The translations: the catalogs are held against each other by `rachi i18n check` in the tests of `rachi`, the

@@ -1,0 +1,226 @@
+{
+  "color": {
+    "accent": {
+      "bg": "#2F6FBD",
+      "fg": "#7FB0E8",
+      "hover": "#4C8EDB",
+      "press": "#255A9B"
+    },
+    "bg": {
+      "base": "#0B0D10",
+      "overlay": "#20242B",
+      "raised": "#1A1E24",
+      "scrim": "#07090CB3",
+      "sunken": "#07090C"
+    },
+    "border": {
+      "focus": "#7FB0E8",
+      "strong": "#6E7686",
+      "subtle": "#2A2F38"
+    },
+    "fg": {
+      "disabled": "#525A6B",
+      "muted": "#8D95A3",
+      "onAccent": "#FFFFFF",
+      "primary": "#EDF0F4",
+      "secondary": "#B4BAC5"
+    },
+    "state": {
+      "focusRing": "#7FB0E8",
+      "hover": "#FFFFFF0F",
+      "press": "#FFFFFF1A",
+      "selected": "#4C8EDB29"
+    },
+    "status": {
+      "danger": {
+        "bg": "#C0453F",
+        "border": "#E05A5A",
+        "fg": "#F08A8A"
+      },
+      "info": {
+        "bg": "#2F6FBD",
+        "border": "#4C8EDB",
+        "fg": "#7FB0E8"
+      },
+      "success": {
+        "bg": "#2E8354",
+        "border": "#3FA66B",
+        "fg": "#6FC694"
+      },
+      "warning": {
+        "bg": "#85551A",
+        "border": "#D9933A",
+        "fg": "#E0A95C"
+      }
+    }
+  },
+  "component": {
+    "barPanel": {
+      "border": {
+        "width": 1
+      },
+      "floatingInset": 8,
+      "gap": 12,
+      "height": {
+        "l": 40,
+        "m": 32,
+        "s": 28
+      },
+      "islandGap": 8,
+      "padding": 12,
+      "paddingTight": 4,
+      "radius": 12,
+      "textSize": {
+        "l": 15,
+        "m": 13,
+        "s": 12
+      },
+      "zoneGap": 16
+    },
+    "icon": {
+      "size": {
+        "l": 24,
+        "m": 20,
+        "s": 16
+      }
+    }
+  },
+  "contract": 1,
+  "effects": {
+    "blur": {
+      "overlay": 40,
+      "panel": 24
+    },
+    "elevation": {
+      "0": {
+        "blur": 0,
+        "color": "#00000000",
+        "offsetX": 0,
+        "offsetY": 0,
+        "spread": 0
+      },
+      "1": {
+        "blur": 2,
+        "color": "#07090C40",
+        "offsetX": 0,
+        "offsetY": 1,
+        "spread": 0
+      },
+      "2": {
+        "blur": 8,
+        "color": "#07090C4D",
+        "offsetX": 0,
+        "offsetY": 2,
+        "spread": 0
+      },
+      "3": {
+        "blur": 20,
+        "color": "#07090C59",
+        "offsetX": 0,
+        "offsetY": 6,
+        "spread": 0
+      },
+      "4": {
+        "blur": 40,
+        "color": "#07090C66",
+        "offsetX": 0,
+        "offsetY": 12,
+        "spread": 0
+      }
+    },
+    "opacity": {
+      "bar": 0.9
+    }
+  },
+  "motion": {
+    "delay": {
+      "grace": 300,
+      "hide": 120,
+      "hold": 1200,
+      "show": 400
+    },
+    "duration": {
+      "fast": 120,
+      "instant": 0,
+      "normal": 200,
+      "slow": 320
+    },
+    "easing": {
+      "accelerate": [
+        0.3,
+        0,
+        1,
+        1
+      ],
+      "decelerate": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "linear": [
+        0,
+        0,
+        1,
+        1
+      ],
+      "standard": [
+        0.2,
+        0,
+        0,
+        1
+      ]
+    },
+    "spring": {
+      "snappy": {
+        "damping": 30,
+        "stiffness": 300
+      }
+    }
+  },
+  "radius": {
+    "full": 9999,
+    "l": 16,
+    "m": 12,
+    "s": 8,
+    "xs": 4
+  },
+  "space": {
+    "l": 12,
+    "m": 8,
+    "s": 6,
+    "xl": 16,
+    "xs": 4,
+    "xxs": 2
+  },
+  "type": {
+    "family": {
+      "mono": "JetBrains Mono",
+      "sans": "Inter"
+    },
+    "lineHeight": {
+      "normal": 1.35,
+      "relaxed": 1.5,
+      "tight": 1.2
+    },
+    "size": {
+      "body": 13,
+      "bodyL": 15,
+      "bodyS": 12,
+      "caption": 11,
+      "display": 28,
+      "title": 20,
+      "titleS": 17
+    },
+    "weight": {
+      "medium": 500,
+      "regular": 400,
+      "semibold": 600
+    }
+  },
+  "ui": {
+    "effects": "full",
+    "motion": "normal",
+    "scheme": "dark"
+  }
+}

@@ -15,6 +15,7 @@ design is made) and the manifest; it has no program.
 | `/usr/share/rachi/shell/Rachi/Shell/I18n/` | the QML module `Rachi.Shell.I18n` (`qmldir`, `I18nHost.qml`) |
 | `/usr/share/rachi/i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`) from `apps/rachi-shell/i18n`, checked at packaging time by `rachi i18n check` of the same build; `rachi i18n show` reads them |
 | `/usr/share/rachi/shell/Rachi/Ui/` | the library `Rachi.Ui` of [qml/Rachi/Ui](../../../../qml/Rachi/Ui): `qmldir` and the QML files beside it, without `testing/` |
+| `/usr/share/licenses/rachi-mod-shell-rachi/LICENSE.lucide` | the licence of the icons inside `Rachi/Ui/IconSet.qml` (Lucide: ISC, parts MIT), from [design/icons/lucide](../../../../design/icons/lucide/LICENSE) |
 | `/usr/share/rachi/theme/Theme-dark.json`, `Theme-light.json` | the base theme of both schemes, built at packaging time by `rachi theme build` of the same build from [design/tokens](../../../../design/README.md) |
 
 Every file under `shell.qml` and `Rachi/` of `apps/rachi-shell` goes in, at the same relative path, so the modules

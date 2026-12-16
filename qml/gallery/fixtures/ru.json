@@ -6,6 +6,7 @@
     "en"
   ],
   "messages": {
+    "gallery-bar-name": "Панель",
     "gallery-pages": {
       "by": "count",
       "rules": "ru",

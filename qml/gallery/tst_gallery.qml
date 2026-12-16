@@ -3,6 +3,7 @@ import QtTest
 import Rachi.Ui
 import Rachi.Ui.testing
 import "../experiments" as Experiments
+import "../tests" as Tests
 
 // The gallery skeleton, offscreen: it lists a page for every component of `Rachi.Ui`, takes its texts from the
 // catalogs built of its `.ftl` (fixtures/<lang>.json, `rachi i18n build`) and its colours and sizes from the
@@ -16,6 +17,7 @@ GeometryCase {
 
     // The fixture host fills `Theme` and is the one place of the tests that reads a file.
     Experiments.FixtureHost { id: themeHost }
+    Tests.ThemeFixture { id: fullTheme }
 
     ListModel { id: otherPages }
 
@@ -62,12 +64,31 @@ GeometryCase {
         compare(gallery.pageItems.count, components().length)
     }
 
+    Loader { id: pageLoader }
+
+    // A component that draws has a page file that loads; only `Rtl`, which draws nothing, has none.
+    function test_every_drawing_component_has_a_page_that_loads() {
+        fullTheme.load("dark")
+        for (let index = 0; index < gallery.pages.count; index++) {
+            const entry = gallery.pages.get(index)
+            if (entry.component === "Rtl")
+                continue
+            compare(entry.page, entry.component + "Page.qml")
+            if (entry.component === "BarPanel")
+                ignoreWarning(/vertical orientation is not supported/)
+            pageLoader.source = Qt.resolvedUrl("pages/" + entry.page)
+            compare(pageLoader.status, Loader.Ready, entry.page)
+            verify((pageLoader.item as Item).implicitHeight > 0, entry.page)
+            pageLoader.source = ""
+        }
+    }
+
     function test_texts_come_from_the_catalog_and_follow_the_language() {
         compare(gallery.titleText, "Rachi.Ui gallery")
-        compare(gallery.countText, "1 page")
+        compare(gallery.countText, "3 pages")
         speak("ru")
         compare(gallery.titleText, "Галерея Rachi.Ui")
-        compare(gallery.countText, "1 страница")
+        compare(gallery.countText, "3 страницы")
     }
 
     function test_the_count_follows_the_pages_in_plural() {

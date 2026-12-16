@@ -221,6 +221,35 @@ pub fn keys() -> Vec<Key> {
         Kind::Length,
         &["s", "m", "l"],
     );
+    group(
+        &mut keys,
+        "component.barPanel",
+        "component.barPanel",
+        Kind::Length,
+        &[
+            "padding",
+            "paddingTight",
+            "gap",
+            "islandGap",
+            "zoneGap",
+            "radius",
+            "floatingInset",
+        ],
+    );
+    group(
+        &mut keys,
+        "component.barPanel.border",
+        "component.barPanel.border",
+        Kind::Length,
+        &["width"],
+    );
+    group(
+        &mut keys,
+        "component.icon.size",
+        "component.icon.size",
+        Kind::Length,
+        &["s", "m", "l"],
+    );
     let state = |key: &str, kind: Kind, source: Source| Key {
         key: key.to_owned(),
         kind,

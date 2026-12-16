@@ -21,7 +21,7 @@ They were compared on a live mockup at true size, over windows, at rest and acti
 - The default shape is **`islands`**. `fixed` and `floating` are in the first release too, and the user picks one.
 - **A module with nothing to show is hidden.** At rest the bar shows workspaces, the limits of AI agents, the clock with the date, the keyboard layout, network, volume and battery. Notifications, media and the microphone in use appear when there is something to show.
 - The limits of AI agents are on the bar when an agent account is set up; without one the module has nothing to show.
-- The sound strip and the corner brackets are not in the first release.
+- The sound strip is not in the first release. The corner brackets are dropped: they carry no information.
 
 Order, from the start edge: workspaces; notifications; agent limits. Centre: clock and date. End: media; then microphone, layout, network, volume, battery.
 
@@ -45,7 +45,7 @@ Islands are the owner's reference, and they separate groups without dividers, wh
 
 Quiet modules are the second principle of D-001. A red microphone means something only if it is absent the rest of the time.
 
-The sound strip redraws all the time music plays and takes height from windows. The brackets carry no information. Both can be added later without changing anything decided here.
+The sound strip redraws all the time music plays and takes height from windows; it can be added later without changing anything decided here. The brackets carry no information.
 
 ## Consequences
 - The mockup had 10 px of padding and module gap in some places; the grid has no such step, so the decision rounds it to 12.

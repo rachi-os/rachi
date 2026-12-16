@@ -5,6 +5,7 @@
     "en"
   ],
   "messages": {
+    "gallery-bar-name": "Bar",
     "gallery-pages": {
       "by": "count",
       "rules": "en",

@@ -6,3 +6,6 @@ gallery-pages = { $count ->
     [few] { $count } страницы
    *[many] { $count } страниц
 }
+
+# The accessible name of the bars on the BarPanel page.
+gallery-bar-name = Панель

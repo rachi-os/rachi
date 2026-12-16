@@ -103,6 +103,24 @@ fn decided_values_reach_the_theme() {
         dark["component"]["barPanel"]["textSize"],
         json!({"s": 12, "m": 13, "l": 15})
     );
+    let bar = &dark["component"]["barPanel"];
+    let decided = [
+        ("padding", 12),
+        ("paddingTight", 4),
+        ("gap", 12),
+        ("islandGap", 8),
+        ("zoneGap", 16),
+        ("radius", 12),
+        ("floatingInset", 8),
+    ];
+    for (name, pixels) in decided {
+        assert_eq!(bar[name], json!(pixels), "D-006: {name}");
+    }
+    assert_eq!(bar["border"]["width"], json!(1));
+    assert_eq!(
+        dark["component"]["icon"]["size"],
+        json!({"s": 16, "m": 20, "l": 24})
+    );
     assert_eq!(dark["color"]["bg"]["base"], "#0B0D10");
     assert_eq!(built.themes[1].1["color"]["bg"]["base"], "#EDF0F4");
     assert_eq!(dark["type"]["family"]["sans"], "Inter");
@@ -277,6 +295,42 @@ fn theme_qml_equals_the_schema() {
 fn write_generated_qml() {
     fs::write(repository().join(INTERFACE_FILE), qml::interface()).unwrap();
     fs::write(repository().join(FILL_FILE), qml::fill()).unwrap();
+}
+
+const GALLERY_THEMES: &str = "qml/gallery/fixtures/theme";
+const REBUILD_FIXTURES: &str =
+    "run `cargo test -p rachi-theme --test base -- --ignored write_gallery_theme_fixtures`";
+
+fn gallery_theme(theme: &Value) -> String {
+    format!("{}\n", serde_json::to_string_pretty(theme).unwrap())
+}
+
+/// The gallery and the QML tests draw with the base theme itself, not with a hand-made subset.
+#[test]
+fn gallery_theme_fixtures_equal_the_base() {
+    for (scheme, theme) in &base().themes {
+        let file = format!("{GALLERY_THEMES}/Theme-{scheme}.json");
+        let found = fs::read_to_string(repository().join(&file)).unwrap_or_default();
+        assert_eq!(
+            found,
+            gallery_theme(theme),
+            "{file} is not the base built from design/tokens; {REBUILD_FIXTURES}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "rewrites the theme fixtures of the gallery"]
+fn write_gallery_theme_fixtures() {
+    let dir = repository().join(GALLERY_THEMES);
+    fs::create_dir_all(&dir).unwrap();
+    for (scheme, theme) in &base().themes {
+        fs::write(
+            dir.join(format!("Theme-{scheme}.json")),
+            gallery_theme(theme),
+        )
+        .unwrap();
+    }
 }
 
 fn tokens_with(file: &str, change: impl FnOnce(&str) -> String) -> tempfile::TempDir {

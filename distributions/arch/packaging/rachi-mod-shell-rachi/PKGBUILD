@@ -37,6 +37,8 @@ package() {
     for file in "${files[@]}"; do
         install -D -m 644 "$ui/$file" "$pkgdir/usr/share/rachi/shell/Rachi/Ui/$file"
     done
+    # The icons `Rachi.Ui` draws are Lucide's (ISC, parts MIT): they are inside IconSet.qml, the licence goes with them.
+    install -D -m 644 "$RACHI_LAYER/../../design/icons/lucide/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.lucide"
     # The base theme of both schemes: `rachi theme show` reads it until a theme is applied, and the shell
     # does not start without it.
     "$RACHI_PROGRAMS/rachi" theme build --tokens "$RACHI_LAYER/../../design/tokens" --out "$pkgdir/usr/share/rachi/theme"

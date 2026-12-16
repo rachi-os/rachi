@@ -1,0 +1,54 @@
+{
+  "set": "lucide",
+  "package": "lucide-static",
+  "version": "1.93.0",
+  "source": "https://registry.npmjs.org/lucide-static/-/lucide-static-1.93.0.tgz",
+  "sha256": "cfa89e123098d7e24a2d7a1d859d19669164dae32e21ba44bf482df77c8202bf",
+  "licence": {
+    "file": "LICENSE",
+    "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"
+  },
+  "missing": "square-dashed",
+  "icons": {
+    "arrow-left": {
+      "sha256": "cfea4b6589b1c4f1630312034727e2a3bfd561c1a95b3b1ceb70180773b8e4da",
+      "directional": true
+    },
+    "battery-medium": {
+      "sha256": "045b2f30c445bae6f834121d86fa856d1c9eb11394ad6851b658d3f2f7d36924",
+      "directional": false
+    },
+    "bell": {
+      "sha256": "bca87097b30b930e3e40b27419f12bb21e6055c87069d26989285caa9795ae59",
+      "directional": false
+    },
+    "bot": {
+      "sha256": "2dd5c7b84573075a26cbf7543ab090ab5cb7d4cf595be25bd78b41e84cceb4ab",
+      "directional": false
+    },
+    "chevron-right": {
+      "sha256": "51141b4b7189e626f8e766680f810bb7eabc908d9e411be76aa824f2b40a279c",
+      "directional": true
+    },
+    "mic": {
+      "sha256": "e9c3089b34b9fcd861495c6bd4475093164f666da626c82cc3cd4be34b599ad4",
+      "directional": false
+    },
+    "pause": {
+      "sha256": "10ba2e2a946fc6ffd60d788742a2721a70f006788c753448dd61b5cfc08a3a96",
+      "directional": false
+    },
+    "square-dashed": {
+      "sha256": "af7e21b48adae2cb366b8e23e1374db4bda0f432877c81b2445d4ecf0d6c243c",
+      "directional": false
+    },
+    "volume-2": {
+      "sha256": "424c8c508306bcf0e03bcae90c763640bdc75cd4bc64de407d4fa2b67d983384",
+      "directional": false
+    },
+    "wifi": {
+      "sha256": "c415934fbd91b9b73813e108381c8bc1d52cee85d0b2f23da5ecbc91afd38a30",
+      "directional": false
+    }
+  }
+}

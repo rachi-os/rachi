@@ -6,6 +6,7 @@ The source of truth for how the system looks. Tokens here are checked and built 
 design/
   tokens/          tokens (W3C Design Tokens) — source of truth
   decisions/       D-NNN.md — accepted design decisions
+  icons/lucide/    the icons the interface uses, unchanged files of the pinned Lucide release, its licence, set.json
   mockups/         HTML mockups of variants; they live while a decision is open
   exports.toml     manifest of reference screenshots: name, hash, source, link
   exports/         the PNG files themselves — not committed (.gitignore), filled from cache
@@ -34,6 +35,12 @@ Rules:
 - **Light is not an inversion of dark:** it has its own steps, chosen for contrast.
 - **A theme stores overrides only**, never a full snapshot: adding a token to the base does not make a theme stale.
 - Every text-on-background pair holds WCAG AA and is checked automatically.
+
+## Icons
+
+[icons/lucide](icons/lucide/set.json) holds only the icons that are used (D-003), each pinned by checksum to one release of
+Lucide, with the [licence](icons/lucide/LICENSE) of that release. `Rachi.Ui` does not read these files at run time: they are
+built into `qml/Rachi/Ui/IconSet.qml` (see the README of `crates/rachi-theme`), and nothing is fetched from the network.
 
 ## Decisions
 

@@ -21,11 +21,13 @@ const UI_ALLOWED: &[&str] = &[
 /// What a singleton may import: it is plain data and logic, no items.
 const SINGLETON_ALLOWED: &[&str] = &["QtQuick"];
 
-/// The three singletons of `Rachi.Ui`; the only files the qmllint whitelist covers.
+/// The singletons of `Rachi.Ui`: the three interfaces a host fills and the generated icon set; the only
+/// files the qmllint whitelist covers.
 pub const SINGLETON_FILES: &[&str] = &[
     "qml/Rachi/Ui/Theme.qml",
     "qml/Rachi/Ui/I18n.qml",
     "qml/Rachi/Ui/Surfaces.qml",
+    "qml/Rachi/Ui/IconSet.qml",
 ];
 
 pub fn is_ui_file(relative_file: &str) -> bool {

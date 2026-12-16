@@ -1,0 +1,314 @@
+import QtQuick
+import QtQuick.Effects
+
+// 24.22, D-005, D-006: the surface of the bar. Three lanes (start, centre, end); an entry of a lane is one
+// island: a module, or a `BarPanel.Group` of modules. `Fixed` is a band against the edge, `Floating` one
+// rounded band with a margin, `Islands` a rounded surface per island with the wallpaper between them.
+// The panel knows nothing of its modules but their width and two optional properties a module may declare:
+// `barPriority` (int, 0 when absent; the lowest hides first). A module of no width has nothing to show. The height comes from the
+// size token and never from the content. The sums below are recursive on purpose: a component has no loops.
+Item {
+    id: panel
+
+    enum Kind { Fixed, Floating, Islands }
+    enum Size { S, M, L }
+    enum Placement { Top, Bottom }
+    enum Orientation { Horizontal, Vertical }
+    enum Lane { Start, Center, End }
+
+    // One island of several modules. `tight`: the modules have their own squares (the workspaces).
+    component Group: Item {
+        default property list<Item> modules
+        property bool tight: false
+    }
+
+    property int kind: BarPanel.Islands
+    property int size: BarPanel.M
+    property int placement: BarPanel.Top
+    property int orientation: BarPanel.Horizontal
+    property string accessibleName
+    property list<Item> startItems
+    property list<Item> centerItems
+    property list<Item> endItems
+
+    // The modules hidden for lack of width, lowest priority first in lane order; the caller keeps them reachable.
+    signal overflow(var hidden)
+
+    // The vertical bar is not built (24.22 open question 2): the panel says so instead of half-drawing it.
+    readonly property bool supported: orientation === BarPanel.Horizontal
+    readonly property bool floats: kind !== BarPanel.Fixed
+    readonly property bool effects: Theme.ui.effects === "full"
+    readonly property real barHeight: size === BarPanel.S ? Theme.component.barPanel.height.s
+        : size === BarPanel.L ? Theme.component.barPanel.height.l : Theme.component.barPanel.height.m
+    readonly property real textSize: size === BarPanel.S ? Theme.component.barPanel.textSize.s
+        : size === BarPanel.L ? Theme.component.barPanel.textSize.l : Theme.component.barPanel.textSize.m
+    readonly property real inset: floats ? Theme.component.barPanel.floatingInset : 0
+    // What the surface reserves on its edge of the screen: the bar and its margin from that edge.
+    readonly property real thickness: barHeight + inset
+    readonly property real bandPadding: kind === BarPanel.Islands ? 0 : Theme.component.barPanel.padding
+    readonly property real separation: kind === BarPanel.Islands ? Theme.component.barPanel.islandGap
+        : Theme.component.barPanel.zoneGap
+    readonly property real room: width - inset - inset - bandPadding - bandPadding
+    readonly property color surface: Qt.rgba(Theme.color.bg.base.r, Theme.color.bg.base.g, Theme.color.bg.base.b,
+        effects ? Theme.effects.opacity.bar : 1)
+    readonly property alias band: band
+    property int revision: 0
+
+    // Whether everything of priority `level` and above has room: the centre stays the centre of the panel,
+    // so each side must fit beside half of it.
+    function fits(level) {
+        if (!supported)
+            return false
+        const start = startLane.cost(level)
+        const center = centerLane.cost(level)
+        const end = endLane.cost(level)
+        const side = Math.max(start, end)
+        const gap = Theme.component.barPanel.zoneGap
+        if (center > 0)
+            return side > 0 ? side + gap + center + gap + side <= room : center <= room
+        return start + end + (start > 0 && end > 0 ? gap : 0) <= room
+    }
+
+    function hidden() {
+        return startLane.hiddenFrom(0).concat(centerLane.hiddenFrom(0), endLane.hiddenFrom(0))
+    }
+
+    // The rectangle of an island in the panel's coordinates, for a surface that opens from it; null when absent.
+    function islandRect(lane, index) {
+        const row = lane === BarPanel.Start ? startLane : lane === BarPanel.Center ? centerLane : endLane
+        const island = row.islandAt(index)
+        return island ? island.mapToItem(panel, 0, 0, island.width, island.height) : null
+    }
+
+    implicitHeight: thickness
+    height: implicitHeight
+
+    Accessible.role: Accessible.ToolBar
+    Accessible.name: accessibleName
+
+    onSupportedChanged: if (!supported) console.warn("BarPanel: the vertical orientation is not supported")
+    Component.onCompleted: if (!supported) console.warn("BarPanel: the vertical orientation is not supported")
+
+    function changed() {
+        report.restart()
+    }
+
+    Timer {
+        id: report
+        interval: 0
+        onTriggered: panel.overflow(panel.hidden())
+    }
+
+    component Surface: Item {
+        id: surface
+
+        property BarPanel bar
+        property bool drawn: true
+
+        Loader {
+            anchors.fill: parent
+            active: surface.drawn && surface.bar.effects && surface.bar.floats
+            sourceComponent: Item {
+                Rectangle {
+                    id: shape
+                    anchors.fill: parent
+                    radius: Theme.component.barPanel.radius
+                    visible: false
+                    layer.enabled: true
+                }
+                MultiEffect {
+                    anchors.fill: parent
+                    source: shape
+                    shadowEnabled: true
+                    shadowColor: Theme.effects.elevation["2"].color
+                    shadowHorizontalOffset: Theme.effects.elevation["2"].offsetX
+                    shadowVerticalOffset: Theme.effects.elevation["2"].offsetY
+                    blurMax: Theme.effects.elevation["2"].blur
+                    shadowBlur: 1
+                    maskEnabled: true
+                    maskInverted: true
+                    maskSource: shape
+                }
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            visible: surface.drawn
+            color: surface.bar.surface
+            radius: surface.bar.floats ? Theme.component.barPanel.radius : 0
+            border.width: surface.bar.floats ? Theme.component.barPanel.border.width : 0
+            border.color: Theme.color.border.subtle
+        }
+    }
+
+    component Slot: Item {
+        id: slot
+
+        // A delegate reaches the panel through the island it is drawn in.
+        readonly property Island island: (parent ? parent.parent : null) as Island
+        readonly property BarPanel bar: island ? island.bar : null
+        required property Item modelData
+        readonly property Item module: modelData
+        // Read through `var`: a module declares `barPriority` or does not, no type says so.
+        readonly property var declared: modelData
+        readonly property int priority: declared.barPriority === undefined ? 0 : declared.barPriority
+        readonly property real cost: module.width
+        // A module with nothing to show has no width (D-006): it takes no place and is not counted as hidden.
+        readonly property bool present: cost > 0
+        readonly property bool shown: present && bar !== null && bar.revision >= 0 && bar.fits(priority)
+
+        width: cost
+        height: parent ? parent.height : 0
+        visible: shown
+        onShownChanged: if (bar) bar.changed()
+        Component.onCompleted: {
+            module.parent = slot
+            module.anchors.verticalCenter = slot.verticalCenter
+            bar.revision += 1
+        }
+    }
+
+    component Island: Surface {
+        id: island
+
+        readonly property LaneRow lane: parent as LaneRow
+        bar: lane ? lane.bar : null
+        required property Item modelData
+        readonly property Group group: modelData as Group
+        readonly property var members: group ? group.modules : [modelData]
+        readonly property real padding: bar.kind !== BarPanel.Islands ? 0
+            : group && group.tight ? Theme.component.barPanel.paddingTight : Theme.component.barPanel.padding
+        readonly property real inner: bar.revision >= 0 ? spanFrom(0) : 0
+        readonly property real span: inner > 0 ? inner - Theme.component.barPanel.gap + padding + padding : 0
+
+        // Width of the modules from `index` on that are of priority `level` and above, a gap after each.
+        function widthFrom(index, level) {
+            const slot = slots.itemAt(index) as Slot
+            if (!slot)
+                return 0
+            return (slot.present && slot.priority >= level ? slot.cost + Theme.component.barPanel.gap : 0) + widthFrom(index + 1, level)
+        }
+
+        function cost(level) {
+            const inner = widthFrom(0, level)
+            return inner > 0 ? inner - Theme.component.barPanel.gap + padding + padding : 0
+        }
+
+        function spanFrom(index) {
+            const slot = slots.itemAt(index) as Slot
+            if (!slot)
+                return 0
+            return (slot.shown ? slot.cost + Theme.component.barPanel.gap : 0) + spanFrom(index + 1)
+        }
+
+        function hiddenFrom(index) {
+            const slot = slots.itemAt(index) as Slot
+            if (!slot)
+                return []
+            return (slot.shown || !slot.present ? [] : [slot.module]).concat(hiddenFrom(index + 1))
+        }
+
+        drawn: bar.kind === BarPanel.Islands
+        width: span
+        height: bar.barHeight
+        visible: span > 0
+
+        Row {
+            anchors.left: parent.left
+            anchors.leftMargin: island.padding
+            height: parent.height
+            spacing: Theme.component.barPanel.gap
+
+            Repeater {
+                id: slots
+                model: island.members
+                delegate: Slot {}
+            }
+        }
+    }
+
+    component LaneRow: Row {
+        id: lane
+
+        required property BarPanel bar
+        property alias entries: islands.model
+
+        function islandAt(index) {
+            return islands.itemAt(index) as Island
+        }
+
+        // Width of the islands from `index` on at `level`, the separation after each.
+        function widthFrom(index, level) {
+            const island = islandAt(index)
+            if (!island)
+                return 0
+            const cost = island.cost(level)
+            return (cost > 0 ? cost + bar.separation : 0) + widthFrom(index + 1, level)
+        }
+
+        function cost(level) {
+            const inner = widthFrom(0, level)
+            return inner > 0 ? inner - bar.separation : 0
+        }
+
+        function hiddenFrom(index) {
+            const island = islandAt(index)
+            return island ? island.hiddenFrom(0).concat(hiddenFrom(index + 1)) : []
+        }
+
+        height: parent.height
+        spacing: bar.separation
+        visible: bar.supported
+
+        Repeater {
+            id: islands
+            delegate: Island {}
+        }
+    }
+
+    Surface {
+        id: band
+
+        bar: panel
+        drawn: panel.kind !== BarPanel.Islands
+        height: panel.barHeight
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: panel.inset
+        anchors.rightMargin: panel.inset
+        // The margin is on the screen edge: above the band at the top, below it at the bottom.
+        y: panel.placement === BarPanel.Top ? panel.inset : 0
+
+        LaneRow {
+            id: startLane
+            bar: panel
+            entries: panel.startItems
+            anchors.left: parent.left
+            anchors.leftMargin: panel.bandPadding
+        }
+
+        LaneRow {
+            id: centerLane
+            bar: panel
+            entries: panel.centerItems
+            anchors.horizontalCenter: parent.horizontalCenter
+        }
+
+        LaneRow {
+            id: endLane
+            bar: panel
+            entries: panel.endItems
+            anchors.right: parent.right
+            anchors.rightMargin: panel.bandPadding
+        }
+
+        // The refusal of an orientation that is not built: the replacement icon, nothing of the lanes.
+        Icon {
+            visible: !panel.supported
+            name: ""
+            size: Icon.S
+            anchors.centerIn: parent
+        }
+    }
+}

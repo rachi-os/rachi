@@ -163,12 +163,32 @@ QtObject {
         property real m
         property real l
     }
+    component ComponentBarPanelBorderTokens: QtObject {
+        property real width
+    }
     component ComponentBarPanelTokens: QtObject {
         property ComponentBarPanelHeightTokens height: ComponentBarPanelHeightTokens {}
         property ComponentBarPanelTextSizeTokens textSize: ComponentBarPanelTextSizeTokens {}
+        property real padding
+        property real paddingTight
+        property real gap
+        property real islandGap
+        property real zoneGap
+        property real radius
+        property real floatingInset
+        property ComponentBarPanelBorderTokens border: ComponentBarPanelBorderTokens {}
+    }
+    component ComponentIconSizeTokens: QtObject {
+        property real s
+        property real m
+        property real l
+    }
+    component ComponentIconTokens: QtObject {
+        property ComponentIconSizeTokens size: ComponentIconSizeTokens {}
     }
     component ComponentTokens: QtObject {
         property ComponentBarPanelTokens barPanel: ComponentBarPanelTokens {}
+        property ComponentIconTokens icon: ComponentIconTokens {}
     }
     component UiTokens: QtObject {
         property string scheme

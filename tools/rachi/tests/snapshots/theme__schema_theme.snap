@@ -409,6 +409,29 @@ expression: document
         "properties": {
           "barPanel": {
             "properties": {
+              "border": {
+                "properties": {
+                  "width": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "width"
+                ],
+                "type": "object"
+              },
+              "floatingInset": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "gap": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
               "height": {
                 "properties": {
                   "l": {
@@ -434,7 +457,74 @@ expression: document
                 ],
                 "type": "object"
               },
+              "islandGap": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "padding": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "paddingTight": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "radius": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
               "textSize": {
+                "properties": {
+                  "l": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "m": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "s": {
+                    "description": "a number of logical pixels, 0 or more",
+                    "minimum": 0,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "s",
+                  "m",
+                  "l"
+                ],
+                "type": "object"
+              },
+              "zoneGap": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "height",
+              "textSize",
+              "padding",
+              "paddingTight",
+              "gap",
+              "islandGap",
+              "zoneGap",
+              "radius",
+              "floatingInset",
+              "border"
+            ],
+            "type": "object"
+          },
+          "icon": {
+            "properties": {
+              "size": {
                 "properties": {
                   "l": {
                     "description": "a number of logical pixels, 0 or more",
@@ -461,14 +551,14 @@ expression: document
               }
             },
             "required": [
-              "height",
-              "textSize"
+              "size"
             ],
             "type": "object"
           }
         },
         "required": [
-          "barPanel"
+          "barPanel",
+          "icon"
         ],
         "type": "object"
       },

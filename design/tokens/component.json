@@ -14,6 +14,25 @@
         "s": { "$value": "{font.size.bodyS}" },
         "m": { "$value": "{font.size.body}", "$description": "default: the base size of the interface" },
         "l": { "$value": "{font.size.bodyL}" }
+      },
+      "padding": { "$type": "dimension", "$value": "{space.l}", "$description": "D-006: inner padding of an island or of the band" },
+      "paddingTight": { "$type": "dimension", "$value": "{space.xs}", "$description": "D-006: padding around a group that has its own squares (the workspaces)" },
+      "gap": { "$type": "dimension", "$value": "{space.l}", "$description": "D-006: between modules of one island" },
+      "islandGap": { "$type": "dimension", "$value": "{space.m}", "$description": "D-006: between islands" },
+      "zoneGap": { "$type": "dimension", "$value": "{space.xl}", "$description": "D-006: the least gap between zones" },
+      "radius": { "$type": "dimension", "$value": "{radius.m}", "$description": "D-006: an island and the floating band" },
+      "floatingInset": { "$type": "dimension", "$value": "{layout.gap}", "$description": "D-006: margin of floating and islands from the screen edges, equal to the gap between windows" },
+      "border": {
+        "width": { "$type": "dimension", "$value": "{border.hairline}", "$description": "D-006: an island and the floating band, colour border.subtle" }
+      }
+    },
+    "icon": {
+      "$description": "D-003: the icon set is drawn at 16, 20 and 24.",
+      "size": {
+        "$type": "dimension",
+        "s": { "$value": "{icon.s}" },
+        "m": { "$value": "{icon.m}", "$description": "default" },
+        "l": { "$value": "{icon.l}" }
       }
     }
   }

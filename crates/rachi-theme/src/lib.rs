@@ -6,6 +6,7 @@ pub mod build;
 pub mod check;
 pub mod contrast;
 pub mod error;
+pub mod icons;
 pub mod qml;
 pub mod schema;
 pub mod tokens;

@@ -37,6 +37,7 @@ cp -r apps/rachi-shell "$work/repo/apps/rachi-shell"
 mkdir -p "$work/repo/qml/Rachi" "$work/repo/design"
 cp -r qml/Rachi/Ui "$work/repo/qml/Rachi/Ui"
 cp -r design/tokens "$work/repo/design/tokens"
+cp -r design/icons "$work/repo/design/icons"
 layer="$work/repo/distributions/arch"
 mkdir "$work/programs" "$work/sources"
 while read -r program; do
