@@ -165,7 +165,7 @@ expression: document
       },
       "background": {
         "$ref": "#/$defs/Background",
-        "default": "glass"
+        "default": "clear"
       },
       "edits": {
         "default": [],
@@ -190,7 +190,7 @@ expression: document
         "type": "object"
       },
       "opacity": {
-        "default": 1.0,
+        "default": 0.9,
         "format": "double",
         "type": "number"
       },
@@ -200,7 +200,7 @@ expression: document
       },
       "preset": {
         "$ref": "#/$defs/Preset",
-        "default": "fixed"
+        "default": "islands"
       },
       "radius": {
         "default": 0.0,
@@ -345,7 +345,7 @@ expression: document
           },
           "background": {
             "$ref": "#/$defs/Background",
-            "default": "glass"
+            "default": "clear"
           },
           "inset": {
             "default": 0.0,
@@ -354,7 +354,7 @@ expression: document
             "type": "number"
           },
           "opacity": {
-            "default": 1.0,
+            "default": 0.9,
             "format": "double",
             "type": "number"
           },
@@ -364,7 +364,7 @@ expression: document
           },
           "preset": {
             "$ref": "#/$defs/Preset",
-            "default": "fixed"
+            "default": "islands"
           },
           "radius": {
             "default": 0.0,
@@ -573,7 +573,7 @@ expression: document
           },
           "background": {
             "$ref": "#/$defs/Background",
-            "default": "glass"
+            "default": "clear"
           },
           "inset": {
             "default": 0.0,
@@ -582,7 +582,7 @@ expression: document
             "type": "number"
           },
           "opacity": {
-            "default": 1.0,
+            "default": 0.9,
             "format": "double",
             "type": "number"
           },
@@ -592,7 +592,7 @@ expression: document
           },
           "preset": {
             "$ref": "#/$defs/Preset",
-            "default": "fixed"
+            "default": "islands"
           },
           "radius": {
             "default": 0.0,
@@ -689,6 +689,232 @@ expression: document
       "warnings"
     ],
     "title": "Resolved",
+    "type": "object"
+  },
+  "show": {
+    "$defs": {
+      "AutoHide": {
+        "oneOf": [
+          {
+            "enum": [
+              "off",
+              "always"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "smart",
+            "description": "Hides while a window under the bar is maximised.",
+            "type": "string"
+          }
+        ]
+      },
+      "Background": {
+        "enum": [
+          "opaque",
+          "glass",
+          "clear"
+        ],
+        "type": "string"
+      },
+      "Lanes": {
+        "description": "The modules of the three lanes, in the order on the screen.",
+        "properties": {
+          "center": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "end": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "start": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "start",
+          "center",
+          "end"
+        ],
+        "type": "object"
+      },
+      "Look": {
+        "description": "The look of the bar: the orthogonal parameters of 05.10. The numbers are\nlayout units of the shell; `0` is \"not set\" for `inset`, `radius` and\n`segmentGap`.",
+        "properties": {
+          "autoHide": {
+            "$ref": "#/$defs/AutoHide",
+            "default": "off"
+          },
+          "background": {
+            "$ref": "#/$defs/Background",
+            "default": "clear"
+          },
+          "inset": {
+            "default": 0.0,
+            "description": "Distance from the edge of the screen.",
+            "format": "double",
+            "type": "number"
+          },
+          "opacity": {
+            "default": 0.9,
+            "format": "double",
+            "type": "number"
+          },
+          "position": {
+            "$ref": "#/$defs/Position",
+            "default": "top"
+          },
+          "preset": {
+            "$ref": "#/$defs/Preset",
+            "default": "islands"
+          },
+          "radius": {
+            "default": 0.0,
+            "format": "double",
+            "type": "number"
+          },
+          "scale": {
+            "default": 1.0,
+            "format": "double",
+            "type": "number"
+          },
+          "segmentGap": {
+            "default": 0.0,
+            "description": "Gap between segments.",
+            "format": "double",
+            "type": "number"
+          },
+          "size": {
+            "$ref": "#/$defs/Size",
+            "default": "m"
+          }
+        },
+        "type": "object"
+      },
+      "Position": {
+        "enum": [
+          "top",
+          "bottom",
+          "start",
+          "end"
+        ],
+        "type": "string"
+      },
+      "Preset": {
+        "description": "The names of the archetypes (05.10); how each looks is the shell's.",
+        "enum": [
+          "fixed",
+          "floating",
+          "islands",
+          "blobs",
+          "island-launcher",
+          "morph-island",
+          "rail"
+        ],
+        "type": "string"
+      },
+      "Resolved": {
+        "description": "What the shell draws, and what was set but is not honoured.",
+        "properties": {
+          "lanes": {
+            "$ref": "#/$defs/Lanes"
+          },
+          "look": {
+            "$ref": "#/$defs/Look"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/Warning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "look",
+          "lanes",
+          "warnings"
+        ],
+        "type": "object"
+      },
+      "Size": {
+        "description": "Density.",
+        "enum": [
+          "s",
+          "m",
+          "l"
+        ],
+        "type": "string"
+      },
+      "Sources": {
+        "description": "The sockets of the daemons a module of the bar subscribes to (`rachi-ipc`). Null outside a\nsession; a socket nobody serves is still named, the shell waits for it.",
+        "properties": {
+          "agents": {
+            "description": "`agentctl daemon`: the limits of AI agents, topic `agentctl.status`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "desktop": {
+            "description": "`rachi-wmd`: workspaces, topic `wm.event`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "layout": {
+            "description": "`rachi-inputd`: the keyboard layout in force, topic `input.layout`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Warning": {
+        "description": "A setting the archetype cannot honour: ignored, never an error.",
+        "properties": {
+          "key": {
+            "description": "The key at fault, such as `bar.inset`.",
+            "type": "string"
+          },
+          "message": {
+            "description": "Not localised.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "message"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "What `rachi bar show` prints.",
+    "properties": {
+      "resolved": {
+        "$ref": "#/$defs/Resolved",
+        "description": "The bar as the shell draws it, with the warnings of the settings its archetype ignores."
+      },
+      "sources": {
+        "$ref": "#/$defs/Sources"
+      }
+    },
+    "required": [
+      "resolved",
+      "sources"
+    ],
+    "title": "Shown",
     "type": "object"
   }
 }

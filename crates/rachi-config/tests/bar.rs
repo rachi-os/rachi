@@ -108,6 +108,7 @@ fn per_monitor_override_is_a_separate_key() {
 #[test]
 fn inset_on_fixed_warns_and_is_ignored() {
     let mut bar = Bar::default();
+    bar.look.preset = Preset::Fixed;
     bar.look.inset = 12.0;
     let fixed = bar.resolve(&Lanes::standard(), None);
     assert_eq!(fixed.look.inset, 0.0);

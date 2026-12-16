@@ -18,6 +18,7 @@ use crate::{Finding, QmlLintRule};
 ///   `ThemeFill.qml` beside it is generated from the schema (`crates/rachi-theme`): one function with an assignment
 ///   per property of `Theme`, longer than the function limit by design (05.2 question 4).
 /// - `I18nHost.qml` of the shell runs `rachi i18n show` with `Process` and watches the files it names with `FileView`.
+/// - `BarSettings.qml` of the shell runs `rachi bar get` with `Process` once, for the look of the bar (05.10).
 ///
 /// The first two also hold the key-walk loop of `fill` (05.2 open question 4, waiting for the owner): an exception
 /// from every rule of this module, as variant (a) of that question.
@@ -30,6 +31,7 @@ pub const HOST_ADAPTERS: &[&str] = &[
     "apps/rachi-shell/Rachi/Shell/Theme/ThemeHost.qml",
     "apps/rachi-shell/Rachi/Shell/Theme/ThemeFill.qml",
     "apps/rachi-shell/Rachi/Shell/I18n/I18nHost.qml",
+    "apps/rachi-shell/Rachi/Shell/Sources/BarSettings.qml",
 ];
 
 /// A JS function longer than this many lines (from `function` to its closing brace) is a finding.
@@ -275,7 +277,7 @@ mod tests {
             assert!(rules(adapter, source).is_empty(), "{adapter}");
         }
         assert!(!rules("qml/experiments/Probe.qml", source).is_empty());
-        assert_eq!(HOST_ADAPTERS.len(), 8);
+        assert_eq!(HOST_ADAPTERS.len(), 9);
     }
 
     #[test]

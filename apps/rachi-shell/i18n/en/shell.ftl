@@ -1,5 +1,47 @@
-# The texts of the shell (spec 23.1). The shell draws nothing yet, so this is the one text it can name.
+# The texts of the shell (spec 23.1).
 shell-name = Desktop shell
 
 # Rachi.Ui Badge: a number above the limit the caller gave.
 badge-over-max = { $max }+
+
+# The bar (05.10, D-006). The names are what a screen reader says.
+bar-name-top = Bar, top
+bar-name-bottom = Bar, bottom
+
+# The clock. The two formats are patterns of Qt (HH hours, mm minutes, ddd and dddd the day of the week,
+# d the day, MMM and MMMM the month, yyyy the year): a translation changes the order, the names of days
+# and months come from the language itself.
+bar-clock-time-format = HH:mm
+bar-clock-date-format = ddd, d MMM
+bar-date-name-format = dddd, d MMMM yyyy
+bar-clock-name = Time: { $time }
+bar-date-name = Date: { $date }
+
+bar-workspaces-name = Workspaces
+bar-workspace-name = Workspace { $number }
+bar-workspace-current-name = Workspace { $number }, current
+
+bar-layout-name = Keyboard layout: { $layout }
+
+# A share in percent, next to an icon: the volume, the battery.
+bar-percent = { $percent }%
+bar-battery-name = Battery: { $percent } %
+bar-battery-charging-name = Battery: { $percent } %, charging
+
+bar-network-wifi-name = Wi-Fi: { $name }
+bar-network-wired-name = Wired network
+bar-network-off-name = No network
+
+bar-volume-name = Volume: { $percent } %
+bar-volume-muted-name = Sound is muted
+
+bar-microphone-name = The microphone is in use
+
+bar-media-label = { $artist }, { $title }
+bar-media-name = Playing: { $title }
+
+# The limit of an AI agent account: the share used and the time until it starts again.
+bar-agents-usage = { $agent } { $percent }%
+bar-agents-name = { $agent }: { $percent } % of the limit used
+bar-agents-reset-days = resets in { $days } d { $hours } h
+bar-agents-reset-hours = resets in { $hours } h { $minutes } min

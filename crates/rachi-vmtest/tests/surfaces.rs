@@ -21,6 +21,15 @@
 //! window manager's and may not depend on a shell) and no output has a
 //! surface of a shell.
 //!
+//! The bar (`bar_multi_monitor`, 05.10): with `rachi` every output also has
+//! exactly one layer surface of the namespace `rachi-bar`, through the same
+//! plugging, killing and unplugging. That the bar keeps its zone free is seen
+//! on a window: one terminal is opened on each output, the shell is stopped
+//! and the tile of each grows by the thickness of the bar, the shell is
+//! started and each is back at its height. Nothing is known about the gaps
+//! of the compositor that way. With `none` there is no bar and no window is
+//! opened: there is no zone to measure.
+//!
 //! How the second output is made: QEMU's video card gets `max_outputs=2`, so
 //! the guest's kernel has a second connector. The off-screen display of the
 //! harness plugs a monitor into the first only, so the scenario forces the
@@ -55,6 +64,12 @@ use common::{ask, live_machine_of, power_off, required_path, shell};
 const LIMIT: Duration = Duration::from_secs(60);
 /// The namespace of the layer surfaces of `apps/rachi-shell/shell.qml`.
 const SHELL_NAMESPACE: &str = "rachi-shell";
+/// The namespace of a bar (`Rachi.Shell.Surfaces`, `BarSurface`).
+const BAR_NAMESPACE: &str = "rachi-bar";
+/// The zone the default bar keeps free: `islands` of size `m`, 32 px and the margin of 8 (D-006).
+const BAR_ZONE: f64 = 40.0;
+/// The class of the windows the zone of the bar is measured on, before the number of the output.
+const ZONE_WINDOW: &str = "rachi-bar-zone-";
 /// A plugin with a service and no rights.
 const PLUGIN: &str = "rachi.fixture-smoke";
 /// What its unit runs: `rachi plugin run-service` becomes the plugin's own program, `service/run`.
@@ -83,18 +98,27 @@ fn compositor_outputs(agent: &mut Agent, session: &Session) -> BTreeSet<String> 
         .collect()
 }
 
-/// The output of every surface of the shell, one entry per surface.
-fn shell_surfaces(agent: &mut Agent, session: &Session) -> Vec<String> {
+/// The output of every layer surface of `namespace`, one entry per surface.
+fn surfaces_of(agent: &mut Agent, session: &Session, namespace: &str) -> Vec<String> {
     let layers = session_json(agent, session, "niri msg --json layers");
     let mut outputs: Vec<String> = layers
         .as_array()
         .expect("niri answers with a list")
         .iter()
-        .filter(|layer| layer["namespace"] == SHELL_NAMESPACE)
+        .filter(|layer| layer["namespace"] == namespace)
         .map(|layer| layer["output"].as_str().unwrap_or_default().to_owned())
         .collect();
     outputs.sort();
     outputs
+}
+
+/// The output of every surface of the shell, one entry per surface: the
+/// background surfaces first, then the bars.
+fn shell_surfaces(agent: &mut Agent, session: &Session) -> (Vec<String>, Vec<String>) {
+    (
+        surfaces_of(agent, session, SHELL_NAMESPACE),
+        surfaces_of(agent, session, BAR_NAMESPACE),
+    )
 }
 
 /// Waits until `seen` holds and returns what it saw; panics with `what` and the last answer.
@@ -117,13 +141,13 @@ fn wait_until<T: std::fmt::Debug>(
     }
 }
 
-/// Waits until the shell has exactly one surface on each of `outputs` and none elsewhere.
+/// Waits until the shell has exactly one surface and one bar on each of `outputs` and none elsewhere.
 fn wait_for_a_surface_on_each(agent: &mut Agent, session: &Session, outputs: &BTreeSet<String>) {
     let expected: Vec<String> = outputs.iter().cloned().collect();
     wait_until(
-        &format!("one surface of the shell on each of {expected:?}"),
+        &format!("one surface of the shell and one bar on each of {expected:?}"),
         || shell_surfaces(agent, session),
-        |surfaces| *surfaces == expected,
+        |(surfaces, bars)| *surfaces == expected && *bars == expected,
     );
 }
 
@@ -131,10 +155,10 @@ fn wait_for_a_surface_on_each(agent: &mut Agent, session: &Session, outputs: &BT
 fn assert_no_shell_surface(agent: &mut Agent, session: &Session) {
     let started = Instant::now();
     while started.elapsed() < WATCHED {
-        let surfaces = shell_surfaces(agent, session);
+        let (surfaces, bars) = shell_surfaces(agent, session);
         assert!(
-            surfaces.is_empty(),
-            "a shell has surfaces with no shell enabled: {surfaces:?}"
+            surfaces.is_empty() && bars.is_empty(),
+            "a shell has surfaces with no shell enabled: {surfaces:?}, bars {bars:?}"
         );
         sleep(Duration::from_secs(1));
     }
@@ -408,6 +432,94 @@ fn assert_surfaces(
     }
 }
 
+/// The height of the tile of every zone window, by its class.
+fn zone_tiles(agent: &mut Agent, session: &Session) -> Vec<(String, f64)> {
+    let windows = session_json(agent, session, "niri msg --json windows");
+    let mut tiles: Vec<(String, f64)> = windows
+        .as_array()
+        .expect("niri answers with a list")
+        .iter()
+        .filter_map(|window| {
+            let class = window["app_id"].as_str()?;
+            let height = window["layout"]["tile_size"][1].as_f64()?;
+            class
+                .starts_with(ZONE_WINDOW)
+                .then(|| (class.to_owned(), height))
+        })
+        .collect();
+    tiles.sort_by(|one, other| one.0.cmp(&other.0));
+    tiles
+}
+
+/// Whether every tile of `now` differs from its tile of `before` by `by`.
+fn moved_by(now: &[(String, f64)], before: &[(String, f64)], by: f64) -> bool {
+    now.len() == before.len()
+        && now
+            .iter()
+            .zip(before)
+            .all(|(new, old)| new.0 == old.0 && (new.1 - old.1 - by).abs() < 0.5)
+}
+
+/// The bar keeps its zone free on each of `outputs`: a window on each is
+/// shorter by the zone while the shell runs than while it does not.
+fn bar_keeps_its_zone(agent: &mut Agent, session: &Session, outputs: &BTreeSet<String>) {
+    for (number, output) in outputs.iter().enumerate() {
+        let class = format!("{ZONE_WINDOW}{number}");
+        ask(
+            agent,
+            &format!(
+                "{} niri msg action focus-monitor {output}",
+                session.as_user()
+            ),
+        );
+        ask(
+            agent,
+            &format!(
+                "{} setsid alacritty --class {class} --title {class} </dev/null >/dev/null 2>&1 &",
+                session.as_user()
+            ),
+        );
+        wait_until(
+            &format!("a window {class} on {output}"),
+            || zone_tiles(agent, session),
+            |tiles| tiles.len() == number + 1,
+        );
+    }
+    // The windows settle at their size: the same a second apart.
+    let (_, with_bar) = wait_until(
+        "the windows at rest under the bar",
+        || {
+            let earlier = zone_tiles(agent, session);
+            sleep(Duration::from_secs(1));
+            (earlier, zone_tiles(agent, session))
+        },
+        |(earlier, later)| later.len() == outputs.len() && moved_by(later, earlier, 0.0),
+    );
+    println!("== tiles under the bar: {with_bar:?}");
+
+    let (code, said) = user_manager(agent, session, &format!("stop {SHELL_UNIT}"));
+    assert_eq!(code, Some(0), "the shell was not stopped: {said}");
+    let without = wait_until(
+        &format!("every window {BAR_ZONE} higher without the bar than {with_bar:?}"),
+        || zone_tiles(agent, session),
+        |tiles| moved_by(tiles, &with_bar, BAR_ZONE),
+    );
+    println!("== tiles without the bar: {without:?}");
+    assert_eq!(
+        surfaces_of(agent, session, BAR_NAMESPACE),
+        Vec::<String>::new()
+    );
+
+    let (code, said) = user_manager(agent, session, &format!("start {SHELL_UNIT}"));
+    assert_eq!(code, Some(0), "the shell was not started: {said}");
+    wait_for_a_surface_on_each(agent, session, outputs);
+    wait_until(
+        &format!("every window back under the bar at {with_bar:?}"),
+        || zone_tiles(agent, session),
+        |tiles| moved_by(tiles, &with_bar, 0.0),
+    );
+}
+
 #[vmtest(shell = [rachi, none])]
 fn two_outputs_are_listed_by_wm_outputs(kind: ShellKind) {
     let name = format!("shell_{kind}_two_outputs_are_listed_by_wm_outputs");
@@ -462,6 +574,7 @@ fn two_outputs_are_listed_by_wm_outputs(kind: ShellKind) {
     assert_surfaces(&mut agent, &session, kind, &two);
 
     if kind == ShellKind::Rachi {
+        bar_keeps_its_zone(&mut agent, &session, &two);
         // A shell started with two outputs there finds both, as one started with one did.
         kill_and_wait(&mut agent, &session, SHELL_UNIT, "quickshell");
         assert_surfaces(&mut agent, &session, kind, &two);

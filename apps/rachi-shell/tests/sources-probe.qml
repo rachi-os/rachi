@@ -1,0 +1,41 @@
+import QtQml
+import Quickshell
+import Rachi.Shell.Sources
+
+// Run by crates/rachi-ipc/tests/shell_adapter.rs under Quickshell (offscreen): the sources of the bar that
+// listen to a daemon, each on the socket its variable names (`RACHI_PROBE_DESKTOP`, `RACHI_PROBE_LAYOUT`,
+// `RACHI_PROBE_AGENTS`; none: that source has no socket). One PROBE line per change of what a source says.
+// `RACHI_PROBE_FOCUS` is the id of a workspace to ask the focus for once the desktop is known. Opens no window.
+ShellRoot {
+    id: root
+
+    readonly property string focus: Quickshell.env("RACHI_PROBE_FOCUS") || ""
+
+    BarSources {
+        id: sources
+        sockets: ({
+            desktop: Quickshell.env("RACHI_PROBE_DESKTOP") || null,
+            layout: Quickshell.env("RACHI_PROBE_LAYOUT") || null,
+            agents: Quickshell.env("RACHI_PROBE_AGENTS") || null
+        })
+    }
+
+    readonly property string desktop: sources.desktop.available + " " + JSON.stringify(sources.desktop.workspaces)
+    readonly property string layout: sources.layout.available + " " + sources.layout.name + " " + sources.layout.short
+    readonly property string agents: sources.agents.available + " " + sources.agents.name + " " + sources.agents.percent + " " + sources.agents.resetsAt
+
+    onDesktopChanged: {
+        console.log("PROBE desktop " + desktop)
+        if (sources.desktop.available && root.focus !== "")
+            sources.desktop.focus(Number(root.focus))
+    }
+    onLayoutChanged: console.log("PROBE layout " + layout)
+    onAgentsChanged: console.log("PROBE agents " + agents)
+
+    Component.onCompleted: {
+        console.log("PROBE made " + (sources.make("NoSuchSource.qml") === null) + " " + sources.clock.available)
+        console.log("PROBE desktop " + desktop)
+        console.log("PROBE layout " + layout)
+        console.log("PROBE agents " + agents)
+    }
+}

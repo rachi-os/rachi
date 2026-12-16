@@ -100,6 +100,7 @@ Item {
         onTriggered: panel.overflow(panel.hidden())
     }
 
+    // `bar` is null for a moment while a panel is taken apart; nothing may be read through it then.
     component Surface: Item {
         id: surface
 
@@ -108,7 +109,7 @@ Item {
 
         Loader {
             anchors.fill: parent
-            active: surface.drawn && surface.bar.effects && surface.bar.floats
+            active: surface.drawn && surface.bar !== null && surface.bar.effects && surface.bar.floats
             sourceComponent: Item {
                 Rectangle {
                     id: shape
@@ -136,9 +137,9 @@ Item {
         Rectangle {
             anchors.fill: parent
             visible: surface.drawn
-            color: surface.bar.surface
-            radius: surface.bar.floats ? Theme.component.barPanel.radius : 0
-            border.width: surface.bar.floats ? Theme.component.barPanel.border.width : 0
+            color: surface.bar ? surface.bar.surface : Theme.color.bg.base
+            radius: surface.bar && surface.bar.floats ? Theme.component.barPanel.radius : 0
+            border.width: surface.bar && surface.bar.floats ? Theme.component.barPanel.border.width : 0
             border.color: Theme.color.border.subtle
         }
     }
@@ -178,9 +179,9 @@ Item {
         required property Item modelData
         readonly property Group group: modelData as Group
         readonly property var members: group ? group.modules : [modelData]
-        readonly property real padding: bar.kind !== BarPanel.Islands ? 0
+        readonly property real padding: !bar || bar.kind !== BarPanel.Islands ? 0
             : group && group.tight ? Theme.component.barPanel.paddingTight : Theme.component.barPanel.padding
-        readonly property real span: bar.revision >= 0 ? extent(slot => slot.shown) : 0
+        readonly property real span: bar && bar.revision >= 0 ? extent(slot => slot.shown) : 0
 
         // Width of the island with the modules `counted` says yes to: a gap between them, the padding around.
         function extent(counted) {
@@ -207,9 +208,9 @@ Item {
             return found
         }
 
-        drawn: bar.kind === BarPanel.Islands
+        drawn: bar !== null && bar.kind === BarPanel.Islands
         width: span
-        height: bar.barHeight
+        height: bar ? bar.barHeight : 0
         visible: span > 0
 
         Row {

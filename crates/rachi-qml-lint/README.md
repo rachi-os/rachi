@@ -14,7 +14,7 @@ the text of a file and returns findings. Two callers:
 | `plugin::check_source(relative_file, source)` | the runtime-boundary rules for one file of a plugin; no path exempts anything |
 | `plugin::EXTENSIONS`, `plugin::MAX_FILE_BYTES` | what a plugin walk reads: `qml`, `js`, `mjs`, up to 1 MiB each |
 | `Finding`, `QmlLintRule` | `{file, line, rule, message}`; the rule names are the kebab-case ids `rachi-dev qml-lint --json` prints. `qmllint-warning` and `qt-missing` are produced only by the wrapper in `rachi-dev` |
-| `HOST_ADAPTERS`, `LAYOUT_CONTAINERS`, `MAX_FUNCTION_LINES`, `SINGLETON_FILES` | the exception list of the boundary rules (eight paths), the layout containers of `Rachi.Ui` that may loop, each with its reason (one: `BarPanel.qml`; `js-loop` only, every other rule holds), the function limit (15), the four singleton files of `Rachi.Ui` (`Theme`, `I18n`, `Surfaces`, the generated `IconSet`) |
+| `HOST_ADAPTERS`, `LAYOUT_CONTAINERS`, `MAX_FUNCTION_LINES`, `SINGLETON_FILES` | the exception list of the boundary rules (nine paths), the layout containers of `Rachi.Ui` that may loop, each with its reason (one: `BarPanel.qml`; `js-loop` only, every other rule holds), the function limit (15), the four singleton files of `Rachi.Ui` (`Theme`, `I18n`, `Surfaces`, the generated `IconSet`) |
 | `REPO_PLUGIN_DIRS` | the directories of the plugins that ship from this repository; empty until the first one lands |
 | modules `tokens`, `imports` (private) | a small QML/JavaScript tokenizer (comments dropped, a line on every token) and the reader of `pragma`/`import` lines |
 | modules `rules`, `boundary`, `literals`, `accessibility` (private) | the rules; each file holds its unit tests |

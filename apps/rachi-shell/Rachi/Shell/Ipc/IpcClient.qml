@@ -4,7 +4,9 @@ import Quickshell.Io
 // The host adapter of the shell to one `rachi-ipc` daemon (crates/rachi-ipc): connects to a Unix socket, waits for
 // `hello`, subscribes to `topics` with `sub`, then reports the state of every topic once and every event after it.
 // When the daemon goes away (a restart, a crash) it reconnects with a doubling delay and subscribes again, so
-// `stateReceived` fires once for every connection. The wire is one JSON document per line; no logic over data here.
+// `stateReceived` fires once for every connection. The answer to a request made with `send` is reported by
+// `responseReceived`. Without a `path` nothing is tried; a path given later is opened then. The wire is one JSON
+// document per line; no logic over data here.
 QtObject {
     id: client
 
@@ -18,8 +20,12 @@ QtObject {
 
     signal stateReceived(var state)
     signal eventReceived(string topic, var data)
+    signal responseReceived(string topic, var data)
 
     function open() {
+        if (client.path === "" || (socket.path === client.path && socket.connected))
+            return
+        socket.connected = false
         socket.path = client.path
         socket.connected = true
     }
@@ -37,6 +43,8 @@ QtObject {
             client.subscribed(message.data)
         else if (message.kind === "event")
             client.eventReceived(message.topic, message.data)
+        else if (message.kind === "response")
+            client.responseReceived(message.topic, message.data)
     }
 
     function greet(hello) {
@@ -61,7 +69,7 @@ QtObject {
 
     function scheduleRetry() {
         client.ready = false
-        if (retry.running)
+        if (retry.running || client.path === "")
             return
         retry.interval = client.retryMs
         client.retryMs = Math.min(client.retryMs * 2, client.maxRetryMs)
@@ -86,5 +94,6 @@ QtObject {
         onError: client.scheduleRetry()
     }
 
+    onPathChanged: client.open()
     Component.onCompleted: client.open()
 }

@@ -47,7 +47,7 @@ Runtime boundary (ADR-0018 p. 7), every `.qml` file under `qml/` except the exce
   `qml/experiments/shell/ShellHost.qml` (the shell adapter, `Quickshell.Io.Socket`). Their key-walk loop in
   `fill` conflicts with ADR-0018 p. 7 and is kept passing only by this list: 05.2 open question 4, variant (a),
   waiting for the owner. Variant (b) (typed setters generated from `Theme.json`, M2 T21) removes the loop and
-  then the adapters should lose the loop exemption. The others (`LockHost.qml`, `IpcClient.qml`, `PluginHost.qml`, `ThemeHost.qml` with the generated `ThemeFill.qml`, `I18nHost.qml`) are host adapters in the sense of the list above and hold no key-walk loop.
+  then the adapters should lose the loop exemption. The others (`LockHost.qml`, `IpcClient.qml`, `PluginHost.qml`, `ThemeHost.qml` with the generated `ThemeFill.qml`, `I18nHost.qml`, `BarSettings.qml`) are host adapters in the sense of the list above and hold no key-walk loop.
 
 Literals, only in files of `Rachi.Ui` (`qml/Rachi/Ui/*.qml`; version numbers on `import` lines are skipped):
 

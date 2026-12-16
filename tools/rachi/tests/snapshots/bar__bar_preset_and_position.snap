@@ -8,7 +8,7 @@ expression: "[preset, position]"
     "changes": [
       {
         "after": "floating",
-        "before": "fixed",
+        "before": "islands",
         "key": "bar.preset"
       }
     ],
@@ -31,9 +31,9 @@ expression: "[preset, position]"
       },
       "look": {
         "autoHide": "off",
-        "background": "glass",
+        "background": "clear",
         "inset": 0.0,
-        "opacity": 1.0,
+        "opacity": 0.9,
         "position": "top",
         "preset": "floating",
         "radius": 0.0,
@@ -72,9 +72,9 @@ expression: "[preset, position]"
       },
       "look": {
         "autoHide": "off",
-        "background": "glass",
+        "background": "clear",
         "inset": 0.0,
-        "opacity": 1.0,
+        "opacity": 0.9,
         "position": "bottom",
         "preset": "floating",
         "radius": 0.0,

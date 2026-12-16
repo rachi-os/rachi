@@ -94,6 +94,36 @@ fn lane(document: &Value, name: &str) -> Vec<String> {
 }
 
 #[test]
+fn show_prints_the_bar_and_where_its_modules_listen() {
+    let sandbox = a_machine_with_a_bar();
+    data(&sandbox, &["bar", "position", "bottom"]);
+    let document = data(&sandbox, &["bar", "show"]);
+    assert_eq!(document["resolved"]["look"]["preset"], "islands");
+    assert_eq!(document["resolved"]["look"]["size"], "m");
+    assert_eq!(document["resolved"]["look"]["position"], "bottom");
+    let sources = &document["sources"];
+    let layout = sources["layout"].as_str().unwrap();
+    let expected = sandbox.root().join("run").join("rachi").join("input.sock");
+    assert_eq!(layout, expected.to_str().unwrap());
+    // The sandbox has no session: the sockets of the session's daemons are not named.
+    assert_eq!(sources["desktop"], Value::Null);
+    assert_eq!(sources["agents"], Value::Null);
+    let runtime = sandbox.root().join("session");
+    let session = sandbox
+        .command("0", &["bar", "show", "--json"])
+        .env("XDG_RUNTIME_DIR", &runtime)
+        .output()
+        .expect("rachi starts");
+    let document = assert_json_ok(&session, ExitCode::Ok);
+    let sources = &document.get("data").unwrap_or(&document)["sources"];
+    let socket = |name: &str| runtime.join("rachi").join(name).display().to_string();
+    assert_eq!(sources["desktop"], socket("wm.sock"));
+    assert_eq!(sources["agents"], socket("agentctl.sock"));
+    let output = Sandbox::new().rachi(&["bar", "show"]);
+    assert_json_error(&output, &catalog(), "module.unsupported");
+}
+
+#[test]
 fn module_list_prints_the_bar_by_lane() {
     let sandbox = a_machine_with_a_bar();
     let document = data(&sandbox, &["bar", "module", "list"]);
@@ -155,6 +185,7 @@ fn get_reads_a_key_and_set_changes_it() {
 #[test]
 fn set_of_an_ignored_setting_warns_and_does_not_fail() {
     let sandbox = a_machine_with_a_bar();
+    data(&sandbox, &["bar", "preset", "fixed"]);
     let document = data(&sandbox, &["bar", "set", "inset", "12"]);
     let warnings = document["resolved"]["warnings"].as_array().unwrap();
     assert_eq!(warnings.len(), 1);
@@ -293,12 +324,12 @@ fn reset_of_a_key_and_of_everything() {
 
 /// What the bar editor of the Hub does (05.10, "Редактор бара"), each as the command that does it.
 const EDITOR_ACTIONS: &[(&str, &[&str])] = &[
-    ("choose an archetype", &["bar", "preset", "islands"]),
+    ("choose an archetype", &["bar", "preset", "floating"]),
     ("put the bar on an edge", &["bar", "position", "start"]),
     ("set a parameter: density", &["bar", "set", "size", "s"]),
     (
         "set a parameter: background",
-        &["bar", "set", "background", "clear"],
+        &["bar", "set", "background", "opaque"],
     ),
     (
         "set a parameter: opacity",

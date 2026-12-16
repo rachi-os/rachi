@@ -1,0 +1,11 @@
+module Rachi.Shell.Sources
+BarSettings 1.0 BarSettings.qml
+BarSources 1.0 BarSources.qml
+DesktopSource 1.0 DesktopSource.qml
+LayoutSource 1.0 LayoutSource.qml
+AgentsSource 1.0 AgentsSource.qml
+BatterySource 1.0 BatterySource.qml
+VolumeSource 1.0 VolumeSource.qml
+MicrophoneSource 1.0 MicrophoneSource.qml
+MediaSource 1.0 MediaSource.qml
+NetworkSource 1.0 NetworkSource.qml

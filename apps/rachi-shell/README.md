@@ -1,20 +1,25 @@
 # rachi-shell
 
-The desktop shell of RachiOS: a Quickshell configuration. **Placeholder** (M9 T36): no styling, the design
-comes with the owner. No Rust crate here; the daemons are Rust, this directory is QML.
+The desktop shell of RachiOS: a Quickshell configuration. Today it draws the bar (05.10, D-005, D-006) on
+every output; the rest of the shell comes with the next tasks of M9. No Rust crate here; the daemons are Rust,
+this directory is QML.
 
 | File | Does |
 |---|---|
-| `shell.qml` | the entry: one empty layer-shell surface per output (background layer, transparent, empty input region); draws nothing |
+| `shell.qml` | the entry: the hosts, the sources of the bar, one bar per output (see "The bar"), and one empty layer-shell surface per output (background layer, transparent, empty input region) |
+| `Rachi/Shell/Bar/` | the module `Rachi.Shell.Bar`: the bar and its modules, plain QtQuick over `Rachi.Ui`; see "The bar" |
+| `Rachi/Shell/Sources/` | the module `Rachi.Shell.Sources`: where the modules get their data; `BarSettings.qml` is a host adapter (in `HOST_ADAPTERS`): runs `rachi bar show`; see "The sources" |
 | `Rachi/Shell/Ipc/IpcClient.qml` | the module `Rachi.Shell.Ipc`, a host adapter (in `HOST_ADAPTERS` of `rachi-dev qml-lint`): one Quickshell `Socket` to a `rachi-ipc` daemon |
 | `shell.qml` also holds one `PluginHost` | see "The plugin host" |
 | `Rachi/Shell/Plugins/PluginHost.qml` | the module `Rachi.Shell.Plugins`, a host adapter (in `HOST_ADAPTERS`): runs `rachi plugin loads`, watches `revision.json`, loads the QML it names |
 | `Rachi/Shell/Theme/ThemeHost.qml` | the module `Rachi.Shell.Theme`, a host adapter (in `HOST_ADAPTERS`): runs `rachi theme show`, fills the `Theme` singleton of `Rachi.Ui`; see "The theme host" |
 | `Rachi/Shell/Theme/ThemeFill.qml` | generated from the schema of `crates/rachi-theme`: `fill(flat)`, one assignment per property of `Theme`. Not edited by hand |
 | `Rachi/Shell/I18n/I18nHost.qml` | the module `Rachi.Shell.I18n`, a host adapter (in `HOST_ADAPTERS`): runs `rachi i18n show`, fills the `I18n` singleton of `Rachi.Ui`; see "The i18n host" |
-| `Rachi/Shell/Surfaces/SurfaceHost.qml`, `BarSurface.qml` | the module `Rachi.Shell.Surfaces`: the shell's side of `Rachi.Ui.Surfaces`. `SurfaceHost` registers itself as the host of window surfaces; `Surfaces.bar(output, edge, reserved, content)` then gives a `BarSurface`: a layer-shell surface (layer `top`, namespace `rachi-bar`) along the top or bottom edge of one output, `reserved` pixels thick with an exclusive zone of that size, `content` created inside it. `shell.qml` does not use it yet: the bar comes with its modules |
+| `Rachi/Shell/Surfaces/SurfaceHost.qml`, `BarSurface.qml` | the module `Rachi.Shell.Surfaces`: the shell's side of `Rachi.Ui.Surfaces`. `SurfaceHost` registers itself as the host of window surfaces; `Surfaces.bar(output, edge, reserved, content)` then gives a `BarSurface`: a layer-shell surface (layer `top`, namespace `rachi-bar`) along the top or bottom edge of one output, `reserved` pixels thick with an exclusive zone of that size, `content` created inside it. `shell.qml` asks it for the bar of every output |
+| `tests/bar-shell-probe.qml` | a test entry, not the shell: the bar as `shell.qml` places it, over fixed data, one line per bar with what it shows; run by `scripts/tests/bar-shell-test.sh` in a headless sway |
+| `tests/sources-probe.qml` | the config of the source tests in `crates/rachi-ipc/tests/shell_adapter.rs`: the sources that listen to a daemon, one line per change |
 | `tests/bar-probe.qml` | a test entry, not the shell: one bar surface per output through `Surfaces.bar`; run by `scripts/tests/bar-surface-test.sh` in a headless sway |
-| `i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`; spec 23.1). Two texts today: `shell-name`, and `badge-over-max`, which `Rachi.Ui.Badge` asks its host for |
+| `i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`; spec 23.1). `shell-name`; `badge-over-max`, which `Rachi.Ui.Badge` asks its host for; and the `bar-*` texts: the accessible names of the bar and of its modules, the formats of the clock and the date, the percent and the agent limits |
 | `tests/i18n-probe.qml` | the config of `tools/rachi/tests/shell_i18n.rs`: the i18n host and one line per catalog loaded or refused |
 | `tests/theme-probe.qml` | the config of `tools/rachi/tests/shell_theme.rs`: the theme host and one line per theme loaded or refused |
 | `tests/plugins-probe.qml` | the config of `tools/rachi/tests/shell_plugins.rs`: the plugin host and one line per generation |
@@ -27,6 +32,64 @@ comes with the owner. No Rust crate here; the daemons are Rust, this directory i
 `ready` becomes true) and then every event (`eventReceived(topic, data)`). When the connection ends or cannot
 be made, it retries after `minRetryMs` (250), doubling up to `maxRetryMs` (5000); a `hello` resets the delay,
 and every new connection subscribes again, so a restarted daemon gives a fresh `stateReceived`.
+`send(topic, data)` asks the daemon something; its answer comes as `responseReceived(topic, data)`. Without a
+`path` nothing is opened and nothing is retried; a `path` set or changed later is connected to at once.
+
+## The bar (05.10, D-006)
+
+`shell.qml` holds one `BarOnOutput` per screen of `Quickshell.screens`, so a bar appears with an output and goes
+with it. `BarOnOutput` asks `Rachi.Ui.Surfaces.bar` for a surface on its output, at the edge and with the
+thickness the look gives, once the host of surfaces exists, the theme is filled and the settings are answered;
+a changed look is a new surface. Into it goes a `ShellBar`: a `Rachi.Ui.BarPanel` with the modules in the order
+and the islands of D-006.
+
+| Zone | Island | Modules |
+|---|---|---|
+| start | workspaces | `WorkspacesModule`: the workspaces of this output, numbered from 1 in the order the desktop gives; the one in use is marked; a click asks the desktop for it |
+| start | (notification count: M9 T63, its place is marked in `ShellBar.qml`) | |
+| start | agent limits | `AgentsModule` twice: the account and the share used, then the time to the reset |
+| centre | clock | `ClockModule` twice: the time, then the date, in the language of the session |
+| end | media | `MediaModule`: artist and title while something plays |
+| end | state | `MicrophoneModule` (only while something records), `LayoutModule`, `NetworkModule`, `VolumeModule`, `BatteryModule` |
+
+Rules every module follows (`BarEntry` is their base):
+
+- A module shows only a source that is an object with `available === true` and values that make sense; anything
+  else (no source, a source that failed, a number that is not one) and the module has no width. An island
+  without a module with width is not drawn. So one failing source hides its own module and never the bar.
+- Colours are roles of `BarInks`, which `ShellBar` holds once and hands to every module; no module names a
+  colour of the theme.
+- Every module has an accessible name from the catalogs (`bar-*-name`).
+- When the width is short, `BarPanel` hides modules by `barPriority`; workspaces, the clock and the microphone
+  in use go last.
+- Only the workspaces take a click.
+
+The settings are `bar.preset`, `bar.position` and `bar.size` of `bar.toml` (`rachi bar preset|position|size`),
+read once at start through `rachi bar show --json`. `islands`, size `m`, at the top is the default. A preset or
+a position this bar does not draw (`minimal`, `left`, ...) falls back to `fixed` and to the top. Not followed
+yet: a change of the settings while the shell runs (it shows after a restart of the shell), the lanes of
+`rachi bar module`, `bar.background` and `bar.opacity`.
+
+## The sources
+
+`BarSources` makes one source per kind of data and hands them to every bar; a source that cannot be made is
+left out with one line in the log, and the others work. Each has `available` and its values.
+
+| Source | Reads | How it learns of a change |
+|---|---|---|
+| `Clock` (in `Rachi.Shell.Bar`) | the wall clock | one timer, set to the next whole minute after every tick |
+| `DesktopSource` | `rachi-wmd`, topic `wm.event` on `$XDG_RUNTIME_DIR/rachi/wm.sock` | pushed: the state at connection, then on every event but a focused window or a layout it asks `wm.workspaces` once; `focus(id)` sends `wm.focus` |
+| `LayoutSource` | `rachi-inputd`, topic `input.layout` on the system socket | pushed |
+| `AgentsSource` | `agentctl daemon`, topic `agentctl.status` on `$XDG_RUNTIME_DIR/rachi/agentctl.sock`: the weekly window of the account in use | pushed |
+| `BatterySource` | Quickshell `UPower`, the display device when it is a battery | signals of UPower |
+| `VolumeSource` | Quickshell `Pipewire`, the default output | events of PipeWire |
+| `MicrophoneSource` | Quickshell `Pipewire`: whether a stream records | events of PipeWire |
+| `MediaSource` | Quickshell `Mpris`: the player that started playing last | signals of MPRIS |
+| `NetworkSource` | Quickshell `Networking` (NetworkManager) | signals of NetworkManager |
+
+Nothing is polled. The one repeated action is the adapter's reconnection to a daemon that is not there (see "The
+adapter"). The paths of the three sockets come from `rachi bar show` (`sources`), so no path is written in QML;
+a socket it does not name (no session, no such daemon) leaves that source unavailable.
 
 ## The plugin host (05.3)
 
@@ -106,7 +169,15 @@ The bar surface is checked on a real layer-shell by `scripts/tests/bar-surface-t
 headless sway with its own `HOME` and `XDG_RUNTIME_DIR` in a temporary directory, two outputs, and holds the workspace
 area of each against the reserved zone, at the top and at the bottom, and after the bar goes. Where sway or quickshell is
 missing it prints a skip. sway is not the compositor of the system: the same on niri is for the VM, with the bar itself.
-`shell.qml` itself needs a compositor (layer-shell), so it is only loaded in the VM: `boots_to_session` (`crates/rachi-vmtest/tests/shell.rs`), and `shell_smoke` and `two_outputs_are_listed_by_wm_outputs` (`tests/surfaces.rs`): one surface on every output, also on one plugged in later, back after the shell is killed, and the session kept when the shell or a plugin service dies.
+The bar is checked at three levels. `qml/tests/tst_shell_bar.qml` (every module over fake sources: data, absent and
+failing sources, the clock at a minute, a date and a year boundary in both languages, the roles of the colours, the
+priorities) and `qml/tests/tst_shell_bar_outputs.qml` (a bar per output over a fake host of surfaces), both run by
+`scripts/qmltest.sh`. `crates/rachi-ipc/tests/shell_adapter.rs` runs the sources that listen to a daemon under Quickshell
+against real `rachi-ipc` servers. `scripts/tests/bar-shell-test.sh` (part of `scripts/tests/run.sh`) puts the bar and then
+`shell.qml` itself on two outputs of a headless sway, with nothing of the machine's session in reach. The sources over
+UPower, PipeWire, MPRIS and NetworkManager are loaded there with those services out of reach; against the services
+themselves they are NOT RUN outside the VM.
+`shell.qml` on the compositor of the system is loaded in the VM: `boots_to_session` (`crates/rachi-vmtest/tests/shell.rs`), and `shell_smoke` and `two_outputs_are_listed_by_wm_outputs` (`tests/surfaces.rs`): one surface on every output, also on one plugged in later, back after the shell is killed, and the session kept when the shell or a plugin service dies.
 
 ## Packaging
 

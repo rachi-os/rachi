@@ -28,11 +28,15 @@ paths = ["scripts/vmtest-pkg.sh", "scripts/pkg-fixtures.sh", "distributions/arch
 tests = ["vm:pkg_pacman_tx", "vm:pkg_sync_idempotent", "vm:polkit_pkg_denied", "vm:pkg_backend_crash_mid_install", "vm:pkg_reboot_guard", "vm:pkg_module_disabled_sync", "vm:module_enable_tx", "vm:pkg_all_backends"]
 
 [[map]]
-paths = ["scripts/adopt.sh", "scripts/tests/**", "scripts/README.md", "scripts/push.sh", "scripts/design-export.sh", "mise.toml", "apps/rachi-shell/Rachi/Shell/Surfaces/**", "apps/rachi-shell/tests/bar-probe.qml", "qml/Rachi/Ui/Surfaces.qml"]
+paths = ["scripts/adopt.sh", "scripts/tests/**", "scripts/README.md", "scripts/push.sh", "scripts/design-export.sh", "mise.toml", "apps/rachi-shell/Rachi/Shell/Surfaces/**", "apps/rachi-shell/tests/bar-probe.qml", "qml/Rachi/Ui/Surfaces.qml", "apps/rachi-shell/shell.qml", "apps/rachi-shell/Rachi/Shell/Bar/**", "apps/rachi-shell/Rachi/Shell/Sources/**", "apps/rachi-shell/tests/bar-shell-probe.qml", "apps/rachi-shell/i18n/**", "qml/Rachi/Ui/BarPanel.qml"]
 tests = ["task:scripts"]
 
 [[map]]
-paths = ["qml/**", "scripts/qmltest.sh"]
+paths = ["apps/rachi-shell/Rachi/Shell/Ipc/**", "apps/rachi-shell/Rachi/Shell/Sources/**", "apps/rachi-shell/tests/probe.qml", "apps/rachi-shell/tests/sources-probe.qml"]
+tests = ["crate:rachi-ipc"]
+
+[[map]]
+paths = ["qml/**", "scripts/qmltest.sh", "apps/rachi-shell/Rachi/Shell/Bar/**", "apps/rachi-shell/i18n/**"]
 tests = ["task:qml-lint", "task:qmltest"]
 
 # The theme: the tokens and the files generated from the schema are checked by the crate that owns the schema,

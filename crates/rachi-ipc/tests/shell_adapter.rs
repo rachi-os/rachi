@@ -1,14 +1,16 @@
 //! The QML adapter of the shell (`apps/rachi-shell`, `Rachi.Shell.Ipc`) against a real `rachi-ipc` server in a
 //! temporary directory. Quickshell runs offscreen with `apps/rachi-shell/tests/probe.qml`, which opens no
-//! window and prints one `PROBE` line per report of the adapter. Without Quickshell the tests skip, and
+//! window and prints one `PROBE` line per report of the adapter. The sources of the bar that listen to a
+//! daemon (`Rachi.Shell.Sources`) are run the same way with `tests/sources-probe.qml`, against servers that
+//! answer as `rachi-wmd`, `rachi-inputd` and `agentctl daemon` do. Without Quickshell the tests skip, and
 //! `REQUIRE_QT=1` (the `qml` job of CI) turns the skip into a failure.
 
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -77,15 +79,40 @@ struct Probe {
 
 impl Probe {
     fn start(socket: &Path, runtime: &Path, root: &Path) -> Self {
+        let variables = [("RACHI_SHELL_SOCKET", socket.display().to_string())];
+        Self::start_config("probe.qml", &variables, runtime, root)
+    }
+
+    /// Quickshell with a config of `apps/rachi-shell/tests` and the variables it reads. Nothing of the
+    /// machine's own session is in reach: no display, and both buses are named in the empty runtime directory.
+    fn start_config(
+        config: &str,
+        variables: &[(&str, String)],
+        runtime: &Path,
+        root: &Path,
+    ) -> Self {
+        let nowhere = format!("unix:path={}", runtime.join("no-bus").display());
+        let import_path = format!(
+            "{}:{}",
+            root.join("apps/rachi-shell").display(),
+            root.join("qml").display()
+        );
         let mut child = Command::new("sh")
             .args(["-c", "exec quickshell --no-color -p \"$1\" 2>&1", "sh"])
-            .arg(root.join("apps/rachi-shell/tests/probe.qml"))
+            .arg(root.join("apps/rachi-shell/tests").join(config))
             .env_remove("WAYLAND_DISPLAY")
             .env("QT_QPA_PLATFORM", "offscreen")
-            .env("QML_IMPORT_PATH", root.join("apps/rachi-shell"))
+            .env("QML_IMPORT_PATH", import_path)
             .env("XDG_RUNTIME_DIR", runtime)
+            .env("DBUS_SESSION_BUS_ADDRESS", &nowhere)
+            .env("DBUS_SYSTEM_BUS_ADDRESS", &nowhere)
+            .env("PIPEWIRE_REMOTE", runtime.join("no-pipewire"))
             .env("QS_DISABLE_CRASH_HANDLER", "1")
-            .env("RACHI_SHELL_SOCKET", socket)
+            .envs(
+                variables
+                    .iter()
+                    .map(|(name, value)| (*name, value.as_str())),
+            )
             .stdout(Stdio::piped())
             .spawn()
             .expect("quickshell starts");
@@ -196,4 +223,313 @@ fn adapter_reconnects_after_daemon_restart() {
     let _restarted = Daemon::start(&scene.socket, 2);
 
     assert_eq!(probe.next_matching("state"), r#"state {"probe.level":2}"#);
+}
+
+/// A stand-in for one daemon the bar listens to: one event topic with a state that can be replaced, and a
+/// record of every request it was sent. `answers` is what a request for a topic is answered with.
+struct Stand {
+    service: &'static str,
+    topic: &'static str,
+    /// The topics it answers requests for.
+    requests: &'static [&'static str],
+    state: Mutex<Value>,
+    answers: Mutex<Vec<(&'static str, Value)>>,
+    asked: Mutex<Vec<(String, Value)>>,
+}
+
+impl Stand {
+    fn new(service: &'static str, topic: &'static str, state: Value) -> Arc<Self> {
+        Arc::new(Self {
+            service,
+            topic,
+            requests: if service == "wm" {
+                &["wm.workspaces", "wm.focus"]
+            } else {
+                &[]
+            },
+            state: Mutex::new(state),
+            answers: Mutex::new(Vec::new()),
+            asked: Mutex::new(Vec::new()),
+        })
+    }
+
+    fn answer(&self, topic: &'static str, value: Value) {
+        let mut answers = self.answers.lock().unwrap();
+        answers.retain(|(known, _)| *known != topic);
+        answers.push((topic, value));
+    }
+
+    fn asked(&self, topic: &str) -> Vec<Value> {
+        let asked = self.asked.lock().unwrap();
+        asked
+            .iter()
+            .filter(|(known, _)| known == topic)
+            .map(|(_, data)| data.clone())
+            .collect()
+    }
+}
+
+impl Service for Stand {
+    fn hello(&self) -> Hello {
+        Hello {
+            proto: PROTOCOL_VERSION,
+            service: self.service.to_owned(),
+            version: "0.0.0".to_owned(),
+            topics: [self.topic]
+                .iter()
+                .chain(self.requests)
+                .map(|topic| (*topic).to_owned())
+                .collect(),
+        }
+    }
+
+    fn request(&self, request: Request, reply: Reply) {
+        let answers = self.answers.lock().unwrap();
+        let answer = answers
+            .iter()
+            .find(|(topic, _)| *topic == request.topic)
+            .map_or(Value::Null, |(_, value)| value.clone());
+        self.asked
+            .lock()
+            .unwrap()
+            .push((request.topic, request.data));
+        reply.send(Ok(answer));
+    }
+
+    fn state(&self, topic: &str) -> Option<Value> {
+        (topic == self.topic).then(|| self.state.lock().unwrap().clone())
+    }
+}
+
+struct StandDaemon {
+    stand: Arc<Stand>,
+    publisher: Publisher,
+    stopper: Stopper,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl StandDaemon {
+    fn start(socket: &Path, stand: Arc<Stand>) -> Self {
+        let server = Server::bind(socket, stand.clone(), Options::default()).unwrap();
+        Self {
+            stand,
+            publisher: server.publisher(),
+            stopper: server.stopper(),
+            thread: Some(thread::spawn(move || server.run())),
+        }
+    }
+
+    fn stop(&mut self) {
+        self.stopper.stop();
+        if let Some(thread) = self.thread.take() {
+            thread.join().unwrap();
+        }
+    }
+}
+
+impl Drop for StandDaemon {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+fn workspace(id: u64, output: &str, active: bool) -> Value {
+    json!({"id": id, "name": null, "output": output, "active": active, "windows": []})
+}
+
+fn wait_for(what: &str, holds: impl Fn() -> bool) {
+    for _ in 0..200 {
+        if holds() {
+            return;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    panic!("{what}: not in time");
+}
+
+#[test]
+fn desktop_source_follows_the_wm_daemon_and_asks_it_for_the_focus() {
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    let first = json!([workspace(1, "A", true), workspace(2, "A", false)]);
+    let stand = Stand::new(
+        "wm",
+        "wm.event",
+        json!({"workspaces": first, "windows": [], "outputs": []}),
+    );
+    let mut daemon = StandDaemon::start(&scene.socket, stand);
+    let variables = [
+        ("RACHI_PROBE_DESKTOP", scene.socket.display().to_string()),
+        ("RACHI_PROBE_FOCUS", "2".to_owned()),
+    ];
+    let probe = Probe::start_config(
+        "sources-probe.qml",
+        &variables,
+        &scene.runtime,
+        &repository_root(),
+    );
+
+    // A source that cannot be made is left out and the others are made.
+    assert_eq!(probe.next_matching("made"), "made true true");
+    assert_eq!(probe.next_matching("desktop"), "desktop false null");
+    assert_eq!(
+        probe.next_matching("desktop true"),
+        format!("desktop true {first}")
+    );
+    wait_for("the focus was asked", || {
+        daemon.stand.asked("wm.focus") == [json!({"target": "workspace", "id": 2})]
+    });
+
+    // An event says that something moved; the list is asked again as a whole and shown.
+    let second = json!([
+        workspace(1, "A", false),
+        workspace(2, "A", true),
+        workspace(3, "B", true)
+    ]);
+    daemon.stand.answer("wm.workspaces", second.clone());
+    daemon
+        .publisher
+        .publish(
+            "wm.event",
+            json!({"event": "workspace_changed", "workspace": workspace(2, "A", true)}),
+        )
+        .unwrap();
+    assert_eq!(
+        probe.next_matching("desktop true"),
+        format!("desktop true {second}")
+    );
+    let asked = daemon.stand.asked("wm.workspaces").len();
+    assert_eq!(asked, 1);
+
+    // A change of the focused window moves no workspace: nothing is asked.
+    daemon
+        .publisher
+        .publish("wm.event", json!({"event": "window_focused", "id": 5}))
+        .unwrap();
+    thread::sleep(Duration::from_millis(400));
+    assert_eq!(daemon.stand.asked("wm.workspaces").len(), asked);
+
+    // The daemon goes: the source says so, and the bar hides the workspaces.
+    daemon.stop();
+    assert_eq!(probe.next_matching("desktop false"), "desktop false null");
+}
+
+#[test]
+fn layout_and_agents_sources_show_the_state_and_every_change() {
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    let layout_socket = scene.socket.with_file_name("input.sock");
+    let agents_socket = scene.socket.with_file_name("agentctl.sock");
+    let layout = StandDaemon::start(
+        &layout_socket,
+        Stand::new(
+            "input",
+            "input.layout",
+            json!({"name": "us", "short": "US"}),
+        ),
+    );
+    let account = |name: &str, active: bool, weekly: f64| {
+        json!({"name": name, "active": active, "limits": [
+            {"kind": "session", "label": "5 hours", "used": 0.9, "resetsAtMs": 5, "aged": false},
+            {"kind": "weekly", "label": "7 days", "used": weekly, "resetsAtMs": 1_800_000_000_000_i64, "aged": false},
+        ]})
+    };
+    let agents = StandDaemon::start(
+        &agents_socket,
+        Stand::new(
+            "agentctl",
+            "agentctl.status",
+            json!({"accounts": [account("spare", false, 0.5), account("main", true, 0.25)]}),
+        ),
+    );
+    let variables = [
+        ("RACHI_PROBE_LAYOUT", layout_socket.display().to_string()),
+        ("RACHI_PROBE_AGENTS", agents_socket.display().to_string()),
+    ];
+    let probe = Probe::start_config(
+        "sources-probe.qml",
+        &variables,
+        &scene.runtime,
+        &repository_root(),
+    );
+
+    assert_eq!(probe.next_matching("layout true"), "layout true us US");
+    assert_eq!(
+        probe.next_matching("agents true main 25 1"),
+        "agents true main 25 1800000000000"
+    );
+    layout
+        .publisher
+        .publish("input.layout", json!({"name": "ru", "short": "RU"}))
+        .unwrap();
+    assert_eq!(
+        probe.next_matching("layout true ru RU"),
+        "layout true ru RU"
+    );
+
+    // Another account becomes the one in use; its weekly window has no known reset.
+    let mut spare = account("spare", true, 0.5);
+    spare["limits"][1]["resetsAtMs"] = Value::Null;
+    agents
+        .publisher
+        .publish(
+            "agentctl.status",
+            json!({"accounts": [spare, account("main", false, 0.25)]}),
+        )
+        .unwrap();
+    assert_eq!(
+        probe.next_matching("agents true spare 50"),
+        "agents true spare 50 NaN"
+    );
+
+    // No account: nothing to show.
+    agents
+        .publisher
+        .publish("agentctl.status", json!({"accounts": []}))
+        .unwrap();
+    assert_eq!(
+        probe.next_matching("agents false  NaN"),
+        "agents false  NaN NaN"
+    );
+}
+
+#[test]
+fn a_source_without_its_daemon_is_not_available_and_the_others_work() {
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    let layout_socket = scene.socket.with_file_name("input.sock");
+    let _layout = StandDaemon::start(
+        &layout_socket,
+        Stand::new(
+            "input",
+            "input.layout",
+            json!({"name": "us", "short": "US"}),
+        ),
+    );
+    // The desktop has a socket nobody serves, the agents have none at all, the layout answers nonsense later.
+    let variables = [
+        ("RACHI_PROBE_DESKTOP", scene.socket.display().to_string()),
+        ("RACHI_PROBE_LAYOUT", layout_socket.display().to_string()),
+    ];
+    let probe = Probe::start_config(
+        "sources-probe.qml",
+        &variables,
+        &scene.runtime,
+        &repository_root(),
+    );
+
+    assert_eq!(probe.next_matching("desktop"), "desktop false null");
+    assert_eq!(probe.next_matching("agents"), "agents false  NaN NaN");
+    assert_eq!(probe.next_matching("layout true"), "layout true us US");
+    _layout
+        .publisher
+        .publish("input.layout", json!("nonsense"))
+        .unwrap();
+    assert_eq!(probe.next_matching("layout false"), "layout false");
 }

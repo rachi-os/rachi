@@ -27,14 +27,16 @@ pub struct Look {
     pub scale: f64,
 }
 
+/// The defaults of 05.10 (D-005, D-006): islands at the top, size `m`, the base surface at 90 %
+/// without blur.
 impl Default for Look {
     fn default() -> Self {
         Self {
-            preset: Preset::Fixed,
+            preset: Preset::Islands,
             position: Position::Top,
             size: Size::M,
-            background: Background::Glass,
-            opacity: 1.0,
+            background: Background::Clear,
+            opacity: 0.9,
             auto_hide: AutoHide::Off,
             inset: 0.0,
             radius: 0.0,

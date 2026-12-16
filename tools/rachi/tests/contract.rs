@@ -920,6 +920,9 @@ const TABLE: &[Row] = &[
     refuses("bar module move", 6, "module.unsupported")
         .with(&["clock", "--lane", "end", "--index", "1"]),
     refuses("bar module move", 2, "input.invalid").with(&["clock"]),
+    gives("bar show", 0).on(a_shell_with_a_bar),
+    refuses("bar show", 6, "module.unsupported"),
+    refuses("bar show", 2, "input.invalid").with(&["everything"]),
     gives("bar get", 0).on(a_shell_with_a_bar),
     gives("bar get", 0)
         .with(&["position"])

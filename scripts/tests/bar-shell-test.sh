@@ -1,0 +1,281 @@
+#!/usr/bin/env bash
+# The bar of the shell on a real layer-shell, in a headless sway this script starts itself with its own HOME
+# and XDG_RUNTIME_DIR in a temporary directory; nothing of the session it is run from is in reach (no display,
+# both D-Bus addresses and the PipeWire socket point into that directory).
+#  1. apps/rachi-shell/tests/bar-shell-probe.qml: the bar as shell.qml places it, over fixed data. A bar on
+#     each of two outputs with every module, the zone kept free; a bar for an output plugged in later, gone
+#     with it; the settings (fixed, floating, bottom, s, l); one source or several taken away; the quiet bar.
+#  2. apps/rachi-shell/shell.qml itself, with a stand-in `rachi` that prints prepared answers: the bar on both
+#     outputs where the settings say, with every real source out of reach, and no error of QML.
+# The theme is the base of qml/gallery/fixtures/theme, the texts are apps/rachi-shell/i18n. With
+# RACHI_BAR_PICTURES=<dir> (and grim) a picture of each case is written there. sway stands in for a compositor
+# with layer-shell; the shell's own compositor is checked in the VM. Without sway, quickshell or python3 it
+# prints a skip and exits 0; REQUIRE_QT=1 turns the skip into a failure.
+set -uo pipefail
+
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+failures=0
+pictures=${RACHI_BAR_PICTURES:-}
+
+for tool in sway swaymsg quickshell python3; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        echo "bar-shell-test: $tool not found" >&2
+        [ "${REQUIRE_QT:-0}" = 1 ] && exit 1
+        echo "bar-shell-test: SKIPPED, nothing was tested" >&2
+        exit 0
+    fi
+done
+
+expect() {
+    if [ "$2" = "$3" ]; then
+        echo "ok   $1"
+    else
+        echo "FAIL $1: got '$2', expected '$3'"
+        failures=$((failures + 1))
+    fi
+}
+
+pause() {
+    read -r -t "$1" _ < <(:) || true
+}
+
+# until <tries> <command...>: the command is tried every 0.1 s until it holds.
+until_holds() {
+    local tries=$1
+    shift
+    for _ in $(seq "$tries"); do
+        "$@" && return 0
+        pause 0.1
+    done
+    return 1
+}
+
+work=$(mktemp -d)
+sway_pid=
+shell_pid=
+finish() {
+    [ -n "$shell_pid" ] && kill "$shell_pid" 2> /dev/null
+    [ -n "$sway_pid" ] && kill "$sway_pid" 2> /dev/null
+    wait 2> /dev/null
+    rm -rf "$work"
+}
+trap finish EXIT
+
+mkdir -m 700 "$work/run" "$work/home"
+mkdir "$work/bin"
+base=(env -i PATH="$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/home/.config"
+    XDG_CACHE_HOME="$work/home/.cache" XDG_DATA_HOME="$work/home/.data" XDG_STATE_HOME="$work/home/.state" LANG=C.UTF-8
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$work/run/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/run/no-bus"
+    PIPEWIRE_REMOTE="$work/run/no-pipewire")
+
+# The answers of `rachi theme show`, `rachi i18n show` and `rachi bar show`, in the shape the hosts read.
+python3 -I - "$repo" "$work" << 'PYTHON'
+import json
+import re
+import sys
+
+repo, work = sys.argv[1], sys.argv[2]
+
+
+def flatten(prefix, node, found):
+    for name, value in node.items():
+        path = name if prefix == "" else prefix + "." + name
+        found[path] = value
+        if isinstance(value, dict):
+            flatten(path, value, found)
+    return found
+
+
+with open(repo + "/qml/gallery/fixtures/theme/Theme-dark.json", encoding="utf-8") as file:
+    theme = json.load(file)
+theme["ui"]["effects"] = "none"
+with open(work + "/theme.json", "w", encoding="utf-8") as file:
+    json.dump({"theme": flatten("", theme, {}), "watch": [], "pending": False}, file)
+for language in ("en", "ru"):
+    messages = {}
+    with open(repo + "/apps/rachi-shell/i18n/" + language + "/shell.ftl", encoding="utf-8") as file:
+        for line in file:
+            found = re.match(r"^([a-z0-9-]+) = (.+)$", line.rstrip("\n"))
+            if found:
+                messages[found.group(1)] = found.group(2)
+    answer = {"lang": language, "messages": messages, "plurals": {}, "watch": [], "pending": False, "problems": []}
+    with open(work + "/i18n-" + language + ".json", "w", encoding="utf-8") as file:
+        json.dump(answer, file, ensure_ascii=False)
+look = {"preset": "floating", "position": "bottom", "size": "m"}
+bar = {"resolved": {"look": look, "lanes": {}, "warnings": []}, "sources": {"desktop": None, "layout": None, "agents": None}}
+with open(work + "/bar.json", "w", encoding="utf-8") as file:
+    json.dump(bar, file)
+PYTHON
+
+printf 'output HEADLESS-1 resolution 1280x720\n' > "$work/config"
+"${base[@]}" WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman timeout 180 sway -c "$work/config" > "$work/sway.log" 2>&1 &
+sway_pid=$!
+until_holds 100 sh -c "find '$work/run' -name 'sway-ipc*' | grep -q ."
+sock=$(find "$work/run" -name 'sway-ipc*' | head -1)
+display=$(find "$work/run" -regex '.*/wayland-[0-9]+' -printf '%f\n' | head -1)
+
+msg() {
+    env -i PATH="$PATH" SWAYSOCK="$sock" swaymsg "$@"
+}
+
+rects() {
+    msg -t get_workspaces -r | tr -d ' \n' | grep -o '"rect":{[^}]*}' | tr '\n' ' '
+}
+
+rects_are() {
+    [ "$(rects)" = "$1" ]
+}
+
+picture() {
+    [ -n "$pictures" ] && command -v grim > /dev/null 2>&1 || return 0
+    mkdir -p "$pictures"
+    "${base[@]}" WAYLAND_DISPLAY="$display" grim -o "$2" "$pictures/$1.png" 2> /dev/null || echo "bar-shell-test: no picture of $1" >&2
+}
+
+start_shell() {
+    local config=$1
+    shift
+    : > "$work/shell.log"
+    "${base[@]}" PATH="$work/bin:$PATH" WAYLAND_DISPLAY="$display" QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software QS_DISABLE_CRASH_HANDLER=1 \
+        QML_IMPORT_PATH="$repo/apps/rachi-shell:$repo/qml" RACHI_PROBE_THEME="$work/theme.json" "$@" \
+        timeout 60 quickshell --no-color -p "$config" > "$work/shell.log" 2>&1 &
+    shell_pid=$!
+}
+
+stop_shell() {
+    kill "$shell_pid" 2> /dev/null
+    wait "$shell_pid" 2> /dev/null
+    shell_pid=
+    until_holds 50 rects_are "$whole" || true
+}
+
+bars() {
+    grep -c "PROBE bar $1" "$work/shell.log"
+}
+
+last_bar() {
+    grep "PROBE bar $1 " "$work/shell.log" | tail -1 | sed 's/.*PROBE bar //'
+}
+
+# The errors of QML in the log of the shell, on one line; nothing when there is none.
+qml_errors() {
+    grep -E 'TypeError|ReferenceError|is not a type|is not installed|Cannot assign|Unable to assign|failed to load|Binding loop' "$work/shell.log" | tr '\n' ' '
+}
+
+msg create_output > /dev/null
+whole='"rect":{"x":0,"y":0,"width":1280,"height":720} "rect":{"x":1280,"y":0,"width":1920,"height":1080} '
+until_holds 50 rects_are "$whole"
+expect "two outputs, whole before the bar" "$(rects)" "$whole"
+
+everything='workspaces agentsUsage agentsReset clock date media microphone layout network volume battery'
+
+# probe_case <name> <edge> <reserved> <band height> <modules> [VARIABLE=value ...]
+probe_case() {
+    local name=$1 edge=$2 reserved=$3 modules=$4 top=0 kept
+    shift 4
+    start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" "$@"
+    [ "$edge" = top ] && top=$reserved
+    kept="\"rect\":{\"x\":0,\"y\":$top,\"width\":1280,\"height\":$((720 - reserved))} \"rect\":{\"x\":1280,\"y\":$top,\"width\":1920,\"height\":$((1080 - reserved))} "
+    until_holds 100 rects_are "$kept"
+    pause 0.3
+    expect "$name: the zone is kept free on each output" "$(rects)" "$kept"
+    expect "$name: the bar of the first output" "$(last_bar HEADLESS-1)" "HEADLESS-1 $edge $reserved 1280x$reserved $modules"
+    expect "$name: the bar of the second output" "$(last_bar HEADLESS-2)" "HEADLESS-2 $edge $reserved 1920x$reserved $modules"
+    expect "$name: no error of QML" "$(qml_errors)" ""
+    picture "$name" HEADLESS-1
+}
+
+probe_case islands top 40 "$everything"
+
+# An output plugged in while the shell runs gets its bar; unplugged, the bar goes and the others stay.
+msg create_output > /dev/null
+until_holds 100 sh -c "grep -q 'PROBE bar HEADLESS-3 ' '$work/shell.log'"
+pause 0.3
+expect "a third output gets its bar" "$(last_bar HEADLESS-3 | cut -d' ' -f1-3)" "HEADLESS-3 top 40"
+expect "the zone is kept free on the third output" "$(rects | grep -c '"y":40,"width":1920,"height":1040} "rect":{"x":3200,"y":40')" 1
+msg output HEADLESS-3 unplug > /dev/null
+until_holds 100 sh -c "grep -q 'PROBE gone HEADLESS-3' '$work/shell.log'"
+pause 0.3
+expect "the bar goes with its output" "$(grep -c 'PROBE gone HEADLESS-3' "$work/shell.log")" 1
+expect "the other bars stay" "$(rects)" '"rect":{"x":0,"y":40,"width":1280,"height":680} "rect":{"x":1280,"y":40,"width":1920,"height":1040} '
+expect "the shell runs on" "$(kill -0 "$shell_pid" 2> /dev/null && echo yes)" yes
+expect "no error of QML after the outputs moved" "$(qml_errors)" ""
+stop_shell
+expect "the zone is given back when the bar goes" "$(rects)" "$whole"
+
+probe_case fixed top 32 "$everything" RACHI_PROBE_PRESET=fixed
+stop_shell
+probe_case floating-bottom bottom 40 "$everything" RACHI_PROBE_PRESET=floating RACHI_PROBE_POSITION=bottom
+stop_shell
+probe_case islands-s top 36 "$everything" RACHI_PROBE_SIZE=s
+stop_shell
+probe_case islands-l-bottom bottom 48 "$everything" RACHI_PROBE_SIZE=l RACHI_PROBE_POSITION=bottom
+stop_shell
+probe_case quiet top 40 'workspaces agentsUsage agentsReset clock date layout network volume battery' RACHI_PROBE_QUIET=1
+stop_shell
+probe_case no-battery top 40 'workspaces agentsUsage agentsReset clock date media microphone layout network volume' RACHI_PROBE_BREAK=battery
+stop_shell
+probe_case only-the-clock top 40 'clock date' RACHI_PROBE_BREAK=desktop,agents,media,microphone,layout,network,volume,battery
+stop_shell
+probe_case no-source-at-all top 40 '' RACHI_PROBE_BREAK=desktop,clock,agents,media,microphone,layout,network,volume,battery
+stop_shell
+
+# The texts of the other language.
+start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-ru.json"
+until_holds 100 sh -c "[ \"\$(grep -c 'PROBE bar HEADLESS-[12] ' '$work/shell.log')\" -ge 2 ]"
+pause 0.3
+expect "ru: the bar with every module" "$(last_bar HEADLESS-1)" "HEADLESS-1 top 40 1280x40 $everything"
+picture islands-ru HEADLESS-1
+stop_shell
+
+# shell.qml itself. The stand-in `rachi` prints the prepared answers; the sockets of the daemons are not
+# named and the services of the machine are out of reach, so the clock is the one source that answers.
+cat > "$work/bin/rachi" << RACHI
+#!/bin/sh
+case "\$1 \$2" in
+"theme show") cat "$work/theme.json" ;;
+"i18n show") cat "$work/i18n-en.json" ;;
+"bar show") cat "$work/bar.json" ;;
+"plugin loads") echo '{"generation":0,"entries":[],"watch":[],"pending":false,"released":[]}' ;;
+*) exit 2 ;;
+esac
+RACHI
+chmod +x "$work/bin/rachi"
+start_shell "$repo/apps/rachi-shell"
+kept='"rect":{"x":0,"y":0,"width":1280,"height":680} "rect":{"x":1280,"y":0,"width":1920,"height":1040} '
+until_holds 150 rects_are "$kept"
+pause 0.5
+expect "shell.qml: the bar where the settings say, on each output" "$(rects)" "$kept"
+expect "shell.qml: the shell runs" "$(kill -0 "$shell_pid" 2> /dev/null && echo yes)" yes
+expect "shell.qml: no error of QML" "$(qml_errors)" ""
+expect "shell.qml: no warning of a font or a binding" "$(grep -c 'QFont\|QML ' "$work/shell.log")" 0
+picture shell-qml HEADLESS-1
+stop_shell
+
+# Without an answer about the bar the defaults stand: islands at the top.
+mv "$work/bin/rachi" "$work/bin/rachi-answers"
+cat > "$work/bin/rachi" << RACHI
+#!/bin/sh
+case "\$1 \$2" in
+"bar show")
+    echo '{"error":{"id":"module.unsupported","message":"no shell is enabled"}}'
+    exit 6
+    ;;
+*) exec "$work/bin/rachi-answers" "\$@" ;;
+esac
+RACHI
+chmod +x "$work/bin/rachi"
+start_shell "$repo/apps/rachi-shell"
+kept='"rect":{"x":0,"y":40,"width":1280,"height":680} "rect":{"x":1280,"y":40,"width":1920,"height":1040} '
+until_holds 150 rects_are "$kept"
+pause 0.3
+expect "shell.qml: a refused bar command leaves the defaults" "$(rects)" "$kept"
+expect "shell.qml: and says so once" "$(grep -c 'the bar keeps its defaults' "$work/shell.log")" 1
+stop_shell
+
+if [ "$failures" -ne 0 ]; then
+    echo "--- the last log of the shell ---"
+    tail -30 "$work/shell.log"
+fi
+echo "bar-shell-test: $failures failed"
+[ "$failures" -eq 0 ]

@@ -1,10 +1,10 @@
 #!/bin/sh
 # Runs the linter on the public scripts that run under sh, then the tests of scripts/adopt.sh, of the packaging
-# and of the shell's bar surface (in a headless compositor of its own; skipped where there is none).
+# and of the shell's bar surface and bar (in a headless compositor of their own; skipped where there is none).
 set -eu
 cd "$(dirname "$0")/../.."
 if command -v shellcheck >/dev/null 2>&1; then
-    shellcheck scripts/adopt.sh scripts/tests/adopt-sh-test.sh scripts/tests/run.sh scripts/tests/packaging-test.sh scripts/build-package.sh scripts/qmltest.sh scripts/tests/qmltest-sh-test.sh scripts/design-export.sh scripts/tests/bar-surface-test.sh
+    shellcheck scripts/adopt.sh scripts/tests/adopt-sh-test.sh scripts/tests/run.sh scripts/tests/packaging-test.sh scripts/build-package.sh scripts/qmltest.sh scripts/tests/qmltest-sh-test.sh scripts/design-export.sh scripts/tests/bar-surface-test.sh scripts/tests/bar-shell-test.sh
 else
     echo "shellcheck is not installed, skipping it" >&2
 fi
@@ -15,4 +15,5 @@ if grep -nE 'git fetch .*GITHUB_REF' .github/workflows/*.yml; then
 fi
 scripts/tests/packaging-test.sh
 scripts/tests/bar-surface-test.sh
+scripts/tests/bar-shell-test.sh
 exec scripts/tests/adopt-sh-test.sh

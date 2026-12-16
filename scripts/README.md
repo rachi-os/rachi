@@ -68,6 +68,13 @@ adopt fixtures is unsigned and has no key.
 headless sway the test starts itself with its own `HOME` and `XDG_RUNTIME_DIR` in a temporary
 directory. Without sway or quickshell it prints a skip.
 
+And `scripts/tests/bar-shell-test.sh`, in a compositor of the same kind: the bar of the shell itself
+(`Rachi.Shell.Bar`) on two outputs over fixed data, an output plugged in and unplugged, the three
+shapes, both edges and the sizes, sources taken away one by one, and then `apps/rachi-shell/shell.qml`
+with a stand-in `rachi`. Both D-Bus addresses and the PipeWire socket point into its temporary
+directory, so no service of the machine is asked. `RACHI_BAR_PICTURES=<dir>` writes a picture of
+each case there when `grim` is installed. Without sway, quickshell or python3 it prints a skip.
+
 ## design-export.sh
 
 `scripts/design-export.sh` (`mise run design:export`) writes the review snapshots of the gallery

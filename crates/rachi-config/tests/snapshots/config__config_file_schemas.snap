@@ -1,6 +1,5 @@
 ---
 source: crates/rachi-config/tests/config.rs
-assertion_line: 342
 expression: "rachi_config::file_schemas()"
 ---
 {
@@ -166,7 +165,7 @@ expression: "rachi_config::file_schemas()"
       },
       "background": {
         "$ref": "#/$defs/Background",
-        "default": "glass"
+        "default": "clear"
       },
       "edits": {
         "default": [],
@@ -191,7 +190,7 @@ expression: "rachi_config::file_schemas()"
         "type": "object"
       },
       "opacity": {
-        "default": 1.0,
+        "default": 0.9,
         "format": "double",
         "type": "number"
       },
@@ -201,7 +200,7 @@ expression: "rachi_config::file_schemas()"
       },
       "preset": {
         "$ref": "#/$defs/Preset",
-        "default": "fixed"
+        "default": "islands"
       },
       "radius": {
         "default": 0.0,

@@ -14,6 +14,18 @@
       "sha256": "cfea4b6589b1c4f1630312034727e2a3bfd561c1a95b3b1ceb70180773b8e4da",
       "directional": true
     },
+    "battery-charging": {
+      "sha256": "72d40108ddaa42075a1498ca73e4b4a1a78c197c97056295313481d45bfcb15b",
+      "directional": false
+    },
+    "battery-full": {
+      "sha256": "05ee74d21ed8849aef355acb78788c65be7703ea49c423c50e825922c7ccdd3b",
+      "directional": false
+    },
+    "battery-low": {
+      "sha256": "de5781efa6ccb92147268f41d519233d5fc7c0a0a5f959a56834f80a70cbbf82",
+      "directional": false
+    },
     "battery-medium": {
       "sha256": "045b2f30c445bae6f834121d86fa856d1c9eb11394ad6851b658d3f2f7d36924",
       "directional": false
@@ -29,6 +41,10 @@
     "chevron-right": {
       "sha256": "51141b4b7189e626f8e766680f810bb7eabc908d9e411be76aa824f2b40a279c",
       "directional": true
+    },
+    "ethernet-port": {
+      "sha256": "fbdec482d67f212990afe9d6a16686a05b7bcad5f46a24593fa0cf1a2f8848a6",
+      "directional": false
     },
     "mic": {
       "sha256": "e9c3089b34b9fcd861495c6bd4475093164f666da626c82cc3cd4be34b599ad4",
@@ -46,8 +62,16 @@
       "sha256": "424c8c508306bcf0e03bcae90c763640bdc75cd4bc64de407d4fa2b67d983384",
       "directional": false
     },
+    "volume-x": {
+      "sha256": "937a9d89480d2e90442c2f8a70d16ff3a87b96602305708667dbf08f639be7de",
+      "directional": false
+    },
     "wifi": {
       "sha256": "c415934fbd91b9b73813e108381c8bc1d52cee85d0b2f23da5ecbc91afd38a30",
+      "directional": false
+    },
+    "wifi-off": {
+      "sha256": "83cac3bf746feb0e830a9f2f31c6a8fe4986fbbeb0ee6a4e2b6093d4c76245db",
       "directional": false
     }
   }

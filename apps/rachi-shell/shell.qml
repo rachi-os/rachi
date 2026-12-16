@@ -1,18 +1,24 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Rachi.Shell.Bar
 import Rachi.Shell.I18n
 import Rachi.Shell.Plugins
+import Rachi.Shell.Sources
+import Rachi.Shell.Surfaces
 import Rachi.Shell.Theme
 
-// PLACEHOLDER of the shell (M9 T36): one empty layer-shell surface per output, nothing drawn and no input taken.
-// The design comes with the owner. `PluginHost` loads the QML of the enabled plugins (M9 T37); the adapter
-// `Rachi.Shell.Ipc` is not used yet. `ThemeHost` fills the `Theme` singleton of `Rachi.Ui` from the checked theme
-// (M9 T53) before anything reads it; without a theme the shell ends instead of drawing with unset tokens.
-// `I18nHost` fills the `I18n` singleton with the catalog of the user's language (M9 T54); without a catalog a
-// text is shown as its id and the shell runs on.
+// The shell (M9): the bar on every output (T57) over one empty layer-shell surface per output, which draws
+// nothing and takes no input (the place of the desktop, T36). `ThemeHost` fills the `Theme` singleton of
+// `Rachi.Ui` from the checked theme (T53) before anything reads it; without a theme the shell ends instead of
+// drawing with unset tokens. `I18nHost` fills the `I18n` singleton with the catalog of the user's language
+// (T54); without a catalog a text is shown as its id and the shell runs on. `PluginHost` loads the QML of the
+// enabled plugins (T37). `BarSettings` asks once how the bar looks and where the daemons serve; `BarSources`
+// holds the data of the modules; a `BarOnOutput` per screen asks `SurfaceHost` for the bar surface, comes with
+// its output and goes with it. The bars wait for the theme and for the settings, so a bar is placed once.
 ShellRoot {
     ThemeHost {
+        id: theme
         command: ["rachi", "theme", "show", "--json"]
     }
 
@@ -22,6 +28,33 @@ ShellRoot {
 
     PluginHost {
         command: ["rachi", "plugin", "loads", "--json"]
+    }
+
+    SurfaceHost {}
+
+    BarSettings {
+        id: settings
+        command: ["rachi", "bar", "show", "--json"]
+    }
+
+    BarSources {
+        id: barSources
+        sockets: settings.sockets
+    }
+
+    Variants {
+        model: Quickshell.screens
+
+        BarOnOutput {
+            required property var modelData
+
+            output: modelData
+            hold: theme.generation === 0 || !settings.answered
+            sources: barSources
+            preset: settings.preset
+            density: settings.density
+            position: settings.position
+        }
     }
 
     Variants {

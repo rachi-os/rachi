@@ -1,6 +1,5 @@
 ---
 source: tools/rachi/tests/config.rs
-assertion_line: 319
 expression: schema
 ---
 {
@@ -393,7 +392,7 @@ expression: schema
         },
         "background": {
           "$ref": "#/$defs/Background",
-          "default": "glass"
+          "default": "clear"
         },
         "edits": {
           "default": [],
@@ -418,7 +417,7 @@ expression: schema
           "type": "object"
         },
         "opacity": {
-          "default": 1.0,
+          "default": 0.9,
           "format": "double",
           "type": "number"
         },
@@ -428,7 +427,7 @@ expression: schema
         },
         "preset": {
           "$ref": "#/$defs/Preset",
-          "default": "fixed"
+          "default": "islands"
         },
         "radius": {
           "default": 0.0,

@@ -1,0 +1,398 @@
+import QtQuick
+import QtTest
+import Rachi.Ui
+import "../../apps/rachi-shell/Rachi/Shell/Bar" as ShellBar
+
+// The bar of the shell (05.10, D-006) over fake sources: every module shows what its source says, has no
+// width when the source is absent, says it is not available or gives nonsense, and never takes the bar or
+// another module with it. The sources here are plain objects; the real ones are `Rachi.Shell.Sources`.
+TestCase {
+    id: runner
+    name: "shell_bar"
+    when: windowShown
+    visible: true
+    width: 1600
+    height: 120
+
+    ThemeFixture { id: theme }
+
+    // The catalogs the shell ships (apps/rachi-shell/i18n), read as `rachi i18n show` gives them: these texts
+    // have no variants, so a message is the line after its id.
+    property var english: ({})
+    property var russian: ({})
+
+    function catalog(language) {
+        const text = theme.readText(Qt.resolvedUrl("../../apps/rachi-shell/i18n/" + language + "/shell.ftl"))
+        const messages = {}
+        for (const line of text.split("\n")) {
+            const found = /^([a-z0-9-]+) = (.+)$/.exec(line)
+            if (found)
+                messages[found[1]] = found[2]
+        }
+        return messages
+    }
+
+    function initTestCase() {
+        english = catalog("en")
+        russian = catalog("ru")
+        verify(Object.keys(english).length > 20)
+        compare(Object.keys(russian), Object.keys(english))
+    }
+
+    component Desktop: QtObject {
+        property bool available: true
+        property var workspaces: [
+            { id: 11, name: null, output: "A", active: false, windows: [1] },
+            { id: 12, name: null, output: "A", active: true, windows: [] },
+            { id: 21, name: null, output: "B", active: true, windows: [] },
+            { id: 13, name: "mail", output: "A", active: false, windows: [] }
+        ]
+        property var focused: []
+        function focus(id) { focused.push(id) }
+    }
+    component Clock: QtObject { property bool available: true; property date now: new Date(2026, 11, 16, 14, 32, 0) }
+    component Layout: QtObject { property bool available: true; property string name: "ru"; property string short: "RU" }
+    component Battery: QtObject { property bool available: true; property real percent: 82; property bool charging: false }
+    component Network: QtObject { property bool available: true; property string kind: "wifi"; property string name: "home" }
+    component Volume: QtObject { property bool available: true; property real percent: 45; property bool muted: false }
+    component Microphone: QtObject { property bool available: true; property bool active: true }
+    component Media: QtObject { property bool available: true; property bool playing: true; property string title: "Says"; property string artist: "Nils Frahm" }
+    component Agents: QtObject { property bool available: true; property string name: "Claude"; property real percent: 13; property real resetsAt: new Date(2026, 11, 20, 3, 32, 0).getTime() }
+
+    component Sources: QtObject {
+        property var desktop: Desktop {}
+        property var clock: Clock {}
+        property var layout: Layout {}
+        property var battery: Battery {}
+        property var network: Network {}
+        property var volume: Volume {}
+        property var microphone: Microphone {}
+        property var media: Media {}
+        property var agents: Agents {}
+    }
+
+    Component { id: sourcesComponent; Sources {} }
+    Component { id: clockComponent; ShellBar.Clock {} }
+    Component {
+        id: muteDesktop
+        QtObject {
+            property bool available: true
+            property var workspaces: [{ id: 1, name: null, output: "A", active: true, windows: [] }]
+        }
+    }
+    Component {
+        id: barComponent
+        ShellBar.ShellBar { width: 1600; output: "A" }
+    }
+
+    readonly property var modules: ["workspaces", "agentsUsage", "agentsReset", "clock", "date", "media", "microphone", "layout", "network", "volume", "battery"]
+    // What each module reads. The time left of an agent limit is counted from the clock, so it needs both.
+    readonly property var sourcesOf: ({ workspaces: ["desktop"], agentsUsage: ["agents"], agentsReset: ["agents", "clock"], clock: ["clock"], date: ["clock"], media: ["media"], microphone: ["microphone"], layout: ["layout"], network: ["network"], volume: ["volume"], battery: ["battery"] })
+
+    function init() {
+        theme.load("dark", "none")
+        I18n.plurals = ({})
+        I18n.catalog = english
+        I18n.language = "en"
+    }
+
+    function make(properties) {
+        const sources = createTemporaryObject(sourcesComponent, runner)
+        const bar = createTemporaryObject(barComponent, runner, Object.assign({ sources: sources }, properties || {}))
+        verify(bar !== null)
+        wait(0)
+        return bar
+    }
+
+    function module(bar, name) {
+        const found = findChild(bar, name)
+        verify(found !== null, "module " + name)
+        return found
+    }
+
+    // The squares of the workspaces module that belong to its output, in order.
+    function cells(workspaces) {
+        const found = []
+        for (let index = 0; index < workspaces.squares.count; index++)
+            if (workspaces.squares.itemAt(index).mine)
+                found.push(workspaces.squares.itemAt(index))
+        return found
+    }
+
+    function widths(bar) {
+        return modules.map(name => module(bar, name).width > 0)
+    }
+
+    function test_the_clock_source_ticks_at_the_minute() {
+        const clock = createTemporaryObject(clockComponent, runner)
+        compare(clock.untilNextMinute(new Date(2026, 11, 16, 14, 32, 0, 0).getTime()), 60000)
+        compare(clock.untilNextMinute(new Date(2026, 11, 16, 14, 32, 59, 999).getTime()), 1)
+        compare(clock.untilNextMinute(new Date(2026, 11, 16, 23, 59, 30, 0).getTime()), 30000)
+        verify(clock.available)
+        verify(Math.abs(clock.now.getTime() - Date.now()) < 2000)
+        verify(clock.timer.running)
+        verify(!clock.timer.repeat)
+        const expected = clock.untilNextMinute(clock.now.getTime())
+        compare(clock.timer.interval, expected)
+        verify(clock.timer.interval > 0 && clock.timer.interval <= 60000)
+        // The tick itself: the time is read again and the timer is set to what is left of the new minute.
+        clock.now = new Date(2000, 0, 1)
+        clock.timer.triggered()
+        verify(Math.abs(clock.now.getTime() - Date.now()) < 2000)
+        verify(clock.timer.running)
+    }
+
+    function test_every_module_shows_what_its_source_says() {
+        const bar = make()
+        compare(widths(bar), modules.map(() => true))
+        compare(module(bar, "clock").label, "14:32")
+        compare(module(bar, "date").label, "Wed, 16 Dec")
+        compare(module(bar, "layout").label, "RU")
+        compare(module(bar, "battery").label, "82%")
+        compare(module(bar, "battery").icon, "battery-medium")
+        compare(module(bar, "network").icon, "wifi")
+        compare(module(bar, "volume").label, "45%")
+        compare(module(bar, "volume").icon, "volume-2")
+        compare(module(bar, "microphone").icon, "mic")
+        compare(module(bar, "media").label, "Nils Frahm, Says")
+        compare(module(bar, "agentsUsage").label, "Claude 13%")
+        compare(module(bar, "agentsReset").label, "resets in 3 d 13 h")
+        compare(bar.height, 40)
+        compare(bar.hidden().length, 0)
+    }
+
+    function test_every_module_has_an_accessible_name() {
+        const bar = make()
+        compare(bar.Accessible.name, "Bar, top")
+        compare(module(bar, "clock").Accessible.name, "Time: 14:32")
+        compare(module(bar, "date").Accessible.name, "Date: Wednesday, 16 December 2026")
+        compare(module(bar, "layout").Accessible.name, "Keyboard layout: RU")
+        compare(module(bar, "battery").Accessible.name, "Battery: 82 %")
+        compare(module(bar, "network").Accessible.name, "Wi-Fi: home")
+        compare(module(bar, "volume").Accessible.name, "Volume: 45 %")
+        compare(module(bar, "microphone").Accessible.name, "The microphone is in use")
+        compare(module(bar, "media").Accessible.name, "Playing: Says")
+        compare(module(bar, "agentsUsage").Accessible.name, "Claude: 13 % of the limit used")
+        compare(module(bar, "workspaces").Accessible.name, "Workspaces")
+        for (const name of modules)
+            verify(module(bar, name).Accessible.name.length > 0, name)
+    }
+
+    // Absent (no source object), unavailable (the source says so) and failing (the source gives nonsense).
+    function test_a_module_without_its_source_has_no_width_and_the_others_stay_data() {
+        return [
+            { tag: "absent", breakIt: (sources, name) => { sources[name] = null } },
+            { tag: "undefined", breakIt: (sources, name) => { sources[name] = undefined } },
+            { tag: "unavailable", breakIt: (sources, name) => { sources[name].available = false } },
+            { tag: "not an object", breakIt: (sources, name) => { sources[name] = "broken" } }
+        ]
+    }
+
+    function test_a_module_without_its_source_has_no_width_and_the_others_stay(data) {
+        for (const broken of ["desktop", "clock", "layout", "battery", "network", "volume", "microphone", "media", "agents"]) {
+            const bar = make()
+            data.breakIt(bar.sources, broken)
+            wait(0)
+            compare(widths(bar), modules.map(name => sourcesOf[name].indexOf(broken) < 0), broken)
+            compare(bar.height, 40, broken)
+            verify(bar.visible, broken)
+        }
+    }
+
+    function test_nonsense_from_a_source_hides_its_module_only() {
+        const bar = make()
+        bar.sources.battery.percent = NaN
+        bar.sources.volume.percent = Infinity
+        bar.sources.layout.short = ""
+        bar.sources.network.kind = "carrier pigeon"
+        bar.sources.clock.now = new Date(NaN)
+        bar.sources.agents.percent = NaN
+        bar.sources.desktop.workspaces = "none"
+        bar.sources.media.title = ""
+        wait(0)
+        compare(widths(bar), modules.map(name => name === "microphone"))
+        compare(bar.height, 40)
+    }
+
+    function test_no_sources_at_all_is_an_empty_bar_of_the_same_height() {
+        const bar = createTemporaryObject(barComponent, runner)
+        wait(0)
+        compare(widths(bar), modules.map(() => false))
+        compare(bar.height, 40)
+        compare(bar.Accessible.name, "Bar, top")
+    }
+
+    // The modules name roles; the bar holds the colours, so another look is given in one place.
+    function test_the_colours_of_the_modules_are_the_roles_the_bar_gives() {
+        const bar = make()
+        compare(module(bar, "clock").ink, Theme.color.fg.primary)
+        compare(module(bar, "date").ink, Theme.color.fg.muted)
+        compare(module(bar, "microphone").ink, Theme.color.status.danger.fg)
+        bar.inks.primary = "#123456"
+        bar.inks.muted = "#234567"
+        bar.inks.secondary = "#345678"
+        bar.inks.danger = "#456789"
+        bar.inks.accent = "#56789a"
+        bar.inks.selected = "#6789ab"
+        compare(module(bar, "clock").ink, "#123456")
+        compare(module(bar, "date").ink, "#234567")
+        compare(module(bar, "media").ink, "#234567")
+        compare(module(bar, "agentsReset").ink, "#234567")
+        for (const name of ["layout", "network", "volume", "battery", "agentsUsage"])
+            compare(module(bar, name).ink, "#345678", name)
+        compare(module(bar, "microphone").ink, "#456789")
+        const squares = cells(module(bar, "workspaces"))
+        compare(squares[1].color, "#6789ab")
+        compare(squares[1].children[0].color, "#56789a")
+        compare(squares[0].children[0].color, "#345678")
+        compare(bar.shownNames, modules.join(" ") + " ")
+    }
+
+    function test_quiet_modules_appear_only_with_something_to_show() {
+        const bar = make()
+        bar.sources.microphone.active = false
+        bar.sources.media.playing = false
+        wait(0)
+        compare(module(bar, "microphone").width, 0)
+        compare(module(bar, "media").width, 0)
+        verify(module(bar, "volume").width > 0)
+        bar.sources.microphone.active = true
+        wait(0)
+        verify(module(bar, "microphone").width > 0)
+    }
+
+    function test_states_choose_the_icon() {
+        const bar = make()
+        bar.sources.battery.charging = true
+        bar.sources.volume.muted = true
+        bar.sources.network.kind = "wired"
+        compare(module(bar, "battery").icon, "battery-charging")
+        compare(module(bar, "battery").Accessible.name, "Battery: 82 %, charging")
+        compare(module(bar, "volume").icon, "volume-x")
+        compare(module(bar, "volume").Accessible.name, "Sound is muted")
+        compare(module(bar, "network").icon, "ethernet-port")
+        bar.sources.battery.charging = false
+        bar.sources.battery.percent = 9
+        bar.sources.network.kind = "none"
+        compare(module(bar, "battery").icon, "battery-low")
+        compare(module(bar, "network").icon, "wifi-off")
+        compare(module(bar, "network").Accessible.name, "No network")
+        bar.sources.battery.percent = 100
+        compare(module(bar, "battery").icon, "battery-full")
+        for (const name of ["battery-charging", "battery-low", "battery-full", "battery-medium", "volume-x", "volume-2", "ethernet-port", "wifi-off", "wifi", "mic", "pause", "bot"])
+            verify(IconSet.documents[name] !== undefined, name)
+    }
+
+    function test_workspaces_of_this_output_are_numbered_and_a_click_asks_for_the_focus() {
+        const bar = make()
+        const workspaces = module(bar, "workspaces")
+        compare(cells(workspaces).map(cell => cell.label), ["1", "2", "mail"])
+        compare(cells(workspaces).map(cell => cell.current), [false, true, false])
+        compare(cells(workspaces)[1].Accessible.name, "Workspace 2, current")
+        compare(cells(workspaces)[0].Accessible.name, "Workspace 1")
+        mouseClick(cells(workspaces)[2])
+        compare(bar.sources.desktop.focused, [13])
+        mouseClick(cells(workspaces)[0])
+        compare(bar.sources.desktop.focused, [13, 11])
+        bar.output = "B"
+        wait(0)
+        compare(cells(workspaces).map(cell => cell.label), ["1"])
+        bar.sources.desktop.workspaces = [{ id: 5, name: null, output: "B", active: true, windows: [] }, { id: 6, name: null, output: "B", active: false, windows: [] }]
+        wait(0)
+        compare(cells(workspaces).map(cell => cell.label), ["1", "2"])
+    }
+
+    function test_a_source_that_cannot_focus_does_not_break_a_click() {
+        const bar = make()
+        bar.sources.desktop = createTemporaryObject(muteDesktop, runner)
+        wait(0)
+        mouseClick(cells(module(bar, "workspaces"))[0])
+        verify(module(bar, "workspaces").width > 0)
+    }
+
+    function test_the_clock_at_a_minute_and_a_date_boundary_data() {
+        return [
+            { tag: "en", language: "en", catalog: english, before: ["23:59", "Wed, 16 Dec"], after: ["00:00", "Thu, 17 Dec"], year: ["00:00", "Fri, 1 Jan"],
+              spoken: "Date: Thursday, 17 December 2026" },
+            { tag: "ru", language: "ru", catalog: russian, before: ["23:59", "ср, 16 дек."], after: ["00:00", "чт, 17 дек."], year: ["00:00", "пт, 1 янв."],
+              spoken: "Дата: четверг, 17 декабря 2026" }
+        ]
+    }
+
+    function test_the_clock_at_a_minute_and_a_date_boundary(data) {
+        I18n.catalog = data.catalog
+        I18n.language = data.language
+        const bar = make()
+        bar.sources.clock.now = new Date(2026, 11, 16, 23, 59, 0)
+        compare([module(bar, "clock").label, module(bar, "date").label], data.before)
+        bar.sources.clock.now = new Date(2026, 11, 17, 0, 0, 0)
+        compare([module(bar, "clock").label, module(bar, "date").label], data.after)
+        compare(module(bar, "date").Accessible.name, data.spoken)
+        bar.sources.clock.now = new Date(2027, 0, 1, 0, 0, 0)
+        compare([module(bar, "clock").label, module(bar, "date").label], data.year)
+    }
+
+    function test_a_change_of_language_redraws_the_date() {
+        const bar = make()
+        compare(module(bar, "date").label, "Wed, 16 Dec")
+        I18n.catalog = russian
+        I18n.language = "ru"
+        compare(module(bar, "date").label, "ср, 16 дек.")
+        compare(module(bar, "battery").Accessible.name, "Батарея: 82 %")
+    }
+
+    // Without texts (no catalog) the shell runs on: a time is still a time, a name is the id of its text.
+    function test_without_a_catalog_the_clock_still_shows_a_time() {
+        I18n.catalog = ({})
+        I18n.language = ""
+        const bar = make()
+        verify(/\d\d?[:.]\d\d/.test(module(bar, "clock").label), module(bar, "clock").label)
+        verify(module(bar, "date").label.length > 0)
+        verify(module(bar, "date").label.indexOf("bar-") < 0, module(bar, "date").label)
+        compare(module(bar, "microphone").Accessible.name, "bar-microphone-name")
+    }
+
+    function test_the_agent_limit_counts_down_with_the_clock() {
+        const bar = make()
+        compare(module(bar, "agentsReset").label, "resets in 3 d 13 h")
+        bar.sources.clock.now = new Date(2026, 11, 20, 1, 2, 0)
+        compare(module(bar, "agentsReset").label, "resets in 2 h 30 min")
+        bar.sources.clock.now = new Date(2026, 11, 20, 4, 0, 0)
+        compare(module(bar, "agentsReset").width, 0)
+        verify(module(bar, "agentsUsage").width > 0)
+        bar.sources.agents.resetsAt = NaN
+        compare(module(bar, "agentsReset").width, 0)
+    }
+
+    function test_the_look_follows_the_settings_data() {
+        return [
+            { tag: "default", set: {}, kind: BarPanel.Islands, size: BarPanel.M, placement: BarPanel.Top, height: 40, name: "Bar, top" },
+            { tag: "fixed", set: { preset: "fixed" }, kind: BarPanel.Fixed, size: BarPanel.M, placement: BarPanel.Top, height: 32, name: "Bar, top" },
+            { tag: "floating bottom s", set: { preset: "floating", position: "bottom", density: "s" }, kind: BarPanel.Floating, size: BarPanel.S, placement: BarPanel.Bottom, height: 36, name: "Bar, bottom" },
+            { tag: "islands l", set: { density: "l" }, kind: BarPanel.Islands, size: BarPanel.L, placement: BarPanel.Top, height: 48, name: "Bar, top" },
+            { tag: "a preset that is not built is the simple bar", set: { preset: "blobs", position: "start", density: "xl" }, kind: BarPanel.Fixed, size: BarPanel.M, placement: BarPanel.Top, height: 32, name: "Bar, top" }
+        ]
+    }
+
+    function test_the_look_follows_the_settings(data) {
+        const bar = make(data.set)
+        compare(bar.kind, data.kind)
+        compare(bar.size, data.size)
+        compare(bar.placement, data.placement)
+        compare(bar.height, data.height)
+        compare(bar.thickness, data.height)
+        compare(bar.Accessible.name, data.name)
+        compare(module(bar, "clock").textSize, bar.textSize)
+    }
+
+    function test_a_narrow_output_keeps_the_height_and_hides_by_priority() {
+        const bar = make({ width: 420 })
+        wait(50)
+        compare(bar.height, 40)
+        verify(bar.hidden().length > 0)
+        verify(module(bar, "workspaces").parent.visible)
+        verify(module(bar, "clock").parent.visible)
+        verify(module(bar, "microphone").parent.visible)
+        verify(!module(bar, "agentsReset").parent.visible)
+    }
+}

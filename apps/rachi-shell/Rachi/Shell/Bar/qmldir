@@ -1,0 +1,15 @@
+module Rachi.Shell.Bar
+ShellBar 1.0 ShellBar.qml
+BarOnOutput 1.0 BarOnOutput.qml
+BarEntry 1.0 BarEntry.qml
+BarInks 1.0 BarInks.qml
+Clock 1.0 Clock.qml
+WorkspacesModule 1.0 WorkspacesModule.qml
+ClockModule 1.0 ClockModule.qml
+LayoutModule 1.0 LayoutModule.qml
+BatteryModule 1.0 BatteryModule.qml
+NetworkModule 1.0 NetworkModule.qml
+VolumeModule 1.0 VolumeModule.qml
+MicrophoneModule 1.0 MicrophoneModule.qml
+MediaModule 1.0 MediaModule.qml
+AgentsModule 1.0 AgentsModule.qml

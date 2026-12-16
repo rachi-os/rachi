@@ -76,7 +76,9 @@ pub fn run(command: &Command, config: &Config) -> Result<Report<Value>, AgentErr
             let applied = config.reset(Some(&target), dry_run.dry_run)?;
             (Outcome::wrote(applied, monitor.clone()), monitor.clone())
         }
-        Command::Module { .. } => unreachable!("lane commands are run by `edits`"),
+        Command::Module { .. } | Command::Show => {
+            unreachable!("lane commands are run by `edits`, `show` by `show`")
+        }
     };
     report(outcome, resolved(&config.bar()?, monitor.as_deref()))
 }

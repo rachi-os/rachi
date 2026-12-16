@@ -10,6 +10,7 @@
 mod edits;
 mod report;
 mod settings;
+mod show;
 
 use clap::{Subcommand, ValueEnum};
 use rachi_agent::{AgentError, DryRunFlag, Report, ids};
@@ -109,6 +110,8 @@ pub enum Command {
         #[command(subcommand)]
         command: ModuleCommand,
     },
+    /// Print the bar as the shell draws it and the sockets its modules listen to
+    Show,
     /// Read a setting of the bar, or the whole user's layer without a key
     Get { key: Option<String> },
     /// Change a setting of the bar
@@ -174,6 +177,7 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
     let config = configuration(environment)?;
     match command {
         Command::Module { command } => edits::run(command, &config),
+        Command::Show => show::run(&config, environment),
         other => settings::run(other, &config),
     }
 }
@@ -185,5 +189,6 @@ pub fn schema() -> Result<Value, AgentError> {
         "file": rachi_agent::output_schema::<rachi_config::Bar>(),
         "resolved": rachi_agent::output_schema::<rachi_config::Resolved>(),
         "output": rachi_agent::output_schema::<report::BarReport>(),
+        "show": rachi_agent::output_schema::<show::Shown>(),
     }))
 }
