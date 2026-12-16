@@ -114,6 +114,9 @@ expression: document
       "type": "object"
     }
   },
+  "doctor": [
+    "theme.refused"
+  ],
   "file": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {

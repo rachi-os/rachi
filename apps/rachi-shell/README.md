@@ -72,8 +72,11 @@ rule of a language; it sets `I18n.plurals`, `I18n.catalog` and `I18n.language`, 
 Nothing here stops the shell. A message that cannot be read comes from the next language of the chain and is listed in
 `problems`; an answer that is not a catalog keeps the previous one (`refused(message)`, `error`); with no catalog at all
 a text is shown as its id. While the user's `locale.toml` does not exist a file watch cannot see it appear, so the host
-asks again every `pollMs` (30 s). `rachi locale set` does not exist yet: the file is written by hand, see
-[rachi-i18n](../../crates/rachi-i18n/README.md).
+asks again every `pollMs` (30 s). `rachi locale set <lang> --session` writes the file and `rachi locale reset --session`
+takes the language out of it: the first choice is therefore followed within `pollMs`, every later one at once, because the
+file is then watched (it is replaced as a whole, and the watch survives that). `rachi doctor` names a catalog, a
+`locale.toml` or a theme the shell could not use (`i18n.catalog_unreadable`, `i18n.language_file_unreadable`,
+`theme.refused`). See [rachi-i18n](../../crates/rachi-i18n/README.md).
 
 ## Tests
 
@@ -87,7 +90,8 @@ ends with 78 after naming the key.
 The i18n host is tested in `tools/rachi/tests/shell_i18n.rs` the same way, on the catalogs of
 `tools/rachi/tests/fixtures/i18n`: the texts of the language in force with plural forms, equal to what
 `rachi_i18n::Catalog::format` says; Russian after `locale.toml` appears, without a restart; one broken Russian message
-from English and the rest still Russian; and a command that gives no catalog leaves the shell running with ids.
+from English and the rest still Russian; a command that gives no catalog leaves the shell running with ids; and the real `rachi locale set --session` and
+`rachi locale reset --session` are followed by the running shell, the watched file replaced twice.
 `tests/FrameProbe.qml` is the item of `ui_frame_budget` (an input gets its frame within 50 ms at the effect level
 `none`): a click changes its colour, and it reports the wall clock of the handler, of the swap of the frame with the
 change and of the swap of the frame after it, with the time the event itself carries. `tests/frame-probe.qml` runs it

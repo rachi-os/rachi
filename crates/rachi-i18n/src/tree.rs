@@ -1,8 +1,8 @@
 //! The catalogs on disk: `<root>/<locale>/<component>.ftl` (23.1). The roots are a search path, the first
 //! root that has a message wins; inside one root an id belongs to one file.
 
-use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -27,6 +27,8 @@ pub struct Problem {
 pub struct Tree {
     pub locales: BTreeMap<String, BTreeMap<String, Message>>,
     pub problems: Vec<Problem>,
+    /// By language and component (the file name without `.ftl`): the ids of the messages it gave.
+    pub components: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
     /// The `.ftl` files read, in the order they were read.
     pub files: Vec<PathBuf>,
 }
@@ -66,13 +68,17 @@ impl Tree {
     }
 
     fn read_locale(&mut self, locale: &str, directory: &Path) {
-        let mut found: BTreeMap<String, Message> = BTreeMap::new();
+        let mut found: BTreeMap<String, (String, Message)> = BTreeMap::new();
         let files = sorted(directory).into_iter().filter(|path| {
             path.extension()
                 .is_some_and(|extension| extension == EXTENSION)
         });
         for file in files {
             let shown = file.display().to_string();
+            let component = file
+                .file_stem()
+                .map(|stem| stem.to_string_lossy().into_owned())
+                .unwrap_or_default();
             let problem = |id: String, message: String| Problem {
                 locale: locale.to_owned(),
                 file: shown.clone(),
@@ -99,14 +105,18 @@ impl Tree {
                         self.problems.push(problem(taken.key().clone(), message));
                     }
                     Entry::Vacant(free) => {
-                        free.insert(message);
+                        free.insert((component.clone(), message));
                     }
                 }
             }
         }
         let known = self.locales.entry(locale.to_owned()).or_default();
-        for (id, message) in found {
-            known.entry(id).or_insert(message);
+        let components = self.components.entry(locale.to_owned()).or_default();
+        for (id, (component, message)) in found {
+            if let Entry::Vacant(free) = known.entry(id.clone()) {
+                free.insert(message);
+                components.entry(component).or_default().insert(id);
+            }
         }
     }
 }

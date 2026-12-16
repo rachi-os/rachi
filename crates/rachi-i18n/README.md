@@ -1,14 +1,14 @@
 # rachi-i18n
 
 The translation catalogs of RachiOS (spec 23): one home for reading `.ftl`, for the check of the languages against
-each other and for the catalog a host puts into the `I18n` singleton of `Rachi.Ui`. `rachi i18n check|build|show`,
+each other and for the catalog a host puts into the `I18n` singleton of `Rachi.Ui`. `rachi i18n list|status|check|build|show`,
 the shell (through `rachi i18n show`) and `Rachi.Core` (`apps/rachi-core-qml`) all use this crate; no host reads
 `.ftl` or walks a fallback chain by itself. No Qt, no paths of the system: the caller says where the catalogs are.
 
 | Module | What it holds |
 |---|---|
 | `source` | `parse(text, rules)`: one `.ftl` text as messages a QML host can show without fluent. Terms and message references are resolved, a variable stays `{ $name }`, the one selector a message may hold is lifted to the top so every variant is a whole sentence (`Text::Select`). A broken entry is a problem with its line, the entries around it are still read |
-| `tree` | `Tree::read(roots)`: the catalogs on disk, `<root>/<locale>/<component>.ftl` (23.1). The roots are a search path, the first that has a message wins; inside one root an id belongs to one file |
+| `tree` | `Tree::read(roots)`: the catalogs on disk, `<root>/<locale>/<component>.ftl` (23.1). The roots are a search path, the first that has a message wins; inside one root an id belongs to one file. `Tree::components` says, by language, which component (file name without `.ftl`) gave each message: what `rachi i18n status` counts |
 | `check` | `check(tree, full)`: every id is in every language of `full` (`FULL_LANGUAGES`: `en`, `ru`), no other language has an id English lacks, a message names the same arguments everywhere, selectors only in a language whose plural rules fit the table |
 | `catalog` | `normalize(tag)`, `chain(tag)` (locale, language, `en`; 23.2), `catalog(tree, tag)`: every message from the first language of the chain that has it, with the plural tables; `Catalog::format(id, arguments)` is the rule `I18n.t` follows, on the Rust side |
 | `plural` | `plural_table(language)`: the CLDR plural category of the whole numbers 0 to 199; a larger number is read at `100 + n % 100` (`plural_index`). `plural_table_fits` tries that against CLDR |
@@ -43,12 +43,12 @@ This differs from spec 23.2, which says the JSON path has no plural forms at all
 ## Open (not decided here)
 
 - Where the user's language of the session is kept. `rachi i18n show` reads `language = "<tag>"` of
-  `locale.toml` in the user's configuration, then `LC_ALL`, `LC_MESSAGES`, `LANG`, then `en`. Nothing writes that
-  file yet (`rachi locale set` of 23.1 is not built).
+  `locale.toml` in the user's configuration, then `LC_ALL`, `LC_MESSAGES`, `LANG`, then `en`. `rachi locale set
+  <lang> --session` writes that key and `rachi locale reset --session` removes it; the locale of the system
+  (`--system` of 23.1) is not written by anything yet.
 - The search path of 23.1 has four levels (the user's catalogs, a `locale` module, the package of the component,
   `en`). `Tree::read` takes any list of roots, and `rachi i18n show` passes one: the catalogs of the packages. The
   directories of the other two levels are not named by the spec.
-- `rachi i18n list|status` (23.2) are not built.
 - A language whose plural rules do not fit the table (none in the CLDR data of `intl_pluralrules` 7.0.2 that was
   tried; newer CLDR has `many` for a whole million in French, Spanish and others) is refused by `check` once it
   holds a selector.

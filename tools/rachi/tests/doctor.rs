@@ -313,3 +313,135 @@ fn doctor_never_shows_a_token_of_the_environment() {
         assert!(!String::from_utf8_lossy(shown).contains(FAKE_TOKEN));
     }
 }
+
+const TOKENS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../design/tokens");
+const USER_THEME: &str = ".config/rachi/shell/Theme.json";
+const LANGUAGE_FILE: &str = ".config/rachi/locale.toml";
+
+fn copy(from: &std::path::Path, to: &std::path::Path) {
+    for entry in fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy(&entry.path(), &target);
+        } else {
+            fs::create_dir_all(to).unwrap();
+            fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+/// What the shell package ships: the base theme of both schemes and catalogs. Returns the dark base.
+fn ship_the_shell(sandbox: &Sandbox) -> Value {
+    let theme_dir = sandbox.root().join("usr/share/rachi/theme");
+    let out = theme_dir.display().to_string();
+    assert_json_ok(
+        &sandbox.rachi(&["theme", "build", "--tokens", TOKENS, "--out", &out]),
+        ExitCode::Ok,
+    );
+    copy(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/i18n"),
+        &sandbox.root().join("usr/share/rachi/i18n"),
+    );
+    serde_json::from_str(&fs::read_to_string(theme_dir.join("Theme-dark.json")).unwrap()).unwrap()
+}
+
+fn evidence_of(report: &Value, id: &str) -> Vec<String> {
+    report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|finding| finding["id"] == id)
+        .map(|finding| {
+            assert_eq!(finding["severity"], "warning", "{finding}");
+            finding["evidence"].as_str().unwrap().to_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn a_healthy_shell_has_no_finding_and_is_only_read() {
+    let sandbox = Sandbox::new();
+    let theme = ship_the_shell(&sandbox);
+    sandbox.put_in_home(USER_THEME, &theme.to_string());
+    sandbox.put_in_home(LANGUAGE_FILE, "# chosen\nlanguage = \"ru\"\n");
+    let before = sandbox.files();
+    let report = assert_json_ok(&sandbox.rachi_as(USER_UID, &["doctor"]), ExitCode::Ok);
+    assert_eq!(report["findings"], json!([]));
+    assert_eq!(sandbox.files(), before);
+}
+
+#[test]
+fn a_refused_theme_is_a_warning_that_names_the_file_and_the_key() {
+    let sandbox = Sandbox::new();
+    let mut theme = ship_the_shell(&sandbox);
+    theme["component"]["barPanel"]["height"]
+        .as_object_mut()
+        .unwrap()
+        .remove("m");
+    sandbox.put_in_home(USER_THEME, &theme.to_string());
+    let report = assert_json_ok(
+        &sandbox.rachi_as(USER_UID, &["doctor"]),
+        ExitCode::ProblemsFound,
+    );
+    assert_eq!(ids(&report, "findings"), ["theme.refused"]);
+    let evidence = evidence_of(&report, "theme.refused");
+    let file = sandbox.home().join(USER_THEME).display().to_string();
+    assert!(
+        evidence[0].contains(&file) && evidence[0].contains("component.barPanel.height.m"),
+        "{evidence:?}"
+    );
+    assert_eq!(report["summary"]["critical"], 0);
+
+    // Not even JSON: still the file, and no key to name.
+    sandbox.put_in_home(USER_THEME, "{");
+    let report = assert_json_ok(
+        &sandbox.rachi_as(USER_UID, &["doctor"]),
+        ExitCode::ProblemsFound,
+    );
+    assert!(evidence_of(&report, "theme.refused")[0].contains(&file));
+}
+
+#[test]
+fn catalogs_and_a_language_file_that_do_not_read_are_warnings_that_name_the_file_and_the_id() {
+    let sandbox = Sandbox::new();
+    ship_the_shell(&sandbox);
+    let catalog_file = sandbox.root().join("usr/share/rachi/i18n/ru/probe.ftl");
+    let text = fs::read_to_string(&catalog_file).unwrap();
+    fs::write(
+        &catalog_file,
+        text.replace("Привет, { $name }", "Привет, { NUMBER($name) }"),
+    )
+    .unwrap();
+    sandbox.put_in_home(LANGUAGE_FILE, "language = \"C\"\n");
+    let report = assert_json_ok(
+        &sandbox.rachi_as(USER_UID, &["doctor"]),
+        ExitCode::ProblemsFound,
+    );
+    assert_eq!(
+        ids(&report, "findings"),
+        ["i18n.catalog_unreadable", "i18n.language_file_unreadable"]
+    );
+    let catalogs = evidence_of(&report, "i18n.catalog_unreadable");
+    assert!(
+        catalogs[0].contains(&catalog_file.display().to_string())
+            && catalogs[0].contains("greeting"),
+        "{catalogs:?}"
+    );
+    let language = evidence_of(&report, "i18n.language_file_unreadable");
+    assert!(
+        language[0].contains(&sandbox.home().join(LANGUAGE_FILE).display().to_string())
+            && language[0].contains("language"),
+        "{language:?}"
+    );
+    assert_eq!(report["summary"]["critical"], 0);
+}
+
+#[test]
+fn a_system_without_the_shell_has_no_finding_of_it() {
+    let sandbox = Sandbox::new();
+    sandbox.put_in_home(USER_THEME, "{");
+    sandbox.put_in_home(LANGUAGE_FILE, "language = ");
+    let report = assert_json_ok(&sandbox.rachi_as(USER_UID, &["doctor"]), ExitCode::Ok);
+    assert_eq!(report["findings"], json!([]));
+}

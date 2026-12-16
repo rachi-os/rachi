@@ -9,6 +9,7 @@ mod errors;
 mod i18n;
 mod kbd;
 mod layout;
+mod locale;
 mod lock;
 mod module;
 mod notify;
@@ -237,6 +238,11 @@ enum Command {
         #[command(subcommand)]
         command: i18n::Command,
     },
+    /// The language of the session: choose it, or leave it to the environment again
+    Locale {
+        #[command(subcommand)]
+        command: locale::Command,
+    },
     /// Check wallpaper repositories
     Wallpaper {
         #[command(subcommand)]
@@ -278,6 +284,7 @@ enum SchemaName {
     Bar,
     Theme,
     I18n,
+    Locale,
 }
 
 fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
@@ -307,6 +314,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Bar => bar::schema(),
         SchemaName::Theme => theme::schema(),
         SchemaName::I18n => i18n::schema(),
+        SchemaName::Locale => locale::schema(),
     }?;
     Ok(Report::ok(document, ""))
 }
@@ -339,6 +347,7 @@ fn main() -> ExitCode {
         Command::Plugin { command } => emit(plugin::run(command, &environment), json),
         Command::Theme { command } => emit(theme::run(command, &environment), json),
         Command::I18n { command } => emit(i18n::run(command, &environment), json),
+        Command::Locale { command } => emit(locale::run(command, &environment), json),
         Command::Wallpaper { command } => emit(wallpaper::run(command, &environment), json),
         Command::Adopt(arguments) => emit(adopt::run(arguments, &environment), json),
         Command::Schema { name } => match schema(*name) {

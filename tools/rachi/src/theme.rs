@@ -4,12 +4,16 @@
 //! writes only under `--out` and never into a user's configuration. `show` is what the shell host runs: it
 //! reads the theme in force (the user's `Theme.json`, or the base of the package while no theme was applied),
 //! checks the whole of it and prints it by property path. A theme that lacks a key is an error naming the key.
+//!
+//! `findings` is the check of `rachi doctor`: the theme in force is refused (05.6 rule 1).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
 use rachi_agent::{AgentError, DryRunFlag, Report, output_schema};
+use rachi_doctor::{Finding, Fix, Severity};
+use rachi_paths::{SystemPaths, UserPaths};
 use rachi_theme::ThemeError;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -22,6 +26,14 @@ use crate::plugin::user_paths;
 /// question of the spec (05.6, 3); this is the fallback until it is decided.
 const FALLBACK_SCHEME: &str = "dark";
 const UI_FILE: &str = "ui";
+
+/// The theme in force does not pass the schema: the shell keeps the one it had, or its own fallback.
+pub const REFUSED: &str = "theme.refused";
+
+/// The ids `rachi doctor` can raise about the theme.
+pub fn finding_ids() -> Vec<&'static str> {
+    vec![REFUSED]
+}
 
 #[derive(Args)]
 pub struct BuildArguments {
@@ -184,19 +196,49 @@ fn build(
     Ok(Report::ok(printed(&built)?, lines.join("\n")))
 }
 
+/// The theme the shell shows and its layer: the applied one, or the base of the package.
+fn in_force(system: &SystemPaths, user: Option<&UserPaths>) -> (PathBuf, &'static str) {
+    match user.map(UserPaths::shell_theme_file) {
+        Some(applied) if applied.exists() => (applied, "user"),
+        _ => (system.theme_dir().join(file_name(FALLBACK_SCHEME)), "base"),
+    }
+}
+
+/// What `rachi doctor` says about the theme. Nothing while no package ships a base theme: a system without
+/// the shell shows none.
+pub fn findings(system: &SystemPaths, user: Option<&UserPaths>) -> Vec<Finding> {
+    if !system.theme_dir().is_dir() {
+        return Vec::new();
+    }
+    let (file, _) = in_force(system, user);
+    let refusal = match fs::read_to_string(&file) {
+        Ok(text) => match rachi_theme::flatten(&text) {
+            Ok(_) => return Vec::new(),
+            Err(error) => match error.key() {
+                Some(key) => format!("key `{key}`: {error}"),
+                None => error.to_string(),
+            },
+        },
+        Err(cause) => format!("cannot be read: {cause}"),
+    };
+    vec![Finding {
+        id: REFUSED,
+        severity: Severity::Warning,
+        evidence: format!("{}: {refusal}", file.display()),
+        fix: Some(Fix {
+            hint: "The shell keeps the theme it had; correct the key, or apply a theme again"
+                .to_owned(),
+            command: Some("rachi theme show".to_owned()),
+            auto: false,
+        }),
+    }]
+}
+
 fn show(arguments: &ShowArguments, environment: &Environment) -> Result<Report<Value>, AgentError> {
     let user = user_paths(environment);
-    let applied = user.as_ref().map(rachi_paths::UserPaths::shell_theme_file);
-    let (file, layer) = match (&arguments.file, &applied) {
-        (Some(file), _) => (file.clone(), "file"),
-        (None, Some(applied)) if applied.exists() => (applied.clone(), "user"),
-        (None, _) => (
-            environment
-                .system
-                .theme_dir()
-                .join(file_name(FALLBACK_SCHEME)),
-            "base",
-        ),
+    let (file, layer) = match &arguments.file {
+        Some(file) => (file.clone(), "file"),
+        None => in_force(&environment.system, user.as_ref()),
     };
     let text = fs::read_to_string(&file).map_err(|cause| {
         AgentError::invalid_input(format!("no theme at {}: {cause}", file.display()))
@@ -238,5 +280,6 @@ pub fn schema() -> Result<Value, AgentError> {
             "build": output_schema::<Built>(),
             "show": output_schema::<Shown>(),
         },
+        "doctor": finding_ids(),
     }))
 }

@@ -250,3 +250,19 @@ fn the_json_form_is_what_the_hosts_read() {
     assert_eq!(value["plurals"]["en"].as_array().unwrap().len(), 200);
     assert_eq!(value["plurals"]["en"][1], "one");
 }
+
+#[test]
+fn the_tree_knows_which_component_gave_a_message() {
+    let (_directory, tree) = tree_of(&[
+        ("en/shell.ftl", "first = First\nsecond = Second\n"),
+        ("en/hub.ftl", "third = Third\nbroken = { $name\n"),
+        ("ru/shell.ftl", "first = Первое\n"),
+    ]);
+    let ids = |locale: &str, component: &str| -> Vec<String> {
+        tree.components[locale][component].iter().cloned().collect()
+    };
+    assert_eq!(ids("en", "shell"), ["first", "second"]);
+    assert_eq!(ids("en", "hub"), ["third"]);
+    assert_eq!(ids("ru", "shell"), ["first"]);
+    assert!(!tree.components["ru"].contains_key("hub"));
+}

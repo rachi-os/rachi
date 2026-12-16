@@ -2,7 +2,7 @@
 
 use clap::Args;
 use rachi_agent::{AgentError, DryRunFlag, Report, ids};
-use rachi_doctor::{Context, DoctorReport, Finding};
+use rachi_doctor::{Check, CheckError, Context, DoctorReport, Finding};
 use rachi_paths::UserPaths;
 use serde::Serialize;
 use serde_json::Value;
@@ -17,6 +17,22 @@ pub struct Arguments {
     pub fix: bool,
     #[command(flatten)]
     pub dry_run: DryRunFlag,
+}
+
+/// What the shell shows: the theme in force and the translations (05.6 rule 1, 23.1). Reads files only, and
+/// only when a package ships a theme or catalogs.
+struct ShellLook;
+
+impl Check for ShellLook {
+    fn id(&self) -> &'static str {
+        "shell.look"
+    }
+
+    fn run(&self, context: &mut Context) -> Result<Vec<Finding>, CheckError> {
+        let mut findings = crate::theme::findings(context.paths, context.user);
+        findings.extend(crate::i18n::findings(context.paths, context.user));
+        Ok(findings)
+    }
 }
 
 fn word(value: impl Serialize) -> String {
@@ -70,6 +86,7 @@ pub fn run(
         Context::new(&mut *host, &environment.system, &*snapshots).with_user(user.as_ref());
     let mut checks = rachi_doctor::checks::all();
     checks.push(Box::new(crate::plugin::PluginLayer));
+    checks.push(Box::new(ShellLook));
     let report = rachi_doctor::run(&checks, &mut context, repair);
     let text = render(&report);
     if report.has_problems() {

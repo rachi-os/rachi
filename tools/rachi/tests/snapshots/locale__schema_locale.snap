@@ -1,0 +1,144 @@
+---
+source: tools/rachi/tests/locale.rs
+expression: document
+---
+{
+  "commands": {
+    "reset": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi locale set` and `rachi locale reset` print.",
+      "properties": {
+        "chain": {
+          "description": "The languages a message is looked for in, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "changed": {
+          "description": "The file does not hold this content yet (under `--dry-run`: would be written).",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "effective": {
+          "description": "The language in force after the command.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The user's language file.",
+          "type": "string"
+        },
+        "language": {
+          "description": "What the file names after the command; absent after `reset`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "previous": {
+          "description": "What the file named before; absent when it named none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "description": "`session`: the only scope this version writes.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Who says it: `user` (the file), `environment` or `default`.",
+          "type": "string"
+        },
+        "texts_from": {
+          "description": "The first language of the chain the shipped catalogs have; absent when none has one and every text is\nshown as its id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "file",
+        "changed",
+        "dry_run",
+        "effective",
+        "source",
+        "chain"
+      ],
+      "title": "Changed",
+      "type": "object"
+    },
+    "set": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi locale set` and `rachi locale reset` print.",
+      "properties": {
+        "chain": {
+          "description": "The languages a message is looked for in, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "changed": {
+          "description": "The file does not hold this content yet (under `--dry-run`: would be written).",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "effective": {
+          "description": "The language in force after the command.",
+          "type": "string"
+        },
+        "file": {
+          "description": "The user's language file.",
+          "type": "string"
+        },
+        "language": {
+          "description": "What the file names after the command; absent after `reset`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "previous": {
+          "description": "What the file named before; absent when it named none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scope": {
+          "description": "`session`: the only scope this version writes.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Who says it: `user` (the file), `environment` or `default`.",
+          "type": "string"
+        },
+        "texts_from": {
+          "description": "The first language of the chain the shipped catalogs have; absent when none has one and every text is\nshown as its id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "scope",
+        "file",
+        "changed",
+        "dry_run",
+        "effective",
+        "source",
+        "chain"
+      ],
+      "title": "Changed",
+      "type": "object"
+    }
+  }
+}

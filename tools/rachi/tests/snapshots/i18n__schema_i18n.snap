@@ -85,6 +85,94 @@ expression: document
       "title": "Checked",
       "type": "object"
     },
+    "list": {
+      "$defs": {
+        "ListedLocale": {
+          "description": "One language of `rachi i18n list`.",
+          "properties": {
+            "components": {
+              "description": "The catalogs of the language: the file names without `.ftl`.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "in_chain": {
+              "description": "A message of the user's language is looked for in it.",
+              "type": "boolean"
+            },
+            "locale": {
+              "type": "string"
+            },
+            "messages": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "required": {
+              "description": "One of the languages every id must be in.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "locale",
+            "messages",
+            "components",
+            "required",
+            "in_chain"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi i18n list` prints.",
+      "properties": {
+        "chain": {
+          "description": "The languages a message is looked for in, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "dirs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "lang": {
+          "description": "The language in force, as `rachi i18n show` chooses it.",
+          "type": "string"
+        },
+        "locales": {
+          "items": {
+            "$ref": "#/$defs/ListedLocale"
+          },
+          "type": "array"
+        },
+        "packages": {
+          "description": "The installed language packs: modules of kind `locale`, by address.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source": {
+          "description": "Who said it: `user` (the user's file), `environment` or `default`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dirs",
+        "lang",
+        "source",
+        "chain",
+        "locales",
+        "packages"
+      ],
+      "title": "Listed",
+      "type": "object"
+    },
     "show": {
       "$defs": {
         "Problem": {
@@ -179,6 +267,159 @@ expression: document
       ],
       "title": "Shown",
       "type": "object"
+    },
+    "status": {
+      "$defs": {
+        "ComponentCoverage": {
+          "description": "One component of one language.",
+          "properties": {
+            "component": {
+              "type": "string"
+            },
+            "messages": {
+              "description": "The messages of the reference this language has.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "missing": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "total": {
+              "description": "The messages of the reference.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "component",
+            "messages",
+            "total",
+            "missing"
+          ],
+          "type": "object"
+        },
+        "LocaleCoverage": {
+          "description": "One language of `rachi i18n status`.",
+          "properties": {
+            "components": {
+              "items": {
+                "$ref": "#/$defs/ComponentCoverage"
+              },
+              "type": "array"
+            },
+            "coverage": {
+              "description": "Whole percent, rounded down; 100 when the reference is empty.",
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "locale": {
+              "type": "string"
+            },
+            "messages": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "required": {
+              "description": "One of the languages every id must be in.",
+              "type": "boolean"
+            },
+            "total": {
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "locale",
+            "required",
+            "messages",
+            "total",
+            "coverage",
+            "components"
+          ],
+          "type": "object"
+        },
+        "Problem": {
+          "description": "Something wrong with a catalog.",
+          "properties": {
+            "file": {
+              "description": "Empty when the problem is not of one file.",
+              "type": "string"
+            },
+            "id": {
+              "description": "Empty when the problem is of a file or a language as a whole.",
+              "type": "string"
+            },
+            "locale": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "locale",
+            "file",
+            "id",
+            "message"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi i18n status` prints.",
+      "properties": {
+        "dirs": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "full": {
+          "description": "The languages every id must be in.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "locales": {
+          "items": {
+            "$ref": "#/$defs/LocaleCoverage"
+          },
+          "type": "array"
+        },
+        "problems": {
+          "description": "What could not be read and is therefore not counted.",
+          "items": {
+            "$ref": "#/$defs/Problem"
+          },
+          "type": "array"
+        },
+        "reference": {
+          "description": "The language the others are counted against.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dirs",
+        "reference",
+        "full",
+        "locales",
+        "problems"
+      ],
+      "title": "Status",
+      "type": "object"
     }
-  }
+  },
+  "doctor": [
+    "i18n.catalog_unreadable",
+    "i18n.language_file_unreadable"
+  ]
 }

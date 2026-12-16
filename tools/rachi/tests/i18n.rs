@@ -310,3 +310,94 @@ fn the_fixtures_of_the_gallery_are_built_of_its_catalogs() {
         );
     }
 }
+
+/// German with one message of four, and an English component Russian lacks.
+fn uneven(target: &Path) {
+    fs::create_dir_all(target.join("de")).unwrap();
+    fs::write(target.join("de/probe.ftl"), "greeting = Hallo, { $name }\n").unwrap();
+    fs::write(target.join("en/extra.ftl"), "bye = Bye\n").unwrap();
+}
+
+#[test]
+fn list_names_the_languages_found_and_the_one_in_force() {
+    let sandbox = Sandbox::new();
+    ship(&sandbox, uneven);
+    sandbox.put_in_home(".config/rachi/locale.toml", "language = \"de-AT\"\n");
+    let before = sandbox.files();
+    let listed = assert_json_ok(&run(&sandbox, &["i18n", "list"]), ExitCode::Ok);
+    assert_eq!(listed["lang"], "de-AT");
+    assert_eq!(listed["source"], "user");
+    assert_eq!(listed["chain"], json!(["de-AT", "de", "en"]));
+    assert_eq!(
+        listed["locales"],
+        json!([
+            {"locale": "de", "messages": 1, "components": ["probe"], "required": false, "in_chain": true},
+            {"locale": "en", "messages": 4, "components": ["extra", "probe"], "required": true, "in_chain": true},
+            {"locale": "ru", "messages": 3, "components": ["probe"], "required": true, "in_chain": false},
+        ])
+    );
+    assert_eq!(listed["packages"], json!([]));
+    assert_eq!(sandbox.files(), before);
+
+    // A language pack is a module of kind `locale` (23.1).
+    sandbox.put(
+        "usr/share/rachi/modules/locale/de.toml",
+        "id = \"de\"\nkind = \"locale\"\ncontract = 1\n",
+    );
+    let listed = assert_json_ok(&run(&sandbox, &["i18n", "list"]), ExitCode::Ok);
+    assert_eq!(listed["packages"], json!(["locale.de"]));
+
+    // A system without catalogs has nothing to list, and that is no error.
+    let bare = assert_json_ok(&run(&Sandbox::new(), &["i18n", "list"]), ExitCode::Ok);
+    assert_eq!(bare["locales"], json!([]));
+    assert_eq!(bare["lang"], "en");
+}
+
+#[test]
+fn status_counts_the_coverage_by_language_and_component() {
+    let sandbox = Sandbox::new();
+    ship(&sandbox, uneven);
+    let status = assert_json_ok(&run(&sandbox, &["i18n", "status"]), ExitCode::Ok);
+    assert_eq!(status["reference"], "en");
+    assert_eq!(status["full"], json!(["en", "ru"]));
+    assert_eq!(
+        status["locales"],
+        json!([
+            {"locale": "de", "required": false, "messages": 1, "total": 4, "coverage": 25, "components": [
+                {"component": "extra", "messages": 0, "total": 1, "missing": ["bye"]},
+                {"component": "probe", "messages": 1, "total": 3, "missing": ["only-english", "windows"]},
+            ]},
+            {"locale": "en", "required": true, "messages": 4, "total": 4, "coverage": 100, "components": [
+                {"component": "extra", "messages": 1, "total": 1, "missing": []},
+                {"component": "probe", "messages": 3, "total": 3, "missing": []},
+            ]},
+            {"locale": "ru", "required": true, "messages": 3, "total": 4, "coverage": 75, "components": [
+                {"component": "extra", "messages": 0, "total": 1, "missing": ["bye"]},
+                {"component": "probe", "messages": 3, "total": 3, "missing": []},
+            ]},
+        ])
+    );
+    assert_eq!(status["problems"], json!([]));
+
+    // A message that does not read is not counted and is named.
+    let broken = Sandbox::new();
+    ship(&broken, |target| {
+        let file = target.join("ru/probe.ftl");
+        let text = fs::read_to_string(&file).unwrap();
+        fs::write(
+            &file,
+            text.replace("Привет, { $name }", "Привет, { NUMBER($name) }"),
+        )
+        .unwrap();
+    });
+    let status = assert_json_ok(&run(&broken, &["i18n", "status"]), ExitCode::Ok);
+    assert_eq!(status["locales"][1]["locale"], "ru");
+    assert_eq!(status["locales"][1]["coverage"], 66);
+    assert_eq!(status["problems"][0]["id"], "greeting");
+    assert!(
+        status["problems"][0]["file"]
+            .as_str()
+            .unwrap()
+            .ends_with("ru/probe.ftl")
+    );
+}

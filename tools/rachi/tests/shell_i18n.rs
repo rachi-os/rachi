@@ -178,3 +178,72 @@ fn shell_runs_on_with_ids_when_the_command_gives_no_catalog() {
         "the shell must not end over its translations"
     );
 }
+
+/// The command a person or an agent types, against the same sandbox the shell reads.
+fn locale(session: &Session, arguments: &[&str]) -> Value {
+    let mut command = vec!["locale"];
+    command.extend(arguments);
+    let output = session
+        .sandbox
+        .command(USER_UID, &command)
+        .arg("--json")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    serde_json::from_slice(&output.stdout).unwrap()
+}
+
+#[test]
+fn shell_follows_rachi_locale_set_without_a_restart() {
+    let Some(mut session) = start_with(|argv| argv) else {
+        return;
+    };
+    let english = said(&session.catalogs, "en");
+    let russian = said(&session.catalogs, "ru");
+    assert_eq!(
+        session.probe.next_matching("loaded 1 "),
+        format!("loaded 1 0 {english}")
+    );
+
+    // The file does not exist yet: the command makes it, the running shell finds it.
+    assert_eq!(
+        locale(&session, &["set", "ru", "--session"])["changed"],
+        true
+    );
+    assert_eq!(
+        session.probe.next_matching("loaded 2 "),
+        format!("loaded 2 0 {russian}")
+    );
+
+    // The same language again writes nothing and the shell draws nothing again.
+    assert_eq!(
+        locale(&session, &["set", "ru", "--session"])["changed"],
+        false
+    );
+    assert!(
+        session
+            .probe
+            .drain(Duration::from_millis(700))
+            .iter()
+            .all(|line| !line.starts_with("loaded ")),
+    );
+
+    // Back to the language of the environment (the sandbox says none: English). The file is replaced as a
+    // whole, and the watch of the shell must survive that.
+    assert_eq!(locale(&session, &["reset", "--session"])["changed"], true);
+    assert_eq!(
+        session.probe.next_matching("loaded 3 "),
+        format!("loaded 3 0 {english}")
+    );
+
+    // And a second replacement of the watched file is seen as well.
+    assert_eq!(
+        locale(&session, &["set", "ru", "--session"])["changed"],
+        true
+    );
+    assert_eq!(
+        session.probe.next_matching("loaded 4 "),
+        format!("loaded 4 0 {russian}")
+    );
+    assert!(session.probe.alive());
+}

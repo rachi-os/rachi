@@ -455,6 +455,10 @@ fn a_base_theme(sandbox: &Sandbox) {
     }
 }
 
+fn a_language_file_that_does_not_read(sandbox: &Sandbox) {
+    sandbox.put_in_home(".config/rachi/locale.toml", "language = [\n");
+}
+
 fn a_user_ui_file_the_schema_refuses(sandbox: &Sandbox) {
     sandbox.put_in_home(
         ".config/rachi/ui.toml",
@@ -1331,6 +1335,27 @@ const TABLE: &[Row] = &[
     ]),
     gives("i18n show", 0),
     refuses("i18n show", 2, "input.invalid").with(&["--lang", "not a tag"]),
+    gives("i18n list", 0),
+    refuses("i18n list", 2, "input.invalid").with(&["everything"]),
+    gives("i18n status", 0).with(&["--dir", SHELL_CATALOGS]),
+    refuses("i18n status", 2, "input.invalid").with(&["everything"]),
+    gives("locale set", 0).with(&["ru", "--session"]).as_user(),
+    gives("locale set", 0).with(&["pt_BR.UTF-8", "--session", "--dry-run"]),
+    refuses("locale set", 1, "internal.error")
+        .with(&["ru", "--session"])
+        .without_home(),
+    refuses("locale set", 2, "input.invalid").with(&["C", "--session"]),
+    refuses("locale set", 2, "input.invalid").with(&["ru"]),
+    refuses("locale set", 4, "config.invalid")
+        .with(&["ru", "--session"])
+        .on(a_language_file_that_does_not_read),
+    refuses("locale set", 6, "module.deferred").with(&["ru", "--system"]),
+    gives("locale reset", 0).with(&["--session"]).as_user(),
+    refuses("locale reset", 2, "input.invalid"),
+    refuses("locale reset", 4, "config.invalid")
+        .with(&["--session"])
+        .on(a_language_file_that_does_not_read),
+    refuses("locale reset", 6, "module.deferred").with(&["--system"]),
     gives("schema", 0).with(&["errors"]),
     gives("schema", 0).with(&["adopt"]),
     refuses("schema", 2, "input.invalid").with(&["nothing"]),
