@@ -1,7 +1,7 @@
 # D-006. Bar shape and contents
 
 ## Status
-Accepted.
+Accepted. The look of `islands` (background, radius, border, shadow) is replaced by [D-007](D-007-live-island.md).
 
 ## Date
 2026-12-16
