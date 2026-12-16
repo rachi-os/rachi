@@ -3,7 +3,7 @@ import QtQuick.Effects
 
 // 24.22, D-005, D-006: the surface of the bar. Three lanes (start, centre, end); an entry of a lane is one
 // island: a module, or a `BarPanel.Group` of modules. `Fixed` is a band against the edge, `Floating` one
-// rounded band with a margin, `Islands` a rounded surface per island with the wallpaper between them.
+// rounded band with a margin, `Islands` a black capsule per island with the wallpaper between them (D-007).
 // The panel knows nothing of its modules but their width and two optional properties a module may declare:
 // `barPriority` (int, 0 when absent; the lowest hides first). A module of no width has nothing to show. The height comes from the
 // size token and never from the content. Widths are whole pixels: a module's width is rounded up, so an island
@@ -81,6 +81,17 @@ Item {
         return island ? island.mapToItem(panel, 0, 0, island.width, island.height) : null
     }
 
+    // What is painted under an island and under the band: colour, corner and border width.
+    function islandLook(lane, index) {
+        const row = lane === BarPanel.Start ? startLane : lane === BarPanel.Center ? centerLane : endLane
+        const island = row.islandAt(index)
+        return island ? { color: island.fill, radius: island.corner, border: island.edge } : null
+    }
+
+    function bandLook() {
+        return { color: panel.band.fill, radius: panel.band.corner, border: panel.band.edge }
+    }
+
     implicitHeight: thickness
     height: implicitHeight
 
@@ -106,10 +117,15 @@ Item {
 
         property BarPanel bar
         property bool drawn: true
+        // D-007: an island is black in both schemes, opaque, with fully round ends and no border or shadow.
+        property bool capsule: false
+        readonly property color fill: capsule ? Theme.color.island.bg : bar ? bar.surface : Theme.color.bg.base
+        readonly property real corner: capsule ? Theme.radius.full : bar && bar.floats ? Theme.component.barPanel.radius : 0
+        readonly property real edge: !capsule && bar && bar.floats ? Theme.component.barPanel.border.width : 0
 
         Loader {
             anchors.fill: parent
-            active: surface.drawn && surface.bar !== null && surface.bar.effects && surface.bar.floats
+            active: surface.drawn && !surface.capsule && surface.bar !== null && surface.bar.effects && surface.bar.floats
             sourceComponent: Item {
                 Rectangle {
                     id: shape
@@ -137,9 +153,9 @@ Item {
         Rectangle {
             anchors.fill: parent
             visible: surface.drawn
-            color: surface.bar ? surface.bar.surface : Theme.color.bg.base
-            radius: surface.bar && surface.bar.floats ? Theme.component.barPanel.radius : 0
-            border.width: surface.bar && surface.bar.floats ? Theme.component.barPanel.border.width : 0
+            color: surface.fill
+            radius: surface.corner
+            border.width: surface.edge
             border.color: Theme.color.border.subtle
         }
     }
@@ -209,6 +225,7 @@ Item {
         }
 
         drawn: bar !== null && bar.kind === BarPanel.Islands
+        capsule: drawn
         width: span
         height: bar ? bar.barHeight : 0
         visible: span > 0

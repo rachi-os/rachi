@@ -224,16 +224,19 @@ TestCase {
 
     // The modules name roles; the bar holds the colours, so another look is given in one place.
     function test_the_colours_of_the_modules_are_the_roles_the_bar_gives() {
-        const bar = make()
+        const bar = make({ preset: "floating" })
         compare(module(bar, "clock").ink, Theme.color.fg.primary)
         compare(module(bar, "date").ink, Theme.color.fg.muted)
         compare(module(bar, "microphone").ink, Theme.color.status.danger.fg)
+        compare(cells(module(bar, "workspaces"))[1].children[0].color, Theme.color.accent.fg)
+        compare(cells(module(bar, "workspaces"))[1].radius, Theme.radius.s)
         bar.inks.primary = "#123456"
         bar.inks.muted = "#234567"
         bar.inks.secondary = "#345678"
         bar.inks.danger = "#456789"
         bar.inks.accent = "#56789a"
         bar.inks.selected = "#6789ab"
+        bar.inks.selectedText = "#56789a"
         compare(module(bar, "clock").ink, "#123456")
         compare(module(bar, "date").ink, "#234567")
         compare(module(bar, "media").ink, "#234567")
@@ -246,6 +249,31 @@ TestCase {
         compare(squares[1].children[0].color, "#56789a")
         compare(squares[0].children[0].color, "#345678")
         compare(bar.shownNames, modules.join(" ") + " ")
+    }
+
+    // D-007: on the black islands every module draws with the roles of the island, the same in both schemes;
+    // the workspace in use is a light circle with dark text. `fixed` and `floating` keep the roles of the theme.
+    function test_on_islands_the_modules_take_the_roles_of_the_island_data() {
+        return [{ tag: "dark", scheme: "dark" }, { tag: "light", scheme: "light" }]
+    }
+
+    function test_on_islands_the_modules_take_the_roles_of_the_island(data) {
+        theme.load(data.scheme, "none")
+        const bar = make()
+        compare(bar.islandLook(BarPanel.Center, 0).color, Theme.color.island.bg)
+        compare(module(bar, "clock").ink, Theme.color.island.primary)
+        compare(module(bar, "date").ink, Theme.color.island.muted)
+        compare(module(bar, "volume").ink, Theme.color.island.secondary)
+        compare(module(bar, "microphone").ink, Theme.color.island.danger)
+        const squares = cells(module(bar, "workspaces"))
+        compare(squares[1].color, Theme.color.island.selected)
+        compare(squares[1].children[0].color, Theme.color.island.selectedText)
+        compare(squares[0].children[0].color, Theme.color.island.secondary)
+        verify(squares[1].radius >= squares[1].height / 2, "a circle")
+        const band = make({ preset: "fixed" })
+        compare(module(band, "clock").ink, Theme.color.fg.primary)
+        compare(cells(module(band, "workspaces"))[1].color, Theme.color.state.selected)
+        theme.load("dark", "none")
     }
 
     function test_quiet_modules_appear_only_with_something_to_show() {

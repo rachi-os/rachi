@@ -46,16 +46,36 @@
       "sha256": "fbdec482d67f212990afe9d6a16686a05b7bcad5f46a24593fa0cf1a2f8848a6",
       "directional": false
     },
+    "gauge": {
+      "sha256": "d41ce2b714ec2ac195d70d78e5fc8579bc8a43ae7f6d954f1d7540400fbbeb45",
+      "directional": false
+    },
+    "layout-grid": {
+      "sha256": "996795073f4630f396ebb11837bc9ea1cb4ba7fa4df1582af8946bc51b284c9d",
+      "directional": false
+    },
     "mic": {
       "sha256": "e9c3089b34b9fcd861495c6bd4475093164f666da626c82cc3cd4be34b599ad4",
+      "directional": false
+    },
+    "music": {
+      "sha256": "6e11fe24ae55c5887d1f58ea86a63a5022e2dd43965adae6ff837004a50677ae",
       "directional": false
     },
     "pause": {
       "sha256": "10ba2e2a946fc6ffd60d788742a2721a70f006788c753448dd61b5cfc08a3a96",
       "directional": false
     },
+    "sliders-horizontal": {
+      "sha256": "dc52a3d03f6633c9a912ffca49d494eb8cc493699ab6af1020f251c94acb4a70",
+      "directional": false
+    },
     "square-dashed": {
       "sha256": "af7e21b48adae2cb366b8e23e1374db4bda0f432877c81b2445d4ecf0d6c243c",
+      "directional": false
+    },
+    "timer": {
+      "sha256": "42339b0afa138ba6780bce05e5ce263b38a73dd39321516aacd1093fa01c0d40",
       "directional": false
     },
     "volume-2": {
@@ -72,6 +92,10 @@
     },
     "wifi-off": {
       "sha256": "83cac3bf746feb0e830a9f2f31c6a8fe4986fbbeb0ee6a4e2b6093d4c76245db",
+      "directional": false
+    },
+    "x": {
+      "sha256": "00aa68b3ccba661fcf392ab7dfe884d3dc450e97b059433b7abb0a04130e1440",
       "directional": false
     }
   }

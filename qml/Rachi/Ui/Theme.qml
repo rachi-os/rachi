@@ -36,6 +36,21 @@ QtObject {
         property color selected
         property color focusRing
     }
+    component ColorIslandTokens: QtObject {
+        property color bg
+        property color primary
+        property color secondary
+        property color muted
+        property color accent
+        property color danger
+        property color selected
+        property color selectedText
+        property color raised
+        property color hover
+        property color line
+        property color lineStrong
+        property color focus
+    }
     component ColorStatusSuccessTokens: QtObject {
         property color fg
         property color bg
@@ -68,6 +83,7 @@ QtObject {
         property ColorBorderTokens border: ColorBorderTokens {}
         property ColorAccentTokens accent: ColorAccentTokens {}
         property ColorStateTokens state: ColorStateTokens {}
+        property ColorIslandTokens island: ColorIslandTokens {}
         property ColorStatusTokens status: ColorStatusTokens {}
     }
     component SpaceTokens: QtObject {
@@ -119,6 +135,8 @@ QtObject {
         property int fast
         property int normal
         property int slow
+        property int island
+        property int wave
     }
     component MotionDelayTokens: QtObject {
         property int show
@@ -131,6 +149,7 @@ QtObject {
         property var decelerate
         property var accelerate
         property var linear
+        property var island
     }
     component MotionSpringTokens: QtObject {
         property var snappy
@@ -147,6 +166,7 @@ QtObject {
     }
     component EffectsOpacityTokens: QtObject {
         property real bar
+        property real island
     }
     component EffectsTokens: QtObject {
         property var elevation
@@ -178,6 +198,22 @@ QtObject {
         property real floatingInset
         property ComponentBarPanelBorderTokens border: ComponentBarPanelBorderTokens {}
     }
+    component ComponentIslandTokens: QtObject {
+        property real openWidthCenter
+        property real openWidthSide
+        property real openRadius
+        property real buttonSize
+        property real buttonGap
+        property real buttonPitch
+        property real tileHeight
+        property real tileGap
+        property real tileRadius
+        property real padding
+        property real paddingEnd
+        property real closeSize
+        property real columns
+        property real fadeStart
+    }
     component ComponentIconSizeTokens: QtObject {
         property real s
         property real m
@@ -188,6 +224,7 @@ QtObject {
     }
     component ComponentTokens: QtObject {
         property ComponentBarPanelTokens barPanel: ComponentBarPanelTokens {}
+        property ComponentIslandTokens island: ComponentIslandTokens {}
         property ComponentIconTokens icon: ComponentIconTokens {}
     }
     component UiTokens: QtObject {

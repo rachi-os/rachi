@@ -29,7 +29,9 @@ group as one `var` property (`Theme.effects.elevation["2"]`); `leaf_of` is that 
 Not in the schema, because no name or value is decided: `space.2xl`, `space.3xl`, `space.4xl` (not QML
 identifiers), density, `type.style.*`, `effects.tiers`, the glyph font family, letter spacing, border widths,
 control sizes, the layout group, and every `component.*` but the bar's (`component.barPanel.*`: heights and text
-sizes of D-005, the geometry of D-006) and the icon sizes (`component.icon.size.*`, D-003).
+sizes of D-005, the geometry of D-006), the live island's (`component.island.*`, D-007, with its colour roles
+`color.island.*`, `effects.opacity.island`, `motion.duration.{island,wave}` and `motion.easing.island`) and the icon
+sizes (`component.icon.size.*`, D-003).
 
 ## Changing it
 
@@ -55,6 +57,7 @@ file (and `directional` for an arrow or a chevron) to `set.json`, then
 and a wrong type or range are load errors naming the key, broken tokens (cycle, unknown reference, unit, type,
 range, flat map, alias, contract) are refused with the key, `theme_qml_equals_the_schema`, the contrast of every
 text role on its surfaces (4.5:1) and the D-005 bound: text over `bg.base` at `effects.opacity.bar` over white and
-over black, in both schemes; `gallery_theme_fixtures_equal_the_base`. `tests/icons.rs`: the set is pinned and holds
+over black, in both schemes; the same for the island (`island_text_holds_contrast_closed_and_open_over_white_and_black`),
+which is one in both schemes, and its decided sizes; `gallery_theme_fixtures_equal_the_base`. `tests/icons.rs`: the set is pinned and holds
 only what is listed, a changed icon or licence is refused with its name, `icon_set_qml_equals_the_set`. The hosts are tested where they live: `tools/rachi/tests/theme.rs`,
 `tools/rachi/tests/shell_theme.rs`, `apps/rachi-core-qml`.

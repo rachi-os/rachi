@@ -31,6 +31,7 @@ TestCase {
     Component { id: barPage; Pages.BarPanelPage {} }
     Component { id: iconPage; Pages.IconPage {} }
     Component { id: badgePage; Pages.BadgePage {} }
+    Component { id: islandPage; Pages.LiveIslandPage {} }
 
     function snap(component, id) {
         const shown = page.item as Item
@@ -67,6 +68,32 @@ TestCase {
         bars.backdrop = data.backdrop
         bars.busy = data.busy
         snap("BarPanel", data.tag)
+    }
+
+    function test_island_data() {
+        return [
+            { tag: "dark-full-closed", scheme: "dark", effects: "full", open: "", backdrop: "dusk", rtl: false },
+            { tag: "dark-full-center", scheme: "dark", effects: "full", open: "center", backdrop: "dusk", rtl: false },
+            { tag: "dark-full-end", scheme: "dark", effects: "full", open: "end", backdrop: "dusk", rtl: false },
+            { tag: "light-full-center-white", scheme: "light", effects: "full", open: "center", backdrop: "white", rtl: false },
+            { tag: "light-none-end", scheme: "light", effects: "none", open: "end", backdrop: "dusk", rtl: false },
+            { tag: "dark-none-center-rtl", scheme: "dark", effects: "none", open: "center", backdrop: "dusk", rtl: true }
+        ]
+    }
+
+    function test_island(data) {
+        theme.load(data.scheme, data.effects)
+        Theme.ui.motion = "none"
+        root.mirrored = data.rtl
+        I18n.catalog = JSON.parse(theme.readText(Qt.resolvedUrl("fixtures/en.json"))).messages
+        page.sourceComponent = islandPage
+        const shown = page.item as Pages.LiveIslandPage
+        shown.backdrop = data.backdrop
+        shown.open = data.open
+        tryVerify(() => shown.opened === (data.open !== ""), 2000, data.tag)
+        snap("LiveIsland", data.tag)
+        Theme.ui.motion = "normal"
+        page.sourceComponent = null
     }
 
     function test_icon_data() {

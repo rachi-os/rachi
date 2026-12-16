@@ -16,7 +16,8 @@
   },
   "opacity": {
     "$type": "number",
-    "bar": { "$value": 0.9, "$description": "bar background over the wallpaper, D-005: 0.87 is the lowest value at which every text role holds 4.5:1 over white and over black; fully opaque at reduced and none" }
+    "bar": { "$value": 0.9, "$description": "bar background over the wallpaper, D-005: 0.87 is the lowest value at which every text role holds 4.5:1 over white and over black; fully opaque at reduced and none" },
+    "island": { "$value": 0.85, "$description": "D-007: the lower part of an open island over the wallpaper at full effects; fully opaque at reduced and none" }
   },
   "effects": {
     "tiers": {

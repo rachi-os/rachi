@@ -10,6 +10,15 @@
     "gallery-badge-new": "Новое",
     "gallery-badge-row": "Непрочитанные сообщения",
     "gallery-bar-name": "Панель",
+    "gallery-island-agents": "Агенты",
+    "gallery-island-controls": "Управление",
+    "gallery-island-music": "Музыка",
+    "gallery-island-name": "Остров",
+    "gallery-island-notifications": "Уведомления",
+    "gallery-island-placeholder": "Этот раздел ещё не сделан",
+    "gallery-island-system": "Система",
+    "gallery-island-timer": "Таймер",
+    "gallery-island-volume": "Громкость",
     "gallery-pages": {
       "by": "count",
       "rules": "ru",
@@ -21,7 +30,8 @@
       },
       "other": "{ $count } страниц"
     },
-    "gallery-title": "Галерея Rachi.Ui"
+    "gallery-title": "Галерея Rachi.Ui",
+    "island-close": "Свернуть"
   },
   "plurals": {
     "ru": [

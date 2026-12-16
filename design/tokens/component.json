@@ -26,6 +26,23 @@
         "width": { "$type": "dimension", "$value": "{border.hairline}", "$description": "D-006: an island and the floating band, colour border.subtle" }
       }
     },
+    "island": {
+      "$description": "D-007: the live island. The sizes are those of one component, not steps of the spacing scale.",
+      "openWidthCenter": { "$type": "dimension", "$value": "560px", "$description": "the open central island; less when the screen is narrower" },
+      "openWidthSide": { "$type": "dimension", "$value": "400px", "$description": "every other open island" },
+      "openRadius": { "$type": "dimension", "$value": "28px", "$description": "the corner of an open island" },
+      "buttonSize": { "$type": "dimension", "$value": "44px", "$description": "a round button beside the open central island; also the height of the header" },
+      "buttonGap": { "$type": "dimension", "$value": "12px", "$description": "from the island to its round buttons" },
+      "buttonPitch": { "$type": "dimension", "$value": "54px", "$description": "from the centre of a round button to the next" },
+      "tileHeight": { "$type": "dimension", "$value": "82px" },
+      "tileGap": { "$type": "dimension", "$value": "{space.m}", "$description": "8 px between section tiles" },
+      "tileRadius": { "$type": "dimension", "$value": "{radius.l}", "$description": "16 px" },
+      "columns": { "$type": "number", "$value": 5, "$description": "section tiles in a row" },
+      "padding": { "$type": "dimension", "$value": "{space.2xl}", "$description": "24 px at the sides of an open island (the mockup)" },
+      "paddingEnd": { "$type": "dimension", "$value": "{space.xl}", "$description": "under the content of an open island" },
+      "closeSize": { "$type": "dimension", "$value": "28px", "$description": "the close button of the header" },
+      "fadeStart": { "$type": "number", "$value": 0.45, "$description": "the share of the open height from which the surface starts to let the wallpaper through (full effects)" }
+    },
     "icon": {
       "$description": "D-003: the icon set is drawn at 16, 20 and 24.",
       "size": {

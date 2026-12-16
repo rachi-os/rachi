@@ -20,10 +20,12 @@ Both were compared on a live mockup with the same pages inside.
 - An island is a **black capsule in both themes**, its ends fully round at rest. Open, its corners are 28 px, and the lower part lets the wallpaper through at full effects.
 - **At rest** the centre shows the clock and the date. Music adds the cover and moving bars, a timer adds the time left.
 - **Events** are shown by the central island in place for about three seconds: volume, brightness, a notification, headphones, an agent that has finished. There is no separate OSD or notification popup with islands; `fixed` and `floating` have no island and keep them.
-- **Opening:** by click; on hover as an option, off by default. An open island lies over the windows and moves nothing. Escape, a click outside or the button closes it.
+- **Opening:** by click; on hover as an option, off by default. An open island lies over the windows and moves nothing. Escape, a click outside or the button closes it. A press on a control inside an open island changes that control only: the island stays open, its content is not rebuilt and no opening motion runs again; another section swaps the content and the size in place.
 - **Two activities at once:** hovering the closed island offers one of them or both.
-- **Round buttons** stand around the open central island: sections and timer at the start side, controls, volume and agents at the end side, music below.
-- **Sections of the first release:** controls, volume, music, notifications, timer, system, agents. The grid shows only sections that exist.
+- **Every section has one home island.** End group: controls, volume, system. Agent limits: agents. Notifications: notifications. Centre: music, timer, and later the sections that have no island of their own. While the home island is not on the bar (it is quiet, or there is no room), the centre offers its sections, so a section is in one place at any moment and none is out of reach. A request to open a section opens it in its home.
+- **Round buttons** belong to the open island and lead only to the sections of that island. Centre: timer at the start side, music below. End group: controls, volume, system in a column at its start side. An island with one section has none.
+- **The grid** of sections, with its round button, exists only when the centre has a section without a round button; the first release has none. The single central island keeps all round buttons and the full grid.
+- **Sections of the first release:** controls, volume, music, notifications, timer, system, agents.
 
 | Value | Size |
 |---|---|

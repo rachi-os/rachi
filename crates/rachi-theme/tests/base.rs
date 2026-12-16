@@ -291,6 +291,97 @@ fn bar_text_holds_contrast_at_the_bar_opacity_over_white_and_black() {
     }
 }
 
+/// D-007: the island is `color.island.bg` in both schemes; open at full effects its lower part is that
+/// colour at `effects.opacity.island` over the wallpaper, which white and black bound.
+const ISLAND_TEXTS: [&str; 5] = [
+    "color.island.primary",
+    "color.island.secondary",
+    "color.island.muted",
+    "color.island.accent",
+    "color.island.danger",
+];
+
+fn lowest_island_contrast(theme: &Value, opacity: f64) -> (f64, String) {
+    let mut lowest = (f64::MAX, String::new());
+    for text in ISLAND_TEXTS {
+        for (name, backdrop) in [("white", WHITE), ("black", BLACK)] {
+            let surface = color(theme, "color.island.bg")
+                .faded(opacity)
+                .over(backdrop);
+            let found = ratio(color(theme, text), surface);
+            if found < lowest.0 {
+                lowest = (found, format!("{text} over {name}"));
+            }
+        }
+    }
+    lowest
+}
+
+#[test]
+fn island_text_holds_contrast_closed_and_open_over_white_and_black() {
+    for (scheme, theme) in &base().themes {
+        let (closed, pair) = lowest_island_contrast(theme, 1.0);
+        assert!(closed >= AA_TEXT, "{scheme}: {pair} is {closed:.2}");
+        let opacity = theme["effects"]["opacity"]["island"].as_f64().unwrap();
+        let (open, pair) = lowest_island_contrast(theme, opacity);
+        assert!(
+            open >= AA_TEXT,
+            "{scheme}: {pair} at opacity {opacity} is {open:.2}, below {AA_TEXT}"
+        );
+        let selected = ratio(
+            color(theme, "color.island.selectedText"),
+            color(theme, "color.island.selected"),
+        );
+        assert!(
+            selected >= AA_TEXT,
+            "{scheme}: the workspace in use is {selected:.2}"
+        );
+    }
+}
+
+#[test]
+fn the_island_is_the_same_in_both_schemes() {
+    let built = base();
+    assert_eq!(
+        built.themes[0].1["color"]["island"],
+        built.themes[1].1["color"]["island"]
+    );
+    assert_eq!(built.themes[0].1["color"]["island"]["bg"], "#000000");
+}
+
+#[test]
+fn island_sizes_of_the_decision_reach_the_theme() {
+    let built = base();
+    let island = &built.themes[0].1["component"]["island"];
+    let decided = [
+        ("openWidthCenter", 560),
+        ("openWidthSide", 400),
+        ("openRadius", 28),
+        ("buttonSize", 44),
+        ("buttonGap", 12),
+        ("buttonPitch", 54),
+        ("tileHeight", 82),
+        ("tileGap", 8),
+        ("tileRadius", 16),
+    ];
+    for (name, pixels) in decided {
+        assert_eq!(island[name], json!(pixels), "D-007: {name}");
+    }
+    assert_eq!(island["columns"], json!(5));
+    assert_eq!(
+        built.themes[0].1["motion"]["duration"]["island"],
+        json!(420)
+    );
+    let easing = built.themes[0].1["motion"]["easing"]["island"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert!(
+        easing[1].as_f64().unwrap() > 1.0,
+        "D-007: a slight overshoot"
+    );
+}
+
 const INTERFACE_FILE: &str = "qml/Rachi/Ui/Theme.qml";
 const FILL_FILE: &str = "apps/rachi-shell/Rachi/Shell/Theme/ThemeFill.qml";
 const REGENERATE: &str =

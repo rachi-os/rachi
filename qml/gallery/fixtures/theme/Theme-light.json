@@ -25,6 +25,21 @@
       "primary": "#101317",
       "secondary": "#3A4150"
     },
+    "island": {
+      "accent": "#7FB0E8",
+      "bg": "#000000",
+      "danger": "#F08A8A",
+      "focus": "#7FB0E8",
+      "hover": "#FFFFFF1F",
+      "line": "#FFFFFF29",
+      "lineStrong": "#FFFFFF99",
+      "muted": "#8D95A3",
+      "primary": "#EDF0F4",
+      "raised": "#FFFFFF0F",
+      "secondary": "#B4BAC5",
+      "selected": "#FFFFFF",
+      "selectedText": "#000000"
+    },
     "state": {
       "focusRing": "#2F6FBD",
       "hover": "#07090C0D",
@@ -83,6 +98,22 @@
         "m": 20,
         "s": 16
       }
+    },
+    "island": {
+      "buttonGap": 12,
+      "buttonPitch": 54,
+      "buttonSize": 44,
+      "closeSize": 28,
+      "columns": 5,
+      "fadeStart": 0.45,
+      "openRadius": 28,
+      "openWidthCenter": 560,
+      "openWidthSide": 400,
+      "padding": 24,
+      "paddingEnd": 16,
+      "tileGap": 8,
+      "tileHeight": 82,
+      "tileRadius": 16
     }
   },
   "contract": 1,
@@ -129,7 +160,8 @@
       }
     },
     "opacity": {
-      "bar": 0.9
+      "bar": 0.9,
+      "island": 0.85
     }
   },
   "motion": {
@@ -142,8 +174,10 @@
     "duration": {
       "fast": 120,
       "instant": 0,
+      "island": 420,
       "normal": 200,
-      "slow": 320
+      "slow": 320,
+      "wave": 900
     },
     "easing": {
       "accelerate": [
@@ -156,6 +190,12 @@
         0,
         0,
         0,
+        1
+      ],
+      "island": [
+        0.22,
+        1.12,
+        0.36,
         1
       ],
       "linear": [

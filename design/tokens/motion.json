@@ -6,14 +6,17 @@
       "instant": { "$value": "0ms", "$description": "the value used at effects = none" },
       "fast": { "$value": "120ms", "$description": "hover, press, a clear button appearing in a field" },
       "normal": { "$value": "200ms", "$description": "panel, popover, page change" },
-      "slow": { "$value": "320ms", "$description": "ceiling: nothing in the interface animates for longer" }
+      "slow": { "$value": "320ms", "$description": "ceiling: nothing in the interface animates for longer, but the two below" },
+      "island": { "$value": "420ms", "$description": "D-007: an island of the bar opens and closes" },
+      "wave": { "$value": "900ms", "$description": "D-007: one swing of the bars beside the cover while music plays" }
     },
     "easing": {
       "$type": "cubicBezier",
       "standard": { "$value": [0.2, 0, 0, 1], "$description": "default" },
       "decelerate": { "$value": [0, 0, 0, 1], "$description": "element entering" },
       "accelerate": { "$value": [0.3, 0, 1, 1], "$description": "element leaving" },
-      "linear": { "$value": [0, 0, 1, 1], "$description": "busy indicator only: steady rotation and endless loops" }
+      "linear": { "$value": [0, 0, 1, 1], "$description": "busy indicator only: steady rotation and endless loops" },
+      "island": { "$value": [0.22, 1.12, 0.36, 1], "$description": "D-007: the island only, a slight overshoot; no other element overshoots (D-003)" }
     },
     "delay": {
       "$type": "duration",

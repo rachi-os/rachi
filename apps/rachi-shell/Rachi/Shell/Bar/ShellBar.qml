@@ -16,7 +16,7 @@ BarPanel {
     property string density: "m"
     property string position: "top"
     // The colours of the modules by role: one set for the whole bar, so another look changes it here.
-    property BarInks inks: BarInks {}
+    property BarInks inks: BarInks { island: bar.kind === BarPanel.Islands }
     readonly property bool has: sources !== null && typeof sources === "object"
     readonly property string edge: position === "bottom" ? "bottom" : "top"
     // The modules that have a place now, in order, each followed by a space: for a host or a test that says

@@ -117,6 +117,40 @@ GeometryCase {
         compare(bar.islandRect(BarPanel.End, 7), null)
     }
 
+    // D-007: an island is a black capsule with fully round ends, in both schemes and at every level of effects;
+    // the band of `fixed` and `floating` keeps the look of D-005 and D-006.
+    function test_an_island_is_a_black_capsule_and_the_band_is_not_data() {
+        const rows = []
+        for (const scheme of ["dark", "light"])
+            for (const effects of ["full", "reduced", "none"])
+                rows.push({ tag: scheme + " " + effects, scheme: scheme, effects: effects })
+        return rows
+    }
+
+    function test_an_island_is_a_black_capsule_and_the_band_is_not(data) {
+        theme.load(data.scheme, data.effects)
+        settle()
+        for (const size of [BarPanel.S, BarPanel.M, BarPanel.L]) {
+            bar.size = size
+            settle()
+            const look = bar.islandLook(BarPanel.Center, 0)
+            compare(look.color, "#000000")
+            compare(look.color.a, 1)
+            verify(look.radius >= bar.barHeight / 2, "fully round ends at height " + bar.barHeight)
+            compare(look.border, 0)
+        }
+        bar.size = BarPanel.M
+        bar.kind = BarPanel.Floating
+        settle()
+        const band = bar.bandLook()
+        compare(band.radius, 12)
+        compare(band.border, 1)
+        compare(Qt.rgba(band.color.r, band.color.g, band.color.b, 1), Theme.color.bg.base)
+        bar.kind = BarPanel.Fixed
+        settle()
+        compare(bar.bandLook().radius, 0)
+    }
+
     function test_fixed_and_floating_are_one_band() {
         bar.kind = BarPanel.Fixed
         settle()

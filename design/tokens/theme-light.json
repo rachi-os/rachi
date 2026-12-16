@@ -33,6 +33,22 @@
       "selected": { "$value": "#2F6FBD1F" },
       "focusRing": { "$value": "{color.accent.600}" }
     },
+    "island": {
+      "$description": "D-007: the live island is black in both schemes, so its text has roles of its own; the values are the same in the dark and the light file",
+      "bg": { "$value": "#000000" },
+      "primary": { "$value": "{color.neutral.980}" },
+      "secondary": { "$value": "{color.neutral.900}" },
+      "muted": { "$value": "{color.neutral.800}", "$description": "anything paler fails AA on the open island over a white wallpaper" },
+      "accent": { "$value": "{color.accent.400}" },
+      "danger": { "$value": "{color.danger.400}" },
+      "selected": { "$value": "{color.neutral.1000}", "$description": "the fill under the workspace in use" },
+      "selectedText": { "$value": "#000000", "$description": "text on island.selected" },
+      "raised": { "$value": "#FFFFFF0F", "$description": "a section tile" },
+      "hover": { "$value": "#FFFFFF1F", "$description": "a tile or a button under the pointer, and the tile of the section last used" },
+      "line": { "$value": "#FFFFFF29", "$description": "the edge of a round button" },
+      "lineStrong": { "$value": "#FFFFFF99", "$description": "the edge of the round button or the tile of the section shown" },
+      "focus": { "$value": "{color.accent.400}" }
+    },
     "status": {
       "success": {
         "fg": { "$value": "{color.success.700}" },

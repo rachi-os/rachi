@@ -103,6 +103,27 @@ pub fn keys() -> Vec<Key> {
         Kind::Color,
         &["hover", "press", "selected", "focusRing"],
     );
+    group(
+        &mut keys,
+        "color.island",
+        "role.island",
+        Kind::Color,
+        &[
+            "bg",
+            "primary",
+            "secondary",
+            "muted",
+            "accent",
+            "danger",
+            "selected",
+            "selectedText",
+            "raised",
+            "hover",
+            "line",
+            "lineStrong",
+            "focus",
+        ],
+    );
     for status in ["success", "warning", "danger", "info"] {
         let theme = format!("color.status.{status}");
         let tokens = format!("role.status.{status}");
@@ -163,7 +184,7 @@ pub fn keys() -> Vec<Key> {
         "motion.duration",
         "motion.duration",
         Kind::Duration,
-        &["instant", "fast", "normal", "slow"],
+        &["instant", "fast", "normal", "slow", "island", "wave"],
     );
     group(
         &mut keys,
@@ -177,7 +198,7 @@ pub fn keys() -> Vec<Key> {
         "motion.easing",
         "motion.easing",
         Kind::Easing,
-        &["standard", "decelerate", "accelerate", "linear"],
+        &["standard", "decelerate", "accelerate", "linear", "island"],
     );
     group(
         &mut keys,
@@ -205,7 +226,7 @@ pub fn keys() -> Vec<Key> {
         "effects.opacity",
         "opacity",
         Kind::Fraction,
-        &["bar"],
+        &["bar", "island"],
     );
     group(
         &mut keys,
@@ -242,6 +263,40 @@ pub fn keys() -> Vec<Key> {
         "component.barPanel.border",
         Kind::Length,
         &["width"],
+    );
+    group(
+        &mut keys,
+        "component.island",
+        "component.island",
+        Kind::Length,
+        &[
+            "openWidthCenter",
+            "openWidthSide",
+            "openRadius",
+            "buttonSize",
+            "buttonGap",
+            "buttonPitch",
+            "tileHeight",
+            "tileGap",
+            "tileRadius",
+            "padding",
+            "paddingEnd",
+            "closeSize",
+        ],
+    );
+    group(
+        &mut keys,
+        "component.island",
+        "component.island",
+        Kind::Multiplier,
+        &["columns"],
+    );
+    group(
+        &mut keys,
+        "component.island",
+        "component.island",
+        Kind::Fraction,
+        &["fadeStart"],
     );
     group(
         &mut keys,

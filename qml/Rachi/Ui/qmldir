@@ -6,4 +6,5 @@ singleton IconSet 1.0 IconSet.qml
 Rtl 1.0 Rtl.qml
 Icon 1.0 Icon.qml
 BarPanel 1.0 BarPanel.qml
+LiveIsland 1.0 LiveIsland.qml
 Badge 1.0 Badge.qml

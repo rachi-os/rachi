@@ -62,7 +62,7 @@ Item {
             x: start
             width: Math.max(module.cell, Math.ceil(caption.implicitWidth) + Theme.space.s + Theme.space.s)
             height: module.cell
-            radius: Theme.radius.s
+            radius: module.inks.selectedRadius
             color: current ? module.inks.selected : "transparent"
 
             Accessible.role: Accessible.PageTab
@@ -73,7 +73,7 @@ Item {
                 id: caption
                 anchors.centerIn: parent
                 text: square.label
-                color: square.current ? module.inks.accent : module.inks.secondary
+                color: square.current ? module.inks.selectedText : module.inks.secondary
                 font.family: Theme.type.family.sans
                 font.pixelSize: module.textSize
                 font.weight: square.current ? Theme.type.weight.semibold : Theme.type.weight.regular

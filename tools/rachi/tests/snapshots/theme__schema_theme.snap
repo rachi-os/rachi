@@ -252,6 +252,91 @@ expression: document
             ],
             "type": "object"
           },
+          "island": {
+            "properties": {
+              "accent": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "bg": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "danger": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "focus": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "hover": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "line": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "lineStrong": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "muted": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "primary": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "raised": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "secondary": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "selected": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              },
+              "selectedText": {
+                "description": "a colour string #RRGGBB or #RRGGBBAA",
+                "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "bg",
+              "primary",
+              "secondary",
+              "muted",
+              "accent",
+              "danger",
+              "selected",
+              "selectedText",
+              "raised",
+              "hover",
+              "line",
+              "lineStrong",
+              "focus"
+            ],
+            "type": "object"
+          },
           "state": {
             "properties": {
               "focusRing": {
@@ -401,6 +486,7 @@ expression: document
           "border",
           "accent",
           "state",
+          "island",
           "status"
         ],
         "type": "object"
@@ -554,10 +640,103 @@ expression: document
               "size"
             ],
             "type": "object"
+          },
+          "island": {
+            "properties": {
+              "buttonGap": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "buttonPitch": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "buttonSize": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "closeSize": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "columns": {
+                "description": "a number above 0",
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              "fadeStart": {
+                "description": "a number from 0 to 1",
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "openRadius": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "openWidthCenter": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "openWidthSide": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "padding": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "paddingEnd": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "tileGap": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "tileHeight": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              },
+              "tileRadius": {
+                "description": "a number of logical pixels, 0 or more",
+                "minimum": 0,
+                "type": "number"
+              }
+            },
+            "required": [
+              "openWidthCenter",
+              "openWidthSide",
+              "openRadius",
+              "buttonSize",
+              "buttonGap",
+              "buttonPitch",
+              "tileHeight",
+              "tileGap",
+              "tileRadius",
+              "padding",
+              "paddingEnd",
+              "closeSize",
+              "columns",
+              "fadeStart"
+            ],
+            "type": "object"
           }
         },
         "required": [
           "barPanel",
+          "island",
           "icon"
         ],
         "type": "object"
@@ -756,10 +935,17 @@ expression: document
                 "maximum": 1,
                 "minimum": 0,
                 "type": "number"
+              },
+              "island": {
+                "description": "a number from 0 to 1",
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
               }
             },
             "required": [
-              "bar"
+              "bar",
+              "island"
             ],
             "type": "object"
           }
@@ -816,6 +1002,11 @@ expression: document
                 "minimum": 0,
                 "type": "integer"
               },
+              "island": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
+              },
               "normal": {
                 "description": "whole milliseconds, 0 or more",
                 "minimum": 0,
@@ -825,13 +1016,20 @@ expression: document
                 "description": "whole milliseconds, 0 or more",
                 "minimum": 0,
                 "type": "integer"
+              },
+              "wave": {
+                "description": "whole milliseconds, 0 or more",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [
               "instant",
               "fast",
               "normal",
-              "slow"
+              "slow",
+              "island",
+              "wave"
             ],
             "type": "object"
           },
@@ -847,6 +1045,15 @@ expression: document
                 "type": "array"
               },
               "decelerate": {
+                "description": "four numbers of a cubic bezier, the first and the third from 0 to 1",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 4,
+                "minItems": 4,
+                "type": "array"
+              },
+              "island": {
                 "description": "four numbers of a cubic bezier, the first and the third from 0 to 1",
                 "items": {
                   "type": "number"
@@ -878,7 +1085,8 @@ expression: document
               "standard",
               "decelerate",
               "accelerate",
-              "linear"
+              "linear",
+              "island"
             ],
             "type": "object"
           },

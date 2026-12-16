@@ -1,0 +1,296 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Effects
+
+// D-007: the open form of an island of the bar. The item is laid over the whole output; `origin` is the
+// rectangle of the closed island in its coordinates, and the surface grows from there to the decided width
+// without leaving its place: the edge of the bar stays, a start island keeps its start, an end island its end,
+// the centre its middle. It shows a header and one section. `registry` is an object with `order` (the ids of
+// the sections) and `entries` (id to `{ name, icon, home, content }`: `name` already translated, `home` the id
+// of the island the section belongs to, `content` a Component). Every section has one home: this island
+// (`home`) offers a section when it is the section's home, and the centre (`home` "center") also offers the
+// sections whose home is not on the bar now (`present`, id to true), so a section is in one place at any
+// moment and none is out of reach. `show(section)` opens and answers false when this island does not offer
+// it; `shut()` closes; `closed()` says the surface is back in the island. The content of a section lives as
+// long as that section is shown: a press inside it changes nothing of the island. One motion
+// (`motion.duration.island`, `motion.easing.island`) carries both ways and is turned from where it is; there
+// is none with reduced motion or without effects, and the blur of the content only at full effects. The round
+// buttons and the grid of sections are not built yet. `shapes` are the items that take input.
+Item {
+    id: island
+
+    enum Lane { Start, Center, End }
+    enum Placement { Top, Bottom }
+
+    property rect origin
+    property int lane: LiveIsland.Center
+    property int placement: LiveIsland.Top
+    property var registry: null
+    property string section
+    // The id of this island among the islands of the bar, and the islands that are on the bar now.
+    property string home: "center"
+    property var present: ({})
+    property string accessibleName
+    property bool opened: false
+    property real progress: 0
+    property Item previous: null
+
+    signal closed()
+
+    readonly property bool central: lane === LiveIsland.Center
+    readonly property bool mirrored: LayoutMirroring.enabled
+    readonly property bool known: registry !== null && typeof registry === "object" && Array.isArray(registry.order)
+    readonly property var order: known ? registry.order : []
+    readonly property var entry: known && section !== "" && registry.entries[section] !== undefined ? registry.entries[section] : null
+    readonly property string heading: entry !== null ? entry.name : accessibleName
+    readonly property bool effects: Theme.ui.effects === "full"
+    readonly property bool animated: Theme.ui.motion === "normal" && Theme.ui.effects !== "none"
+    readonly property bool moving: motion.running
+    readonly property bool blurred: moving && effects
+    readonly property real shown: Math.max(0, progress)
+    readonly property real settled: Math.min(1, shown)
+    readonly property real inset: Theme.component.barPanel.floatingInset
+    readonly property real openWidth: Math.min(central ? Theme.component.island.openWidthCenter
+        : Theme.component.island.openWidthSide, width - inset - inset)
+    readonly property real openHeight: Theme.component.island.buttonSize + content.height + Theme.component.island.paddingEnd
+    readonly property bool fromStart: (lane === LiveIsland.Start) !== mirrored
+    readonly property real wantedX: central ? origin.x + ((origin.width - openWidth) >> 1)
+        : fromStart ? origin.x : origin.x + origin.width - openWidth
+    readonly property real openX: Math.max(inset, Math.min(width - inset - openWidth, wantedX))
+    readonly property real openY: placement === LiveIsland.Top ? origin.y : origin.y + origin.height - openHeight
+    readonly property real bodyX: origin.x + (openX - origin.x) * shown
+    readonly property color surfaceTop: Theme.color.island.bg
+    readonly property color surfaceEnd: Qt.rgba(surfaceTop.r, surfaceTop.g, surfaceTop.b,
+        effects ? 1 - (1 - Theme.effects.opacity.island) * settled : 1)
+    readonly property list<Item> shapes: [body]
+    readonly property alias surface: body
+
+    // The margin from the leading edge that puts an item of `span` at the visual place `at`: anchors mirror.
+    function lead(at, span) {
+        return mirrored ? width - at - span : at
+    }
+
+    function has(id) {
+        return known && registry.entries[id] !== undefined
+    }
+
+    // The island a section is in now: its home, or the centre while its home is not on the bar.
+    function placeOf(wanted) {
+        if (!has(wanted))
+            return ""
+        const declared = registry.entries[wanted].home
+        return typeof declared === "string" && present[declared] === true ? declared : "center"
+    }
+
+    function offers(wanted) {
+        return has(wanted) && placeOf(wanted) === home
+    }
+
+    function run(target) {
+        motion.stop()
+        if (!animated) {
+            progress = target
+            arrived()
+            return
+        }
+        motion.from = progress
+        motion.to = target
+        motion.start()
+    }
+
+    function arrived() {
+        if (!opened && progress === 0)
+            closed()
+    }
+
+    function show(wanted) {
+        if (!offers(wanted))
+            return false
+        if (!opened)
+            previous = Window.activeFocusItem
+        section = wanted
+        opened = true
+        run(1)
+        aim()
+        return true
+    }
+
+    function shut() {
+        if (!opened && progress === 0)
+            return
+        opened = false
+        if (previous !== null)
+            previous.forceActiveFocus()
+        previous = null
+        run(0)
+    }
+
+    function aim() {
+        close.forceActiveFocus()
+    }
+
+    // Another section of this island: the content is swapped in place, the island stays open.
+    function choose(wanted) {
+        if (offers(wanted))
+            section = wanted
+    }
+
+    Accessible.role: Accessible.Grouping
+    Accessible.name: accessibleName
+
+    NumberAnimation {
+        id: motion
+        target: island
+        property: "progress"
+        duration: Theme.motion.duration.island
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Theme.motion.easing.island.concat([1, 1])
+        onFinished: island.arrived()
+    }
+
+    // A click beside the open island closes it. A host with window surfaces gives this area to the windows.
+    MouseArea {
+        anchors.fill: parent
+        enabled: island.opened
+        onPressed: island.shut()
+    }
+
+    Loader {
+        anchors.fill: body
+        active: island.effects && island.shown > 0
+        sourceComponent: Item {
+            Rectangle {
+                id: outline
+                anchors.fill: parent
+                radius: body.radius
+                visible: false
+                layer.enabled: true
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: outline
+                opacity: island.settled
+                shadowEnabled: true
+                shadowColor: Theme.effects.elevation["4"].color
+                shadowHorizontalOffset: Theme.effects.elevation["4"].offsetX
+                shadowVerticalOffset: Theme.effects.elevation["4"].offsetY
+                blurMax: Theme.effects.elevation["4"].blur
+                shadowBlur: 1
+                maskEnabled: true
+                maskInverted: true
+                maskSource: outline
+            }
+        }
+    }
+
+    Rectangle {
+        id: body
+
+        property string accessibleName: island.heading
+
+        anchors.left: parent.left
+        anchors.leftMargin: island.lead(island.bodyX, width)
+        y: island.origin.y + (island.openY - island.origin.y) * island.shown
+        width: island.origin.width + (island.openWidth - island.origin.width) * island.shown
+        height: island.origin.height + (island.openHeight - island.origin.height) * island.shown
+        // A radius above half of the height is drawn as a capsule, so closed the ends are fully round.
+        radius: island.origin.height + (Theme.component.island.openRadius - island.origin.height) * island.settled
+        visible: island.shown > 0
+        clip: true
+        gradient: Gradient {
+            GradientStop { position: 0; color: island.surfaceTop }
+            GradientStop { position: Theme.component.island.fadeStart; color: island.surfaceTop }
+            GradientStop { position: 1; color: island.surfaceEnd }
+        }
+
+        Accessible.role: Accessible.Dialog
+        Accessible.name: accessibleName
+        Keys.onEscapePressed: island.shut()
+
+        // Takes the clicks on the surface, so they do not close it.
+        MouseArea { anchors.fill: parent }
+
+        Item {
+            id: page
+
+            width: island.openWidth
+            height: island.openHeight
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: island.placement === LiveIsland.Top ? 0 : parent.height - height
+            opacity: island.settled * island.settled
+            layer.enabled: island.blurred
+            layer.effect: MultiEffect {
+                blurEnabled: true
+                blur: 1 - island.settled
+                blurMax: Theme.effects.blur.panel
+            }
+
+            Text {
+                objectName: "title"
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.component.island.padding
+                anchors.right: close.left
+                anchors.rightMargin: Theme.space.m
+                height: Theme.component.island.buttonSize
+                verticalAlignment: Text.AlignVCenter
+                horizontalAlignment: Text.AlignLeft
+                elide: Text.ElideRight
+                text: island.heading
+                color: Theme.color.island.primary
+                font.family: Theme.type.family.sans
+                font.pixelSize: Theme.type.size.bodyL
+                font.weight: Math.max(1, Theme.type.weight.semibold)
+            }
+
+            Rectangle {
+                id: close
+
+                readonly property color ink: Theme.color.island.secondary
+                property string accessibleName: I18n.t("island-close")
+
+                objectName: "close"
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.component.island.padding - Theme.space.s
+                y: (Theme.component.island.buttonSize - height) >> 1
+                width: Theme.component.island.closeSize
+                height: Theme.component.island.closeSize
+                radius: Theme.radius.s
+                color: closeHover.hovered ? Theme.color.island.hover : "transparent"
+                border.width: activeFocus ? Theme.component.barPanel.border.width + Theme.component.barPanel.border.width : 0
+                border.color: Theme.color.island.focus
+                activeFocusOnTab: true
+
+                Accessible.role: Accessible.Button
+                Accessible.name: accessibleName
+                Accessible.onPressAction: island.shut()
+                Keys.onReturnPressed: island.shut()
+                Keys.onSpacePressed: island.shut()
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: "x"
+                    size: Icon.S
+                    color: close.ink
+                }
+
+                HoverHandler { id: closeHover }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: island.shut()
+                }
+            }
+
+            Loader {
+                id: content
+
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.component.island.padding
+                y: Theme.component.island.buttonSize
+                width: parent.width - Theme.component.island.padding - Theme.component.island.padding
+                height: item ? (item as Item).implicitHeight : 0
+                sourceComponent: island.entry !== null ? island.entry.content : null
+            }
+        }
+    }
+}

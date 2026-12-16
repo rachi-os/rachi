@@ -9,6 +9,15 @@
     "gallery-badge-new": "New",
     "gallery-badge-row": "Unread messages",
     "gallery-bar-name": "Bar",
+    "gallery-island-agents": "Agents",
+    "gallery-island-controls": "Controls",
+    "gallery-island-music": "Music",
+    "gallery-island-name": "Island",
+    "gallery-island-notifications": "Notifications",
+    "gallery-island-placeholder": "This section is not built yet",
+    "gallery-island-system": "System",
+    "gallery-island-timer": "Timer",
+    "gallery-island-volume": "Volume",
     "gallery-pages": {
       "by": "count",
       "rules": "en",
@@ -19,7 +28,8 @@
       },
       "other": "{ $count } pages"
     },
-    "gallery-title": "Rachi.Ui gallery"
+    "gallery-title": "Rachi.Ui gallery",
+    "island-close": "Close"
   },
   "plurals": {
     "en": [
