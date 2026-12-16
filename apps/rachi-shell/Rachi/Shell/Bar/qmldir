@@ -13,3 +13,4 @@ VolumeModule 1.0 VolumeModule.qml
 MicrophoneModule 1.0 MicrophoneModule.qml
 MediaModule 1.0 MediaModule.qml
 AgentsModule 1.0 AgentsModule.qml
+IslandSections 1.0 IslandSections.qml

@@ -4,7 +4,11 @@
 # both D-Bus addresses and the PipeWire socket point into that directory).
 #  1. apps/rachi-shell/tests/bar-shell-probe.qml: the bar as shell.qml places it, over fixed data. A bar on
 #     each of two outputs with every module, the zone kept free; a bar for an output plugged in later, gone
-#     with it; the settings (fixed, floating, bottom, s, l); one source or several taken away; the quiet bar.
+#     with it; the settings (fixed, floating, bottom, s, l); one source or several taken away; the quiet bar;
+#     an island opened and closed on its own surface with the zone unchanged (D-007), then the same by a
+#     pointer and a keyboard the script gives the compositor (scripts/tests/virtual-input.py) with the window
+#     of a program below: a press opens, a press inside changes nothing, a press on the window, Escape and a
+#     press on the bar close, a press on another island opens that one.
 #  2. apps/rachi-shell/shell.qml itself, with a stand-in `rachi` that prints prepared answers: the bar on both
 #     outputs where the settings say, with every real source out of reach, and no error of QML.
 # The theme is the base of qml/gallery/fixtures/theme, the texts are apps/rachi-shell/i18n. With
@@ -35,8 +39,9 @@ expect() {
     fi
 }
 
+# The pipe is opened for writing too, so the read sees no end of it and waits its time out.
 pause() {
-    read -r -t "$1" _ < <(:) || true
+    read -r -t "$1" _ <> <(:) || true
 }
 
 # until <tries> <command...>: the command is tried every 0.1 s until it holds.
@@ -53,7 +58,9 @@ until_holds() {
 work=$(mktemp -d)
 sway_pid=
 shell_pid=
+input_pid=
 finish() {
+    [ -n "$input_pid" ] && kill "$input_pid" 2> /dev/null
     [ -n "$shell_pid" ] && kill "$shell_pid" 2> /dev/null
     [ -n "$sway_pid" ] && kill "$sway_pid" 2> /dev/null
     wait 2> /dev/null
@@ -218,6 +225,90 @@ stop_shell
 probe_case only-the-clock top 40 'clock date' RACHI_PROBE_BREAK=desktop,agents,media,microphone,layout,network,volume,battery
 stop_shell
 probe_case no-source-at-all top 40 '' RACHI_PROBE_BREAK=desktop,clock,agents,media,microphone,layout,network,volume,battery
+stop_shell
+
+# D-007: an island opens on its own surface over the windows and closes again; the zone the bar keeps free
+# is the same before, while and after, and nothing of the island exists at rest.
+start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=1
+kept='"rect":{"x":0,"y":40,"width":1280,"height":680} "rect":{"x":1280,"y":40,"width":1920,"height":1040} '
+until_holds 100 rects_are "$kept"
+expect "island: at rest the zone is kept and no island surface exists" "$(rects) $(grep -c 'PROBE island .* open' "$work/shell.log")" "$kept 0"
+until_holds 100 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-[12] open' '$work/shell.log')\" -ge 2 ]"
+expect "island: the centre of the first output opens 560 wide in its place" "$(grep 'PROBE island HEADLESS-1 open' "$work/shell.log" | tail -1 | sed 's/.*PROBE island //')" "HEADLESS-1 open 560x156 at 360,8"
+expect "island: and of the second output, on its own surface" "$(grep 'PROBE island HEADLESS-2 open' "$work/shell.log" | tail -1 | sed 's/.*PROBE island //')" "HEADLESS-2 open 560x156 at 680,8"
+expect "island: the zone does not change while an island is open" "$(rects)" "$kept"
+picture island-open HEADLESS-1
+# Each output says `closed` once at the start and once more when its island has closed.
+until_holds 100 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-[12] closed' '$work/shell.log')\" -ge 4 ]"
+pause 0.3
+expect "island: both closed again" "$(grep -c 'PROBE island HEADLESS-[12] closed' "$work/shell.log") $(grep 'PROBE island' "$work/shell.log" | tail -2 | sed 's/.*PROBE island HEADLESS-[12] //' | tr '\n' ' ')" "4 closed closed "
+expect "island: the zone is the same after" "$(rects)" "$kept"
+expect "island: every press was taken" "$(grep 'PROBE press' "$work/shell.log" | sed 's/.*PROBE press HEADLESS-[0-9] //' | sort -u | tr '\n' ' ')" "true "
+expect "island: no error of QML" "$(qml_errors)" ""
+stop_shell
+
+# The same by a pointer and a keyboard of the compositor, on the real surfaces, with the window of a program
+# below. A press on the closed island opens it and its surface has the keyboard; a press inside changes
+# nothing; a press on the window goes past the island's surface (its input region is the island only), the
+# window takes the keyboard and the island closes; Escape closes; a press on the bar beside it closes; a
+# press on another island opens that one.
+start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer
+until_holds 100 rects_are "$kept"
+mkfifo "$work/to-input" "$work/from-input"
+"${base[@]}" WAYLAND_DISPLAY="$display" python3 -I "$repo/scripts/tests/virtual-input.py" 3200 1080 < "$work/to-input" > "$work/from-input" &
+input_pid=$!
+exec {input_to}> "$work/to-input" {input_from}< "$work/from-input"
+read -r -t 10 _ <&"$input_from" || echo "bar-shell-test: no virtual input" >&2
+act() {
+    echo "$*" >&"$input_to"
+    read -r -t 10 _ <&"$input_from" || echo "bar-shell-test: no answer to $*" >&2
+}
+island_lines() {
+    grep -c "PROBE island HEADLESS-1 $1" "$work/shell.log"
+}
+island_last() {
+    grep "PROBE $1" "$work/shell.log" | tail -1 | sed 's/.*PROBE //'
+}
+# until_lines <kind> <count>: waits until the island of the first output has said `kind` that many times.
+until_lines() {
+    until_holds 50 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-1 $1' '$work/shell.log')\" -ge $2 ]"
+}
+pause 0.5
+act press 46 24
+pause 0.3
+expect "pointer: a workspace keeps its press" "$(grep -c 'PROBE focus 2' "$work/shell.log")" 1
+act press 640 24
+until_lines open 1
+expect "pointer: a press on the closed island opens it" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 560x156 at 360,8"
+act press 640 120
+pause 0.5
+expect "pointer: a press inside the open island leaves it open" "$(island_lines open) $(island_lines closed)" "1 1"
+expect "pointer: its surface has the keyboard" "$(island_last 'focus HEADLESS-1')" "focus HEADLESS-1 true"
+act press 200 500
+until_lines closed 2
+expect "pointer: a press on the window beside it closes it" "$(island_lines closed) $(island_last 'focus HEADLESS-1')" "2 focus HEADLESS-1 false"
+act press 640 24
+until_lines open 2
+act press 640 120
+pause 0.3
+act escape
+until_lines closed 3
+expect "pointer: Escape closes it" "$(island_lines closed)" 3
+act press 640 24
+until_lines open 3
+act press 300 24
+until_lines closed 4
+expect "pointer: a press on the bar beside it closes it" "$(island_lines closed)" 4
+act press 640 24
+until_lines open 4
+act press 1100 24
+until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 400x' '$work/shell.log'"
+expect "pointer: a press on another island opens that one in its place" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 400x156 at 872,8"
+expect "pointer: the zone is the same" "$(rects)" "$kept"
+expect "pointer: no error of QML" "$(qml_errors)" ""
+exec {input_to}>&-
+wait "$input_pid" 2> /dev/null
+input_pid=
 stop_shell
 
 # The texts of the other language.

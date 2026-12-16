@@ -1,3 +1,4 @@
 module Rachi.Shell.Surfaces
 SurfaceHost 1.0 SurfaceHost.qml
 BarSurface 1.0 BarSurface.qml
+IslandSurface 1.0 IslandSurface.qml

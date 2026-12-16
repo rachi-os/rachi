@@ -40,6 +40,162 @@ TestCase {
             surface.Component.destruction.connect(() => { fake.live = fake.live.filter(other => other !== surface) })
             return surface
         }
+
+        property var islands: []
+        property int islandsAsked: 0
+        // A real surface has no size until the compositor has answered.
+        property bool unsized: false
+        function island(output, edge, content) {
+            const surface = islandComponent.createObject(fake, { output: output, edge: edge, content: content, unsized: Qt.binding(() => fake.unsized) })
+            islandsAsked += 1
+            islands.push(surface)
+            surface.Component.destruction.connect(() => { fake.islands = fake.islands.filter(other => other !== surface) })
+            return surface
+        }
+    }
+
+    Component {
+        id: islandComponent
+        Item {
+            property var output
+            property string edge
+            property Component content
+            property Item item: null
+            property bool unsized: false
+            width: unsized ? 0 : 800
+            height: unsized ? 0 : 600
+            Component.onCompleted: item = content.createObject(this, { width: Qt.binding(() => width), height: Qt.binding(() => height) })
+        }
+    }
+
+    Component { id: sectionPage; Item { implicitHeight: 100 } }
+    Component { id: sectionsComponent; ShellBar.IslandSections {} }
+
+    function sections(ids) {
+        const made = createTemporaryObject(sectionsComponent, runner)
+        for (const id of ids)
+            made.register(id, id, "bot", ({ music: "center", controls: "end", agents: "agents" })[id], sectionPage)
+        return made
+    }
+
+    function openOn(place) {
+        return place.island !== null && place.island.opened ? place.island.section + "@" + place.island.lane : "closed"
+    }
+
+    // D-007: one island is open per output; another one closes the first; the output going away closes it; and
+    // an island with no section registered for it does not open (the shell registers none yet).
+    function test_one_island_is_open_per_output_and_goes_with_it() {
+        const registry = sections(["music", "controls", "agents"])
+        const first = place({ output: { name: "A" }, sections: registry })
+        const second = place({ output: { name: "B" }, sections: registry })
+        wait(0)
+        compare(fake.islandsAsked, 0, "nothing is asked for at rest")
+        verify(first.toggle(BarPanel.Center, 0, "music"))
+        compare(fake.islands.length, 1)
+        compare(fake.islands[0].output.name, "A")
+        compare(fake.islands[0].edge, "top")
+        compare(openOn(first), "music@" + LiveIsland.Center)
+        const rect = first.surface.item.islandRect(BarPanel.Center, 0)
+        compare(first.island.origin, Qt.rect(rect.x, rect.y, rect.width, rect.height))
+        verify(second.toggle(BarPanel.Center, 0, "music"))
+        compare(fake.islands.length, 2, "each output has its own")
+        verify(first.toggle(BarPanel.End, 1, "controls"))
+        compare(fake.islands.length, 2, "the same surface carries the next island of that output")
+        compare(openOn(first), "controls@" + LiveIsland.End)
+        compare(openOn(second), "music@" + LiveIsland.Center)
+        compare(fake.asked, ["A top 40", "B top 40"], "opening asks for no other bar: the reserved zone stays")
+        verify(first.toggle(BarPanel.End, 1, "controls"), "a second press closes")
+        tryVerify(() => fake.islands.length === 1)
+        compare(first.island, null)
+        second.destroy()
+        tryVerify(() => fake.islands.length === 0)
+    }
+
+    // The surface of the island has no size when it is made: the island opens once it has one, where the
+    // island of the bar is, and a look that changes meanwhile takes the request away.
+    function test_an_island_waits_for_the_size_of_its_surface() {
+        fake.unsized = true
+        const made = place({ output: { name: "A" }, sections: sections(["music"]) })
+        wait(0)
+        verify(made.toggle(BarPanel.Center, 0, "music"), "the press is taken")
+        compare(openOn(made), "closed")
+        fake.unsized = false
+        compare(openOn(made), "music@" + LiveIsland.Center)
+        const rect = made.surface.item.islandRect(BarPanel.Center, 0)
+        compare(made.island.origin, Qt.rect(rect.x, rect.y, rect.width, rect.height))
+        verify(made.toggle(BarPanel.Center, 0, "music"))
+        tryCompare(made, "island", null)
+        fake.unsized = true
+        verify(made.toggle(BarPanel.Center, 0, "music"))
+        made.preset = "fixed"
+        tryCompare(made, "island", null)
+        fake.unsized = false
+        wait(20)
+        compare(openOn(made), "closed")
+    }
+
+    function test_an_island_without_a_section_does_not_open() {
+        const empty = place({ output: { name: "A" }, sections: sections([]) })
+        wait(0)
+        verify(!empty.toggle(BarPanel.Center, 0, "music"))
+        verify(!empty.toggle(BarPanel.Start, 1, "agents"))
+        compare(fake.islandsAsked, 0)
+        const bare = place({ output: { name: "B" } })
+        wait(0)
+        verify(!bare.toggle(BarPanel.Center, 0, "music"))
+        compare(fake.islandsAsked, 0)
+        const some = place({ output: { name: "C" }, sections: sections(["agents"]) })
+        wait(0)
+        verify(!some.toggle(BarPanel.End, 1, "controls"))
+        verify(some.toggle(BarPanel.Start, 1, "agents"))
+        compare(fake.islandsAsked, 1)
+    }
+
+    function test_a_press_on_the_bar_opens_and_fixed_never_does() {
+        const registry = sections(["music", "controls", "agents"])
+        const made = place({ output: { name: "A" }, sections: registry })
+        wait(0)
+        made.surface.item.islandPressed(BarPanel.Center, 0, "music")
+        compare(openOn(made), "music@" + LiveIsland.Center)
+        made.surface.item.islandPressed(BarPanel.Center, 0, "music")
+        tryCompare(made, "island", null)
+        made.preset = "fixed"
+        tryVerify(() => made.surface !== null && made.surface.item.preset === "fixed")
+        verify(!made.toggle(BarPanel.Center, 0, "music"), "only islands open")
+        compare(fake.islands.length, 0)
+    }
+
+    // A press on the bar beside the open island closes it; a press on another island that opens leaves that
+    // one open instead (the bar says the press first, then the island).
+    function test_a_press_on_the_bar_closes_the_open_island() {
+        const made = place({ output: { name: "A" }, sections: sections(["music", "controls"]) })
+        wait(0)
+        verify(made.toggle(BarPanel.Center, 0, "music"))
+        made.surface.item.pressed()
+        tryCompare(made, "island", null)
+        compare(fake.islands.length, 0)
+        verify(made.toggle(BarPanel.Center, 0, "music"))
+        made.surface.item.pressed()
+        made.surface.item.islandPressed(BarPanel.End, 1, "controls")
+        compare(openOn(made), "controls@" + LiveIsland.End)
+        wait(50)
+        compare(openOn(made), "controls@" + LiveIsland.End, "the close of the first does not take the second")
+        compare(fake.islands.length, 1)
+    }
+
+    function test_a_changed_look_closes_the_open_island() {
+        const made = place({ output: { name: "A" }, sections: sections(["music"]) })
+        wait(0)
+        verify(made.toggle(BarPanel.Center, 0, "music"))
+        made.position = "bottom"
+        tryVerify(() => fake.islands.length === 0)
+        compare(made.island, null)
+        tryVerify(() => made.surface !== null && made.surface.edge === "bottom")
+        verify(made.toggle(BarPanel.Center, 0, "music"))
+        compare(fake.islands[0].edge, "bottom")
+        compare(made.island.placement, LiveIsland.Bottom)
+        const rect = made.surface.item.islandRect(BarPanel.Center, 0)
+        compare(made.island.origin.y + made.island.origin.height, 600 - (40 - rect.y - rect.height))
     }
 
     QtObject {
@@ -60,6 +216,8 @@ TestCase {
         theme.load("dark", "none")
         I18n.catalog = ({})
         fake.asked = []
+        fake.islandsAsked = 0
+        fake.unsized = false
         Surfaces.host = fake
         Surfaces.windowSurfaces = true
     }

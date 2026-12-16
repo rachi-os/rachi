@@ -16,6 +16,8 @@ import Rachi.Shell.Theme
 // enabled plugins (T37). `BarSettings` asks once how the bar looks and where the daemons serve; `BarSources`
 // holds the data of the modules; a `BarOnOutput` per screen asks `SurfaceHost` for the bar surface, comes with
 // its output and goes with it. The bars wait for the theme and for the settings, so a bar is placed once.
+// `IslandSections` is the registry of what an island of the bar can open (D-007); nothing is registered yet,
+// so a press on an island opens nothing.
 ShellRoot {
     ThemeHost {
         id: theme
@@ -42,11 +44,17 @@ ShellRoot {
         sockets: settings.sockets
     }
 
+    // D-007: the sections the islands open. None is registered yet, so a press on an island opens nothing.
+    IslandSections {
+        id: islandSections
+    }
+
     Variants {
         model: Quickshell.screens
 
         BarOnOutput {
             required property var modelData
+            sections: islandSections
 
             output: modelData
             hold: theme.generation === 0 || !settings.answered

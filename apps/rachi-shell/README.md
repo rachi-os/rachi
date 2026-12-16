@@ -15,8 +15,8 @@ this directory is QML.
 | `Rachi/Shell/Theme/ThemeHost.qml` | the module `Rachi.Shell.Theme`, a host adapter (in `HOST_ADAPTERS`): runs `rachi theme show`, fills the `Theme` singleton of `Rachi.Ui`; see "The theme host" |
 | `Rachi/Shell/Theme/ThemeFill.qml` | generated from the schema of `crates/rachi-theme`: `fill(flat)`, one assignment per property of `Theme`. Not edited by hand |
 | `Rachi/Shell/I18n/I18nHost.qml` | the module `Rachi.Shell.I18n`, a host adapter (in `HOST_ADAPTERS`): runs `rachi i18n show`, fills the `I18n` singleton of `Rachi.Ui`; see "The i18n host" |
-| `Rachi/Shell/Surfaces/SurfaceHost.qml`, `BarSurface.qml` | the module `Rachi.Shell.Surfaces`: the shell's side of `Rachi.Ui.Surfaces`. `SurfaceHost` registers itself as the host of window surfaces; `Surfaces.bar(output, edge, reserved, content)` then gives a `BarSurface`: a layer-shell surface (layer `top`, namespace `rachi-bar`) along the top or bottom edge of one output, `reserved` pixels thick with an exclusive zone of that size, `content` created inside it. `shell.qml` asks it for the bar of every output |
-| `tests/bar-shell-probe.qml` | a test entry, not the shell: the bar as `shell.qml` places it, over fixed data, one line per bar with what it shows; run by `scripts/tests/bar-shell-test.sh` in a headless sway |
+| `Rachi/Shell/Surfaces/SurfaceHost.qml`, `BarSurface.qml` | the module `Rachi.Shell.Surfaces`: the shell's side of `Rachi.Ui.Surfaces`. `SurfaceHost` registers itself as the host of window surfaces; `Surfaces.bar(output, edge, reserved, content)` then gives a `BarSurface`: a layer-shell surface (layer `top`, namespace `rachi-bar`) along the top or bottom edge of one output, `reserved` pixels thick with an exclusive zone of that size, `content` created inside it. `shell.qml` asks it for the bar of every output. `Surfaces.island(output, edge, content)` gives an `IslandSurface` (D-007): a layer-shell surface over the whole output (layer `top`, namespace `rachi-island`), above the windows, with nothing reserved, keyboard on demand, and input only inside the `shapes` of its content; a press anywhere else reaches what is below |
+| `tests/bar-shell-probe.qml` | a test entry, not the shell: the bar as `shell.qml` places it, over fixed data, one line per bar with what it shows; with `RACHI_PROBE_OPEN` it registers placeholder sections and says when an island opens and closes; run by `scripts/tests/bar-shell-test.sh` in a headless sway |
 | `tests/sources-probe.qml` | the config of the source tests in `crates/rachi-ipc/tests/shell_adapter.rs`: the sources that listen to a daemon, one line per change |
 | `tests/bar-probe.qml` | a test entry, not the shell: one bar surface per output through `Surfaces.bar`; run by `scripts/tests/bar-surface-test.sh` in a headless sway |
 | `i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`; spec 23.1). `shell-name`; `badge-over-max`, which `Rachi.Ui.Badge` asks its host for; and the `bar-*` texts: the accessible names of the bar and of its modules, the formats of the clock and the date, the percent and the agent limits |
@@ -57,6 +57,15 @@ Rules every module follows (`BarEntry` is their base):
 - A module shows only a source that is an object with `available === true` and values that make sense; anything
   else (no source, a source that failed, a number that is not one) and the module has no width. An island
   without a module with width is not drawn. So one failing source hides its own module and never the bar.
+- An island that opens (D-007: agent limits, centre, end) is a button with an accessible name
+  (`bar-island-*-name`); a press or Return/Space on it is reported by `BarPanel.islandPressed`, and
+  `BarOnOutput` opens the section it names in a `Rachi.Ui.LiveIsland` on an island surface of that output, in
+  the island's place. One island is open per output; it closes by its close button, Escape, a second press
+  on its island, a press on the bar beside it, a press on a window (its surface loses the keyboard), a
+  change of the look, and with its output. Escape and the press on a window work once the island has the
+  keyboard, which the compositor gives at the first press inside it, not when it opens. The sections come from an `IslandSections` registry
+  (`register(id, name, icon, home, content)`); the registry of `shell.qml` is empty, so today a press opens
+  nothing. The workspaces keep their own presses.
 - Colours are roles of `BarInks`, which `ShellBar` holds once and hands to every module; no module names a
   colour of the theme.
 - Every module has an accessible name from the catalogs (`bar-*-name`).
@@ -174,7 +183,8 @@ failing sources, the clock at a minute, a date and a year boundary in both langu
 priorities) and `qml/tests/tst_shell_bar_outputs.qml` (a bar per output over a fake host of surfaces), both run by
 `scripts/qmltest.sh`. `crates/rachi-ipc/tests/shell_adapter.rs` runs the sources that listen to a daemon under Quickshell
 against real `rachi-ipc` servers. `scripts/tests/bar-shell-test.sh` (part of `scripts/tests/run.sh`) puts the bar and then
-`shell.qml` itself on two outputs of a headless sway, with nothing of the machine's session in reach. The sources over
+`shell.qml` itself on two outputs of a headless sway, with nothing of the machine's session in reach; it also opens
+and closes an island there with placeholder sections, by timer and by a virtual pointer and keyboard. The sources over
 UPower, PipeWire, MPRIS and NetworkManager are loaded there with those services out of reach; against the services
 themselves they are NOT RUN outside the VM.
 `shell.qml` on the compositor of the system is loaded in the VM: `boots_to_session` (`crates/rachi-vmtest/tests/shell.rs`), and `shell_smoke` and `two_outputs_are_listed_by_wm_outputs` (`tests/surfaces.rs`): one surface on every output, also on one plugged in later, back after the shell is killed, and the session kept when the shell or a plugin service dies.

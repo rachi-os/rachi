@@ -11,7 +11,8 @@ import Rachi.Ui
 // shows. The theme and the texts come through the real hosts from the two commands the script gives
 // (`RACHI_PROBE_THEME`, `RACHI_PROBE_I18N`: files to print). `RACHI_PROBE_PRESET`, `_SIZE` and `_POSITION`
 // are the settings; `RACHI_PROBE_BREAK` names sources to take away (`battery,clock`), `RACHI_PROBE_QUIET`
-// leaves out what appears only with something to show. Run by scripts/tests/bar-shell-test.sh in a headless
+// leaves out what appears only with something to show; `RACHI_PROBE_OPEN` registers placeholder sections and
+// opens and closes the central island of every output (D-007). Run by scripts/tests/bar-shell-test.sh in a headless
 // compositor.
 ShellRoot {
     id: root
@@ -21,6 +22,30 @@ ShellRoot {
 
     function kept(name, source) {
         return root.broken.indexOf("," + name + ",") < 0 ? source : null
+    }
+
+    readonly property bool opening: (Quickshell.env("RACHI_PROBE_OPEN") || "") !== ""
+    // `RACHI_PROBE_OPEN=pointer`: nothing is pressed here, the script presses with a pointer and a keyboard
+    // of the compositor.
+    readonly property bool timed: opening && Quickshell.env("RACHI_PROBE_OPEN") !== "pointer"
+
+    // `RACHI_PROBE_OPEN=pointer`: a window of a program, for the press that lands beside the island.
+    FloatingWindow {
+        visible: root.opening && !root.timed
+        color: "#404040"
+    }
+
+    Component {
+        id: placeholderPage
+        Item { implicitHeight: 96 }
+    }
+
+    IslandSections {
+        id: placeholders
+        Component.onCompleted: {
+            register("music", "Music", "music", "center", placeholderPage)
+            register("controls", "Controls", "sliders-horizontal", "end", placeholderPage)
+        }
     }
 
     ThemeHost {
@@ -89,6 +114,36 @@ ShellRoot {
             position: Quickshell.env("RACHI_PROBE_POSITION") || "top"
 
             onSeenChanged: if (seen !== "") console.log("PROBE bar " + seen)
+
+            // `RACHI_PROBE_OPEN`: placeholder sections are registered and the central island of this output is
+            // pressed once the bar stands, then pressed again 1.5 s later (with `pointer` the script presses);
+            // a PROBE line says each state of the island and whether its surface has the keyboard.
+            sections: root.opening ? placeholders : null
+            readonly property string islandSeen: island === null ? "closed"
+                : island.opened && !island.moving ? "open " + island.surface.width + "x" + island.surface.height + " at " + island.surface.x + "," + island.surface.y
+                : ""
+            // Said once the geometry has settled: the bindings of one change arrive one by one.
+            onIslandSeenChanged: said.restart()
+
+            Timer {
+                id: said
+                interval: 50
+                onTriggered: if (root.opening && place.islandSeen !== "") console.log("PROBE island " + place.connector + " " + place.islandSeen)
+            }
+
+            readonly property bool focused: islandSurface !== null && islandSurface.item !== null && islandSurface.item.held === true
+            onFocusedChanged: if (root.opening) console.log("PROBE focus " + connector + " " + focused)
+
+            Timer {
+                interval: 300
+                running: root.timed && place.seen !== ""
+                onTriggered: console.log("PROBE press " + place.connector + " " + place.toggle(BarPanel.Center, 0, "music"))
+            }
+            Timer {
+                interval: 1800
+                running: root.timed && place.seen !== ""
+                onTriggered: console.log("PROBE press " + place.connector + " " + place.toggle(BarPanel.Center, 0, "music"))
+            }
             Component.onDestruction: console.log("PROBE gone " + connector)
         }
     }

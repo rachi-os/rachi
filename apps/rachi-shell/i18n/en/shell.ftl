@@ -45,3 +45,9 @@ bar-agents-usage = { $agent } { $percent }%
 bar-agents-name = { $agent }: { $percent } % of the limit used
 bar-agents-reset-days = resets in { $days } d { $hours } h
 bar-agents-reset-hours = resets in { $hours } h { $minutes } min
+
+# D-007: what the islands that open say they are, and the name of the open island.
+bar-island-name = Island
+bar-island-agents-name = Open the agents
+bar-island-center-name = Open the island
+bar-island-end-name = Open the controls

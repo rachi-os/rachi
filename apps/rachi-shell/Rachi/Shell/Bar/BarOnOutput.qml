@@ -17,6 +17,13 @@ Item {
     // Set while what the look depends on is not known yet (the theme, the settings): nothing is asked.
     property bool hold: false
     property var surface: null
+    // D-007: the sections an island can open (an `IslandSections`), and the one island open on this output:
+    // its surface, and which island of the bar it grew from. Nothing exists while no island is open.
+    property var sections: null
+    property var islandSurface: null
+    property string opened
+    readonly property LiveIsland island: islandSurface !== null ? islandSurface.item as LiveIsland : null
+    readonly property ShellBar bar: surface !== null ? surface.item as ShellBar : null
     readonly property bool ready: Surfaces.windowSurfaces && output !== null && !hold
     // What is asked of the host; a change of it is a new request.
     readonly property string request: ready ? measure.edge + " " + measure.thickness : ""
@@ -24,18 +31,138 @@ Item {
     // The request the surface in place was made for.
     property string placed
 
+    function sized() {
+        const asked = place.waiting
+        if (asked !== null && place.island !== null && place.island.width > 0 && place.island.height > 0)
+            place.open(asked.lane, asked.index, asked.section)
+    }
+
+    // The island is back in the bar: its surface goes, unless another island took it meanwhile.
+    function rest() {
+        if (place.island !== null && !place.island.opened && place.waiting === null)
+            place.drop()
+    }
+
+    function drop() {
+        place.waiting = null
+        if (place.islandSurface !== null)
+            place.islandSurface.destroy()
+        place.islandSurface = null
+        place.opened = ""
+    }
+
+    // Where the island `lane`, `index` of the bar is on the island surface: the same place at the top edge,
+    // the same distance from the lower edge at the bottom.
+    function origin(lane, index) {
+        const rect = place.bar.islandRect(lane, index)
+        const lift = measure.edge === "bottom" ? place.island.height - place.bar.height : 0
+        return rect === null ? null : Qt.rect(rect.x, rect.y + lift, rect.width, rect.height)
+    }
+
+    function offered(section) {
+        return place.bar !== null && place.bar.kind === BarPanel.Islands && place.sections !== null
+            && typeof place.sections === "object" && place.sections.entries[section] !== undefined
+    }
+
+    // What was asked for while the island's surface had no size yet: the compositor gives it one a moment
+    // after it is made, and an island opened before that would be laid out on an output of no width.
+    property var waiting: null
+
+    function open(lane, index, section) {
+        if (place.islandSurface === null)
+            place.islandSurface = Surfaces.island(place.output, measure.edge, content)
+        if (place.island === null || place.origin(lane, index) === null)
+            return false
+        if (place.island.width <= 0 || place.island.height <= 0) {
+            place.waiting = { lane: lane, index: index, section: section }
+            return true
+        }
+        place.waiting = null
+        place.aim(lane, index)
+        place.island.home = place.island.placeOf(section)
+        place.opened = lane + " " + index
+        return place.island.show(section)
+    }
+
+    // Puts the closed island of the surface where the island `lane`, `index` of the bar is.
+    function aim(lane, index) {
+        place.island.snap()
+        place.island.lane = lane === BarPanel.Start ? LiveIsland.Start : lane === BarPanel.Center ? LiveIsland.Center : LiveIsland.End
+        place.island.placement = measure.edge === "bottom" ? LiveIsland.Bottom : LiveIsland.Top
+        place.island.origin = place.origin(lane, index)
+    }
+
+    // A press on an island of the bar: it opens `section` there, closes when it is the open one, and takes
+    // the place of another open island. Answers whether something opened or closed.
+    function toggle(lane, index, section) {
+        if (!place.offered(section))
+            return false
+        if (place.opened === lane + " " + index && place.island !== null && place.island.opened) {
+            place.island.shut()
+            return true
+        }
+        return place.open(lane, index, section)
+    }
+
     function put() {
         if (place.request === place.placed)
             return
         place.placed = place.request
+        place.drop()
         if (place.surface !== null)
             place.surface.destroy()
-        place.surface = place.ready ? Surfaces.bar(place.output, measure.edge, measure.thickness, content) : null
+        place.surface = place.ready ? Surfaces.bar(place.output, measure.edge, measure.thickness, barContent) : null
     }
 
     visible: false
     onRequestChanged: place.put()
-    Component.onDestruction: if (place.surface !== null) place.surface.destroy()
+    onOutputChanged: if (place.output === null) place.drop()
+    Component.onDestruction: {
+        place.drop()
+        if (place.surface !== null)
+            place.surface.destroy()
+    }
+
+    Connections {
+        target: place.bar
+        function onIslandPressed(lane, index, section) {
+            place.toggle(lane, index, section)
+        }
+        // A press on the bar beside the open island closes it; the island pressed, if any, opens after.
+        function onPressed() {
+            if (place.island !== null && place.island.opened)
+                place.island.shut()
+        }
+    }
+
+    Connections {
+        target: place.island
+        function onWidthChanged() {
+            place.sized()
+        }
+        function onHeightChanged() {
+            place.sized()
+        }
+        function onClosed() {
+            Qt.callLater(place.rest)
+        }
+    }
+
+    Component {
+        id: content
+
+        LiveIsland {
+            registry: place.sections
+            present: ({ center: true, end: true, agents: true })
+            accessibleName: I18n.t("bar-island-name")
+            // A press beside the island goes through its surface to what is below, so it is never seen here.
+            // What is seen is the keyboard leaving: the surface has it from the first press inside the island
+            // (the compositor gives it on demand, not when the surface appears), and a press on a window
+            // takes it away. Until that first press only the bar, the button and a second island close it.
+            readonly property bool held: Window.active
+            onHeldChanged: if (!held && opened) shut()
+        }
+    }
 
     // Never shown and without sources: it only says how thick a bar of this look is.
     ShellBar {
@@ -46,7 +173,7 @@ Item {
     }
 
     Component {
-        id: content
+        id: barContent
 
         ShellBar {
             // The host takes the screen away before this object when an output is unplugged.

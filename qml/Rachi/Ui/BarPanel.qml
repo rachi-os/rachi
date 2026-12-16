@@ -4,6 +4,8 @@ import QtQuick.Effects
 // 24.22, D-005, D-006: the surface of the bar. Three lanes (start, centre, end); an entry of a lane is one
 // island: a module, or a `BarPanel.Group` of modules. `Fixed` is a band against the edge, `Floating` one
 // rounded band with a margin, `Islands` a black capsule per island with the wallpaper between them (D-007).
+// An island whose group `opens` is a button: a press on it is reported by `islandPressed` (and, like any
+// press no module takes, by `pressed`); the panel opens nothing itself.
 // The panel knows nothing of its modules but their width and two optional properties a module may declare:
 // `barPriority` (int, 0 when absent; the lowest hides first). A module of no width has nothing to show. The height comes from the
 // size token and never from the content. Widths are whole pixels: a module's width is rounded up, so an island
@@ -21,6 +23,11 @@ Item {
     component Group: Item {
         default property list<Item> modules
         property bool tight: false
+        // D-007: a press on this island is reported (`islandPressed`) with `section`, the one it opens;
+        // `accessibleName` is what the button it then is says.
+        property bool opens: false
+        property string section
+        property string accessibleName
     }
 
     property int kind: BarPanel.Islands
@@ -34,6 +41,12 @@ Item {
 
     // The modules hidden for lack of width, lowest priority first in lane order; the caller keeps them reachable.
     signal overflow(var hidden)
+    // An island whose group `opens` was pressed, by pointer or by keyboard. The panel opens nothing itself.
+    signal islandPressed(int lane, int index, string section)
+    // A press on the panel: on an island that opens (before `islandPressed`) or where nothing else takes it.
+    // For what is open beside the bar and closes on it. A module that takes a press for itself (a workspace)
+    // keeps it unreported.
+    signal pressed()
 
     // The vertical bar is not built (24.22 open question 2): the panel says so instead of half-drawing it.
     readonly property bool supported: orientation === BarPanel.Horizontal
@@ -92,8 +105,18 @@ Item {
         return { color: panel.band.fill, radius: panel.band.corner, border: panel.band.edge }
     }
 
+    function islandItem(lane, index) {
+        const row = lane === BarPanel.Start ? startLane : lane === BarPanel.Center ? centerLane : endLane
+        return row.islandAt(index)
+    }
+
     implicitHeight: thickness
     height: implicitHeight
+
+    // The presses nothing above takes: the wallpaper between the islands, an island that does not open.
+    TapHandler {
+        onPressedChanged: if (pressed) panel.pressed()
+    }
 
     Accessible.role: Accessible.ToolBar
     Accessible.name: accessibleName
@@ -193,7 +216,17 @@ Item {
         readonly property LaneRow lane: parent as LaneRow
         bar: lane ? lane.bar : null
         required property Item modelData
+        required property int index
         readonly property Group group: modelData as Group
+        readonly property bool opens: group !== null && group.opens && drawn
+        // An island that is no button says nothing: it is left out of the accessible tree.
+        property string unnamed
+        readonly property string accessibleName: group ? group.accessibleName : unnamed
+
+        function press() {
+            if (opens)
+                bar.islandPressed(lane.lane, index, group.section)
+        }
         readonly property var members: group ? group.modules : [modelData]
         readonly property real padding: !bar || bar.kind !== BarPanel.Islands ? 0
             : group && group.tight ? Theme.component.barPanel.paddingTight : Theme.component.barPanel.padding
@@ -229,6 +262,22 @@ Item {
         width: span
         height: bar ? bar.barHeight : 0
         visible: span > 0
+        activeFocusOnTab: opens
+
+        Accessible.role: Accessible.Button
+        Accessible.name: accessibleName
+        Accessible.ignored: !opens
+        Accessible.onPressAction: island.press()
+        Keys.onReturnPressed: island.press()
+        Keys.onSpacePressed: island.press()
+
+        // Under the modules: a module with an area of its own (a workspace) keeps its press.
+        MouseArea {
+            anchors.fill: parent
+            enabled: island.opens
+            onPressed: island.bar.pressed()
+            onClicked: island.press()
+        }
 
         Row {
             anchors.left: parent.left
@@ -248,6 +297,7 @@ Item {
         id: lane
 
         required property BarPanel bar
+        required property int lane
         property alias entries: islands.model
 
         function islandAt(index) {
@@ -300,6 +350,7 @@ Item {
         LaneRow {
             id: startLane
             bar: panel
+            lane: BarPanel.Start
             entries: panel.startItems
             anchors.left: parent.left
             anchors.leftMargin: panel.bandPadding
@@ -308,6 +359,7 @@ Item {
         LaneRow {
             id: centerLane
             bar: panel
+            lane: BarPanel.Center
             entries: panel.centerItems
             // The centre of the band, on a whole pixel.
             anchors.left: parent.left
@@ -317,6 +369,7 @@ Item {
         LaneRow {
             id: endLane
             bar: panel
+            lane: BarPanel.End
             entries: panel.endItems
             anchors.right: parent.right
             anchors.rightMargin: panel.bandPadding

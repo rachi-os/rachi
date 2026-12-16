@@ -52,6 +52,9 @@ BarPanel {
         },
         // The place of the notification count (M9 T63): an island of its own between these two.
         BarPanel.Group {
+            opens: true
+            section: "agents"
+            accessibleName: I18n.t("bar-island-agents-name")
             AgentsModule {
                 id: agentsUsage
                 objectName: "agentsUsage"
@@ -74,6 +77,9 @@ BarPanel {
     ]
     centerItems: [
         BarPanel.Group {
+            opens: true
+            section: "music"
+            accessibleName: I18n.t("bar-island-center-name")
             ClockModule {
                 id: clock
                 objectName: "clock"
@@ -103,6 +109,9 @@ BarPanel {
             inks: bar.inks
         },
         BarPanel.Group {
+            opens: true
+            section: "controls"
+            accessibleName: I18n.t("bar-island-end-name")
             MicrophoneModule {
                 id: microphone
                 objectName: "microphone"

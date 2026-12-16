@@ -45,3 +45,9 @@ bar-agents-usage = { $agent } { $percent } %
 bar-agents-name = { $agent }: использовано { $percent } % лимита
 bar-agents-reset-days = сброс через { $days } д { $hours } ч
 bar-agents-reset-hours = сброс через { $hours } ч { $minutes } мин
+
+# D-007: what the islands that open say they are, and the name of the open island.
+bar-island-name = Остров
+bar-island-agents-name = Раскрыть агентов
+bar-island-center-name = Раскрыть остров
+bar-island-end-name = Раскрыть управление

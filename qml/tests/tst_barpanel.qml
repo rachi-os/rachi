@@ -9,6 +9,8 @@ GeometryCase {
     id: runner
     name: "barpanel"
     when: windowShown
+    // A test case is not visible by default, and an item that is not visible gets no pointer.
+    visible: true
     width: 1000
     height: 120
 
@@ -24,6 +26,8 @@ GeometryCase {
     Rtl {
         id: root
         anchors.fill: parent
+
+        Item { id: elsewhere; focus: true }
 
         BarPanel {
             id: bar
@@ -42,6 +46,7 @@ GeometryCase {
             ]
             centerItems: [
                 BarPanel.Group {
+                    id: centerGroup
                     Module { id: clock; objectName: "clock"; barPriority: 9; width: 40 }
                     Module { id: date; objectName: "date"; barPriority: 3; width: 70 }
                 }
@@ -149,6 +154,60 @@ GeometryCase {
         bar.kind = BarPanel.Fixed
         settle()
         compare(bar.bandLook().radius, 0)
+    }
+
+    // An island that opens says so when it is pressed, by pointer or by keyboard, with its lane, index and
+    // section; one that does not open is silent, and a module with an area of its own keeps its click.
+    function test_a_press_on_an_island_that_opens_is_reported() {
+        const pressed = []
+        const press = (lane, index, section) => pressed.push([lane, index, section])
+        bar.islandPressed.connect(press)
+        const center = bar.islandRect(BarPanel.Center, 0)
+        const first = bar.islandRect(BarPanel.Start, 0)
+        mouseClick(bar, center.x + 4, center.y + center.height / 2)
+        compare(pressed, [], "no group opens yet")
+        centerGroup.opens = true
+        centerGroup.section = "clock"
+        centerGroup.accessibleName = "Open the clock"
+        wait(600) // not the second half of a double click
+        mouseClick(bar, center.x + 4, center.y + center.height / 2)
+        mouseClick(bar, first.x + 2, first.y + first.height / 2)
+        compare(pressed, [[BarPanel.Center, 0, "clock"]])
+        mouseClick(bar, center.x + center.width / 2, center.y + center.height / 2)
+        compare(pressed.length, 2, "a press on a module of the island counts")
+        const button = bar.islandItem(BarPanel.Center, 0)
+        compare(button.Accessible.role, Accessible.Button)
+        compare(button.Accessible.name, "Open the clock")
+        verify(button.activeFocusOnTab)
+        button.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        keyClick(Qt.Key_Space)
+        compare(pressed.length, 4)
+        verify(!bar.islandItem(BarPanel.Start, 0).activeFocusOnTab)
+        // A press on the bar is said too, on an island that opens (before its own report) and wherever no
+        // module takes it: what is open beside the bar closes on it.
+        const order = []
+        const any = () => order.push("press")
+        const opened = () => order.push("island")
+        bar.pressed.connect(any)
+        bar.islandPressed.connect(opened)
+        mouseClick(bar, center.x + 4, center.y + center.height / 2)
+        compare(order, ["press", "island"])
+        mouseClick(bar, 300, bar.height / 2)
+        compare(order, ["press", "island", "press"], "a press on the wallpaper between the islands")
+        mouseClick(bar, first.x + 2, first.y + first.height / 2)
+        compare(order.length, 4, "a press on an island that does not open")
+        compare(pressed.length, 5)
+        bar.pressed.disconnect(any)
+        bar.islandPressed.disconnect(opened)
+        elsewhere.forceActiveFocus()
+        bar.kind = BarPanel.Floating
+        settle()
+        mouseClick(bar, bar.width / 2, bar.height / 2)
+        compare(pressed.length, 5, "a band has no island to open")
+        elsewhere.forceActiveFocus()
+        centerGroup.opens = false
+        bar.islandPressed.disconnect(press)
     }
 
     function test_fixed_and_floating_are_one_band() {

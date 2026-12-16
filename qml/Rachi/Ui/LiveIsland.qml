@@ -115,6 +115,13 @@ Item {
         return true
     }
 
+    // Back in the island at once, without motion and without `closed()`: another island takes the surface.
+    function snap() {
+        motion.stop()
+        opened = false
+        progress = 0
+    }
+
     function shut() {
         if (!opened && progress === 0)
             return
