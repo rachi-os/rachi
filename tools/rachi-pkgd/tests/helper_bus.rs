@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use zbus::connection::Builder;
 use zbus::{Connection, Proxy, block_on};
 
-#[path = "common/bus.rs"]
+#[path = "../../../tests/support/isolation.rs"]
 mod bus;
 use bus::Bus;
 

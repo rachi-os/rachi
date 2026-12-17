@@ -91,6 +91,13 @@ Plugins of the repository: the directories of `rachi_qml_lint::REPO_PLUGIN_DIRS`
 the repository yet) are walked too, their `.qml`, `.js` and `.mjs` files read with the plugin rules (the runtime
 boundary with no exemption by path), and kept from `qmllint`, which cannot resolve what the shell gives a plugin.
 
+## The isolation guard
+
+`tests/host_isolation.rs` is not a test of this tool: it reads the tests and the scripts of the whole
+repository and fails when one starts `dbus-daemon`, Quickshell, `qmltestrunner` or a compositor outside the
+helpers of [tests/support](../../tests/support/README.md) and `scripts/lib/isolate.sh`. It lives here
+because this package is the one every change runs. It reads text and starts nothing.
+
 ## Check
 
 ```

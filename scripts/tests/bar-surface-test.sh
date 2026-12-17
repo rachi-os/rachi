@@ -8,6 +8,8 @@
 set -uo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+# shellcheck source=scripts/lib/isolate.sh
+. "$repo/scripts/lib/isolate.sh"
 reserved=40
 failures=0
 
@@ -38,8 +40,8 @@ run_edge() {
     work=$(mktemp -d)
     mkdir -m 700 "$work/run" "$work/home"
     printf 'output HEADLESS-1 resolution 1280x720\n' > "$work/config"
-    local -a base=(env -i PATH="$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/home/.config"
-        XDG_CACHE_HOME="$work/home/.cache" XDG_DATA_HOME="$work/home/.data" XDG_STATE_HOME="$work/home/.state" LANG=C.UTF-8)
+    isolated_env "$work/home"
+    local -a base=("${isolated[@]}" XDG_RUNTIME_DIR="$work/run" LANG=C.UTF-8)
     "${base[@]}" WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman timeout 60 sway -c "$work/config" > "$work/sway.log" 2>&1 &
     sway_pid=$!
     for _ in $(seq 100); do

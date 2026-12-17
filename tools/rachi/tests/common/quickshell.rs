@@ -2,6 +2,7 @@
 //! prints one `PROBE` line per report; the tests read them. Without Quickshell the tests skip, and `REQUIRE_QT=1`
 //! (the `qml` job of CI) turns the skip into a failure.
 
+use super::bus as isolation;
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -28,13 +29,12 @@ impl Probe {
     ) -> Self {
         let root = repository_root();
         let mut command = Command::new("sh");
+        // Nothing of the machine's session is in reach; what the test names in `env` and `extra` stands.
+        isolation::isolate(&mut command, &runtime.with_file_name("probe-home"));
         command
             .args(["-c", "exec quickshell --no-color -p \"$1\" 2>&1", "sh"])
             .arg(root.join("apps/rachi-shell/tests").join(config))
-            .env_remove("WAYLAND_DISPLAY")
-            .env("QT_QPA_PLATFORM", "offscreen")
-            .env("QML_IMPORT_PATH", root.join("apps/rachi-shell"))
-            .env("QS_DISABLE_CRASH_HANDLER", "1");
+            .env("QML_IMPORT_PATH", root.join("apps/rachi-shell"));
         for (name, value) in env {
             match value {
                 Some(value) => command.env(name, value),
@@ -128,10 +128,7 @@ pub fn runtime_dir(parent: &Path) -> PathBuf {
 }
 
 pub fn quickshell_missing() -> bool {
-    let present = Command::new("quickshell")
-        .arg("--version")
-        .output()
-        .is_ok_and(|output| output.status.success());
+    let present = isolation::quickshell_present();
     if !present {
         assert_ne!(
             std::env::var("REQUIRE_QT").as_deref(),

@@ -2,20 +2,16 @@
 //! FAKE MPRIS player on a private `dbus-daemon`: Quickshell offscreen runs `apps/rachi-shell/tests/media-probe.qml`
 //! with that bus as its session bus. The bus of the machine and its players are never in reach.
 //!
-//! The bus here has a configuration of its own with no service directory: a session bus with the system's
-//! configuration starts the desktop services of the machine when a client asks for one by name, and Qt asks
-//! (the portal). Nothing can be started by this one, and it runs with an empty environment.
+//! The bus is the shared one of `tests/support/isolation.rs`, which can start nothing, and Quickshell has the
+//! environment that file gives it.
 
 mod common;
 
 use std::collections::HashMap;
-use std::fs;
-use std::io::{BufRead, BufReader};
-use std::path::Path;
-use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use common::bus::Bus;
 use common::quickshell::{Probe, quickshell_missing, runtime_dir};
 use tempfile::TempDir;
 use zbus::connection::Builder;
@@ -24,48 +20,6 @@ use zbus::{Connection, ObjectPath, OwnedVariant, Variant, block_on};
 
 const PLAYER_PATH: &str = "/org/mpris/MediaPlayer2";
 const MICROSECONDS: i64 = 1_000_000;
-
-/// A `dbus-daemon` that can start nothing: its configuration names no service directory, its socket is in
-/// the directory of the test, and it has no environment to hand on.
-struct QuietBus {
-    daemon: Child,
-    address: String,
-}
-
-impl QuietBus {
-    fn start(scratch: &Path) -> Self {
-        let config = scratch.join("bus.conf");
-        let text = format!(
-            "<busconfig>\n  <type>session</type>\n  <listen>unix:path={}</listen>\n  <auth>EXTERNAL</auth>\n  \
-             <policy context=\"default\">\n    <allow send_destination=\"*\" eavesdrop=\"true\"/>\n    \
-             <allow eavesdrop=\"true\"/>\n    <allow own=\"*\"/>\n  </policy>\n</busconfig>\n",
-            scratch.join("bus").display()
-        );
-        fs::write(&config, text).unwrap();
-        let mut daemon = Command::new("dbus-daemon")
-            .arg(format!("--config-file={}", config.display()))
-            .args(["--nofork", "--nopidfile", "--print-address"])
-            .env_clear()
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("dbus-daemon is installed");
-        let mut address = String::new();
-        BufReader::new(daemon.stdout.take().unwrap())
-            .read_line(&mut address)
-            .unwrap();
-        Self {
-            daemon,
-            address: address.trim().to_owned(),
-        }
-    }
-}
-
-impl Drop for QuietBus {
-    fn drop(&mut self) {
-        let _ = self.daemon.kill();
-        let _ = self.daemon.wait();
-    }
-}
 
 /// What the fake player is and what it was asked.
 struct Track {
@@ -267,7 +221,7 @@ impl Player {
 /// A private bus with the fake player on it, and Quickshell reading that bus.
 struct Stage {
     _scratch: TempDir,
-    _bus: QuietBus,
+    _bus: Bus,
     connection: Connection,
     track: Shared,
     probe: Probe,
@@ -280,7 +234,7 @@ impl Stage {
         }
         let scratch = TempDir::new().unwrap();
         let runtime = runtime_dir(scratch.path());
-        let bus = QuietBus::start(scratch.path());
+        let bus = Bus::start();
         let track = Arc::new(Mutex::new(Track {
             playing,
             title: "Says".to_owned(),
@@ -299,35 +253,12 @@ impl Stage {
                 .build(),
         )
         .unwrap();
-        let nowhere = format!("unix:path={}", runtime.join("no-bus").display());
-        let mut extra = vec![
-            ("DBUS_SESSION_BUS_ADDRESS", bus.address.clone()),
-            ("DBUS_SYSTEM_BUS_ADDRESS", nowhere),
-            (
-                "PIPEWIRE_REMOTE",
-                runtime.join("no-pipewire").display().to_string(),
-            ),
-        ];
+        // The session bus is the one of the test; everything else stays where the helper points it.
+        let mut extra = vec![("DBUS_SESSION_BUS_ADDRESS", bus.address.clone())];
         if watch {
             extra.push(("RACHI_PROBE_WATCH", "1".to_owned()));
         }
-        // Quickshell keeps its caches and its state in the directory of the test, not in the user's.
-        let home = scratch.path().join("home");
-        fs::create_dir(&home).unwrap();
-        let own = |name: &str, folder: &str| {
-            (
-                name.to_owned(),
-                Some(home.join(folder).display().to_string()),
-            )
-        };
-        let env = [
-            own("HOME", ""),
-            own("XDG_CACHE_HOME", ".cache"),
-            own("XDG_CONFIG_HOME", ".config"),
-            own("XDG_DATA_HOME", ".local/share"),
-            own("XDG_STATE_HOME", ".local/state"),
-        ];
-        let probe = Probe::start("media-probe.qml", &runtime, &env, &extra);
+        let probe = Probe::start("media-probe.qml", &runtime, &[], &extra);
         Some(Self {
             _scratch: scratch,
             _bus: bus,

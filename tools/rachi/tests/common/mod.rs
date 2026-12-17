@@ -3,6 +3,7 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../../tests/support/isolation.rs"]
 pub mod bus;
 pub mod daemon;
 pub mod idle;

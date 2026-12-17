@@ -74,10 +74,10 @@ trap finish EXIT
 
 mkdir -m 700 "$work/run" "$work/home"
 mkdir "$work/bin"
-base=(env -i PATH="$PATH" HOME="$work/home" XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/home/.config"
-    XDG_CACHE_HOME="$work/home/.cache" XDG_DATA_HOME="$work/home/.data" XDG_STATE_HOME="$work/home/.state" LANG=C.UTF-8
-    DBUS_SESSION_BUS_ADDRESS="unix:path=$work/run/no-bus" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$work/run/no-bus"
-    PIPEWIRE_REMOTE="$work/run/no-pipewire")
+# shellcheck source=scripts/lib/isolate.sh
+. "$repo/scripts/lib/isolate.sh"
+isolated_env "$work/home"
+base=("${isolated[@]}" XDG_RUNTIME_DIR="$work/run" LANG=C.UTF-8)
 
 # The answers of `rachi theme show`, `rachi i18n show` and `rachi bar show`, in the shape the hosts read.
 python3 -I - "$repo" "$work" << 'PYTHON'

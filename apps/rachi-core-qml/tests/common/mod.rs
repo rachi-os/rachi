@@ -1,5 +1,8 @@
 //! Helpers shared by the host-comparison tests.
 
+#[path = "../../../../tests/support/isolation.rs"]
+pub mod isolation;
+
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -37,9 +40,11 @@ pub fn qt_tool(name: &str) -> String {
 
 pub fn fixture_snapshots(root: &Path) -> Vec<String> {
     let runner = std::env::var("QMLTESTRUNNER").unwrap_or_else(|_| qt_tool("qmltestrunner"));
-    let output = Command::new(runner)
+    let scratch = isolation::Scratch::new("qmltest");
+    let mut command = Command::new(runner);
+    isolation::isolate(&mut command, scratch.path());
+    let output = command
         .current_dir(root)
-        .env("QT_QPA_PLATFORM", "offscreen")
         .env("QT_FORCE_STDERR_LOGGING", "1")
         .env("QML_XHR_ALLOW_FILE_READ", "1")
         .args([

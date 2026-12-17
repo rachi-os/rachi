@@ -18,7 +18,7 @@ use rachi_pkgd::helper::service::{BUS_NAME, Helper, OBJECT_PATH};
 use zbus::block_on;
 use zbus::connection::Builder;
 
-#[path = "common/bus.rs"]
+#[path = "../../../tests/support/isolation.rs"]
 mod bus;
 use bus::Bus;
 

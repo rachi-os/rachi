@@ -5,6 +5,9 @@
 //! answer as `rachi-wmd`, `rachi-inputd` and `agentctl daemon` do. Without Quickshell the tests skip, and
 //! `REQUIRE_QT=1` (the `qml` job of CI) turns the skip into a failure.
 
+#[path = "../../../tests/support/isolation.rs"]
+mod isolation;
+
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -91,23 +94,18 @@ impl Probe {
         runtime: &Path,
         root: &Path,
     ) -> Self {
-        let nowhere = format!("unix:path={}", runtime.join("no-bus").display());
         let import_path = format!(
             "{}:{}",
             root.join("apps/rachi-shell").display(),
             root.join("qml").display()
         );
-        let mut child = Command::new("sh")
+        let mut command = Command::new("sh");
+        isolation::isolate(&mut command, &runtime.join("home"));
+        let mut child = command
             .args(["-c", "exec quickshell --no-color -p \"$1\" 2>&1", "sh"])
             .arg(root.join("apps/rachi-shell/tests").join(config))
-            .env_remove("WAYLAND_DISPLAY")
-            .env("QT_QPA_PLATFORM", "offscreen")
             .env("QML_IMPORT_PATH", import_path)
             .env("XDG_RUNTIME_DIR", runtime)
-            .env("DBUS_SESSION_BUS_ADDRESS", &nowhere)
-            .env("DBUS_SYSTEM_BUS_ADDRESS", &nowhere)
-            .env("PIPEWIRE_REMOTE", runtime.join("no-pipewire"))
-            .env("QS_DISABLE_CRASH_HANDLER", "1")
             .envs(
                 variables
                     .iter()
@@ -160,10 +158,7 @@ fn repository_root() -> PathBuf {
 }
 
 fn quickshell_missing() -> bool {
-    let present = Command::new("quickshell")
-        .arg("--version")
-        .output()
-        .is_ok_and(|output| output.status.success());
+    let present = isolation::quickshell_present();
     if !present {
         assert_ne!(
             std::env::var("REQUIRE_QT").as_deref(),

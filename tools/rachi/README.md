@@ -268,9 +268,12 @@ rows fails the test, and so does a row of the table above whose codes differ. `t
 clean system, a transaction left open by another boot, and the two repairs of `--fix`.
 
 `tests/shell_media.rs` runs the media source of the shell (`apps/rachi-shell`, `MediaSource`) under Quickshell
-offscreen against a fake MPRIS player on a `dbus-daemon` of the test. That bus has a configuration of its own
-with no service directory and an empty environment, so nothing of the machine can be started through it; the
-session bus of the machine is never in reach.
+offscreen against a fake MPRIS player on a `dbus-daemon` of the test.
+
+Every bus of a test is `Bus` of `../../tests/support/isolation.rs` (no service directory, so nothing of the
+machine can be started through it), and Quickshell is started by `tests/common/quickshell.rs` with the
+environment that file gives: a home and a runtime directory of the test, and the buses of the machine out of
+reach. See [tests/support](../../tests/support/README.md).
 
 ## Check
 

@@ -53,6 +53,16 @@ The same path by hand (as root, or with `sudo`):
 The repository file and the include line stay after an undo: they are the system's package
 source, not part of the adoption record.
 
+## lib/isolate.sh
+
+Sourced by every script here that starts a Qt program or a compositor (`qmltest.sh`, `design-export.sh`,
+`qt-versions.sh`, the two bar tests): `isolated_env <dir>` fills the array `isolated`, an `env -i` with a home
+and a runtime directory under `<dir>`, both D-Bus addresses and the accessibility bus pointing at nothing,
+`NO_AT_BRIDGE` and no portal, and only the variables that say where programs, libraries, fonts and QML
+modules are. So a run cannot start or reach a service of the machine's session, whatever environment it was
+called from. The Rust side is [tests/support](../tests/support/README.md); the guard that reads both is
+`cargo test -p rachi-dev --test host_isolation`.
+
 ## Tests
 
 `scripts/tests/run.sh` (also `mise run scripts`, part of `mise run check` and `push.sh`) runs

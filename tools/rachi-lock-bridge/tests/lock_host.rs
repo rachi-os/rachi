@@ -5,6 +5,9 @@
 //! compositor is asked. Without Quickshell the test skips, and `REQUIRE_QT=1` (the `qml` job of CI)
 //! turns the skip into a failure.
 
+#[path = "../../../tests/support/isolation.rs"]
+mod isolation;
+
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
@@ -63,13 +66,12 @@ impl Probe {
             directory.join("bin").display(),
             std::env::var("PATH").unwrap_or_default()
         );
-        let mut child = Command::new("sh")
+        let mut command = Command::new("sh");
+        isolation::isolate(&mut command, &directory.join("home"));
+        let mut child = command
             .args(["-c", "exec quickshell --no-color -p \"$1\" 2>&1", "sh"])
             .arg(directory.join(probe))
-            .env_remove("WAYLAND_DISPLAY")
-            .env("QT_QPA_PLATFORM", "offscreen")
             .env("XDG_RUNTIME_DIR", directory.join("runtime"))
-            .env("QS_DISABLE_CRASH_HANDLER", "1")
             .env("PATH", path)
             .env("BRIDGE_LOG", log)
             .stdout(Stdio::piped())
@@ -108,10 +110,7 @@ fn repository_file(relative: &str) -> PathBuf {
 }
 
 fn quickshell_missing() -> bool {
-    let present = Command::new("quickshell")
-        .arg("--version")
-        .output()
-        .is_ok_and(|output| output.status.success());
+    let present = isolation::quickshell_present();
     if !present {
         assert!(
             std::env::var("REQUIRE_QT").as_deref() != Ok("1"),

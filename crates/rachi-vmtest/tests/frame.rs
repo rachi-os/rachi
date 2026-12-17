@@ -43,6 +43,8 @@
 //! default; `scripts/vmtest-live.sh` runs it.
 
 mod common;
+#[path = "../../../tests/support/isolation.rs"]
+mod isolation;
 
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
@@ -197,10 +199,7 @@ fn probe_file(name: &str) -> PathBuf {
 }
 
 fn quickshell_missing() -> bool {
-    let present = Command::new("quickshell")
-        .arg("--version")
-        .output()
-        .is_ok_and(|output| output.status.success());
+    let present = isolation::quickshell_present();
     if !present {
         assert_ne!(
             std::env::var("REQUIRE_QT").as_deref(),
@@ -223,13 +222,12 @@ impl Headless {
     fn start(delay: Duration) -> Self {
         let runtime = tempfile::tempdir().unwrap();
         std::fs::set_permissions(runtime.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
-        let mut child = Command::new("sh")
+        let mut command = Command::new("sh");
+        isolation::isolate(&mut command, &runtime.path().join("home"));
+        let mut child = command
             .args(["-c", "exec quickshell --no-color -p \"$1\" 2>&1", "sh"])
             .arg(probe_file("frame-probe.qml"))
-            .env_remove("WAYLAND_DISPLAY")
-            .env("QT_QPA_PLATFORM", "offscreen")
             .env("XDG_RUNTIME_DIR", runtime.path())
-            .env("QS_DISABLE_CRASH_HANDLER", "1")
             .env("RACHI_FRAME_PROBE_GAP_MS", "200")
             .env("RACHI_FRAME_PROBE_DELAY_MS", delay.as_millis().to_string())
             .stdout(Stdio::piped())

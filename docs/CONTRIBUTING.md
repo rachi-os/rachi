@@ -39,6 +39,7 @@ Plain git works too — CI runs the same checks either way.
 - Any logic comes with tests; the model stays separate from I/O. A new VM scenario declares `covers`.
 - Every crate (`crates/*`, `tools/*`) has a `README.md`: what it is, what is inside, how to check it. It changes together with the crate.
 - No secrets, personal data or real logs in code or fixtures — fake or anonymised only.
+- A test never starts or reaches a service of the machine it runs on. A D-Bus daemon is the `Bus` of `tests/support/isolation.rs`; Quickshell, `qmltestrunner` and a compositor are started through `isolation::isolate` (Rust) or `isolated_env` of `scripts/lib/isolate.sh` (scripts). See [tests/support](../tests/support/README.md); `cargo test -p rachi-dev --test host_isolation` enforces it.
 
 ## Pull requests
 - Pull requests target `development`. One pull request, one task; a stack of pull requests is fine.

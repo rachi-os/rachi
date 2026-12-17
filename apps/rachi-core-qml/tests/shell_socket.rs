@@ -48,13 +48,13 @@ fn shell_snapshots(root: &Path) -> Vec<String> {
         .expect("rachi-core-serve starts");
     wait_for_socket(&socket);
 
-    let mut shell = Command::new("sh")
+    let mut command = Command::new("sh");
+    common::isolation::isolate(&mut command, &dir.join("home"));
+    let mut shell = command
         .args(["-c", "exec quickshell --no-color -p \"$1\" 2>&1", "sh"])
         .arg(root.join("qml/experiments/shell/shell.qml"))
-        .env("QT_QPA_PLATFORM", "offscreen")
         .env("QML_IMPORT_PATH", root.join("qml"))
         .env("XDG_RUNTIME_DIR", &runtime)
-        .env("QS_DISABLE_CRASH_HANDLER", "1")
         .env("RACHI_CORE_SOCKET", &socket)
         .stdout(Stdio::piped())
         .spawn()

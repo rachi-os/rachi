@@ -27,8 +27,12 @@ minimal*)
     exit 2
     ;;
 esac
-export QT_QPA_PLATFORM=offscreen
-export QML_XHR_ALLOW_FILE_READ=1
+# Nothing of the machine's session is in reach of a test: scripts/lib/isolate.sh.
+# shellcheck source=scripts/lib/isolate.sh
+. "$root/scripts/lib/isolate.sh"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+isolated_env "$scratch"
 
 if [ "$#" -eq 0 ]; then
     set -- "$root/qml"
@@ -46,6 +50,6 @@ fi
 status=0
 for file in "${tests[@]}"; do
     echo "qmltest: $file"
-    "$runner" -import "$root/qml" -input "$file" || status=1
+    "${isolated[@]}" QT_QPA_PLATFORM=offscreen QML_XHR_ALLOW_FILE_READ=1 "$runner" -import "$root/qml" -input "$file" || status=1
 done
 exit "$status"

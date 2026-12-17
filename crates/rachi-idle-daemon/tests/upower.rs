@@ -1,6 +1,6 @@
 //! The power source from a FAKE upower on a private bus.
 
-#[path = "../../../tools/rachi/tests/common/bus.rs"]
+#[path = "../../../tests/support/isolation.rs"]
 mod bus;
 
 use std::sync::mpsc;

@@ -11,6 +11,20 @@
 paths = ["docs/**", "design/**/*.md", "distributions/**/*.md", "*.md"]
 tests = ["task:links"]
 
+# The isolation of tests from the machine they run on: the guard reads every test and script, the
+# helpers are used by the suites named here.
+[[map]]
+paths = ["tests/support/**", "scripts/lib/**", "scripts/**"]
+tests = ["crate:rachi-dev"]
+
+[[map]]
+paths = ["tests/support/**"]
+tests = ["crate:rachi", "crate:rachi-ipc", "crate:rachi-lock-bridge", "crate:rachi-notifyd", "crate:rachi-pkgd", "crate:rachi-inputd", "crate:rachi-idled", "crate:rachi-idle-daemon", "crate:rachi-vmtest"]
+
+[[map]]
+paths = ["scripts/lib/**"]
+tests = ["task:scripts", "task:qmltest"]
+
 [[map]]
 paths = ["scripts/vmtest.sh", "scripts/vmtest-initramfs.sh", "scripts/dev-shell/**", "scripts/dev-shell.sh"]
 tests = ["vm:vmtest_selfcheck_bios", "vm:vmtest_selfcheck_uefi"]

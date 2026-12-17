@@ -15,8 +15,11 @@ while IFS= read -r page; do
     mkdir -p "$root/design/exports/$(basename "$page" Page.qml)"
 done < <(find "$root/qml/gallery/pages" -name '*Page.qml' | sort)
 
-export QT_QPA_PLATFORM=offscreen
-export QT_QUICK_BACKEND=software
-export QML_XHR_ALLOW_FILE_READ=1
-"$runner" -import "$root/qml" -input "$root/qml/gallery/export-snapshots.qml"
+# Nothing of the machine's session is in reach of the runner: scripts/lib/isolate.sh.
+# shellcheck source=scripts/lib/isolate.sh
+. "$root/scripts/lib/isolate.sh"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+isolated_env "$scratch"
+"${isolated[@]}" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QML_XHR_ALLOW_FILE_READ=1 "$runner" -import "$root/qml" -input "$root/qml/gallery/export-snapshots.qml"
 find "$root/design/exports" -name '*.png' | sort | sed "s|^$root/||"
