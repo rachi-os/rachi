@@ -915,6 +915,15 @@ impl CutPoint {
         }
     }
 
+    /// Whether the rollback may be past this point when it is stopped: only
+    /// the rename of the replaced root to its backup name follows, with no
+    /// command to hold it at and too soon for the watcher to see it. A
+    /// rollback found finished is cut there all the same, and after the cut
+    /// the same is asked of the system.
+    fn may_be_passed(self) -> bool {
+        matches!(self, CutPoint::ImageRenamed | CutPoint::Finished)
+    }
+
     fn exchanged(self) -> bool {
         !matches!(
             self,
@@ -1076,10 +1085,14 @@ fn cut_power_at(scenario: &mut Scenario, point: CutPoint) {
         seen.0
     );
     let (root, copy, second_image) = point.picture();
-    assert_eq!(
-        (seen.0.as_str(), seen.1, seen.2),
-        (root, copy, second_image),
-        "the rollback was not stopped at {point:?}"
+    let finished = point.may_be_passed() && seen.0.starts_with("/@backup-") && !seen.1 && !seen.2;
+    if finished {
+        println!("{point:?}: the rollback had finished when it was stopped");
+    }
+    assert!(
+        finished || (seen.0.as_str(), seen.1, seen.2) == (root, copy, second_image),
+        "the rollback was not stopped at {point:?}: {seen:?}, not {:?}",
+        (root, copy, second_image)
     );
     drop(agent);
     scenario.vm.cut_power().expect("the power is cut");
