@@ -36,7 +36,8 @@
 //! `rachi-island` appears on that output and the tiles keep their height.
 //! When the end island has nothing to show in the machine it is not on the
 //! bar, and its sections are offered by the central island: the scenario
-//! says so and presses that one. A press inside keeps the island; Escape
+//! says so and presses that one, which opens its own section "music" (any
+//! section will do: only the surface is looked at). A press inside keeps the island; Escape
 //! after it closes it; a press on a window after a press inside closes it;
 //! an island pressed on the other output is the only one there. What Escape
 //! and a press on a window do to an island that was never pressed inside is
@@ -697,7 +698,7 @@ impl Presses<'_> {
         sleep(Duration::from_millis(300));
     }
 
-    /// On the island of the bar that opens the controls on `output`.
+    /// On the island of the bar the scenario opens on `output`.
     fn island(&mut self, output: &str) {
         let width = self.places[output].2;
         if self.central.contains(output) {
@@ -817,7 +818,7 @@ fn presses_land_where_they_are_aimed(
     }
 }
 
-/// Presses the island that opens the controls on `output` unless one is open there, and waits for it.
+/// Presses the island the scenario uses on `output` unless one is open there, and waits for it.
 fn open_island(agent: &mut Agent, session: &Session, presses: &mut Presses, output: &str) {
     if islands(agent, session).is_empty() {
         presses.island(output);
@@ -825,9 +826,9 @@ fn open_island(agent: &mut Agent, session: &Session, presses: &mut Presses, outp
     wait_for_islands(agent, session, "a press on the island", &[output]);
 }
 
-/// Finds which island of `output` opens the controls: the end island, or the
-/// central one when the end island has nothing to show and is not on the bar
-/// (D-007). Leaves that island open; none is open on `output` before.
+/// Finds which island of `output` the scenario can open: the end island, or
+/// the central one when the end island has nothing to show and is not on the
+/// bar (D-007). Leaves that island open; none is open on `output` before.
 fn find_island(agent: &mut Agent, session: &Session, presses: &mut Presses, output: &str) {
     let opened = |found: &Vec<String>| found.iter().any(|on| on == output);
     presses.island(output);
@@ -843,9 +844,7 @@ fn find_island(agent: &mut Agent, session: &Session, presses: &mut Presses, outp
         "== no island on {output} after a press on its end island; the shell said:\n{}",
         shell_said(agent)
     );
-    println!(
-        "== the central island of {output} is pressed: it holds the sections of an island that is not on the bar"
-    );
+    println!("== the central island of {output} is pressed: it opens with a section of its own");
     presses.central.insert(output.to_owned());
     presses.island(output);
     wait_for_the_islands(

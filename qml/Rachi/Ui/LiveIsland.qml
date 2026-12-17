@@ -18,12 +18,14 @@ import QtQuick.Effects
 // at a side that offers several sections has their round buttons in a column at its free side, one gap beyond
 // the far edge of the bar;
 // a press on one shows that section in place. The centre has them at its start side, for what it offers at
-// that moment: the sections of the islands that are away first, its own below. The grid of sections is not
+// that moment: the sections of the islands that are away first, its own below; a section of its own that
+// asks for it (`below`) has its button under the middle of the island instead. The grid of sections is not
 // built. `shapes` are the items that take input: the surface, and the column when there is one.
 Item {
     id: island
 
     enum Lane { Start, Center, End }
+    enum Group { Away, Own, Below }
     enum Placement { Top, Bottom }
 
     property rect origin
@@ -66,7 +68,7 @@ Item {
     readonly property color surfaceTop: Theme.color.island.bg
     readonly property color surfaceEnd: Qt.rgba(surfaceTop.r, surfaceTop.g, surfaceTop.b,
         effects ? 1 - (1 - Theme.effects.opacity.island) * settled : 1)
-    readonly property list<Item> shapes: buttons.several ? [body, buttons] : [body]
+    readonly property list<Item> shapes: buttons.several ? [body, buttons, under] : [body]
     readonly property alias surface: body
 
     // The margin from the leading edge that puts an item of `span` at the visual place `at`: anchors mirror.
@@ -97,6 +99,15 @@ Item {
     // Whether a section is at home in this island; the centre also has those of an island that is away.
     function owns(wanted) {
         return has(wanted) && registry.entries[wanted].home === home
+    }
+
+    // Where the round button of a section stands: in the column with the sections of the islands that are
+    // away, in the column with the island's own, or under the middle of the central island, when the section
+    // asks for that (`below`).
+    function groupOf(wanted) {
+        if (!owns(wanted))
+            return LiveIsland.Away
+        return central && registry.entries[wanted].below === true ? LiveIsland.Below : LiveIsland.Own
     }
 
     function offers(wanted) {
@@ -322,13 +333,13 @@ Item {
         id: button
 
         required property string modelData
-        // The island, and which of its two groups this button is in: the sections at home here, or the others.
+        // The island, and which of its groups this button is in (`LiveIsland.groupOf`).
         required property var host
-        required property bool own
+        required property int group
         required property bool several
         // The island goes before its buttons do.
         readonly property bool live: host !== null
-        readonly property bool offered: live && host.offers(modelData) && host.owns(modelData) === own
+        readonly property bool offered: live && host.offers(modelData) && host.groupOf(modelData) === group
         readonly property bool current: live && host.section === modelData
         property bool counted: false
         property string accessibleName: live ? host.nameOf(modelData) : modelData
@@ -421,7 +432,7 @@ Item {
 
             SectionButton {
                 host: island
-                own: false
+                group: LiveIsland.Away
                 several: buttons.several
                 onListed: change => buttons.count += change
             }
@@ -432,7 +443,32 @@ Item {
 
             SectionButton {
                 host: island
-                own: true
+                group: LiveIsland.Own
+                several: buttons.several
+                onListed: change => buttons.count += change
+            }
+        }
+    }
+
+    // Under the middle of the open central island: the section that asks for that place.
+    Row {
+        id: under
+
+        objectName: "under"
+        anchors.horizontalCenter: body.horizontalCenter
+        y: island.placement === LiveIsland.Top ? body.y + body.height + Theme.component.island.buttonGap
+            : body.y - Theme.component.island.buttonGap - height
+        spacing: Theme.component.island.buttonPitch - Theme.component.island.buttonSize
+        visible: island.opened && buttons.several
+        opacity: island.settled
+        LayoutMirroring.enabled: false
+
+        Repeater {
+            model: island.order
+
+            SectionButton {
+                host: island
+                group: LiveIsland.Below
                 several: buttons.several
                 onListed: change => buttons.count += change
             }

@@ -46,7 +46,7 @@ TestCase {
         property var entries: ({
             controls: { name: "Controls", icon: "sliders-horizontal", home: "end", content: switching },
             volume: { name: "Volume", icon: "volume-2", home: "end", content: page },
-            music: { name: "Music", icon: "music", home: "center", content: tall },
+            music: { name: "Music", icon: "music", home: "center", content: tall, below: true },
             notifications: { name: "Notifications", icon: "bell", home: "notifications", content: page },
             timer: { name: "Timer", icon: "timer", home: "center", content: page },
             system: { name: "System", icon: "gauge", home: "end", content: page },
@@ -256,8 +256,9 @@ TestCase {
         verify(island.show("controls"))
         const column = findChild(island, "buttons")
         compare(column.count, 3)
-        compare(island.shapes.length, 2)
+        compare(island.shapes.length, 3, "the island, the column, and the place under the centre, empty here")
         compare(island.shapes[1], column)
+        tryCompare(island.shapes[2], "width", 0)
         const first = findChild(island, "button-controls")
         const second = findChild(island, "button-volume")
         const third = findChild(island, "button-system")
@@ -320,9 +321,9 @@ TestCase {
         island.home = "center"
         island.origin = Qt.rect(900, 1040, 120, 32)
         verify(island.show("music"))
-        tryCompare(column, "height", 54 + 44)
+        tryCompare(column, "height", 44)
         compare(bottom("timer"), 1040 - 12)
-        compare(bottom("music"), 1040 - 12 - 54)
+        compare(bottom("music"), island.surface.y - 12, "at the bottom edge the place under the island is above it")
     }
 
     function test_an_island_with_one_section_and_the_centre_have_no_round_buttons() {
@@ -348,33 +349,40 @@ TestCase {
         compare(island.shapes.length, 1)
     }
 
-    // D-007: the round buttons of the centre lead to what the centre offers at that moment: the sections of
-    // the islands that are not on the bar, in the order of the registry, and its own below them. They stand
-    // in a column at the start side of the island.
+    // D-007: the round buttons of the centre lead to what the centre offers at that moment: in a column at
+    // its start side the sections of the islands that are not on the bar, in the order of the registry, then
+    // its own; and under the island, in its middle, the section that asks for that place (music).
     function test_the_round_buttons_of_the_centre_lead_to_what_it_offers_now() {
         const column = findChild(island, "buttons")
+        const under = findChild(island, "under")
         const at = name => findChild(island, "button-" + name).mapToItem(island, 0, 0)
         // A section that is not offered has no button of that name.
         const shown = () => island.order.filter(id => findChild(island, "button-" + id) !== null && findChild(island, "button-" + id).visible)
         verify(island.show("music"))
         compare(column.count, 2, "every island is on the bar: only its own")
         compare(shown(), ["music", "timer"])
-        tryCompare(column, "height", 54 + 44)
-        compare(at("music").x, island.surface.x - 12 - 44)
-        compare(at("music").y, 8 + 32 + 12)
-        compare(at("timer").y - at("music").y, 54)
-        compare(island.shapes.length, 2)
+        tryCompare(column, "height", 44)
+        compare(at("timer").x, island.surface.x - 12 - 44)
+        compare(at("timer").y, 8 + 32 + 12)
+        compare(at("music").x, island.surface.x + (island.surface.width - 44) / 2, "under the middle of the island")
+        compare(at("music").y, island.surface.y + island.surface.height + 12)
+        compare(island.shapes.length, 3)
+        compare(island.shapes[2], under)
+        verify(findChild(island, "button-music").current)
+        mouseClick(findChild(island, "button-timer"))
+        compare(island.section, "timer")
+        tryCompare(island, "moving", false)
+        compare(at("music").y, island.surface.y + island.surface.height + 12, "it follows the height of the island")
         island.shut()
         island.present = ({ center: true, agents: true, notifications: true })
         verify(island.show("controls"))
         compare(column.count, 5)
         compare(shown(), ["controls", "volume", "music", "timer", "system"])
-        tryCompare(column, "height", 4 * 54 + 44)
+        tryCompare(column, "height", 3 * 54 + 44)
         compare(at("controls").y, 8 + 32 + 12)
         compare(at("volume").y - at("controls").y, 54)
         compare(at("system").y - at("volume").y, 54)
-        compare(at("music").y - at("system").y, 54, "its own stand below the others")
-        compare(at("timer").y - at("music").y, 54)
+        compare(at("timer").y - at("system").y, 54, "its own stand below the others")
         verify(findChild(island, "button-controls").current)
         mouseClick(findChild(island, "button-volume"))
         compare(island.section, "volume")
@@ -382,8 +390,11 @@ TestCase {
         compare(island.progress, 1)
         compare(findChild(island, "title").text, "Volume")
         verify(findChild(island, "button-volume").current)
+        mouseClick(findChild(island, "button-music"))
+        compare(island.section, "music")
         root.mirrored = true
         compare(at("controls").x, island.surface.x + island.surface.width + 12)
+        compare(at("music").x, island.surface.x + (island.surface.width - 44) / 2)
         root.mirrored = false
         // The island comes back to the bar: its sections leave the centre.
         island.present = ({ center: true, end: true, agents: true, notifications: true })

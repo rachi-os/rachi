@@ -290,11 +290,20 @@ TestCase {
     }
 
     function test_the_shell_registers_both_in_the_end_island() {
-        compare(sections.order, ["controls", "volume"])
+        compare(sections.order, ["controls", "volume", "music", "timer"])
         compare(sections.entries.controls.home, "end")
         compare(sections.entries.volume.home, "end")
         compare(sections.entries.controls.name, "Controls")
         compare(sections.entries.volume.name, "Sound of programs")
+        compare(sections.entries.music.home, "center")
+        compare(sections.entries.timer.home, "center")
+        verify(sections.entries.music.below, "its button stands under the island")
+        verify(!sections.entries.timer.below)
+        compare(sections.entries.music.name, "Music")
+        compare(sections.entries.timer.name, "Timer")
+        compare(sections.entries.music.icon, "music")
+        compare(sections.entries.timer.icon, "timer")
+        compare(sections.firstOf.center, "music")
         compare(sections.entries.controls.icon, "sliders-horizontal")
         compare(sections.entries.volume.icon, "volume-2")
         const page = createTemporaryObject(sections.entries.controls.content, runner)
@@ -303,6 +312,8 @@ TestCase {
         I18n.language = "ru"
         compare(sections.entries.controls.name, "Управление")
         compare(sections.entries.volume.name, "Звук программ")
-        compare(sections.order, ["controls", "volume"])
+        compare(sections.entries.music.name, "Музыка")
+        compare(sections.entries.timer.name, "Таймер")
+        compare(sections.order, ["controls", "volume", "music", "timer"])
     }
 }

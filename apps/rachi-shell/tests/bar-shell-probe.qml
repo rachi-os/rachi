@@ -12,8 +12,10 @@ import Rachi.Ui
 // (`RACHI_PROBE_THEME`, `RACHI_PROBE_I18N`: files to print). `RACHI_PROBE_PRESET`, `_SIZE` and `_POSITION`
 // are the settings; `RACHI_PROBE_BREAK` names sources to take away (`battery,clock`), `RACHI_PROBE_QUIET`
 // leaves out what appears only with something to show; `RACHI_PROBE_OPEN` gives the bars the sections of
-// the shell over the fixed data and a placeholder for the centre, and opens and closes the central island
-// of every output (D-007). Run by scripts/tests/bar-shell-test.sh in a headless compositor.
+// the shell over the fixed data, and opens and closes the central island of every output (D-007);
+// `RACHI_PROBE_ART` is the cover of what plays (a URL of a local file), `RACHI_PROBE_TIMER` starts the timer
+// of the shell at once (a real one: the time it shows goes on); `RACHI_PROBE_WINDOW` is the colour of the
+// window under the island, for a picture over something light. Run by scripts/tests/bar-shell-test.sh in a headless compositor.
 ShellRoot {
     id: root
 
@@ -32,19 +34,13 @@ ShellRoot {
     // `RACHI_PROBE_OPEN=pointer`: a window of a program, for the press that lands beside the island.
     FloatingWindow {
         visible: root.opening && !root.timed
-        color: "#404040"
+        color: Quickshell.env("RACHI_PROBE_WINDOW") || "#404040"
     }
 
-    Component {
-        id: placeholderPage
-        Item { implicitHeight: 96 }
-    }
-
-    // The sections of the shell over the fixed data, and a placeholder for the centre, which has none yet.
+    // The sections of the shell over the fixed data.
     ShellSections {
         id: placeholders
         sources: fixed
-        Component.onCompleted: register("music", "Music", "music", "center", placeholderPage)
     }
 
     ThemeHost {
@@ -73,6 +69,14 @@ ShellRoot {
         property var bluetooth: root.kept("bluetooth", bluetoothData)
         property var programs: root.kept("programs", programsData)
         property var notify: root.kept("notify", notifyData)
+        property var timer: root.kept("timer", timerData)
+    }
+
+    Countdown {
+        id: timerData
+        onRunningChanged: console.log("PROBE asked timer " + (running ? "start" : "stop"))
+        onTextChanged: if (running) console.log("PROBE timer " + text)
+        Component.onCompleted: if ((Quickshell.env("RACHI_PROBE_TIMER") || "") !== "") start()
     }
 
     QtObject {
@@ -136,7 +140,28 @@ ShellRoot {
         ]
     }
     QtObject { id: microphoneData; property bool available: true; property bool active: !root.quiet }
-    QtObject { id: mediaData; property bool available: true; property bool playing: !root.quiet; property string title: "Says"; property string artist: "Nils Frahm" }
+    QtObject {
+        id: mediaData
+        property bool available: true
+        property bool has: true
+        property bool playing: !root.quiet
+        property string title: "Says"
+        property string artist: "Nils Frahm"
+        property string art: Quickshell.env("RACHI_PROBE_ART") || ""
+        property real position: 192
+        property real length: 498
+        property bool shuffle: false
+        property bool canShuffle: true
+        property bool canToggle: true
+        property bool canNext: true
+        property bool canPrevious: true
+        property bool queue: false
+        property int watchers: 0
+        function toggle() { playing = !playing; console.log("PROBE asked media " + (playing ? "play" : "pause")) }
+        function next() { console.log("PROBE asked media next") }
+        function previous() { console.log("PROBE asked media previous") }
+        function setShuffle(on) { shuffle = on; console.log("PROBE asked shuffle " + on) }
+    }
     QtObject { id: agentsData; property bool available: true; property string name: "Claude"; property real percent: 13; property real resetsAt: new Date(2026, 11, 20, 3, 32, 0).getTime() }
 
     Variants {

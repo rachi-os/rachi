@@ -16,8 +16,9 @@ this directory is QML.
 | `Rachi/Shell/Theme/ThemeFill.qml` | generated from the schema of `crates/rachi-theme`: `fill(flat)`, one assignment per property of `Theme`. Not edited by hand |
 | `Rachi/Shell/I18n/I18nHost.qml` | the module `Rachi.Shell.I18n`, a host adapter (in `HOST_ADAPTERS`): runs `rachi i18n show`, fills the `I18n` singleton of `Rachi.Ui`; see "The i18n host" |
 | `Rachi/Shell/Surfaces/SurfaceHost.qml`, `BarSurface.qml` | the module `Rachi.Shell.Surfaces`: the shell's side of `Rachi.Ui.Surfaces`. `SurfaceHost` registers itself as the host of window surfaces; `Surfaces.bar(output, edge, reserved, content)` then gives a `BarSurface`: a layer-shell surface (layer `top`, namespace `rachi-bar`) along the top or bottom edge of one output, `reserved` pixels thick with an exclusive zone of that size, `content` created inside it. `shell.qml` asks it for the bar of every output. `Surfaces.island(output, edge, content)` gives an `IslandSurface` (D-007): a layer-shell surface over the whole output (layer `top`, namespace `rachi-island`), above the windows, with nothing reserved, keyboard on demand, and input only inside the `shapes` of its content; a press anywhere else reaches what is below |
-| `tests/bar-shell-probe.qml` | a test entry, not the shell: the bar as `shell.qml` places it, over fixed data, one line per bar with what it shows; with `RACHI_PROBE_OPEN` its bars have the sections of the shell over the fixed data (which do what is asked of them and say it) and a placeholder for the centre, and it says when an island opens and closes; run by `scripts/tests/bar-shell-test.sh` in a headless sway |
+| `tests/bar-shell-probe.qml` | a test entry, not the shell: the bar as `shell.qml` places it, over fixed data, one line per bar with what it shows; with `RACHI_PROBE_OPEN` its bars have the sections of the shell over the fixed data (which do what is asked of them and say it; the timer is the real one), and it says when an island opens and closes; run by `scripts/tests/bar-shell-test.sh` in a headless sway |
 | `tests/sources-probe.qml` | the config of the source tests in `crates/rachi-ipc/tests/shell_adapter.rs`: the sources that listen to a daemon, one line per change |
+| `tests/media-probe.qml` | the config of `tools/rachi/tests/shell_media.rs`: the media source over the session bus the test gives, where a fake MPRIS player stands; one line per change |
 | `tests/bar-probe.qml` | a test entry, not the shell: one bar surface per output through `Surfaces.bar`; run by `scripts/tests/bar-surface-test.sh` in a headless sway |
 | `i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`; spec 23.1). `shell-name`; `badge-over-max`, which `Rachi.Ui.Badge` asks its host for; and the `bar-*` texts: the accessible names of the bar and of its modules, the formats of the clock and the date, the percent and the agent limits; and the `island-*` texts: the close button of an open island, the names of its sections and of their controls |
 | `tests/i18n-probe.qml` | the config of `tools/rachi/tests/shell_i18n.rs`: the i18n host and one line per catalog loaded or refused |
@@ -48,8 +49,7 @@ and the islands of D-006.
 | start | workspaces | `WorkspacesModule`: the workspaces of this output, numbered from 1 in the order the desktop gives; the one in use is marked; a click asks the desktop for it |
 | start | (notification count: M9 T63, its place is marked in `ShellBar.qml`) | |
 | start | agent limits | `AgentsModule` twice: the account and the share used, then the time to the reset |
-| centre | clock | `ClockModule` twice: the time, then the date, in the language of the session |
-| end | media | `MediaModule`: artist and title while something plays |
+| centre | clock, and what goes on | `MediaModule` (the cover of what plays, or a note while the player gives no local picture), `ClockModule` twice (the time, then the date, in the language of the session), `TimerModule` (what the timer of the shell has left, while it runs and until it is stopped), `MediaModule` again as the bars, which move while music plays and step aside for the timer. Nothing plays and no timer runs: the time and the date only. A press opens `timer` when only the timer goes on, else `music` |
 | end | state | `MicrophoneModule` (only while something records), `LayoutModule`, `NetworkModule`, `VolumeModule`, `BatteryModule` |
 
 Rules every module follows (`BarEntry` is their base):
@@ -65,14 +65,26 @@ Rules every module follows (`BarEntry` is their base):
   change of the look, and with its output. Escape and the press on a window work once the island has the
   keyboard, which the compositor gives at the first press inside it, not when it opens. The sections come from an `IslandSections` registry
   (`register(id, name, icon, home, content)`; `home` is the island a section belongs to). `ShellSections` is
-  the registry of `shell.qml`: `controls` and `volume`, both at home in the end island, over the sources of
-  the bar. An island opens the section its press names, or the first one at home in it; while the home island
+  the registry of `shell.qml`: `controls` and `volume`, at home in the end island, and `music` and `timer`,
+  at home in the centre, all over the sources of the bar. An island opens the section its press names, or the first one at home in it; while the home island
   of a section is not on the bar (it has nothing to show), the central island opens it instead. An open side
   island with several sections has their round buttons in a column beside it, and the centre has them at its
-  start side for what it offers at that moment (the sections of the islands that are away, then its own); a press on one swaps the
+  start side for what it offers at that moment (the sections of the islands that are away, then its own); a section
+  registered with `below` (music) has its button under the middle of the open centre instead. A press on one swaps the
   section in place. The shell writes one line to its log when its sections are registered and one per press
   on an island (`island: ...`: which island, and the section it has for it).
-- The sections (D-007). `ControlsSection`: the Wi-Fi switch with the name of the network in use, the Bluetooth
+- The sections of the centre (D-007). `MusicSection`: the cover, the title and the artist, the bars, the
+  position and the length when the player gives a length, and shuffle, previous, play or pause, next, each
+  only when the player can do it. The cover is shown only when the player names a file of this machine;
+  nothing is fetched from a network. The position is read once a second, and only while the section is
+  there and the player plays. There is no queue button: the source has no track list. `TimerSection`: the
+  timer of the shell (`Countdown`, one for every output): a countdown of 1 to 30 minutes set on a ruler, a
+  pomodoro of 25 minutes, or a stopwatch; start, stop. It lives in the shell process, so it goes on while the
+  island is closed and is lost when the shell ends. When the time is up it stops at `0:00` and says so, in
+  the section and on the resting face, until it is stopped: no sound, no notification (D-007's event of the
+  island and the notification daemon are not wired yet). It ticks once a second and only while it runs.
+  The bars are animated only while music plays, the motion of the theme is on and they are on screen.
+- The sections of the end island (D-007). `ControlsSection`: the Wi-Fi switch with the name of the network in use, the Bluetooth
   switch, do not disturb, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
   there only while its source has the thing (a Wi-Fi device, an adapter, a notification daemon that answers, an output, a playing stream); with
   none, one line says so. A press asks the source and the control follows the source, so nothing else of the
@@ -112,12 +124,13 @@ left out with one line in the log, and the others work. Each has `available` and
 | `BatterySource` | Quickshell `UPower`, the display device when it is a battery | signals of UPower |
 | `VolumeSource` | Quickshell `Pipewire`, the default output; `set(percent)` asks it for a volume, at most 100 | events of PipeWire |
 | `MicrophoneSource` | Quickshell `Pipewire`: whether a stream records | events of PipeWire |
-| `MediaSource` | Quickshell `Mpris`: the player that started playing last | signals of MPRIS |
+| `MediaSource` | Quickshell `Mpris`: the player that started playing last (what the bar shows while it plays; the section keeps it after a pause), its track, cover (a local file only), length, shuffle and what it can do; `toggle()`, `next()`, `previous()`, `setShuffle(on)` ask it | signals of MPRIS; the position, which MPRIS does not announce, is read once a second while a section watches and the player plays |
+| `Countdown` (in `Rachi.Shell.Bar`) | nothing outside the shell: the timer, pomodoro and stopwatch of the section "timer" | one timer, once a second, only while it runs |
 | `NetworkSource` | Quickshell `Networking` (NetworkManager): the connection, the Wi-Fi devices, whether Wi-Fi is on; `setWifi(on)` switches it | signals of NetworkManager |
 | `BluetoothSource` | Quickshell `Bluetooth` (bluez), the default adapter; `set(on)` switches it. Read by the sections only | signals of bluez |
 | `ProgramsSource` | Quickshell `Pipewire`: the playback streams, by program; `set(percent)` on a stream. Read by the sections only | events of PipeWire |
 
-Nothing is polled. The one repeated action is the adapter's reconnection to a daemon that is not there (see "The
+Nothing is polled but the position of a playing track while its section is open. The other repeated action is the adapter's reconnection to a daemon that is not there (see "The
 adapter"). The paths of the four sockets come from `rachi bar show` (`sources`), so no path is written in QML;
 a socket it does not name (no session, no such daemon) leaves that source unavailable.
 

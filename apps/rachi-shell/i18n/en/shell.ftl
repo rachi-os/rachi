@@ -37,7 +37,6 @@ bar-volume-muted-name = Sound is muted
 
 bar-microphone-name = The microphone is in use
 
-bar-media-label = { $artist }, { $title }
 bar-media-name = Playing: { $title }
 
 # The limit of an AI agent account: the share used and the time until it starts again.
@@ -65,3 +64,22 @@ island-volume-name = Volume
 island-controls-empty = Nothing to control here yet
 island-sound-program-name = Volume of { $program }
 island-sound-empty = No program is playing sound
+# D-007: the sections of the central island, and what its resting face says of them.
+island-music-name = Music
+island-music-empty = Nothing is playing
+island-music-play = Play
+island-music-pause = Pause
+island-music-previous = Previous
+island-music-next = Next
+island-music-shuffle = Shuffle
+island-timer-name = Timer
+island-timer-mode-timer = Timer
+island-timer-mode-pomodoro = Pomodoro
+island-timer-mode-stopwatch = Stopwatch
+island-timer-start = Start
+island-timer-stop = Stop
+island-timer-ended = Time is up
+island-timer-minutes-name = Minutes
+bar-timer-name = Timer, { $time } left
+bar-timer-ended-name = Timer, time is up
+bar-stopwatch-name = Stopwatch, { $time }

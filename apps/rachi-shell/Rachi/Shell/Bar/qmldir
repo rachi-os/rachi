@@ -12,8 +12,13 @@ NetworkModule 1.0 NetworkModule.qml
 VolumeModule 1.0 VolumeModule.qml
 MicrophoneModule 1.0 MicrophoneModule.qml
 MediaModule 1.0 MediaModule.qml
+TimerModule 1.0 TimerModule.qml
 AgentsModule 1.0 AgentsModule.qml
 IslandSections 1.0 IslandSections.qml
 ShellSections 1.0 ShellSections.qml
 ControlsSection 1.0 ControlsSection.qml
 SoundSection 1.0 SoundSection.qml
+Countdown 1.0 Countdown.qml
+MusicBars 1.0 MusicBars.qml
+TimerSection 1.0 TimerSection.qml
+MusicSection 1.0 MusicSection.qml

@@ -56,7 +56,7 @@ TestCase {
     component Network: QtObject { property bool available: true; property string kind: "wifi"; property string name: "home" }
     component Volume: QtObject { property bool available: true; property real percent: 45; property bool muted: false }
     component Microphone: QtObject { property bool available: true; property bool active: true }
-    component Media: QtObject { property bool available: true; property bool playing: true; property string title: "Says"; property string artist: "Nils Frahm" }
+    component Media: QtObject { property bool available: true; property bool playing: true; property string title: "Says"; property string artist: "Nils Frahm"; property string art: "" }
     component Agents: QtObject { property bool available: true; property string name: "Claude"; property real percent: 13; property real resetsAt: new Date(2026, 11, 20, 3, 32, 0).getTime() }
 
     component Sources: QtObject {
@@ -69,6 +69,7 @@ TestCase {
         property var microphone: Microphone {}
         property var media: Media {}
         property var agents: Agents {}
+        property var timer: ShellBar.Countdown { ticking: false }
     }
 
     Component { id: sourcesComponent; Sources {} }
@@ -85,9 +86,9 @@ TestCase {
         ShellBar.ShellBar { width: 1600; output: "A" }
     }
 
-    readonly property var modules: ["workspaces", "agentsUsage", "agentsReset", "clock", "date", "media", "microphone", "layout", "network", "volume", "battery"]
+    readonly property var modules: ["workspaces", "agentsUsage", "agentsReset", "media", "clock", "date", "bars", "microphone", "layout", "network", "volume", "battery"]
     // What each module reads. The time left of an agent limit is counted from the clock, so it needs both.
-    readonly property var sourcesOf: ({ workspaces: ["desktop"], agentsUsage: ["agents"], agentsReset: ["agents", "clock"], clock: ["clock"], date: ["clock"], media: ["media"], microphone: ["microphone"], layout: ["layout"], network: ["network"], volume: ["volume"], battery: ["battery"] })
+    readonly property var sourcesOf: ({ workspaces: ["desktop"], agentsUsage: ["agents"], agentsReset: ["agents", "clock"], clock: ["clock"], date: ["clock"], media: ["media"], bars: ["media"], microphone: ["microphone"], layout: ["layout"], network: ["network"], volume: ["volume"], battery: ["battery"] })
 
     function init() {
         theme.load("dark", "none")
@@ -154,7 +155,7 @@ TestCase {
         compare(module(bar, "volume").label, "45%")
         compare(module(bar, "volume").icon, "volume-2")
         compare(module(bar, "microphone").icon, "mic")
-        compare(module(bar, "media").label, "Nils Frahm, Says")
+        compare(module(bar, "media").label, "", "the centre shows the cover, the section has the words")
         compare(module(bar, "agentsUsage").label, "Claude 13%")
         compare(module(bar, "agentsReset").label, "resets in 3 d 13 h")
         compare(bar.height, 40)
@@ -276,6 +277,63 @@ TestCase {
         theme.load("dark", "none")
     }
 
+    // D-007: the resting face of the centre: the cover before the time and the bars after it while music
+    // plays; a timer puts what is left in the place of the bars. A press opens the section of what goes on.
+    function test_the_centre_shows_what_plays_and_what_is_left() {
+        const bar = make()
+        const lead = name => module(bar, name).mapToItem(bar, 0, 0).x
+        const centre = bar.centerItems[0]
+        const islandOf = name => module(bar, name).parent.island
+        verify(module(bar, "media").width > 0)
+        verify(module(bar, "bars").width > 0)
+        verify(islandOf("clock") !== null)
+        compare(islandOf("media"), islandOf("clock"), "no island of its own")
+        compare(islandOf("bars"), islandOf("clock"))
+        verify(lead("media") < lead("clock"))
+        verify(lead("bars") > lead("date"))
+        verify(module(bar, "bars").moving !== undefined)
+        compare(module(bar, "media").Accessible.name, "Playing: Says")
+        compare(module(bar, "bars").ink, bar.inks.accent)
+        compare(centre.section, "music")
+        bar.sources.timer.setMinutes(10)
+        bar.sources.timer.start(0)
+        bar.sources.timer.at(19000)
+        wait(0)
+        compare(module(bar, "timer").label, "9:41")
+        compare(module(bar, "timer").ink, bar.inks.accent)
+        compare(module(bar, "timer").Accessible.name, "Timer, 9:41 left")
+        compare(module(bar, "bars").width, 0, "the time left stands where the bars were")
+        verify(module(bar, "media").width > 0)
+        compare(centre.section, "music")
+        bar.sources.media.playing = false
+        wait(0)
+        compare(module(bar, "media").width, 0)
+        compare(centre.section, "timer", "only the timer goes on")
+        bar.sources.timer.at(600000)
+        compare(module(bar, "timer").label, "0:00")
+        compare(module(bar, "timer").Accessible.name, "Timer, time is up")
+        bar.sources.timer.stop()
+        bar.sources.timer.choose("stopwatch")
+        bar.sources.timer.start(0)
+        bar.sources.timer.at(5000)
+        compare(module(bar, "timer").Accessible.name, "Stopwatch, 0:05")
+        bar.sources.timer.stop()
+        wait(0)
+        compare(module(bar, "timer").width, 0)
+        compare(centre.section, "music")
+        bar.sources.media.playing = true
+        wait(0)
+        theme.load("dark", "full")
+        Theme.ui.motion = "normal"
+        verify(module(bar, "bars").moving)
+        Theme.ui.motion = "none"
+        verify(!module(bar, "bars").moving)
+        bar.sources.media.playing = false
+        Theme.ui.motion = "normal"
+        verify(!module(bar, "bars").moving, "nothing plays: nothing moves")
+        theme.load("dark", "none")
+    }
+
     function test_quiet_modules_appear_only_with_something_to_show() {
         const bar = make()
         bar.sources.microphone.active = false
@@ -283,6 +341,8 @@ TestCase {
         wait(0)
         compare(module(bar, "microphone").width, 0)
         compare(module(bar, "media").width, 0)
+        compare(module(bar, "bars").width, 0)
+        compare(module(bar, "timer").width, 0)
         verify(module(bar, "volume").width > 0)
         bar.sources.microphone.active = true
         wait(0)

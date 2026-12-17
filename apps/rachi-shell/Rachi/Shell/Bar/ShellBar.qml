@@ -22,7 +22,8 @@ BarPanel {
     // The modules that have a place now, in order, each followed by a space: for a host or a test that says
     // what a bar shows.
     readonly property string shownNames: revision < 0 ? "" : shownName(workspaces) + shownName(agentsUsage)
-        + shownName(agentsReset) + shownName(clock) + shownName(date) + shownName(media) + shownName(microphone)
+        + shownName(agentsReset) + shownName(media) + shownName(clock) + shownName(date) + shownName(timer)
+        + shownName(bars) + shownName(microphone)
         + shownName(layout) + shownName(network) + shownName(volume) + shownName(battery)
 
     function shownName(module) {
@@ -79,9 +80,18 @@ BarPanel {
     centerItems: [
         BarPanel.Group {
             opens: true
-            section: "music"
+            // What goes on is what a press opens: the timer when only it does.
+            section: timer.shown && !media.shown ? "timer" : "music"
             home: "center"
             accessibleName: I18n.t("bar-island-center-name")
+            MediaModule {
+                id: media
+                objectName: "media"
+                barPriority: 3
+                source: bar.has ? bar.sources.media : null
+                textSize: bar.textSize
+                inks: bar.inks
+            }
             ClockModule {
                 id: clock
                 objectName: "clock"
@@ -99,17 +109,27 @@ BarPanel {
                 textSize: bar.textSize
                 inks: bar.inks
             }
+            TimerModule {
+                id: timer
+                objectName: "timer"
+                barPriority: 8
+                source: bar.has ? bar.sources.timer : null
+                textSize: bar.textSize
+                inks: bar.inks
+            }
+            MediaModule {
+                id: bars
+                objectName: "bars"
+                part: MediaModule.Bars
+                aside: timer.shown
+                barPriority: 2
+                source: bar.has ? bar.sources.media : null
+                textSize: bar.textSize
+                inks: bar.inks
+            }
         }
     ]
     endItems: [
-        MediaModule {
-            id: media
-            objectName: "media"
-            barPriority: 2
-            source: bar.has ? bar.sources.media : null
-            textSize: bar.textSize
-            inks: bar.inks
-        },
         BarPanel.Group {
             opens: true
             section: "controls"

@@ -74,6 +74,22 @@
       "sha256": "10ba2e2a946fc6ffd60d788742a2721a70f006788c753448dd61b5cfc08a3a96",
       "directional": false
     },
+    "play": {
+      "sha256": "d3e4cfb6af7586f0bf938584c47ea1d2d1048ffe75e1c63cd63b56d4c8daf32d",
+      "directional": false
+    },
+    "shuffle": {
+      "sha256": "cd4644ad610699b48179acbea88b398bb3cba5c4c00868a5502a893e72e48229",
+      "directional": false
+    },
+    "skip-back": {
+      "sha256": "def398d82bd70ac67e757a89aecfcb12bd03a3c5c0fc70b5c847db19d610b2f0",
+      "directional": false
+    },
+    "skip-forward": {
+      "sha256": "9df52d0f8b6ff2107269a06bc1a92d476b39fbdf649054b74ecdb275f34e9466",
+      "directional": false
+    },
     "sliders-horizontal": {
       "sha256": "dc52a3d03f6633c9a912ffca49d494eb8cc493699ab6af1020f251c94acb4a70",
       "directional": false

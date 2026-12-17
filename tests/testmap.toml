@@ -35,6 +35,11 @@ tests = ["task:scripts"]
 paths = ["apps/rachi-shell/Rachi/Shell/Ipc/**", "apps/rachi-shell/Rachi/Shell/Sources/**", "apps/rachi-shell/tests/probe.qml", "apps/rachi-shell/tests/sources-probe.qml"]
 tests = ["crate:rachi-ipc"]
 
+# The media source against a fake MPRIS player on a bus of the test (`shell_media`).
+[[map]]
+paths = ["apps/rachi-shell/Rachi/Shell/Sources/MediaSource.qml", "apps/rachi-shell/tests/media-probe.qml"]
+tests = ["crate:rachi"]
+
 [[map]]
 paths = ["qml/**", "scripts/qmltest.sh", "apps/rachi-shell/Rachi/Shell/Bar/**", "apps/rachi-shell/i18n/**"]
 tests = ["task:qml-lint", "task:qmltest"]

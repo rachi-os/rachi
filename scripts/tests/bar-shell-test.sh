@@ -195,7 +195,7 @@ whole='"rect":{"x":0,"y":0,"width":1280,"height":720} "rect":{"x":1280,"y":0,"wi
 until_holds 50 rects_are "$whole"
 expect "two outputs, whole before the bar" "$(rects)" "$whole"
 
-everything='workspaces agentsUsage agentsReset clock date media microphone layout network volume battery'
+everything='workspaces agentsUsage agentsReset media clock date bars microphone layout network volume battery'
 
 # probe_case <name> <edge> <reserved> <band height> <modules> [VARIABLE=value ...]
 probe_case() {
@@ -241,7 +241,7 @@ probe_case islands-l-bottom bottom 48 "$everything" RACHI_PROBE_SIZE=l RACHI_PRO
 stop_shell
 probe_case quiet top 40 'workspaces agentsUsage agentsReset clock date layout network volume battery' RACHI_PROBE_QUIET=1
 stop_shell
-probe_case no-battery top 40 'workspaces agentsUsage agentsReset clock date media microphone layout network volume' RACHI_PROBE_BREAK=battery
+probe_case no-battery top 40 'workspaces agentsUsage agentsReset media clock date bars microphone layout network volume' RACHI_PROBE_BREAK=battery
 stop_shell
 probe_case only-the-clock top 40 'clock date' RACHI_PROBE_BREAK=desktop,agents,media,microphone,layout,network,volume,battery
 stop_shell
@@ -255,8 +255,8 @@ kept='"rect":{"x":0,"y":40,"width":1280,"height":680} "rect":{"x":1280,"y":40,"w
 until_holds 100 rects_are "$kept"
 expect "island: at rest the zone is kept and no island surface exists" "$(rects) $(grep -c 'PROBE island .* open' "$work/shell.log")" "$kept 0"
 until_holds 100 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-[12] open' '$work/shell.log')\" -ge 2 ]"
-expect "island: the centre of the first output opens 560 wide in its place" "$(grep 'PROBE island HEADLESS-1 open' "$work/shell.log" | tail -1 | sed 's/.*PROBE island //')" "HEADLESS-1 open 560x156 at 360,8"
-expect "island: and of the second output, on its own surface" "$(grep 'PROBE island HEADLESS-2 open' "$work/shell.log" | tail -1 | sed 's/.*PROBE island //')" "HEADLESS-2 open 560x156 at 680,8"
+expect "island: the centre of the first output opens 560 wide in its place" "$(grep 'PROBE island HEADLESS-1 open' "$work/shell.log" | tail -1 | sed 's/.*PROBE island //')" "HEADLESS-1 open 560x190 at 360,8"
+expect "island: and of the second output, on its own surface" "$(grep 'PROBE island HEADLESS-2 open' "$work/shell.log" | tail -1 | sed 's/.*PROBE island //')" "HEADLESS-2 open 560x190 at 680,8"
 expect "island: the zone does not change while an island is open" "$(rects)" "$kept"
 picture island-open HEADLESS-1
 # Each output says `closed` once at the start and once more when its island has closed.
@@ -349,7 +349,7 @@ until_holds 50 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-1 open 400x166' '$wo
 expect "pointer: and back to the controls" "$(island_last 'island HEADLESS-1')" "$controls"
 act press 640 24
 until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 560x' '$work/shell.log'"
-expect "pointer: a press on another island opens that one in its place" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 560x156 at 360,8"
+expect "pointer: a press on another island opens that one in its place" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 560x190 at 360,8"
 expect "pointer: the zone is the same" "$(rects)" "$kept"
 expect "pointer: no error of QML" "$(qml_errors)" ""
 stop_input
@@ -371,7 +371,7 @@ until_section() {
 pause 0.5
 act press 640 24
 until_lines open 1
-expect "centre: a press opens its own section" "$(section_last) $(island_last 'island HEADLESS-1')" "music island HEADLESS-1 open 560x156 at 360,8"
+expect "centre: a press opens its own section" "$(section_last) $(island_last 'island HEADLESS-1')" "music island HEADLESS-1 open 560x190 at 360,8"
 act press 326 74
 until_section controls
 pause 0.3
@@ -383,8 +383,38 @@ pause 0.3
 expect "centre: the second one to the sound of programs, in place" "$(section_last) $(island_lines closed) $(island_last 'island HEADLESS-1' | sed 's/open [0-9x]* //')" "volume 1 island HEADLESS-1 at 360,8"
 picture island-centre-volume HEADLESS-1
 act press 326 182
+until_section timer
+pause 0.3
+expect "centre: its own timer stands below them in the column" "$(section_last) $(island_lines closed)" "timer 1"
+picture island-timer HEADLESS-1
+# The button of music stands under the middle of the island, whatever its height is now.
+under() {
+    island_last 'island HEADLESS-1' | sed 's/.*open [0-9]*x\([0-9]*\) at.*/\1/' | awk '{ print $1 + 8 + 12 + 22 }'
+}
+act press 640 "$(under)"
 until_section music
-expect "centre: its own stands below them" "$(section_last) $(island_lines closed)" "music 1"
+pause 0.3
+expect "centre: and music under the island" "$(section_last) $(island_lines closed) $(island_last 'island HEADLESS-1')" "music 1 island HEADLESS-1 open 560x190 at 360,8"
+act press 640 160
+pause 0.5
+expect "centre: the button in the middle asks the player to pause" "$(asked)" "media pause,"
+picture island-music-paused HEADLESS-1
+# The timer is started in its section and goes on with the island closed: the resting face of the centre
+# shows what is left, and no longer what played.
+act press 326 182
+until_section timer
+pause 0.3
+act press 866 67
+pause 0.5
+expect "centre: Start starts the timer of the shell, the island stays" "$(asked) $(island_lines closed)" "media pause,timer start, 1"
+picture island-timer-running HEADLESS-1
+act escape
+until_lines closed 2
+pause 0.3
+expect "centre: closed, its face shows the time left" "$(last_bar HEADLESS-1)" "HEADLESS-1 top 40 1280x40 workspaces agentsUsage agentsReset clock date timer"
+picture island-centre-timer-face HEADLESS-1
+until_holds 50 sh -c "grep -q 'PROBE timer 14:5' '$work/shell.log'"
+expect "centre: and the time goes on" "$(grep -c 'PROBE timer 14:59' "$work/shell.log")" 1
 expect "centre: no error of QML" "$(qml_errors)" ""
 stop_input
 stop_shell
@@ -458,12 +488,12 @@ until_holds 150 rects_are "$kept"
 pause 0.5
 start_input
 expect "shell.qml: every source could be made" "$(grep 'is left out' "$work/shell.log" | cut -c1-300)" ""
-expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume' "$work/shell.log")" 1
+expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume, music, timer' "$work/shell.log")" 1
 expect "shell.qml: the bars are asked for and counted" "$(grep -c 'get_layer_surface(.*"rachi-bar"' "$work/shell.log") $(island_surfaces)" "2 0"
 act press 640 24
 until_holds 50 island_surfaces_are 1
 expect "shell.qml: a press on the central island opens an island surface" "$(island_surfaces)" 1
-expect "shell.qml: the log says what the press found" "$(grep -c 'island: a press on island .* has controls' "$work/shell.log")" 1
+expect "shell.qml: the log says what the press found" "$(grep -c 'island: a press on island .* has music' "$work/shell.log")" 1
 expect "shell.qml: the zone is unchanged under it" "$(rects)" "$kept"
 picture shell-qml-island HEADLESS-1
 act press 640 40

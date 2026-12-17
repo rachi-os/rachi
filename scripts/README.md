@@ -77,9 +77,11 @@ keyboard, so `scripts/tests/virtual-input.py` gives it one of each (the Wayland 
 plain python3, no library) and the test presses the islands, the window of a program beside an open
 island, and Escape, on the real surfaces: the end island with its sections over fixed data (a
 switch and a level ask their source and the island stays, a round button swaps the section; with the end island taken
-away, the round buttons of the centre lead to its sections), and
+away, the round buttons of the centre lead to its sections, then to its own timer, with music under the island; the
+button in the middle of the music section asks the player, Start starts the timer, and the closed centre then shows
+the time left, which goes on), and
 `shell.qml` itself, where no service is in reach, the end island is not on the bar and the central
-island opens the controls instead (counted in the shell's own requests to the compositor,
+island opens its own music section (counted in the shell's own requests to the compositor,
 `WAYLAND_DEBUG`, since sway lists no layer surfaces). Both D-Bus addresses and the PipeWire socket point into its temporary
 directory, so no service of the machine is asked. `RACHI_BAR_PICTURES=<dir>` writes a picture of
 each case there when `grim` is installed. Without sway, quickshell or python3 it prints a skip.

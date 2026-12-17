@@ -33,6 +33,11 @@ PanelWindow {
         Region {
             item: surface.shapes.length > 1 ? surface.shapes[1] : null
         }
+
+        // The round button under the central island.
+        Region {
+            item: surface.shapes.length > 2 ? surface.shapes[2] : null
+        }
     }
 
     Loader {

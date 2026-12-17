@@ -32,6 +32,8 @@ QtObject {
     }
 
     readonly property Clock clock: Clock {}
+    // The timer of the shell: one for every output, read by the central island and its section.
+    readonly property Countdown timer: Countdown {}
     property var desktop: path(make("DesktopSource.qml"), "desktop")
     property var layout: path(make("LayoutSource.qml"), "layout")
     property var agents: path(make("AgentsSource.qml"), "agents")

@@ -267,6 +267,11 @@ rows fails the test, and so does a row of the table above whose codes differ. `t
 `--dry-run`, and eight `tx begin` at once of which exactly one may win; `tests/locale.rs` `locale set|reset` (the file kept around the key, idempotence, `--dry-run`, a language without a catalog, the refusals, the system never touched); `tests/module.rs` the modules (snapshots of JSON and text for an empty system, several modules, broken files, an enabled module that is not installed; the refusals; no home directory; `enable` and `disable` on both lists, with root and without, the file byte for byte, `--dry-run`, the open transaction); `tests/doctor.rs` the
 clean system, a transaction left open by another boot, and the two repairs of `--fix`.
 
+`tests/shell_media.rs` runs the media source of the shell (`apps/rachi-shell`, `MediaSource`) under Quickshell
+offscreen against a fake MPRIS player on a `dbus-daemon` of the test. That bus has a configuration of its own
+with no service directory and an empty environment, so nothing of the machine can be started through it; the
+session bus of the machine is never in reach.
+
 ## Check
 
 ```
