@@ -28,6 +28,11 @@ PanelWindow {
     }
     mask: Region {
         item: surface.shapes.length > 0 ? surface.shapes[0] : null
+
+        // The column of round buttons beside the island, when it has one.
+        Region {
+            item: surface.shapes.length > 1 ? surface.shapes[1] : null
+        }
     }
 
     Loader {

@@ -16,8 +16,8 @@ import Rachi.Shell.Theme
 // enabled plugins (T37). `BarSettings` asks once how the bar looks and where the daemons serve; `BarSources`
 // holds the data of the modules; a `BarOnOutput` per screen asks `SurfaceHost` for the bar surface, comes with
 // its output and goes with it. The bars wait for the theme and for the settings, so a bar is placed once.
-// `IslandSections` is the registry of what an island of the bar can open (D-007); nothing is registered yet,
-// so a press on an island opens nothing.
+// `ShellSections` is the registry of what an island of the bar can open (D-007): the controls and the sound
+// of programs, both in the end island.
 ShellRoot {
     ThemeHost {
         id: theme
@@ -44,23 +44,10 @@ ShellRoot {
         sockets: settings.sockets
     }
 
-    // D-007: the sections the islands open. None is registered yet, so a press on an island opens nothing.
-    // Test only: `RACHI_SHELL_TEST_SECTIONS=1` in the environment of the shell registers an empty section for
-    // the centre, so that the opening of an island can be checked on a compositor before a section exists
-    // (`scripts/tests/bar-shell-test.sh`, the VM scenario of the island). No unit, package or image sets it.
-    IslandSections {
+    // D-007: the sections the islands open, over the same sources as the bar.
+    ShellSections {
         id: islandSections
-
-        Component.onCompleted: {
-            if (Quickshell.env("RACHI_SHELL_TEST_SECTIONS") === "1")
-                register("music", "Test section", "music", "center", testSection)
-        }
-    }
-
-    Component {
-        id: testSection
-
-        Item { implicitHeight: 1 }
+        sources: barSources
     }
 
     Variants {

@@ -76,7 +76,7 @@ tests = ["vm:shell_none_plugin_permission_denied", "vm:shell_rachi_plugin_permis
 # The shell and the plugin services are QML and units: what stays up when one of them dies, and the
 # surfaces of the shell per output.
 [[map]]
-paths = ["apps/rachi-shell/**", "qml/Rachi/Ui/BarPanel.qml", "qml/Rachi/Ui/LiveIsland.qml", "qml/Rachi/Ui/Surfaces.qml", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "distributions/arch/packaging/plugin/**", "scripts/vmtest-live.sh"]
+paths = ["apps/rachi-shell/**", "qml/Rachi/Ui/BarPanel.qml", "qml/Rachi/Ui/LiveIsland.qml", "qml/Rachi/Ui/IslandToggle.qml", "qml/Rachi/Ui/IslandLevel.qml", "qml/Rachi/Ui/Surfaces.qml", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "distributions/arch/packaging/plugin/**", "scripts/vmtest-live.sh"]
 tests = ["vm:shell_none_shell_smoke", "vm:shell_rachi_shell_smoke", "vm:shell_none_two_outputs_are_listed_by_wm_outputs", "vm:shell_rachi_two_outputs_are_listed_by_wm_outputs"]
 
 # The frame after an input, within the budget: the probe is QML of the shell's tests, the scenario its reader.

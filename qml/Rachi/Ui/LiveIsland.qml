@@ -14,8 +14,10 @@ import QtQuick.Effects
 // it; `shut()` closes; `closed()` says the surface is back in the island. The content of a section lives as
 // long as that section is shown: a press inside it changes nothing of the island. One motion
 // (`motion.duration.island`, `motion.easing.island`) carries both ways and is turned from where it is; there
-// is none with reduced motion or without effects, and the blur of the content only at full effects. The round
-// buttons and the grid of sections are not built yet. `shapes` are the items that take input.
+// is none with reduced motion or without effects, and the blur of the content only at full effects. An island
+// at a side that offers several sections has their round buttons in a column at its free side;
+// a press on one shows that section in place. The round buttons of the centre and the grid of sections are
+// not built yet. `shapes` are the items that take input: the surface, and the column when there is one.
 Item {
     id: island
 
@@ -62,7 +64,7 @@ Item {
     readonly property color surfaceTop: Theme.color.island.bg
     readonly property color surfaceEnd: Qt.rgba(surfaceTop.r, surfaceTop.g, surfaceTop.b,
         effects ? 1 - (1 - Theme.effects.opacity.island) * settled : 1)
-    readonly property list<Item> shapes: [body]
+    readonly property list<Item> shapes: buttons.several ? [body, buttons] : [body]
     readonly property alias surface: body
 
     // The margin from the leading edge that puts an item of `span` at the visual place `at`: anchors mirror.
@@ -80,6 +82,14 @@ Item {
             return ""
         const declared = registry.entries[wanted].home
         return typeof declared === "string" && present[declared] === true ? declared : "center"
+    }
+
+    function nameOf(id) {
+        return has(id) ? registry.entries[id].name : accessibleName
+    }
+
+    function iconOf(id) {
+        return has(id) ? registry.entries[id].icon : IconSet.missing
     }
 
     function offers(wanted) {
@@ -297,6 +307,95 @@ Item {
                 width: parent.width - Theme.component.island.padding - Theme.component.island.padding
                 height: item ? (item as Item).implicitHeight : 0
                 sourceComponent: island.entry !== null ? island.entry.content : null
+            }
+        }
+    }
+
+    // The round buttons: one per section this island offers, when it offers several. Every section of the
+    // registry has a button that counts itself in while it is offered; the column lays out those shown.
+    Column {
+        id: buttons
+
+        property int count: 0
+        readonly property bool several: count > 1
+        readonly property real size: Theme.component.island.buttonSize
+        // The free side: an island at the end has its buttons before it, one at the start after it.
+        readonly property real at: island.fromStart ? island.openX + island.openWidth + Theme.component.island.buttonGap
+            : island.openX - Theme.component.island.buttonGap - size
+
+        objectName: "buttons"
+        anchors.left: parent.left
+        anchors.leftMargin: island.lead(at, size)
+        y: island.placement === LiveIsland.Top ? island.openY : island.openY + island.openHeight - height
+        spacing: Theme.component.island.buttonPitch - size
+        visible: island.opened && several
+        opacity: island.settled
+
+        Repeater {
+            model: island.order
+
+            Rectangle {
+                id: button
+
+                required property string modelData
+                readonly property bool offered: !island.central && island.offers(modelData)
+                readonly property bool current: island.section === modelData
+                property bool counted: false
+                property string accessibleName: island.nameOf(modelData)
+
+                function choose() {
+                    island.choose(modelData)
+                }
+
+                function count(on) {
+                    if (on === counted)
+                        return
+                    counted = on
+                    buttons.count += on ? 1 : -1
+                }
+
+                onOfferedChanged: count(offered)
+                Component.onCompleted: count(offered)
+                Component.onDestruction: count(false)
+
+                objectName: "button-" + modelData
+                visible: offered && buttons.several
+                width: buttons.size
+                height: buttons.size
+                radius: height >> 1
+                color: Theme.color.island.bg
+                border.width: activeFocus ? Theme.component.barPanel.border.width + Theme.component.barPanel.border.width
+                    : Theme.component.barPanel.border.width
+                border.color: activeFocus ? Theme.color.island.focus
+                    : current ? Theme.color.island.lineStrong : Theme.color.island.line
+                activeFocusOnTab: true
+
+                Accessible.role: Accessible.Button
+                Accessible.name: accessibleName
+                Accessible.onPressAction: choose()
+                Keys.onReturnPressed: choose()
+                Keys.onSpacePressed: choose()
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: parent.radius
+                    color: Theme.color.island.hover
+                    visible: buttonHover.hovered
+                }
+
+                Icon {
+                    anchors.centerIn: parent
+                    name: island.iconOf(button.modelData)
+                    size: Icon.M
+                    color: button.current ? Theme.color.island.primary : Theme.color.island.secondary
+                }
+
+                HoverHandler { id: buttonHover }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: button.choose()
+                }
             }
         }
     }

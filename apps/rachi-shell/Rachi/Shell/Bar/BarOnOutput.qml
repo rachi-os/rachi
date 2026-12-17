@@ -59,9 +59,52 @@ Item {
         return rect === null ? null : Qt.rect(rect.x, rect.y + lift, rect.width, rect.height)
     }
 
-    function offered(section) {
-        return place.bar !== null && place.bar.kind === BarPanel.Islands && place.sections !== null
-            && typeof place.sections === "object" && place.sections.entries[section] !== undefined
+    readonly property bool known: sections !== null && typeof sections === "object" && Array.isArray(sections.order)
+
+    // The homes that are on the bar now (`BarPanel.homes`), as of the last press, and the sections the centre
+    // holds with them: those at home there and those whose home is not on the bar (D-007), id to their place
+    // in the order of the registry. Each section says for itself where it is; nothing walks the list.
+    property var present: ({})
+    property var central: ({})
+
+    Instantiator {
+        model: place.known ? place.sections.order : []
+        delegate: QtObject {
+            required property string modelData
+            required property int index
+            readonly property var entry: place.sections.entries[modelData]
+            readonly property bool here: entry === undefined || entry.home === "center" || place.present[entry.home] !== true
+            property bool counted: false
+
+            function list(on) {
+                if (on === counted)
+                    return
+                counted = on
+                const next = Object.assign({}, place.central)
+                if (on)
+                    next[modelData] = index
+                else
+                    delete next[modelData]
+                place.central = next
+            }
+
+            onHereChanged: list(here)
+            Component.onCompleted: list(here)
+            Component.onDestruction: list(false)
+        }
+    }
+
+    // What a press on the island at home under `home` opens: the section it names when that one is there,
+    // else the first registered section that is; nothing when the island has none.
+    function choice(home, section) {
+        if (home === "" || !place.known)
+            return ""
+        const entry = place.sections.entries[section]
+        if (home !== "center")
+            return entry !== undefined && entry.home === home ? section : place.sections.firstOf[home] ?? ""
+        const places = Object.values(place.central)
+        return place.central[section] !== undefined ? section
+            : places.length > 0 ? place.sections.order[Math.min.apply(null, places)] : ""
     }
 
     // What was asked for while the island's surface had no size yet: the compositor gives it one a moment
@@ -79,29 +122,34 @@ Item {
         }
         place.waiting = null
         place.aim(lane, index)
-        place.island.home = place.island.placeOf(section)
         place.opened = lane + " " + index
         return place.island.show(section)
     }
 
-    // Puts the closed island of the surface where the island `lane`, `index` of the bar is.
+    // Puts the closed island of the surface where the island `lane`, `index` of the bar is, and makes it
+    // that island: its home, and the homes that are on the bar.
     function aim(lane, index) {
         place.island.snap()
         place.island.lane = lane === BarPanel.Start ? LiveIsland.Start : lane === BarPanel.Center ? LiveIsland.Center : LiveIsland.End
         place.island.placement = measure.edge === "bottom" ? LiveIsland.Bottom : LiveIsland.Top
         place.island.origin = place.origin(lane, index)
+        place.island.present = place.present
+        place.island.home = place.bar.islandHome(lane, index)
     }
 
-    // A press on an island of the bar: it opens `section` there, closes when it is the open one, and takes
-    // the place of another open island. Answers whether something opened or closed.
+    // A press on an island of the bar: it opens `section` there, or the first section at home in that island
+    // when `section` is not (see `choice`), closes when it is the open one, and takes the place of another
+    // open island. Answers whether something opened or closed.
     function toggle(lane, index, section) {
-        if (!place.offered(section))
+        if (place.bar === null || place.bar.kind !== BarPanel.Islands)
             return false
-        if (place.opened === lane + " " + index && place.island !== null && place.island.opened) {
+        place.present = place.bar.homes()
+        const wanted = place.choice(place.bar.islandHome(lane, index), section)
+        if (wanted !== "" && place.opened === lane + " " + index && place.island !== null && place.island.opened) {
             place.island.shut()
             return true
         }
-        return place.open(lane, index, section)
+        return wanted !== "" && place.open(lane, index, wanted)
     }
 
     function put() {
@@ -153,7 +201,6 @@ Item {
 
         LiveIsland {
             registry: place.sections
-            present: ({ center: true, end: true, agents: true })
             accessibleName: I18n.t("bar-island-name")
             // A press beside the island goes through its surface to what is below, so it is never seen here.
             // What is seen is the keyboard leaving: the surface has it from the first press inside the island

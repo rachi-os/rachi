@@ -9,6 +9,8 @@ QtObject {
 
     property var order: []
     property var entries: ({})
+    // The first section registered for each home: what an island opens when it is not told which.
+    property var firstOf: ({})
 
     function has(id) {
         return entries[id] !== undefined
@@ -23,6 +25,24 @@ QtObject {
         added[id] = { name: name, icon: icon, home: home, content: content }
         entries = Object.assign({}, entries, added)
         order = order.concat([id])
+        lead(home, id)
         return true
+    }
+
+    function lead(home, id) {
+        if (firstOf[home] !== undefined)
+            return
+        const first = {}
+        first[home] = id
+        firstOf = Object.assign({}, firstOf, first)
+    }
+
+    // Another name for a registered section: the catalog has changed.
+    function rename(id, name) {
+        if (!has(id))
+            return
+        const renamed = {}
+        renamed[id] = Object.assign({}, entries[id], { name: name })
+        entries = Object.assign({}, entries, renamed)
     }
 }

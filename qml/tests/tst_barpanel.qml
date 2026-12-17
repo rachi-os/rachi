@@ -166,9 +166,23 @@ GeometryCase {
         const first = bar.islandRect(BarPanel.Start, 0)
         mouseClick(bar, center.x + 4, center.y + center.height / 2)
         compare(pressed, [], "no group opens yet")
+        compare(bar.homes(), ({}), "no island opens")
         centerGroup.opens = true
         centerGroup.section = "clock"
+        centerGroup.home = "center"
         centerGroup.accessibleName = "Open the clock"
+        // The islands that open and are drawn now, by the id each is at home under.
+        compare(bar.homes(), ({ center: true }))
+        compare(bar.islandHome(BarPanel.Center, 0), "center")
+        compare(bar.islandHome(BarPanel.Start, 0), "")
+        const wide = [clock.width, date.width]
+        clock.width = 0
+        date.width = 0
+        tryCompare(bar.islandItem(BarPanel.Center, 0), "width", 0)
+        compare(bar.homes(), ({}), "an island with nothing to show is not on the bar")
+        clock.width = wide[0]
+        date.width = wide[1]
+        tryVerify(() => bar.islandItem(BarPanel.Center, 0).width > 0)
         wait(600) // not the second half of a double click
         mouseClick(bar, center.x + 4, center.y + center.height / 2)
         mouseClick(bar, first.x + 2, first.y + first.height / 2)

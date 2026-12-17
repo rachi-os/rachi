@@ -85,10 +85,10 @@ GeometryCase {
 
     function test_texts_come_from_the_catalog_and_follow_the_language() {
         compare(gallery.titleText, "Rachi.Ui gallery")
-        compare(gallery.countText, "5 pages")
+        compare(gallery.countText, "7 pages")
         speak("ru")
         compare(gallery.titleText, "Галерея Rachi.Ui")
-        compare(gallery.countText, "5 страниц")
+        compare(gallery.countText, "7 страниц")
     }
 
     function test_the_count_follows_the_pages_in_plural() {

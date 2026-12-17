@@ -9,5 +9,7 @@ ListModel {
     ListElement { component: "Icon"; page: "IconPage.qml" }
     ListElement { component: "BarPanel"; page: "BarPanelPage.qml" }
     ListElement { component: "LiveIsland"; page: "LiveIslandPage.qml" }
+    ListElement { component: "IslandToggle"; page: "IslandTogglePage.qml" }
+    ListElement { component: "IslandLevel"; page: "IslandLevelPage.qml" }
     ListElement { component: "Badge"; page: "BadgePage.qml" }
 }

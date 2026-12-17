@@ -34,6 +34,10 @@
       "sha256": "bca87097b30b930e3e40b27419f12bb21e6055c87069d26989285caa9795ae59",
       "directional": false
     },
+    "bluetooth": {
+      "sha256": "d001e18769836eb80b47c0f744bda5ec96a50ae23b9f70256cdb9c9aa4665126",
+      "directional": false
+    },
     "bot": {
       "sha256": "2dd5c7b84573075a26cbf7543ab090ab5cb7d4cf595be25bd78b41e84cceb4ab",
       "directional": false

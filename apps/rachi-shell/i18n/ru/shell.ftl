@@ -51,3 +51,15 @@ bar-island-name = Остров
 bar-island-agents-name = Раскрыть агентов
 bar-island-center-name = Раскрыть остров
 bar-island-end-name = Раскрыть управление
+
+# D-007: the open island. Its close button, the sections of the end island and what is in them.
+island-close = Закрыть
+island-controls-name = Управление
+island-sound-name = Звук программ
+island-wifi = Wi-Fi
+island-wifi-on-name = Wi-Fi, { $network }
+island-bluetooth = Bluetooth
+island-volume-name = Громкость
+island-controls-empty = Здесь пока нечем управлять
+island-sound-program-name = Громкость: { $program }
+island-sound-empty = Ни одна программа не играет звук

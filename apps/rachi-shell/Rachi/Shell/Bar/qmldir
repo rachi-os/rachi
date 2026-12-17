@@ -14,3 +14,6 @@ MicrophoneModule 1.0 MicrophoneModule.qml
 MediaModule 1.0 MediaModule.qml
 AgentsModule 1.0 AgentsModule.qml
 IslandSections 1.0 IslandSections.qml
+ShellSections 1.0 ShellSections.qml
+ControlsSection 1.0 ControlsSection.qml
+SoundSection 1.0 SoundSection.qml

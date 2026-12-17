@@ -54,6 +54,7 @@ BarPanel {
         BarPanel.Group {
             opens: true
             section: "agents"
+            home: "agents"
             accessibleName: I18n.t("bar-island-agents-name")
             AgentsModule {
                 id: agentsUsage
@@ -79,6 +80,7 @@ BarPanel {
         BarPanel.Group {
             opens: true
             section: "music"
+            home: "center"
             accessibleName: I18n.t("bar-island-center-name")
             ClockModule {
                 id: clock
@@ -111,6 +113,7 @@ BarPanel {
         BarPanel.Group {
             opens: true
             section: "controls"
+            home: "end"
             accessibleName: I18n.t("bar-island-end-name")
             MicrophoneModule {
                 id: microphone

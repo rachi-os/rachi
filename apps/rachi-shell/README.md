@@ -16,10 +16,10 @@ this directory is QML.
 | `Rachi/Shell/Theme/ThemeFill.qml` | generated from the schema of `crates/rachi-theme`: `fill(flat)`, one assignment per property of `Theme`. Not edited by hand |
 | `Rachi/Shell/I18n/I18nHost.qml` | the module `Rachi.Shell.I18n`, a host adapter (in `HOST_ADAPTERS`): runs `rachi i18n show`, fills the `I18n` singleton of `Rachi.Ui`; see "The i18n host" |
 | `Rachi/Shell/Surfaces/SurfaceHost.qml`, `BarSurface.qml` | the module `Rachi.Shell.Surfaces`: the shell's side of `Rachi.Ui.Surfaces`. `SurfaceHost` registers itself as the host of window surfaces; `Surfaces.bar(output, edge, reserved, content)` then gives a `BarSurface`: a layer-shell surface (layer `top`, namespace `rachi-bar`) along the top or bottom edge of one output, `reserved` pixels thick with an exclusive zone of that size, `content` created inside it. `shell.qml` asks it for the bar of every output. `Surfaces.island(output, edge, content)` gives an `IslandSurface` (D-007): a layer-shell surface over the whole output (layer `top`, namespace `rachi-island`), above the windows, with nothing reserved, keyboard on demand, and input only inside the `shapes` of its content; a press anywhere else reaches what is below |
-| `tests/bar-shell-probe.qml` | a test entry, not the shell: the bar as `shell.qml` places it, over fixed data, one line per bar with what it shows; with `RACHI_PROBE_OPEN` it registers placeholder sections and says when an island opens and closes; run by `scripts/tests/bar-shell-test.sh` in a headless sway |
+| `tests/bar-shell-probe.qml` | a test entry, not the shell: the bar as `shell.qml` places it, over fixed data, one line per bar with what it shows; with `RACHI_PROBE_OPEN` its bars have the sections of the shell over the fixed data (which do what is asked of them and say it) and a placeholder for the centre, and it says when an island opens and closes; run by `scripts/tests/bar-shell-test.sh` in a headless sway |
 | `tests/sources-probe.qml` | the config of the source tests in `crates/rachi-ipc/tests/shell_adapter.rs`: the sources that listen to a daemon, one line per change |
 | `tests/bar-probe.qml` | a test entry, not the shell: one bar surface per output through `Surfaces.bar`; run by `scripts/tests/bar-surface-test.sh` in a headless sway |
-| `i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`; spec 23.1). `shell-name`; `badge-over-max`, which `Rachi.Ui.Badge` asks its host for; and the `bar-*` texts: the accessible names of the bar and of its modules, the formats of the clock and the date, the percent and the agent limits |
+| `i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`; spec 23.1). `shell-name`; `badge-over-max`, which `Rachi.Ui.Badge` asks its host for; and the `bar-*` texts: the accessible names of the bar and of its modules, the formats of the clock and the date, the percent and the agent limits; and the `island-*` texts: the close button of an open island, the names of its sections and of their controls |
 | `tests/i18n-probe.qml` | the config of `tools/rachi/tests/shell_i18n.rs`: the i18n host and one line per catalog loaded or refused |
 | `tests/theme-probe.qml` | the config of `tools/rachi/tests/shell_theme.rs`: the theme host and one line per theme loaded or refused |
 | `tests/plugins-probe.qml` | the config of `tools/rachi/tests/shell_plugins.rs`: the plugin host and one line per generation |
@@ -64,10 +64,24 @@ Rules every module follows (`BarEntry` is their base):
   on its island, a press on the bar beside it, a press on a window (its surface loses the keyboard), a
   change of the look, and with its output. Escape and the press on a window work once the island has the
   keyboard, which the compositor gives at the first press inside it, not when it opens. The sections come from an `IslandSections` registry
-  (`register(id, name, icon, home, content)`); the registry of `shell.qml` is empty, so today a press opens
-  nothing. For the tests only, `RACHI_SHELL_TEST_SECTIONS=1` in the environment of the shell makes `shell.qml`
-  register one empty section for the centre; `scripts/tests/bar-shell-test.sh` and the VM scenario of the
-  island set it for their own shell, and no unit, package or image does. The workspaces keep their own presses.
+  (`register(id, name, icon, home, content)`; `home` is the island a section belongs to). `ShellSections` is
+  the registry of `shell.qml`: `controls` and `volume`, both at home in the end island, over the sources of
+  the bar. An island opens the section its press names, or the first one at home in it; while the home island
+  of a section is not on the bar (it has nothing to show), the central island opens it instead. An open side
+  island with several sections has their round buttons in a column beside it; a press on one swaps the
+  section in place.
+- The sections (D-007). `ControlsSection`: the Wi-Fi switch with the name of the network in use, the Bluetooth
+  switch, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
+  there only while its source has the thing (a Wi-Fi device, an adapter, an output, a playing stream); with
+  none, one line says so. A press asks the source and the control follows the source, so nothing else of the
+  island changes. Not there, because the shell has no source or no program for them yet: do not disturb
+  (`rachi-notifyd` has `notify.set_dnd`, but no unit starts it in the session and `rachi bar show` names no
+  socket for it), the night light (`rachi nightlight` is not written), a screenshot (`rachi-capture` is not
+  written), the settings (`rachi-hub` is not written), the brightness (nothing reads or sets a backlight),
+  and the whole section `system` (processor, memory, temperature, network rate: nothing reads them; QML may
+  hold no system path, so it needs a command of `rachi` or a source in Rust, polled only while the section
+  is open).
+  The workspaces keep their own presses.
 - Colours are roles of `BarInks`, which `ShellBar` holds once and hands to every module; no module names a
   colour of the theme.
 - Every module has an accessible name from the catalogs (`bar-*-name`).
@@ -93,10 +107,12 @@ left out with one line in the log, and the others work. Each has `available` and
 | `LayoutSource` | `rachi-inputd`, topic `input.layout` on the system socket | pushed |
 | `AgentsSource` | `agentctl daemon`, topic `agentctl.status` on `$XDG_RUNTIME_DIR/rachi/agentctl.sock`: the weekly window of the account in use | pushed |
 | `BatterySource` | Quickshell `UPower`, the display device when it is a battery | signals of UPower |
-| `VolumeSource` | Quickshell `Pipewire`, the default output | events of PipeWire |
+| `VolumeSource` | Quickshell `Pipewire`, the default output; `set(percent)` asks it for a volume, at most 100 | events of PipeWire |
 | `MicrophoneSource` | Quickshell `Pipewire`: whether a stream records | events of PipeWire |
 | `MediaSource` | Quickshell `Mpris`: the player that started playing last | signals of MPRIS |
-| `NetworkSource` | Quickshell `Networking` (NetworkManager) | signals of NetworkManager |
+| `NetworkSource` | Quickshell `Networking` (NetworkManager): the connection, the Wi-Fi devices, whether Wi-Fi is on; `setWifi(on)` switches it | signals of NetworkManager |
+| `BluetoothSource` | Quickshell `Bluetooth` (bluez), the default adapter; `set(on)` switches it. Read by the sections only | signals of bluez |
+| `ProgramsSource` | Quickshell `Pipewire`: the playback streams, by program; `set(percent)` on a stream. Read by the sections only | events of PipeWire |
 
 Nothing is polled. The one repeated action is the adapter's reconnection to a daemon that is not there (see "The
 adapter"). The paths of the three sockets come from `rachi bar show` (`sources`), so no path is written in QML;
@@ -186,7 +202,8 @@ priorities) and `qml/tests/tst_shell_bar_outputs.qml` (a bar per output over a f
 `scripts/qmltest.sh`. `crates/rachi-ipc/tests/shell_adapter.rs` runs the sources that listen to a daemon under Quickshell
 against real `rachi-ipc` servers. `scripts/tests/bar-shell-test.sh` (part of `scripts/tests/run.sh`) puts the bar and then
 `shell.qml` itself on two outputs of a headless sway, with nothing of the machine's session in reach; it also opens
-and closes an island there with placeholder sections, by timer and by a virtual pointer and keyboard. The sources over
+and closes an island there, by timer and by a virtual pointer and keyboard: the end island with the real sections over
+fixed data, and in `shell.qml` the central island, which holds the controls while no service gives the end island anything to show. The sources over
 UPower, PipeWire, MPRIS and NetworkManager are loaded there with those services out of reach; against the services
 themselves they are NOT RUN outside the VM.
 `shell.qml` on the compositor of the system is loaded in the VM: `boots_to_session` (`crates/rachi-vmtest/tests/shell.rs`), and `shell_smoke` and `two_outputs_are_listed_by_wm_outputs` (`tests/surfaces.rs`): one surface on every output, also on one plugged in later, back after the shell is killed, and the session kept when the shell or a plugin service dies.

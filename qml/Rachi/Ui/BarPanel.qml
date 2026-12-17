@@ -25,8 +25,10 @@ Item {
         property bool tight: false
         // D-007: a press on this island is reported (`islandPressed`) with `section`, the one it opens;
         // `accessibleName` is what the button it then is says.
+        // `home` is the id this island is at home under for the sections (D-007: `center`, `end`, ...).
         property bool opens: false
         property string section
+        property string home
         property string accessibleName
     }
 
@@ -103,6 +105,17 @@ Item {
 
     function bandLook() {
         return { color: panel.band.fill, radius: panel.band.corner, border: panel.band.edge }
+    }
+
+    // The id the island `lane`, `index` is at home under, when it opens and is drawn now; else nothing.
+    function islandHome(lane, index) {
+        const island = islandItem(lane, index)
+        return island && island.onBar ? island.group.home : ""
+    }
+
+    // The islands that open and are drawn now, id to true: the homes that are on the bar.
+    function homes() {
+        return Object.assign({}, startLane.homes(), centerLane.homes(), endLane.homes())
     }
 
     function islandItem(lane, index) {
@@ -219,6 +232,7 @@ Item {
         required property int index
         readonly property Group group: modelData as Group
         readonly property bool opens: group !== null && group.opens && drawn
+        readonly property bool onBar: opens && width > 0 && group.home !== ""
         // An island that is no button says nothing: it is left out of the accessible tree.
         property string unnamed
         readonly property string accessibleName: group ? group.accessibleName : unnamed
@@ -313,6 +327,16 @@ Item {
                 inner += width > 0 ? width + lane.bar.separation : 0
             }
             return inner > 0 ? inner - lane.bar.separation : 0
+        }
+
+        function homes() {
+            const found = {}
+            for (let index = 0; index < islands.count; index++) {
+                const island = islandAt(index)
+                if (island && island.onBar)
+                    found[island.group.home] = true
+            }
+            return found
         }
 
         function hidden() {

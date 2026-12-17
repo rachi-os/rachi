@@ -9,3 +9,5 @@ VolumeSource 1.0 VolumeSource.qml
 MicrophoneSource 1.0 MicrophoneSource.qml
 MediaSource 1.0 MediaSource.qml
 NetworkSource 1.0 NetworkSource.qml
+BluetoothSource 1.0 BluetoothSource.qml
+ProgramsSource 1.0 ProgramsSource.qml

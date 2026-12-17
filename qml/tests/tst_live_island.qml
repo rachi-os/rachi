@@ -247,6 +247,89 @@ TestCase {
         tryCompare(island, "moving", false, 2000)
     }
 
+    // D-007: an open island with several sections has their round buttons in a column at its free side: 44 px,
+    // 12 px from the island, 54 px from centre to centre. A press shows that section in place; the island stays.
+    function test_round_buttons_lead_to_the_sections_of_this_island() {
+        island.lane = LiveIsland.End
+        island.home = "end"
+        island.origin = Qt.rect(1700, 8, 200, 32)
+        verify(island.show("controls"))
+        const column = findChild(island, "buttons")
+        compare(column.count, 3)
+        compare(island.shapes.length, 2)
+        compare(island.shapes[1], column)
+        const first = findChild(island, "button-controls")
+        const second = findChild(island, "button-volume")
+        const third = findChild(island, "button-system")
+        const at = item => item.mapToItem(island, 0, 0)
+        compare(first.width, 44)
+        compare(first.height, 44)
+        compare(first.radius, 22)
+        // The column lays its buttons out before the next frame.
+        tryCompare(column, "height", 54 + 54 + 44)
+        compare(at(first).x, island.surface.x - 12 - 44)
+        compare(at(first).y, island.surface.y)
+        compare(at(second).y - at(first).y, 54)
+        compare(at(third).y - at(second).y, 54)
+        compare(column.width, 44)
+        compare(column.height, 54 + 54 + 44)
+        compare(first.Accessible.role, Accessible.Button)
+        compare(first.Accessible.name, "Controls")
+        compare(second.Accessible.name, "Volume")
+        verify(first.current)
+        verify(!second.current)
+        verify(first.activeFocusOnTab)
+        const made = findChild(island, "toggle")
+        mouseClick(second)
+        compare(island.section, "volume")
+        verify(island.opened)
+        compare(island.progress, 1)
+        verify(second.current)
+        verify(!first.current)
+        compare(findChild(island, "title").text, "Volume")
+        third.forceActiveFocus()
+        keyClick(Qt.Key_Return)
+        compare(island.section, "system")
+        mouseClick(first)
+        compare(island.section, "controls")
+        // Mirrored, the free side is the other one.
+        island.origin = Qt.rect(20, 8, 200, 32)
+        root.mirrored = true
+        compare(island.surface.x, 20)
+        compare(at(first).x, island.surface.x + island.surface.width + 12)
+        root.mirrored = false
+        island.shut()
+        compare(column.count, 3)
+        verify(!column.visible)
+    }
+
+    function test_an_island_with_one_section_and_the_centre_have_no_round_buttons() {
+        island.registry = two
+        island.lane = LiveIsland.End
+        island.home = "end"
+        island.origin = Qt.rect(1700, 8, 200, 32)
+        verify(island.show("volume"))
+        const column = findChild(island, "buttons")
+        compare(column.count, 1)
+        verify(!column.several)
+        verify(!column.visible)
+        verify(!findChild(island, "button-volume").visible)
+        compare(island.shapes.length, 1)
+        island.shut()
+        island.registry = seven
+        island.lane = LiveIsland.Center
+        island.home = "center"
+        island.origin = Qt.rect(900, 8, 120, 32)
+        verify(island.show("music"))
+        compare(findChild(island, "buttons").count, 0, "the buttons of the centre are not built yet")
+        compare(island.shapes.length, 1)
+    }
+
+    function test_the_edge_of_a_round_button_holds_contrast() {
+        verify(contrast(over(Theme.color.island.lineStrong, Theme.color.island.bg), Theme.color.island.bg) >= 3)
+        verify(contrast(Theme.color.island.secondary, Theme.color.island.bg) >= 4.5)
+    }
+
     function test_the_focus_goes_in_and_comes_back() {
         verify(elsewhere.activeFocus)
         verify(island.show("music"))

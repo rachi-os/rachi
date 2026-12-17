@@ -5,13 +5,15 @@
 #  1. apps/rachi-shell/tests/bar-shell-probe.qml: the bar as shell.qml places it, over fixed data. A bar on
 #     each of two outputs with every module, the zone kept free; a bar for an output plugged in later, gone
 #     with it; the settings (fixed, floating, bottom, s, l); one source or several taken away; the quiet bar;
-#     an island opened and closed on its own surface with the zone unchanged (D-007), then the same by a
-#     pointer and a keyboard the script gives the compositor (scripts/tests/virtual-input.py) with the window
-#     of a program below: a press opens, a press inside changes nothing, a press on the window, Escape and a
-#     press on the bar close, a press on another island opens that one.
+#     an island opened and closed on its own surface with the zone unchanged (D-007), then the end island
+#     and its sections by a pointer and a keyboard the script gives the compositor
+#     (scripts/tests/virtual-input.py) with the window of a program below: a press opens, a press inside
+#     changes nothing, a press on the window, Escape and a press on the bar close, a switch and a level ask
+#     their source and leave the island as it is, a round button swaps the section, a press on another island
+#     opens that one.
 #  2. apps/rachi-shell/shell.qml itself, with a stand-in `rachi` that prints prepared answers: the bar on both
 #     outputs where the settings say, with every real source out of reach, and no error of QML; a press on
-#     an island opens nothing, and with the test sections of shell.qml it opens an island surface.
+#     the central island opens the controls there, because the end island has nothing to show.
 # The theme is the base of qml/gallery/fixtures/theme, the texts are apps/rachi-shell/i18n. With
 # RACHI_BAR_PICTURES=<dir> (and grim) a picture of each case is written there. sway stands in for a compositor
 # with layer-shell; the shell's own compositor is checked in the VM. Without sway, quickshell or python3 it
@@ -266,10 +268,12 @@ expect "island: no error of QML" "$(qml_errors)" ""
 stop_shell
 
 # The same by a pointer and a keyboard of the compositor, on the real surfaces, with the window of a program
-# below. A press on the closed island opens it and its surface has the keyboard; a press inside changes
-# nothing; a press on the window goes past the island's surface (its input region is the island only), the
-# window takes the keyboard and the island closes; Escape closes; a press on the bar beside it closes; a
-# press on another island opens that one.
+# below, on the end island and its real sections over the fixed data. A press on the closed island opens
+# "controls" in its place and a press inside gives its surface the keyboard and changes nothing; a press on
+# the window goes past the island's surface (its input region is the island and its round buttons only), the
+# window takes the keyboard and the island closes; Escape closes; a press on the bar beside it closes. A
+# press on a switch or a level asks its source and leaves the island as it is; the round button of "sound"
+# swaps the section in place; a press on another island opens that one.
 start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer
 until_holds 100 rects_are "$kept"
 start_input
@@ -287,37 +291,62 @@ island_last() {
 until_lines() {
     until_holds 50 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-1 $1' '$work/shell.log')\" -ge $2 ]"
 }
+asked() {
+    grep 'PROBE asked' "$work/shell.log" | sed 's/.*PROBE asked //' | tr '\n' ',' 
+}
+controls='island HEADLESS-1 open 400x166 at 872,8'
 pause 0.5
 act press 46 24
 pause 0.3
 expect "pointer: a workspace keeps its press" "$(grep -c 'PROBE focus 2' "$work/shell.log")" 1
-act press 640 24
+act press 1100 24
 until_lines open 1
-expect "pointer: a press on the closed island opens it" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 560x156 at 360,8"
-act press 640 120
+expect "pointer: a press on the end island opens the controls in its place" "$(island_last 'island HEADLESS-1')" "$controls"
+act press 960 30
 pause 0.5
 expect "pointer: a press inside the open island leaves it open" "$(island_lines open) $(island_lines closed)" "1 1"
 expect "pointer: its surface has the keyboard" "$(island_last 'focus HEADLESS-1')" "focus HEADLESS-1 true"
+picture island-controls HEADLESS-1
 act press 200 500
 until_lines closed 2
 expect "pointer: a press on the window beside it closes it" "$(island_lines closed) $(island_last 'focus HEADLESS-1')" "2 focus HEADLESS-1 false"
-act press 640 24
+act press 1100 24
 until_lines open 2
-act press 640 120
+act press 960 30
 pause 0.3
 act escape
 until_lines closed 3
 expect "pointer: Escape closes it" "$(island_lines closed)" 3
-act press 640 24
+act press 1100 24
 until_lines open 3
 act press 300 24
 until_lines closed 4
 expect "pointer: a press on the bar beside it closes it" "$(island_lines closed)" 4
-act press 640 24
-until_lines open 4
+# The controls: Wi-Fi is the first switch, Bluetooth the second, the volume the level under them; the
+# presses on the levels land on the middle of their tracks.
 act press 1100 24
-until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 400x' '$work/shell.log'"
-expect "pointer: a press on another island opens that one in its place" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 400x156 at 872,8"
+until_lines open 4
+act press 937 76
+act press 1019 76
+act press 1060 142
+pause 0.5
+expect "pointer: a switch and a level ask their sources" "$(asked)" "wifi false,bluetooth true,volume 50,"
+expect "pointer: and the island stays as it was" "$(island_lines open) $(island_lines closed) $(island_last 'island HEADLESS-1')" "4 4 $controls"
+picture island-controls-changed HEADLESS-1
+# The round buttons stand before the island: the second one is the sound of programs.
+act press 838 84
+until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 400x162' '$work/shell.log'"
+expect "pointer: a round button swaps the section in place" "$(island_lines closed) $(island_last 'island HEADLESS-1')" "4 island HEADLESS-1 open 400x162 at 872,8"
+act press 1091 103
+pause 0.5
+expect "pointer: the level of a program asks its stream" "$(asked)" "wifi false,bluetooth true,volume 50,Browser 50,"
+picture island-sound HEADLESS-1
+act press 838 30
+until_holds 50 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-1 open 400x166' '$work/shell.log')\" -ge 5 ]"
+expect "pointer: and back to the controls" "$(island_last 'island HEADLESS-1')" "$controls"
+act press 640 24
+until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 560x' '$work/shell.log'"
+expect "pointer: a press on another island opens that one in its place" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 560x156 at 360,8"
 expect "pointer: the zone is the same" "$(rects)" "$kept"
 expect "pointer: no error of QML" "$(qml_errors)" ""
 stop_input
@@ -375,10 +404,11 @@ pause 0.3
 expect "shell.qml: a refused bar command leaves the defaults" "$(rects)" "$kept"
 expect "shell.qml: and says so once" "$(grep -c 'the bar keeps its defaults' "$work/shell.log")" 1
 
-# The shell registers no section: a press on the centre island opens nothing. With RACHI_SHELL_TEST_SECTIONS=1
-# in its environment (the VM scenario of the island sets it; nothing else does) the same press opens an
-# island surface, and Escape after a press inside closes it. sway lists no layer surfaces, so the surfaces
-# are counted in what the shell itself asks of the compositor (WAYLAND_DEBUG): one request per surface made.
+# The sections of shell.qml itself. No service of the machine is in reach, so the end island has nothing to
+# show and is not on the bar: its sections are offered by the centre (D-007). A press on the central island
+# opens an island surface, a press inside keeps it, Escape closes it. sway lists no layer surfaces, so the
+# surfaces are counted in what the shell itself asks of the compositor (WAYLAND_DEBUG): one request per
+# surface made.
 island_surfaces() {
     grep -c 'get_layer_surface(.*"rachi-island"' "$work/shell.log"
 }
@@ -390,21 +420,14 @@ start_shell "$repo/apps/rachi-shell" WAYLAND_DEBUG=client
 until_holds 150 rects_are "$kept"
 pause 0.5
 start_input
-act press 640 24
-pause 1
-expect "shell.qml: the bars are asked for and counted" "$(grep -c 'get_layer_surface(.*"rachi-bar"' "$work/shell.log")" 2
-expect "shell.qml: a press on an island opens nothing" "$(island_surfaces) $(qml_errors)" "0 "
-stop_input
-stop_shell
-start_shell "$repo/apps/rachi-shell" WAYLAND_DEBUG=client RACHI_SHELL_TEST_SECTIONS=1
-until_holds 150 rects_are "$kept"
-pause 0.5
-start_input
+expect "shell.qml: every source could be made" "$(grep 'is left out' "$work/shell.log" | cut -c1-300)" ""
+expect "shell.qml: the bars are asked for and counted" "$(grep -c 'get_layer_surface(.*"rachi-bar"' "$work/shell.log") $(island_surfaces)" "2 0"
 act press 640 24
 until_holds 50 island_surfaces_are 1
-expect "shell.qml: with the test sections the press opens an island surface" "$(island_surfaces)" 1
+expect "shell.qml: a press on the central island opens an island surface" "$(island_surfaces)" 1
 expect "shell.qml: the zone is unchanged under it" "$(rects)" "$kept"
-act press 640 120
+picture shell-qml-island HEADLESS-1
+act press 640 40
 pause 0.5
 expect "shell.qml: a press inside keeps it" "$(island_surfaces)" 1
 act escape

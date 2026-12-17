@@ -151,6 +151,33 @@ TestCase {
         compare(fake.islandsAsked, 1)
     }
 
+    QtObject {
+        id: onlyTheClock
+        property var clock: QtObject { property bool available: true; property date now: new Date(2026, 11, 16, 14, 32, 0) }
+    }
+
+    // D-007: while the home island of a section is not on the bar, the centre offers it; an island pressed
+    // whose own section is not registered opens the first one that is at home there.
+    function test_the_centre_offers_the_sections_of_an_island_that_is_not_on_the_bar() {
+        const registry = sections(["controls", "agents"])
+        const bare = place({ output: { name: "A" }, sections: registry, sources: onlyTheClock })
+        wait(0)
+        compare(bare.surface.item.homes(), ({ center: true }))
+        bare.surface.item.islandPressed(BarPanel.Center, 0, "music")
+        compare(openOn(bare), "controls@" + LiveIsland.Center)
+        compare(bare.island.home, "center")
+        verify(bare.island.offers("agents"), "and the other one whose island is absent")
+        const full = place({ output: { name: "B" }, sections: sections(["controls"]) })
+        wait(0)
+        // The island of the agents is text only and has no width where no font is installed: not asked here.
+        verify(full.surface.item.homes().center === true)
+        verify(full.surface.item.homes().end === true)
+        verify(!full.toggle(BarPanel.Center, 0, "music"), "every section is in its own island: the centre has none")
+        full.surface.item.islandPressed(BarPanel.End, 1, "sound")
+        compare(openOn(full), "controls@" + LiveIsland.End, "the first section at home in the pressed island")
+        compare(full.island.home, "end")
+    }
+
     function test_a_press_on_the_bar_opens_and_fixed_never_does() {
         const registry = sections(["music", "controls", "agents"])
         const made = place({ output: { name: "A" }, sections: registry })
@@ -201,6 +228,9 @@ TestCase {
     QtObject {
         id: fakeSources
         property var clock: QtObject { property bool available: true; property date now: new Date(2026, 11, 16, 14, 32, 0) }
+        // Something for the end island and for the island of the agents to show, so that both are on the bar.
+        property var volume: QtObject { property bool available: true; property real percent: 45; property bool muted: false }
+        property var agents: QtObject { property bool available: true; property string name: "Claude"; property real percent: 13; property real resetsAt: NaN }
         property var desktop: QtObject {
             property bool available: true
             property var workspaces: [{ id: 1, name: null, output: "A", active: true, windows: [] }, { id: 2, name: null, output: "B", active: true, windows: [] }, { id: 3, name: null, output: "B", active: false, windows: [] }]

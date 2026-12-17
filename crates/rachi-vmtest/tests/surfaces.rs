@@ -31,20 +31,20 @@
 //! opened: there is no zone to measure.
 //!
 //! The island (D-007), with `rachi`, on the same machine and the same two
-//! windows: the shell is started once with `RACHI_SHELL_TEST_SECTIONS=1` in
-//! the environment of the user's service manager, which makes it register
-//! an empty section for the centre (a normal session has none, so there a
-//! press opens nothing). The machine's pointer presses the central island
-//! of an output: a layer surface of the namespace `rachi-island` appears on
-//! that output and the tiles keep their height. A press inside keeps it;
-//! Escape after it closes it; a press on a window after a press inside
-//! closes it; an island pressed on the other output is the only one there.
-//! What Escape and a press on a window do to an island that was never
-//! pressed inside is printed and not asserted: the compositor decides who
-//! has the keyboard then. The pointer is the hypervisor's tablet and the
-//! keys are the hypervisor's keyboard, as in `frame.rs`; the tablet's area
-//! is taken to be all outputs together, which the first press proves or
-//! fails with the points it used.
+//! windows. The machine's pointer presses the end island of an output, which
+//! opens the section "controls": a layer surface of the namespace
+//! `rachi-island` appears on that output and the tiles keep their height.
+//! When the end island has nothing to show in the machine it is not on the
+//! bar, and its sections are offered by the central island: the scenario
+//! says so and presses that one. A press inside keeps the island; Escape
+//! after it closes it; a press on a window after a press inside closes it;
+//! an island pressed on the other output is the only one there. What Escape
+//! and a press on a window do to an island that was never pressed inside is
+//! printed and not asserted: the compositor decides who has the keyboard
+//! then. The pointer is the hypervisor's tablet and the keys are the
+//! hypervisor's keyboard, as in `frame.rs`; the tablet's area is taken to be
+//! all outputs together, which the first press proves or fails with the
+//! points it used.
 //!
 //! How the second output is made: QEMU's video card gets `max_outputs=2`, so
 //! the guest's kernel has a second connector. The off-screen display of the
@@ -88,12 +88,16 @@ const BAR_ZONE: f64 = 40.0;
 const ZONE_WINDOW: &str = "rachi-bar-zone-";
 /// The namespace of an open island (`Rachi.Shell.Surfaces`, `IslandSurface`).
 const ISLAND_NAMESPACE: &str = "rachi-island";
-/// Makes the shell register an empty section for the centre; see `apps/rachi-shell/shell.qml`.
-const TEST_SECTIONS: &str = "RACHI_SHELL_TEST_SECTIONS";
 /// The middle of the default bar from the top of its output: the margin of 8 and half of 32 px.
 const ISLAND_MIDDLE: f64 = 24.0;
-/// A point inside an open island and below the bar, from the top of its output: the island is 156 px high.
-const INSIDE_ISLAND: f64 = 110.0;
+/// The header of an open island from the top of its output: it has no control but the close button at its end.
+const INSIDE_ISLAND: f64 = 30.0;
+/// A point of the end island from the end of its output: the margin of 8 and the round end of the capsule.
+const END_ISLAND: f64 = 24.0;
+/// The header of the open end island from the end of its output: the island is 400 px wide.
+const INSIDE_END_ISLAND: f64 = 300.0;
+/// How long the end island is given to open before the centre is taken to hold its sections.
+const END_ISLAND_OPENS: Duration = Duration::from_secs(6);
 /// How long an island is left alone before it is looked at again.
 const ISLAND_SETTLES: Duration = Duration::from_secs(2);
 /// A plugin with a service and no rights.
@@ -591,6 +595,8 @@ fn part_of(places: &Places, output: &str, across: f64, down: f64) -> (f64, f64) 
 struct Presses<'machine> {
     scenario: &'machine mut Scenario,
     places: Places,
+    /// The outputs whose end island is not on the bar: the central island holds its sections there.
+    central: BTreeSet<String>,
 }
 
 impl Presses<'_> {
@@ -604,16 +610,24 @@ impl Presses<'_> {
         sleep(Duration::from_millis(300));
     }
 
-    /// On the central island of the bar: the middle of the output's width.
+    /// On the island of the bar that opens the controls on `output`.
     fn island(&mut self, output: &str) {
         let width = self.places[output].2;
-        self.at(output, width / 2.0, ISLAND_MIDDLE);
+        if self.central.contains(output) {
+            self.at(output, width / 2.0, ISLAND_MIDDLE);
+        } else {
+            self.at(output, width - END_ISLAND, ISLAND_MIDDLE);
+        }
     }
 
-    /// Inside the open central island, below the bar.
+    /// Inside the open island, on its header: no control is there.
     fn inside(&mut self, output: &str) {
         let width = self.places[output].2;
-        self.at(output, width / 2.0, INSIDE_ISLAND);
+        if self.central.contains(output) {
+            self.at(output, width / 2.0, INSIDE_ISLAND);
+        } else {
+            self.at(output, width - INSIDE_END_ISLAND, INSIDE_ISLAND);
+        }
     }
 
     /// On the window of the output, away from the island: a quarter in, three quarters down.
@@ -645,18 +659,38 @@ fn wait_for_islands(agent: &mut Agent, session: &Session, what: &str, expected: 
     );
 }
 
-/// Presses the central island of `output` unless one is open there, and waits for it.
+/// Presses the island that opens the controls on `output` unless one is open there, and waits for it.
 fn open_island(agent: &mut Agent, session: &Session, presses: &mut Presses, output: &str) {
     if islands(agent, session).is_empty() {
         presses.island(output);
     }
-    wait_for_islands(agent, session, "a press on the central island", &[output]);
+    wait_for_islands(agent, session, "a press on the island", &[output]);
 }
 
-fn restart_shell(agent: &mut Agent, session: &Session, outputs: &BTreeSet<String>) {
-    let (code, said) = user_manager(agent, session, &format!("restart {SHELL_UNIT}"));
-    assert_eq!(code, Some(0), "the shell was not started again: {said}");
-    wait_for_a_surface_on_each(agent, session, outputs);
+/// Finds which island of `output` opens the controls: the end island, or the
+/// central one when the end island has nothing to show and is not on the bar
+/// (D-007). Leaves that island open; none is open on `output` before.
+fn find_island(agent: &mut Agent, session: &Session, presses: &mut Presses, output: &str) {
+    let opened = |found: &Vec<String>| found.iter().any(|on| on == output);
+    presses.island(output);
+    let started = Instant::now();
+    while started.elapsed() < END_ISLAND_OPENS {
+        if opened(&islands(agent, session)) {
+            println!("== the end island of {output} opens the controls");
+            return;
+        }
+        sleep(Duration::from_millis(500));
+    }
+    println!(
+        "== the end island of {output} is not on the bar: the central island holds its sections"
+    );
+    presses.central.insert(output.to_owned());
+    presses.island(output);
+    wait_until(
+        &format!("a press on the central island of {output}"),
+        || islands(agent, session),
+        opened,
+    );
 }
 
 /// What an island that was never pressed inside does on Escape and on a
@@ -684,8 +718,7 @@ fn island_before_a_press_inside(
 }
 
 /// The island of D-007 on niri, on the two outputs with a window each that
-/// [`bar_keeps_its_zone`] left. The shell runs with its test section for
-/// this part only.
+/// [`bar_keeps_its_zone`] left: the end island and its section "controls".
 fn island_opens_in_its_place(
     scenario: &mut Scenario,
     agent: &mut Agent,
@@ -698,29 +731,17 @@ fn island_opens_in_its_place(
     let tiles = zone_tiles(agent, session);
     assert_eq!(tiles.len(), 2, "a window on each output: {tiles:?}");
 
-    // Without a section a press opens nothing: this is every real session.
     let mut presses = Presses {
         places: places(agent, session),
         scenario,
+        central: BTreeSet::new(),
     };
     println!("== outputs in the layout: {:?}", presses.places);
-    presses.island(first);
-    assert_eq!(
-        islands_later(agent, session),
-        Vec::<String>::new(),
-        "an island opened with no section registered"
-    );
-
-    let (code, said) = user_manager(
-        agent,
-        session,
-        &format!("set-environment {TEST_SECTIONS}=1"),
-    );
-    assert_eq!(code, Some(0), "the variable was not set: {said}");
-    restart_shell(agent, session, outputs);
+    assert_eq!(islands(agent, session), Vec::<String>::new());
 
     // A press opens the island on its output, over the windows: no tile moves.
-    open_island(agent, session, &mut presses, first);
+    find_island(agent, session, &mut presses, first);
+    wait_for_islands(agent, session, "the first press", &[first]);
     sleep(ISLAND_SETTLES);
     let under = zone_tiles(agent, session);
     assert!(
@@ -755,12 +776,8 @@ fn island_opens_in_its_place(
 
     // One island per output: the other output opens its own, and no output has two.
     open_island(agent, session, &mut presses, first);
-    presses.island(second);
-    let open = wait_until(
-        &format!("an island on {second}"),
-        || islands(agent, session),
-        |found| found.iter().any(|output| output == second),
-    );
+    find_island(agent, session, &mut presses, second);
+    let open = islands(agent, session);
     println!("== islands after a press on the other output: {open:?}");
     let distinct: BTreeSet<&String> = open.iter().collect();
     assert_eq!(
@@ -774,15 +791,7 @@ fn island_opens_in_its_place(
         "the tiles moved: {still:?}, before {tiles:?}"
     );
 
-    // The shell of the rest of the scenario has no section again.
-    let (code, said) = user_manager(
-        agent,
-        session,
-        &format!("unset-environment {TEST_SECTIONS}"),
-    );
-    assert_eq!(code, Some(0), "the variable was not taken away: {said}");
-    restart_shell(agent, session, outputs);
-    wait_for_islands(agent, session, "the shell started again", &[]);
+    // The rest of the scenario starts from a bar at rest: the shell is started again by what follows.
 }
 
 #[vmtest(shell = [rachi, none])]

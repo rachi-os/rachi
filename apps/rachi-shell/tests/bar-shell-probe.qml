@@ -11,9 +11,9 @@ import Rachi.Ui
 // shows. The theme and the texts come through the real hosts from the two commands the script gives
 // (`RACHI_PROBE_THEME`, `RACHI_PROBE_I18N`: files to print). `RACHI_PROBE_PRESET`, `_SIZE` and `_POSITION`
 // are the settings; `RACHI_PROBE_BREAK` names sources to take away (`battery,clock`), `RACHI_PROBE_QUIET`
-// leaves out what appears only with something to show; `RACHI_PROBE_OPEN` registers placeholder sections and
-// opens and closes the central island of every output (D-007). Run by scripts/tests/bar-shell-test.sh in a headless
-// compositor.
+// leaves out what appears only with something to show; `RACHI_PROBE_OPEN` gives the bars the sections of
+// the shell over the fixed data and a placeholder for the centre, and opens and closes the central island
+// of every output (D-007). Run by scripts/tests/bar-shell-test.sh in a headless compositor.
 ShellRoot {
     id: root
 
@@ -40,12 +40,11 @@ ShellRoot {
         Item { implicitHeight: 96 }
     }
 
-    IslandSections {
+    // The sections of the shell over the fixed data, and a placeholder for the centre, which has none yet.
+    ShellSections {
         id: placeholders
-        Component.onCompleted: {
-            register("music", "Music", "music", "center", placeholderPage)
-            register("controls", "Controls", "sliders-horizontal", "end", placeholderPage)
-        }
+        sources: fixed
+        Component.onCompleted: register("music", "Music", "music", "center", placeholderPage)
     }
 
     ThemeHost {
@@ -71,6 +70,8 @@ ShellRoot {
         property var microphone: root.kept("microphone", microphoneData)
         property var media: root.kept("media", mediaData)
         property var agents: root.kept("agents", agentsData)
+        property var bluetooth: root.kept("bluetooth", bluetoothData)
+        property var programs: root.kept("programs", programsData)
     }
 
     QtObject {
@@ -87,8 +88,46 @@ ShellRoot {
     QtObject { id: clockData; property bool available: true; property date now: new Date(2026, 11, 16, 14, 32, 0) }
     QtObject { id: layoutData; property bool available: true; property string name: "ru"; property string short: "RU" }
     QtObject { id: batteryData; property bool available: true; property real percent: 82; property bool charging: false }
-    QtObject { id: networkData; property bool available: true; property string kind: "wifi"; property string name: "home" }
-    QtObject { id: volumeData; property bool available: true; property real percent: 45; property bool muted: false }
+    // What the sections ask is done here, as the real sources would after their service answered, and said.
+    QtObject {
+        id: networkData
+        property bool available: true
+        property bool wifi: true
+        property int radios: 1
+        property string kind: wifi ? "wifi" : "none"
+        property string name: wifi ? "home" : ""
+        function setWifi(on) { wifi = on; console.log("PROBE asked wifi " + on) }
+    }
+    QtObject {
+        id: volumeData
+        property bool available: true
+        property real percent: 45
+        property bool muted: false
+        function set(asked) { percent = asked; console.log("PROBE asked volume " + Math.round(asked)) }
+    }
+    QtObject {
+        id: bluetoothData
+        property bool available: true
+        property bool enabled: false
+        function set(on) { enabled = on; console.log("PROBE asked bluetooth " + on) }
+    }
+    Component {
+        id: programData
+        QtObject {
+            property string name
+            property real percent
+            function set(asked) { percent = asked; console.log("PROBE asked " + name + " " + Math.round(asked)) }
+        }
+    }
+    QtObject {
+        id: programsData
+        property bool available: true
+        property var streams: [
+            programData.createObject(programsData, { name: "Music", percent: 80 }),
+            programData.createObject(programsData, { name: "Browser", percent: 35 }),
+            programData.createObject(programsData, { name: "Calls", percent: 60 })
+        ]
+    }
     QtObject { id: microphoneData; property bool available: true; property bool active: !root.quiet }
     QtObject { id: mediaData; property bool available: true; property bool playing: !root.quiet; property string title: "Says"; property string artist: "Nils Frahm" }
     QtObject { id: agentsData; property bool available: true; property string name: "Claude"; property real percent: 13; property real resetsAt: new Date(2026, 11, 20, 3, 32, 0).getTime() }
@@ -115,7 +154,7 @@ ShellRoot {
 
             onSeenChanged: if (seen !== "") console.log("PROBE bar " + seen)
 
-            // `RACHI_PROBE_OPEN`: placeholder sections are registered and the central island of this output is
+            // `RACHI_PROBE_OPEN`: the sections are there and the central island of this output is
             // pressed once the bar stands, then pressed again 1.5 s later (with `pointer` the script presses);
             // a PROBE line says each state of the island and whether its surface has the keyboard.
             sections: root.opening ? placeholders : null

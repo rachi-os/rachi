@@ -5,11 +5,20 @@ import Quickshell.Networking
 // is NetworkManager; no service of ours stands between). `kind` is `wired` while a cable device is connected,
 // else `wifi` while a Wi-Fi device is, else `none`; `name` is the Wi-Fi network in use. Without
 // NetworkManager the source is not available. The devices announce their changes; nothing is polled.
+// `radios` is the number of Wi-Fi devices, `wifi` whether Wi-Fi is switched on, `setWifi(on)` asks
+// NetworkManager to switch it.
 QtObject {
     id: source
 
     property int wired: 0
     property int wireless: 0
+    property int radios: 0
+    readonly property bool wifi: available && Networking.wifiEnabled
+
+    function setWifi(on) {
+        if (available)
+            Networking.wifiEnabled = on === true
+    }
     property string name
     readonly property bool available: Networking.backend !== NetworkBackendType.None
     readonly property string kind: wired > 0 ? "wired" : wireless > 0 ? "wifi" : "none"
@@ -37,8 +46,19 @@ QtObject {
             }
 
             onConnectedChanged: follow()
-            Component.onCompleted: follow()
-            Component.onDestruction: if (counted) source.count(modelData.type, -1)
+            readonly property bool radio: modelData.type === DeviceType.Wifi
+
+            Component.onCompleted: {
+                follow()
+                if (radio)
+                    source.radios += 1
+            }
+            Component.onDestruction: {
+                if (counted)
+                    source.count(modelData.type, -1)
+                if (radio)
+                    source.radios -= 1
+            }
 
             // The name of the network a Wi-Fi device is on.
             property Instantiator networks: Instantiator {
