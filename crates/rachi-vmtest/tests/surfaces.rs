@@ -49,7 +49,13 @@
 //! tool over the rectangle holding every output. The scenario proves it
 //! before it relies on it: a press on the window of each output must give
 //! that output the focus. When an island does not open, what the shell
-//! wrote to the journal about its islands and sections is printed.
+//! wrote to the journal about its islands and sections is printed. When the
+//! central island does not open either, the scenario finds out how far a
+//! press gets before it fails (`where_the_presses_go`): the packages of the
+//! image, every layer surface, a strip of another Quickshell on the layer of
+//! the bar pressed the same way (`press-probe-layer.qml`, with the events of
+//! `wl_pointer` it was sent), the bar started again with `WAYLAND_DEBUG` and
+//! pressed, and a picture of the output.
 //!
 //! How the second output is made: QEMU's video card gets `max_outputs=2`, so
 //! the guest's kernel has a second connector. The off-screen display of the
@@ -78,7 +84,7 @@ use common::plugins::{
     PROGRAM_DIRECTORY, install_and_enable, package, start_wmd, unit_of, user_json,
 };
 use common::session::{
-    SESSION_USER, SHELL_UNIT, Session, enable_shell, user_manager, wait_for_session,
+    SESSION_USER, SHELL_UNIT, Session, enable_shell, in_session, user_manager, wait_for_session,
 };
 use common::{Scenario, ask, live_machine_of, power_off, required_path, shell};
 
@@ -103,6 +109,21 @@ const END_ISLAND: f64 = 24.0;
 const INSIDE_END_ISLAND: f64 = 300.0;
 /// How long the end island is given to open before the centre is taken to hold its sections.
 const END_ISLAND_OPENS: Duration = Duration::from_secs(6);
+/// How long the central island is given to open before the scenario finds out where the presses go.
+const CENTRAL_ISLAND_OPENS: Duration = Duration::from_secs(12);
+/// Where the scenario lays the press probe in the guest when an island did not open: no package has it.
+const PRESS_PROBE_DIRECTORY: &str = "/srv/rachi-press-probe";
+const PRESS_PROBE_FILE: &str = "press-probe-layer.qml";
+/// The probe, carried by the test binary: a shard of CI has the binary and no working copy it could trust.
+const PRESS_PROBE: &str = include_str!("../../../apps/rachi-shell/tests/press-probe-layer.qml");
+const PRESS_PROBE_NAMESPACE: &str = "rachi-press-probe";
+const PRESS_PROBE_LOG: &str = "/tmp/rachi-press-probe.log";
+const PRESS_PROBE_PICTURE: &str = "/tmp/rachi-island-not-opened.png";
+/// The middle of the probe's strip from the lower edge of its output: the strip is 40 px.
+const PRESS_PROBE_MIDDLE: f64 = 20.0;
+/// How long the shell started with its protocol written out is left before it is pressed, and twice
+/// what is then read of its journal: the journal drops lines of a unit that writes too many in a while.
+const JOURNAL_RESTS: Duration = Duration::from_secs(40);
 /// How long an island is left alone before it is looked at again.
 const ISLAND_SETTLES: Duration = Duration::from_secs(2);
 /// A plugin with a service and no rights.
@@ -847,12 +868,152 @@ fn find_island(agent: &mut Agent, session: &Session, presses: &mut Presses, outp
     println!("== the central island of {output} is pressed: it opens with a section of its own");
     presses.central.insert(output.to_owned());
     presses.island(output);
-    wait_for_the_islands(
+    let started = Instant::now();
+    while started.elapsed() < CENTRAL_ISLAND_OPENS {
+        if opened(&islands(agent, session)) {
+            return;
+        }
+        sleep(Duration::from_millis(500));
+    }
+    println!("== the shell said:\n{}", shell_said(agent));
+    where_the_presses_go(agent, session, presses, output);
+    panic!(
+        "a press on the central island of {output} opened no island within \
+         {CENTRAL_ISLAND_OPENS:?}; what was found out is printed above (`== press probe`, \
+         `== the bar with its protocol`)"
+    );
+}
+
+/// The lines of `log` in the guest that say what the pointer did: the events
+/// of `wl_pointer` as the client got them, and what `also` matches.
+fn pointer_lines(agent: &mut Agent, source: &str, also: &str) -> String {
+    let script = format!("{source} | grep -E 'wl_pointer[#@][0-9]+\\.|{also}' | tail -n 80; true");
+    shell(agent, &script, LIMIT).1
+}
+
+/// Run when a press on the bar opened nothing, before the scenario fails: it
+/// finds out how far a press of the machine's pointer gets, and prints it.
+/// Nothing is asserted here.
+///
+/// 1. What the image has, and every layer surface the compositor knows:
+///    something above the bar would be listed.
+/// 2. The press probe (`apps/rachi-shell/tests/press-probe-layer.qml`): a
+///    strip of its own Quickshell on the layer of the bar, pressed twice on
+///    `output`, the pointer coming from elsewhere and then at rest on it. Its
+///    log has the events of `wl_pointer` it was sent (`WAYLAND_DEBUG`) and a
+///    line for each thing its items saw.
+/// 3. The bar itself, started again with `WAYLAND_DEBUG`, pressed twice on
+///    its central island: the events of `wl_pointer` in its journal beside
+///    its own lines of a press.
+/// 4. A picture of the output, as the compositor draws it.
+fn where_the_presses_go(agent: &mut Agent, session: &Session, presses: &mut Presses, output: &str) {
+    let versions =
+        "pacman -Q niri quickshell qt6-base qt6-declarative qt6-wayland libinput 2>&1; true";
+    println!(
+        "== press probe: the image has\n{}",
+        shell(agent, versions, LIMIT).1
+    );
+    let layers = in_session(agent, session, "niri msg --json layers", LIMIT).1;
+    println!("== press probe: every layer surface\n{layers}");
+
+    // The probe: a layer surface of another Quickshell, on the layer of the bar.
+    ask(agent, &format!("mkdir -p {PRESS_PROBE_DIRECTORY}"));
+    let probe = format!("{PRESS_PROBE_DIRECTORY}/{PRESS_PROBE_FILE}");
+    agent
+        .write_file(&probe, PRESS_PROBE.as_bytes(), 0o644)
+        .expect("the press probe is laid into the guest");
+    ask(
+        agent,
+        &format!(
+            "{} WAYLAND_DEBUG=client QS_DISABLE_CRASH_HANDLER=1 setsid quickshell --no-color \
+             -p {probe} </dev/null >{PRESS_PROBE_LOG} 2>&1 &",
+            session.as_user()
+        ),
+    );
+    let started = Instant::now();
+    let mut shown = false;
+    while !shown && started.elapsed() < END_ISLAND_OPENS * 3 {
+        sleep(Duration::from_millis(500));
+        shown = surfaces_of(agent, session, PRESS_PROBE_NAMESPACE)
+            .iter()
+            .any(|on| on == output);
+    }
+    println!("== press probe: its strip is on {output}: {shown}");
+    if shown {
+        sleep(Duration::from_secs(1));
+        let (_, _, width, height) = presses.places[output];
+        // From the bar to the strip, then once more with the pointer at rest on it.
+        presses.at(output, width / 2.0, height - PRESS_PROBE_MIDDLE);
+        sleep(Duration::from_secs(1));
+        presses.at(output, width / 2.0, height - PRESS_PROBE_MIDDLE);
+        sleep(Duration::from_secs(1));
+    }
+    println!(
+        "== press probe: what the strip was sent and what its items saw (two presses)\n{}",
+        pointer_lines(
+            agent,
+            &format!("cat {PRESS_PROBE_LOG}"),
+            "PRESS-PROBE|WARN|ERROR"
+        )
+    );
+    shell(
+        agent,
+        &format!("pkill -u {SESSION_USER} -f {probe}; sleep 1"),
+        LIMIT,
+    );
+
+    // The bar itself, with the protocol it is spoken to in its journal.
+    let (_, set) = user_manager(agent, session, "set-environment WAYLAND_DEBUG=client");
+    let (_, again) = user_manager(agent, session, &format!("restart {SHELL_UNIT}"));
+    println!("== the bar with its protocol: started again ({set}{again})");
+    let started = Instant::now();
+    let mut bars = Vec::new();
+    while !bars.iter().any(|on| on == output) && started.elapsed() < END_ISLAND_OPENS * 3 {
+        sleep(Duration::from_millis(500));
+        bars = surfaces_of(agent, session, BAR_NAMESPACE);
+    }
+    println!("== the bar with its protocol: bars on {bars:?}");
+    // The journal takes a limited number of lines in a while: the start of the shell is let pass.
+    sleep(JOURNAL_RESTS);
+    presses.window(output);
+    sleep(Duration::from_secs(1));
+    presses.island(output);
+    sleep(Duration::from_secs(1));
+    presses.island(output);
+    sleep(Duration::from_secs(1));
+    let journal = format!(
+        "journalctl -b --no-pager -o cat _SYSTEMD_USER_UNIT={SHELL_UNIT} --since=-{}s",
+        JOURNAL_RESTS.as_secs() / 2
+    );
+    println!(
+        "== the bar with its protocol: what the shell was sent and what it said (a press on \
+         the window, two on the central island)\n{}",
+        pointer_lines(agent, &journal, "island: |Suppressed")
+    );
+    println!("== islands after that: {:?}", islands(agent, session));
+    user_manager(agent, session, "unset-environment WAYLAND_DEBUG");
+
+    let (code, taken) = in_session(
         agent,
         session,
-        &format!("a press on the central island of {output}"),
-        opened,
+        &format!("niri msg action screenshot-screen --path {PRESS_PROBE_PICTURE}"),
+        LIMIT,
     );
+    sleep(Duration::from_secs(2));
+    match agent.read_file(PRESS_PROBE_PICTURE) {
+        Ok(picture) => {
+            let file = std::env::var_os("VMTEST_SCREENSHOT_DIR")
+                .map_or_else(std::env::temp_dir, std::path::PathBuf::from)
+                .join("island-not-opened.png");
+            let saved = std::fs::write(&file, &picture);
+            println!(
+                "screenshot: {} ({} bytes, {saved:?})",
+                file.display(),
+                picture.len()
+            );
+        }
+        Err(error) => println!("== no picture of the output ({code:?}, {taken}): {error:?}"),
+    }
 }
 
 /// What an island that was never pressed inside does on Escape and on a

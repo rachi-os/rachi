@@ -208,6 +208,9 @@ headless with clicks of Qt Test, `tests/frame-probe-layer.qml` on a layer of its
 [README of rachi-vmtest](../../crates/rachi-vmtest/README.md)). The probe is a window of its own Quickshell, not an item
 of `shell.qml`: the placeholder takes no input. The half of `ui_frame_budget` about the cold start of `rachi-hub`
 (800 ms) is NOT RUN, there is no `rachi-hub`.
+`tests/press-probe-layer.qml` is a strip on the layer of the bar that writes a line for everything the pointer does to
+it; the VM scenario of the island (`crates/rachi-vmtest/tests/surfaces.rs`) starts it when a press on the bar opened
+nothing, to see how far a press of the machine's pointer gets. Not run anywhere else.
 The bar surface is checked on a real layer-shell by `scripts/tests/bar-surface-test.sh` (part of `scripts/tests/run.sh`): it starts a
 headless sway with its own `HOME` and `XDG_RUNTIME_DIR` in a temporary directory, two outputs, and holds the workspace
 area of each against the reserved zone, at the top and at the bottom, and after the bar goes. Where sway or quickshell is
