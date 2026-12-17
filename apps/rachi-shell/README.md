@@ -65,7 +65,9 @@ Rules every module follows (`BarEntry` is their base):
   change of the look, and with its output. Escape and the press on a window work once the island has the
   keyboard, which the compositor gives at the first press inside it, not when it opens. The sections come from an `IslandSections` registry
   (`register(id, name, icon, home, content)`); the registry of `shell.qml` is empty, so today a press opens
-  nothing. The workspaces keep their own presses.
+  nothing. For the tests only, `RACHI_SHELL_TEST_SECTIONS=1` in the environment of the shell makes `shell.qml`
+  register one empty section for the centre; `scripts/tests/bar-shell-test.sh` and the VM scenario of the
+  island set it for their own shell, and no unit, package or image does. The workspaces keep their own presses.
 - Colours are roles of `BarInks`, which `ShellBar` holds once and hands to every module; no module names a
   colour of the theme.
 - Every module has an accessible name from the catalogs (`bar-*-name`).

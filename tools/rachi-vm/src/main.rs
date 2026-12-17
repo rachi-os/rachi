@@ -656,6 +656,9 @@ mod tests {
         fn click(&mut self) -> rachi_vmtest::Result<()> {
             self.note("click")
         }
+        fn click_at(&mut self, across: f64, down: f64) -> rachi_vmtest::Result<()> {
+            self.note(&format!("click at {across} {down}"))
+        }
         fn snapshot(&mut self, _label: &str) -> rachi_vmtest::Result<()> {
             self.note("snapshot")
         }

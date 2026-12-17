@@ -419,6 +419,10 @@ impl Machine for VirtualBoxMachine {
         ))
     }
 
+    fn click_at(&mut self, _across: f64, _down: f64) -> Result<()> {
+        self.click()
+    }
+
     fn type_text(&mut self, text: &str) -> Result<()> {
         // Through a file that only this user reads: what is typed may be a
         // passphrase, and a command line is visible to every process.

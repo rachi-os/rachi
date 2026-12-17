@@ -30,6 +30,22 @@
 //! of the compositor that way. With `none` there is no bar and no window is
 //! opened: there is no zone to measure.
 //!
+//! The island (D-007), with `rachi`, on the same machine and the same two
+//! windows: the shell is started once with `RACHI_SHELL_TEST_SECTIONS=1` in
+//! the environment of the user's service manager, which makes it register
+//! an empty section for the centre (a normal session has none, so there a
+//! press opens nothing). The machine's pointer presses the central island
+//! of an output: a layer surface of the namespace `rachi-island` appears on
+//! that output and the tiles keep their height. A press inside keeps it;
+//! Escape after it closes it; a press on a window after a press inside
+//! closes it; an island pressed on the other output is the only one there.
+//! What Escape and a press on a window do to an island that was never
+//! pressed inside is printed and not asserted: the compositor decides who
+//! has the keyboard then. The pointer is the hypervisor's tablet and the
+//! keys are the hypervisor's keyboard, as in `frame.rs`; the tablet's area
+//! is taken to be all outputs together, which the first press proves or
+//! fails with the points it used.
+//!
 //! How the second output is made: QEMU's video card gets `max_outputs=2`, so
 //! the guest's kernel has a second connector. The off-screen display of the
 //! harness plugs a monitor into the first only, so the scenario forces the
@@ -45,7 +61,7 @@
 
 mod common;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
@@ -59,7 +75,7 @@ use common::plugins::{
 use common::session::{
     SESSION_USER, SHELL_UNIT, Session, enable_shell, user_manager, wait_for_session,
 };
-use common::{ask, live_machine_of, power_off, required_path, shell};
+use common::{Scenario, ask, live_machine_of, power_off, required_path, shell};
 
 const LIMIT: Duration = Duration::from_secs(60);
 /// The namespace of the layer surfaces of `apps/rachi-shell/shell.qml`.
@@ -70,6 +86,16 @@ const BAR_NAMESPACE: &str = "rachi-bar";
 const BAR_ZONE: f64 = 40.0;
 /// The class of the windows the zone of the bar is measured on, before the number of the output.
 const ZONE_WINDOW: &str = "rachi-bar-zone-";
+/// The namespace of an open island (`Rachi.Shell.Surfaces`, `IslandSurface`).
+const ISLAND_NAMESPACE: &str = "rachi-island";
+/// Makes the shell register an empty section for the centre; see `apps/rachi-shell/shell.qml`.
+const TEST_SECTIONS: &str = "RACHI_SHELL_TEST_SECTIONS";
+/// The middle of the default bar from the top of its output: the margin of 8 and half of 32 px.
+const ISLAND_MIDDLE: f64 = 24.0;
+/// A point inside an open island and below the bar, from the top of its output: the island is 156 px high.
+const INSIDE_ISLAND: f64 = 110.0;
+/// How long an island is left alone before it is looked at again.
+const ISLAND_SETTLES: Duration = Duration::from_secs(2);
 /// A plugin with a service and no rights.
 const PLUGIN: &str = "rachi.fixture-smoke";
 /// What its unit runs: `rachi plugin run-service` becomes the plugin's own program, `service/run`.
@@ -520,6 +546,245 @@ fn bar_keeps_its_zone(agent: &mut Agent, session: &Session, outputs: &BTreeSet<S
     );
 }
 
+/// Where the outputs are in the compositor's layout: left, top, width, height.
+type Places = BTreeMap<String, (f64, f64, f64, f64)>;
+
+fn places(agent: &mut Agent, session: &Session) -> Places {
+    let outputs = session_json(agent, session, "niri msg --json outputs");
+    let outputs = outputs.as_object().expect("niri answers with a map");
+    outputs
+        .iter()
+        .filter_map(|(name, output)| {
+            let logical = &output["logical"];
+            let side = |key: &str| logical[key].as_f64();
+            Some((
+                name.clone(),
+                (side("x")?, side("y")?, side("width")?, side("height")?),
+            ))
+        })
+        .collect()
+}
+
+/// The part of the pointer's area, across and down, for a point of `output`.
+/// The area is every output together.
+fn part_of(places: &Places, output: &str, across: f64, down: f64) -> (f64, f64) {
+    let edge = |pick: fn(&(f64, f64, f64, f64)) -> f64, least: bool| {
+        let all = places.values().map(pick);
+        if least {
+            all.fold(f64::INFINITY, f64::min)
+        } else {
+            all.fold(f64::NEG_INFINITY, f64::max)
+        }
+    };
+    let left = edge(|place| place.0, true);
+    let top = edge(|place| place.1, true);
+    let right = edge(|place| place.0 + place.2, false);
+    let bottom = edge(|place| place.1 + place.3, false);
+    let (x, y, _, _) = places[output];
+    (
+        (x + across - left) / (right - left),
+        (y + down - top) / (bottom - top),
+    )
+}
+
+/// What the scenario of the island presses with, and where.
+struct Presses<'machine> {
+    scenario: &'machine mut Scenario,
+    places: Places,
+}
+
+impl Presses<'_> {
+    fn at(&mut self, output: &str, across: f64, down: f64) {
+        let (x, y) = part_of(&self.places, output, across, down);
+        println!("== a press on {output} at {across},{down}: {x:.4},{y:.4} of the pointer's area");
+        self.scenario
+            .vm
+            .click_at(x, y)
+            .expect("the pointer is clicked");
+        sleep(Duration::from_millis(300));
+    }
+
+    /// On the central island of the bar: the middle of the output's width.
+    fn island(&mut self, output: &str) {
+        let width = self.places[output].2;
+        self.at(output, width / 2.0, ISLAND_MIDDLE);
+    }
+
+    /// Inside the open central island, below the bar.
+    fn inside(&mut self, output: &str) {
+        let width = self.places[output].2;
+        self.at(output, width / 2.0, INSIDE_ISLAND);
+    }
+
+    /// On the window of the output, away from the island: a quarter in, three quarters down.
+    fn window(&mut self, output: &str) {
+        let (_, _, width, height) = self.places[output];
+        self.at(output, width / 4.0, height * 0.75);
+    }
+
+    fn escape(&mut self) {
+        self.scenario.vm.press(&["esc"]).expect("Escape is pressed");
+    }
+}
+
+fn islands(agent: &mut Agent, session: &Session) -> Vec<String> {
+    surfaces_of(agent, session, ISLAND_NAMESPACE)
+}
+
+/// The islands after they were left alone for [`ISLAND_SETTLES`].
+fn islands_later(agent: &mut Agent, session: &Session) -> Vec<String> {
+    sleep(ISLAND_SETTLES);
+    islands(agent, session)
+}
+
+fn wait_for_islands(agent: &mut Agent, session: &Session, what: &str, expected: &[&str]) {
+    wait_until(
+        &format!("{what}: islands on {expected:?}"),
+        || islands(agent, session),
+        |found| found == expected,
+    );
+}
+
+/// Presses the central island of `output` unless one is open there, and waits for it.
+fn open_island(agent: &mut Agent, session: &Session, presses: &mut Presses, output: &str) {
+    if islands(agent, session).is_empty() {
+        presses.island(output);
+    }
+    wait_for_islands(agent, session, "a press on the central island", &[output]);
+}
+
+fn restart_shell(agent: &mut Agent, session: &Session, outputs: &BTreeSet<String>) {
+    let (code, said) = user_manager(agent, session, &format!("restart {SHELL_UNIT}"));
+    assert_eq!(code, Some(0), "the shell was not started again: {said}");
+    wait_for_a_surface_on_each(agent, session, outputs);
+}
+
+/// What an island that was never pressed inside does on Escape and on a
+/// press on a window: printed for the reader of the run, nothing is asserted.
+fn island_before_a_press_inside(
+    agent: &mut Agent,
+    session: &Session,
+    presses: &mut Presses,
+    output: &str,
+) {
+    let said = |left: &[String]| {
+        if left.is_empty() {
+            "closes it"
+        } else {
+            "leaves it open"
+        }
+    };
+    open_island(agent, session, presses, output);
+    presses.escape();
+    let escape = said(&islands_later(agent, session));
+    open_island(agent, session, presses, output);
+    presses.window(output);
+    let window = said(&islands_later(agent, session));
+    println!("== island before a press inside: Escape {escape}, a press on a window {window}");
+}
+
+/// The island of D-007 on niri, on the two outputs with a window each that
+/// [`bar_keeps_its_zone`] left. The shell runs with its test section for
+/// this part only.
+fn island_opens_in_its_place(
+    scenario: &mut Scenario,
+    agent: &mut Agent,
+    session: &Session,
+    outputs: &BTreeSet<String>,
+) {
+    let [first, second] = &outputs.iter().map(String::as_str).collect::<Vec<_>>()[..] else {
+        panic!("the island is checked on two outputs: {outputs:?}");
+    };
+    let tiles = zone_tiles(agent, session);
+    assert_eq!(tiles.len(), 2, "a window on each output: {tiles:?}");
+
+    // Without a section a press opens nothing: this is every real session.
+    let mut presses = Presses {
+        places: places(agent, session),
+        scenario,
+    };
+    println!("== outputs in the layout: {:?}", presses.places);
+    presses.island(first);
+    assert_eq!(
+        islands_later(agent, session),
+        Vec::<String>::new(),
+        "an island opened with no section registered"
+    );
+
+    let (code, said) = user_manager(
+        agent,
+        session,
+        &format!("set-environment {TEST_SECTIONS}=1"),
+    );
+    assert_eq!(code, Some(0), "the variable was not set: {said}");
+    restart_shell(agent, session, outputs);
+
+    // A press opens the island on its output, over the windows: no tile moves.
+    open_island(agent, session, &mut presses, first);
+    sleep(ISLAND_SETTLES);
+    let under = zone_tiles(agent, session);
+    assert!(
+        moved_by(&under, &tiles, 0.0),
+        "the tiles moved under an open island: {under:?}, before {tiles:?}"
+    );
+
+    island_before_a_press_inside(agent, session, &mut presses, first);
+
+    // A press inside keeps it; Escape then closes it.
+    open_island(agent, session, &mut presses, first);
+    presses.inside(first);
+    assert_eq!(
+        islands_later(agent, session),
+        [*first],
+        "a press inside closed the island"
+    );
+    presses.escape();
+    wait_for_islands(agent, session, "Escape after a press inside", &[]);
+
+    // A press on a window closes one that was pressed inside.
+    open_island(agent, session, &mut presses, first);
+    presses.inside(first);
+    assert_eq!(islands_later(agent, session), [*first]);
+    presses.window(first);
+    wait_for_islands(
+        agent,
+        session,
+        "a press on a window after a press inside",
+        &[],
+    );
+
+    // One island per output: the other output opens its own, and no output has two.
+    open_island(agent, session, &mut presses, first);
+    presses.island(second);
+    let open = wait_until(
+        &format!("an island on {second}"),
+        || islands(agent, session),
+        |found| found.iter().any(|output| output == second),
+    );
+    println!("== islands after a press on the other output: {open:?}");
+    let distinct: BTreeSet<&String> = open.iter().collect();
+    assert_eq!(
+        distinct.len(),
+        open.len(),
+        "an output has two islands: {open:?}"
+    );
+    let still = zone_tiles(agent, session);
+    assert!(
+        moved_by(&still, &tiles, 0.0),
+        "the tiles moved: {still:?}, before {tiles:?}"
+    );
+
+    // The shell of the rest of the scenario has no section again.
+    let (code, said) = user_manager(
+        agent,
+        session,
+        &format!("unset-environment {TEST_SECTIONS}"),
+    );
+    assert_eq!(code, Some(0), "the variable was not taken away: {said}");
+    restart_shell(agent, session, outputs);
+    wait_for_islands(agent, session, "the shell started again", &[]);
+}
+
 #[vmtest(shell = [rachi, none])]
 fn two_outputs_are_listed_by_wm_outputs(kind: ShellKind) {
     let name = format!("shell_{kind}_two_outputs_are_listed_by_wm_outputs");
@@ -575,6 +840,7 @@ fn two_outputs_are_listed_by_wm_outputs(kind: ShellKind) {
 
     if kind == ShellKind::Rachi {
         bar_keeps_its_zone(&mut agent, &session, &two);
+        island_opens_in_its_place(&mut scenario, &mut agent, &session, &two);
         // A shell started with two outputs there finds both, as one started with one did.
         kill_and_wait(&mut agent, &session, SHELL_UNIT, "quickshell");
         assert_surfaces(&mut agent, &session, kind, &two);

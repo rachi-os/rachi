@@ -10,7 +10,8 @@
 #     of a program below: a press opens, a press inside changes nothing, a press on the window, Escape and a
 #     press on the bar close, a press on another island opens that one.
 #  2. apps/rachi-shell/shell.qml itself, with a stand-in `rachi` that prints prepared answers: the bar on both
-#     outputs where the settings say, with every real source out of reach, and no error of QML.
+#     outputs where the settings say, with every real source out of reach, and no error of QML; a press on
+#     an island opens nothing, and with the test sections of shell.qml it opens an island surface.
 # The theme is the base of qml/gallery/fixtures/theme, the texts are apps/rachi-shell/i18n. With
 # RACHI_BAR_PICTURES=<dir> (and grim) a picture of each case is written there. sway stands in for a compositor
 # with layer-shell; the shell's own compositor is checked in the VM. Without sway, quickshell or python3 it
@@ -149,6 +150,23 @@ start_shell() {
     shell_pid=$!
 }
 
+# The virtual pointer and keyboard of scripts/tests/virtual-input.py, kept while a scenario presses: a seat
+# that loses its keyboard takes the focus from every surface.
+start_input() {
+    rm -f "$work/to-input" "$work/from-input"
+    mkfifo "$work/to-input" "$work/from-input"
+    "${base[@]}" WAYLAND_DISPLAY="$display" python3 -I "$repo/scripts/tests/virtual-input.py" 3200 1080 < "$work/to-input" > "$work/from-input" &
+    input_pid=$!
+    exec {input_to}> "$work/to-input" {input_from}< "$work/from-input"
+    read -r -t 10 _ <&"$input_from" || echo "bar-shell-test: no virtual input" >&2
+}
+
+stop_input() {
+    exec {input_to}>&- {input_from}<&-
+    wait "$input_pid" 2> /dev/null
+    input_pid=
+}
+
 stop_shell() {
     kill "$shell_pid" 2> /dev/null
     wait "$shell_pid" 2> /dev/null
@@ -254,11 +272,7 @@ stop_shell
 # press on another island opens that one.
 start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer
 until_holds 100 rects_are "$kept"
-mkfifo "$work/to-input" "$work/from-input"
-"${base[@]}" WAYLAND_DISPLAY="$display" python3 -I "$repo/scripts/tests/virtual-input.py" 3200 1080 < "$work/to-input" > "$work/from-input" &
-input_pid=$!
-exec {input_to}> "$work/to-input" {input_from}< "$work/from-input"
-read -r -t 10 _ <&"$input_from" || echo "bar-shell-test: no virtual input" >&2
+start_input
 act() {
     echo "$*" >&"$input_to"
     read -r -t 10 _ <&"$input_from" || echo "bar-shell-test: no answer to $*" >&2
@@ -306,9 +320,7 @@ until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 400x' '$work/shell.l
 expect "pointer: a press on another island opens that one in its place" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 400x156 at 872,8"
 expect "pointer: the zone is the same" "$(rects)" "$kept"
 expect "pointer: no error of QML" "$(qml_errors)" ""
-exec {input_to}>&-
-wait "$input_pid" 2> /dev/null
-input_pid=
+stop_input
 stop_shell
 
 # The texts of the other language.
@@ -362,6 +374,45 @@ until_holds 150 rects_are "$kept"
 pause 0.3
 expect "shell.qml: a refused bar command leaves the defaults" "$(rects)" "$kept"
 expect "shell.qml: and says so once" "$(grep -c 'the bar keeps its defaults' "$work/shell.log")" 1
+
+# The shell registers no section: a press on the centre island opens nothing. With RACHI_SHELL_TEST_SECTIONS=1
+# in its environment (the VM scenario of the island sets it; nothing else does) the same press opens an
+# island surface, and Escape after a press inside closes it. sway lists no layer surfaces, so the surfaces
+# are counted in what the shell itself asks of the compositor (WAYLAND_DEBUG): one request per surface made.
+island_surfaces() {
+    grep -c 'get_layer_surface(.*"rachi-island"' "$work/shell.log"
+}
+island_surfaces_are() {
+    [ "$(island_surfaces)" = "$1" ]
+}
+stop_shell
+start_shell "$repo/apps/rachi-shell" WAYLAND_DEBUG=client
+until_holds 150 rects_are "$kept"
+pause 0.5
+start_input
+act press 640 24
+pause 1
+expect "shell.qml: the bars are asked for and counted" "$(grep -c 'get_layer_surface(.*"rachi-bar"' "$work/shell.log")" 2
+expect "shell.qml: a press on an island opens nothing" "$(island_surfaces) $(qml_errors)" "0 "
+stop_input
+stop_shell
+start_shell "$repo/apps/rachi-shell" WAYLAND_DEBUG=client RACHI_SHELL_TEST_SECTIONS=1
+until_holds 150 rects_are "$kept"
+pause 0.5
+start_input
+act press 640 24
+until_holds 50 island_surfaces_are 1
+expect "shell.qml: with the test sections the press opens an island surface" "$(island_surfaces)" 1
+expect "shell.qml: the zone is unchanged under it" "$(rects)" "$kept"
+act press 640 120
+pause 0.5
+expect "shell.qml: a press inside keeps it" "$(island_surfaces)" 1
+act escape
+pause 1
+act press 640 24
+until_holds 50 island_surfaces_are 2
+expect "shell.qml: Escape after a press inside closes it: the next press opens another" "$(island_surfaces) $(qml_errors)" "2 "
+stop_input
 stop_shell
 
 if [ "$failures" -ne 0 ]; then

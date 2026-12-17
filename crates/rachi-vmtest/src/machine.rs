@@ -246,6 +246,12 @@ pub trait Machine {
     /// Puts the machine's pointer in the middle of the screen and clicks its left button.
     fn click(&mut self) -> Result<()>;
 
+    /// Puts the machine's pointer at a point of the area it moves over and
+    /// clicks its left button. `across` and `down` are parts of that area,
+    /// from 0 at its left and top to 1 at its right and bottom. Which outputs
+    /// the area covers is the guest's choice.
+    fn click_at(&mut self, across: f64, down: f64) -> Result<()>;
+
     /// Saves the machine's disk and firmware settings under a name. QEMU
     /// needs the machine off for it.
     fn snapshot(&mut self, label: &str) -> Result<()>;

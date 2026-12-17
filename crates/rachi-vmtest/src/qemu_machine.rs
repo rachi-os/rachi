@@ -13,7 +13,7 @@ use std::process::{Child, Command, Stdio};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use crate::agent::AgentClient;
 use crate::error::{Result, VmError};
@@ -389,12 +389,19 @@ impl Machine for QemuMachine {
     }
 
     fn click(&mut self) -> Result<()> {
-        // The tablet's axes run to 0x7fff whatever the size of the screen.
-        let axis = |name: &str| json!({ "type": "abs", "data": { "axis": name, "value": 0x4000 } });
+        self.click_at(0.5, 0.5)
+    }
+
+    fn click_at(&mut self, across: f64, down: f64) -> Result<()> {
+        let axis = |name: &str, part: f64| -> Result<Value> {
+            let value = tablet_axis(part)?;
+            Ok(json!({ "type": "abs", "data": { "axis": name, "value": value } }))
+        };
         let button =
             |down: bool| json!({ "type": "btn", "data": { "down": down, "button": "left" } });
+        let place = [axis("x", across)?, axis("y", down)?];
         let mut qmp = self.qmp()?;
-        qmp.send_input(&[axis("x"), axis("y")])?;
+        qmp.send_input(&place)?;
         qmp.send_input(&[button(true)])?;
         sleep(KEY_GAP);
         qmp.send_input(&[button(false)])
@@ -460,6 +467,22 @@ impl Drop for QemuMachine {
     }
 }
 
+/// The last value of an axis of the tablet, whatever the size of the screen.
+const TABLET_AXIS_END: f64 = 32767.0;
+
+/// The value of an axis of the tablet for a part of it, 0 to 1.
+fn tablet_axis(part: f64) -> Result<u32> {
+    if !(0.0..=1.0).contains(&part) {
+        return Err(VmError::Unsupported(format!(
+            "a click at {part} of the pointer's area: a part is from 0 to 1"
+        )));
+    }
+    // In range by the check above.
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let value = (part * TABLET_AXIS_END).round() as u32;
+    Ok(value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,6 +492,16 @@ mod tests {
         spec.qemu.firmware_code = "firmware/code.fd".into();
         spec.qemu.firmware_vars = "firmware/vars.fd".into();
         spec
+    }
+
+    #[test]
+    fn a_part_of_the_tablet_is_a_value_of_its_axis() {
+        assert_eq!(tablet_axis(0.0).unwrap(), 0);
+        assert_eq!(tablet_axis(0.5).unwrap(), 0x4000);
+        assert_eq!(tablet_axis(1.0).unwrap(), 0x7fff);
+        assert!(tablet_axis(1.01).is_err());
+        assert!(tablet_axis(-0.1).is_err());
+        assert!(tablet_axis(f64::NAN).is_err());
     }
 
     #[test]

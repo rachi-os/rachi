@@ -45,8 +45,22 @@ ShellRoot {
     }
 
     // D-007: the sections the islands open. None is registered yet, so a press on an island opens nothing.
+    // Test only: `RACHI_SHELL_TEST_SECTIONS=1` in the environment of the shell registers an empty section for
+    // the centre, so that the opening of an island can be checked on a compositor before a section exists
+    // (`scripts/tests/bar-shell-test.sh`, the VM scenario of the island). No unit, package or image sets it.
     IslandSections {
         id: islandSections
+
+        Component.onCompleted: {
+            if (Quickshell.env("RACHI_SHELL_TEST_SECTIONS") === "1")
+                register("music", "Test section", "music", "center", testSection)
+        }
+    }
+
+    Component {
+        id: testSection
+
+        Item { implicitHeight: 1 }
     }
 
     Variants {
