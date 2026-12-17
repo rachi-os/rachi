@@ -108,6 +108,7 @@ fn show_prints_the_bar_and_where_its_modules_listen() {
     // The sandbox has no session: the sockets of the session's daemons are not named.
     assert_eq!(sources["desktop"], Value::Null);
     assert_eq!(sources["agents"], Value::Null);
+    assert_eq!(sources["notify"], Value::Null);
     let runtime = sandbox.root().join("session");
     let session = sandbox
         .command("0", &["bar", "show", "--json"])
@@ -119,6 +120,7 @@ fn show_prints_the_bar_and_where_its_modules_listen() {
     let socket = |name: &str| runtime.join("rachi").join(name).display().to_string();
     assert_eq!(sources["desktop"], socket("wm.sock"));
     assert_eq!(sources["agents"], socket("agentctl.sock"));
+    assert_eq!(sources["notify"], socket("notify.sock"));
     let output = Sandbox::new().rachi(&["bar", "show"]);
     assert_json_error(&output, &catalog(), "module.unsupported");
 }

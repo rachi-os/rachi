@@ -113,7 +113,7 @@ for language in ("en", "ru"):
     with open(work + "/i18n-" + language + ".json", "w", encoding="utf-8") as file:
         json.dump(answer, file, ensure_ascii=False)
 look = {"preset": "floating", "position": "bottom", "size": "m"}
-bar = {"resolved": {"look": look, "lanes": {}, "warnings": []}, "sources": {"desktop": None, "layout": None, "agents": None}}
+bar = {"resolved": {"look": look, "lanes": {}, "warnings": []}, "sources": {"desktop": None, "layout": None, "agents": None, "notify": None}}
 with open(work + "/bar.json", "w", encoding="utf-8") as file:
     json.dump(bar, file)
 PYTHON
@@ -323,15 +323,17 @@ until_lines open 3
 act press 300 24
 until_lines closed 4
 expect "pointer: a press on the bar beside it closes it" "$(island_lines closed)" 4
-# The controls: Wi-Fi is the first switch, Bluetooth the second, the volume the level under them; the
+# The controls: Wi-Fi is the first switch, Bluetooth the second, do not disturb the third, the volume the
+# level under them; the
 # presses on the levels land on the middle of their tracks.
 act press 1100 24
 until_lines open 4
 act press 937 76
 act press 1019 76
+act press 1101 76
 act press 1060 142
 pause 0.5
-expect "pointer: a switch and a level ask their sources" "$(asked)" "wifi false,bluetooth true,volume 50,"
+expect "pointer: a switch and a level ask their sources" "$(asked)" "wifi false,bluetooth true,dnd true,volume 50,"
 expect "pointer: and the island stays as it was" "$(island_lines open) $(island_lines closed) $(island_last 'island HEADLESS-1')" "4 4 $controls"
 picture island-controls-changed HEADLESS-1
 # The round buttons stand before the island: the second one is the sound of programs.
@@ -340,7 +342,7 @@ until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 400x162' '$work/shel
 expect "pointer: a round button swaps the section in place" "$(island_lines closed) $(island_last 'island HEADLESS-1')" "4 island HEADLESS-1 open 400x162 at 872,8"
 act press 1091 103
 pause 0.5
-expect "pointer: the level of a program asks its stream" "$(asked)" "wifi false,bluetooth true,volume 50,Browser 50,"
+expect "pointer: the level of a program asks its stream" "$(asked)" "wifi false,bluetooth true,dnd true,volume 50,Browser 50,"
 picture island-sound HEADLESS-1
 act press 838 74
 until_holds 50 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-1 open 400x166' '$work/shell.log')\" -ge 5 ]"

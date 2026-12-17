@@ -54,6 +54,13 @@ TestCase {
         function set(on) { asked = asked.concat([on]) }
     }
     QtObject {
+        id: notifyFake
+        property bool available: true
+        property bool dnd: false
+        property var asked: []
+        function set(on) { asked = asked.concat([on]) }
+    }
+    QtObject {
         id: volumeFake
         property bool available: true
         property real percent: 45
@@ -78,6 +85,7 @@ TestCase {
     QtObject {
         id: all
         property var network: networkFake
+        property var notify: notifyFake
         property var bluetooth: bluetoothFake
         property var volume: volumeFake
         property var programs: programsFake
@@ -118,6 +126,9 @@ TestCase {
         bluetoothFake.available = true
         bluetoothFake.enabled = false
         bluetoothFake.asked = []
+        notifyFake.available = true
+        notifyFake.dnd = false
+        notifyFake.asked = []
         volumeFake.available = true
         volumeFake.percent = 45
         volumeFake.asked = []
@@ -170,6 +181,34 @@ TestCase {
         compare(across(wifi) + wifi.width, controls.width)
     }
 
+    // Do not disturb is there only while the notification daemon answers; a press asks the daemon, and the
+    // switch turns when the daemon says so.
+    function test_do_not_disturb_follows_the_notification_daemon() {
+        const quiet = findChild(controls, "dnd")
+        verify(quiet.visible)
+        verify(!quiet.checked)
+        compare(findChild(quiet, "label").text, "Quiet")
+        compare(quiet.Accessible.name, "Do not disturb")
+        const across = item => item.mapToItem(controls, 0, 0).x
+        verify(across(quiet) > across(findChild(controls, "bluetooth")))
+        mouseClick(quiet)
+        compare(notifyFake.asked, [true])
+        verify(!quiet.checked, "the daemon has not said so yet")
+        notifyFake.dnd = true
+        verify(quiet.checked)
+        mouseClick(quiet)
+        compare(notifyFake.asked, [true, false])
+        compare(networkFake.asked, [])
+        compare(bluetoothFake.asked, [])
+        notifyFake.available = false
+        verify(!quiet.visible)
+        I18n.catalog = russian
+        I18n.language = "ru"
+        notifyFake.available = true
+        compare(findChild(quiet, "label").text, "Тишина")
+        compare(quiet.Accessible.name, "Не беспокоить")
+    }
+
     function test_a_press_asks_the_source_and_changes_only_that() {
         const wifi = findChild(controls, "wifi")
         const blue = findChild(controls, "bluetooth")
@@ -198,6 +237,8 @@ TestCase {
         verify(!findChild(controls, "wifi").visible)
         bluetoothFake.available = false
         verify(!findChild(controls, "bluetooth").visible)
+        notifyFake.available = false
+        verify(!findChild(controls, "dnd").visible)
         verify(findChild(controls, "volume").visible)
         wait(20)
         compare(controls.implicitHeight, findChild(controls, "volume").height, "the row of switches takes no room")

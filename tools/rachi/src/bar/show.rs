@@ -22,6 +22,8 @@ pub struct Sources {
     pub layout: Option<String>,
     /// `agentctl daemon`: the limits of AI agents, topic `agentctl.status`.
     pub agents: Option<String>,
+    /// `rachi-notifyd`: do not disturb, topic `notify.event`.
+    pub notify: Option<String>,
 }
 
 /// What `rachi bar show` prints.
@@ -49,6 +51,7 @@ pub fn run(config: &Config, environment: &Environment) -> Result<Report<Value>, 
             desktop: socket("wm"),
             layout: Some(text(environment.system.input_socket())),
             agents: socket("agentctl"),
+            notify: socket("notify"),
         },
     };
     let look = &shown.resolved.look;

@@ -876,6 +876,13 @@ expression: document
               "string",
               "null"
             ]
+          },
+          "notify": {
+            "description": "`rachi-notifyd`: do not disturb, topic `notify.event`.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "type": "object"

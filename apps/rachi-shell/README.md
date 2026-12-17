@@ -73,12 +73,12 @@ Rules every module follows (`BarEntry` is their base):
   section in place. The shell writes one line to its log when its sections are registered and one per press
   on an island (`island: ...`: which island, and the section it has for it).
 - The sections (D-007). `ControlsSection`: the Wi-Fi switch with the name of the network in use, the Bluetooth
-  switch, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
-  there only while its source has the thing (a Wi-Fi device, an adapter, an output, a playing stream); with
+  switch, do not disturb, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
+  there only while its source has the thing (a Wi-Fi device, an adapter, a notification daemon that answers, an output, a playing stream); with
   none, one line says so. A press asks the source and the control follows the source, so nothing else of the
-  island changes. Not there, because the shell has no source or no program for them yet: do not disturb
-  (`rachi-notifyd` has `notify.set_dnd`, but no unit starts it in the session and `rachi bar show` names no
-  socket for it), the night light (`rachi nightlight` is not written), a screenshot (`rachi-capture` is not
+  island changes. Do not disturb is switched by `rachi-notifyd`, which no unit starts in a session yet:
+  until one does, that switch is not there. Not there, because the shell has no source or no program for
+  them yet: the night light (`rachi nightlight` is not written), a screenshot (`rachi-capture` is not
   written), the settings (`rachi-hub` is not written), the brightness (nothing reads or sets a backlight),
   and the whole section `system` (processor, memory, temperature, network rate: nothing reads them; QML may
   hold no system path, so it needs a command of `rachi` or a source in Rust, polled only while the section
@@ -108,6 +108,7 @@ left out with one line in the log, and the others work. Each has `available` and
 | `DesktopSource` | `rachi-wmd`, topic `wm.event` on `$XDG_RUNTIME_DIR/rachi/wm.sock` | pushed: the state at connection, then on every event but a focused window or a layout it asks `wm.workspaces` once; `focus(id)` sends `wm.focus` |
 | `LayoutSource` | `rachi-inputd`, topic `input.layout` on the system socket | pushed |
 | `AgentsSource` | `agentctl daemon`, topic `agentctl.status` on `$XDG_RUNTIME_DIR/rachi/agentctl.sock`: the weekly window of the account in use | pushed |
+| `NotifySource` | `rachi-notifyd`, topic `notify.event` on `$XDG_RUNTIME_DIR/rachi/notify.sock`: do not disturb; `set(on)` sends `notify.set_dnd` and the value turns when the daemon says so. Read by the sections only | pushed: the state at connection, then the event `dnd_changed` |
 | `BatterySource` | Quickshell `UPower`, the display device when it is a battery | signals of UPower |
 | `VolumeSource` | Quickshell `Pipewire`, the default output; `set(percent)` asks it for a volume, at most 100 | events of PipeWire |
 | `MicrophoneSource` | Quickshell `Pipewire`: whether a stream records | events of PipeWire |
@@ -117,7 +118,7 @@ left out with one line in the log, and the others work. Each has `available` and
 | `ProgramsSource` | Quickshell `Pipewire`: the playback streams, by program; `set(percent)` on a stream. Read by the sections only | events of PipeWire |
 
 Nothing is polled. The one repeated action is the adapter's reconnection to a daemon that is not there (see "The
-adapter"). The paths of the three sockets come from `rachi bar show` (`sources`), so no path is written in QML;
+adapter"). The paths of the four sockets come from `rachi bar show` (`sources`), so no path is written in QML;
 a socket it does not name (no session, no such daemon) leaves that source unavailable.
 
 ## The plugin host (05.3)

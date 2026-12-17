@@ -242,10 +242,10 @@ impl Stand {
         Arc::new(Self {
             service,
             topic,
-            requests: if service == "wm" {
-                &["wm.workspaces", "wm.focus"]
-            } else {
-                &[]
+            requests: match service {
+                "wm" => &["wm.workspaces", "wm.focus"],
+                "notify" => &["notify.set_dnd"],
+                _ => &[],
             },
             state: Mutex::new(state),
             answers: Mutex::new(Vec::new()),
@@ -495,6 +495,60 @@ fn layout_and_agents_sources_show_the_state_and_every_change() {
         probe.next_matching("agents false  NaN"),
         "agents false  NaN NaN"
     );
+}
+
+/// The state of `notify.event`, as `rachi-notifyd` gives it.
+fn notify_state(dnd: bool) -> Value {
+    json!({"dnd": dnd, "active": [], "history_count": 0, "recent": []})
+}
+
+#[test]
+fn notify_source_follows_the_daemon_and_asks_it_for_do_not_disturb() {
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    let socket = scene.socket.with_file_name("notify.sock");
+    let stand = Stand::new("notify", "notify.event", notify_state(false));
+    stand.answer("notify.set_dnd", json!({"dnd": true, "changed": true}));
+    let mut daemon = StandDaemon::start(&socket, stand);
+    let variables = [
+        ("RACHI_PROBE_NOTIFY", socket.display().to_string()),
+        ("RACHI_PROBE_DND", "true".to_owned()),
+    ];
+    let probe = Probe::start_config(
+        "sources-probe.qml",
+        &variables,
+        &scene.runtime,
+        &repository_root(),
+    );
+
+    // Not available until the daemon answered; then its state.
+    assert_eq!(probe.next_matching("notify"), "notify false false");
+    assert_eq!(probe.next_matching("notify true"), "notify true false");
+    // The probe asks for do not disturb once; the source waits for the daemon to say it changed.
+    wait_for("the daemon is asked for do not disturb", || {
+        daemon.stand.asked("notify.set_dnd") == [json!({"on": true})]
+    });
+    daemon
+        .publisher
+        .publish("notify.event", json!({"type": "dnd_changed", "on": true}))
+        .unwrap();
+    assert_eq!(probe.next_matching("notify true"), "notify true true");
+    // Another event of the daemon leaves it; a change from elsewhere is followed.
+    daemon
+        .publisher
+        .publish("notify.event", json!({"type": "cleared", "removed": 0}))
+        .unwrap();
+    daemon
+        .publisher
+        .publish("notify.event", json!({"type": "dnd_changed", "on": false}))
+        .unwrap();
+    assert_eq!(probe.next_matching("notify true"), "notify true false");
+
+    // The daemon goes: nothing to switch.
+    daemon.stop();
+    assert_eq!(probe.next_matching("notify false"), "notify false false");
 }
 
 #[test]

@@ -62,6 +62,10 @@
       "sha256": "e9c3089b34b9fcd861495c6bd4475093164f666da626c82cc3cd4be34b599ad4",
       "directional": false
     },
+    "moon": {
+      "sha256": "11dcb5ab43b036158074914bf38c5443ee3c0ac0bb8d1eb1c6756a5777190b5e",
+      "directional": false
+    },
     "music": {
       "sha256": "6e11fe24ae55c5887d1f58ea86a63a5022e2dd43965adae6ff837004a50677ae",
       "directional": false

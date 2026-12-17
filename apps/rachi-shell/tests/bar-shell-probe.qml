@@ -72,6 +72,7 @@ ShellRoot {
         property var agents: root.kept("agents", agentsData)
         property var bluetooth: root.kept("bluetooth", bluetoothData)
         property var programs: root.kept("programs", programsData)
+        property var notify: root.kept("notify", notifyData)
     }
 
     QtObject {
@@ -110,6 +111,12 @@ ShellRoot {
         property bool available: true
         property bool enabled: false
         function set(on) { enabled = on; console.log("PROBE asked bluetooth " + on) }
+    }
+    QtObject {
+        id: notifyData
+        property bool available: true
+        property bool dnd: false
+        function set(on) { dnd = on; console.log("PROBE asked dnd " + on) }
     }
     Component {
         id: programData

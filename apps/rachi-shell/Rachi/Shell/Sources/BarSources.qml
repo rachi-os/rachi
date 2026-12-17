@@ -43,4 +43,5 @@ QtObject {
     // Read by the sections of the islands, not by the bar.
     property var bluetooth: make("BluetoothSource.qml")
     property var programs: make("ProgramsSource.qml")
+    property var notify: path(make("NotifySource.qml"), "notify")
 }

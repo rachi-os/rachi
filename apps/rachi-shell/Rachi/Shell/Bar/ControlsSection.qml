@@ -3,11 +3,11 @@ import Rachi.Ui
 
 // D-007: the section "controls" of the end island. What it shows comes from the sources of the bar
 // (`sources`): the Wi-Fi switch with the name of the network in use (`network`: NetworkManager), the
-// Bluetooth switch (`bluetooth`: bluez) and the general volume (`volume`: PipeWire). A control is there only
-// while its source has the thing: no Wi-Fi device, no adapter or no output leaves it out, and with none of
-// them one line says so. A press asks the source (`setWifi`, `set`); the control changes when the source
-// does. Do not disturb, the night light, a screenshot, the settings and the brightness have no source in the
-// shell yet and are not here.
+// Bluetooth switch (`bluetooth`: bluez), do not disturb (`notify`: `rachi-notifyd`) and the general volume
+// (`volume`: PipeWire). A control is there only while its source has the thing: no Wi-Fi device, no adapter,
+// no notification daemon or no output leaves it out, and with none of them one line says so. A press asks
+// the source (`setWifi`, `set`); the control changes when the source does. The night light, a screenshot,
+// the settings and the brightness have no source in the shell yet and are not here.
 Item {
     id: section
 
@@ -17,9 +17,11 @@ Item {
     readonly property var network: live(has ? sources.network : null)
     readonly property var bluetooth: live(has ? sources.bluetooth : null)
     readonly property var volume: live(has ? sources.volume : null)
+    readonly property var notify: live(has ? sources.notify : null)
     readonly property bool wifiShown: network !== null && network.radios > 0
     readonly property bool volumeShown: volume !== null && Number.isFinite(volume.percent)
-    readonly property bool nothing: !wifiShown && bluetooth === null && !volumeShown
+    readonly property bool switches: wifiShown || bluetooth !== null || notify !== null
+    readonly property bool nothing: !switches && !volumeShown
 
     // The source when it has something to show, else null.
     function live(source) {
@@ -43,7 +45,7 @@ Item {
         Row {
             // From the leading edge, which is the other one when mirrored.
             anchors.left: parent.left
-            visible: section.wifiShown || section.bluetooth !== null
+            visible: section.switches
             spacing: Theme.space.xs
 
             IslandToggle {
@@ -65,6 +67,16 @@ Item {
                 label: I18n.t("island-bluetooth")
                 accessibleName: I18n.t("island-bluetooth")
                 onToggled: section.bluetooth.set(!checked)
+            }
+
+            IslandToggle {
+                objectName: "dnd"
+                visible: section.notify !== null
+                icon: "moon"
+                checked: section.notify !== null && section.notify.dnd === true
+                label: I18n.t("island-dnd")
+                accessibleName: I18n.t("island-dnd-name")
+                onToggled: section.notify.set(!checked)
             }
         }
 
