@@ -76,8 +76,8 @@ Rules every module follows (`BarEntry` is their base):
   switch, do not disturb, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
   there only while its source has the thing (a Wi-Fi device, an adapter, a notification daemon that answers, an output, a playing stream); with
   none, one line says so. A press asks the source and the control follows the source, so nothing else of the
-  island changes. Do not disturb is switched by `rachi-notifyd`, which no unit starts in a session yet:
-  until one does, that switch is not there. Not there, because the shell has no source or no program for
+  island changes. Do not disturb is switched by `rachi-notifyd`, whose unit (`rachi-notifyd.service` of the
+  package `rachi`) nothing enables yet: until a user starts it, that switch is not there. Not there, because the shell has no source or no program for
   them yet: the night light (`rachi nightlight` is not written), a screenshot (`rachi-capture` is not
   written), the settings (`rachi-hub` is not written), the brightness (nothing reads or sets a backlight),
   and the whole section `system` (processor, memory, temperature, network rate: nothing reads them; QML may

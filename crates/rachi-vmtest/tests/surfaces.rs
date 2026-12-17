@@ -393,8 +393,91 @@ fn shell_smoke(kind: ShellKind) {
         );
     }
 
+    session_daemons_run(&mut agent, &session, kind);
+
     assert_eq!(compositor_outputs(&mut agent, &session), outputs);
     power_off(&mut scenario, agent);
+}
+
+/// The user units of the two daemons of 05.1 that belong to no shell.
+const SESSION_DAEMONS: [(&str, &str); 2] = [
+    ("rachi-notifyd.service", "notify.sock"),
+    ("rachi-launcherd.service", "launcher.sock"),
+];
+/// The summary of the notification the scenario sends over the bus.
+const NOTICE: &str = "vmtest-notice";
+
+/// A command of the session user that must end well; its output.
+fn as_user(agent: &mut Agent, session: &Session, command: &str) -> String {
+    let script = format!("{} {command} 2>&1", session.as_user());
+    let (code, said) = shell(agent, &script, LIMIT);
+    assert_eq!(code, Some(0), "`{command}` failed:\n{said}");
+    said
+}
+
+/// `rachi-notifyd` and `rachi-launcherd` in a live session, with the shell
+/// enabled and with none: the daemons belong to the base (05.1, 01.7), so
+/// both states are the same here. Nothing enables the units yet, so both are
+/// at rest first; started, each serves its socket, the notification daemon
+/// has the name on the session bus, a notification sent over the bus is in
+/// what `rachi notify list` reads from the socket, and do not disturb turns.
+fn session_daemons_run(agent: &mut Agent, session: &Session, kind: ShellKind) {
+    for (unit, _) in SESSION_DAEMONS {
+        let (_, state) = user_manager(agent, session, &format!("is-active {unit}"));
+        println!("== shell = {kind}: {unit} before it is started: {state}");
+        assert_eq!(state, "inactive", "something starts {unit} already");
+        let (code, said) = user_manager(agent, session, &format!("start {unit}"));
+        assert_eq!(code, Some(0), "{unit} was not started:\n{said}");
+    }
+    for (unit, socket) in SESSION_DAEMONS {
+        let served = format!("test -S {}/rachi/{socket}", session.runtime_dir);
+        wait_until(
+            &format!("{unit} serves {socket}"),
+            || {
+                let (code, _) = shell(agent, &served, LIMIT);
+                let (_, state) = user_manager(agent, session, &format!("status {unit}"));
+                (code, state)
+            },
+            |(code, _)| *code == Some(0),
+        );
+    }
+
+    let bus = "busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications \
+               org.freedesktop.Notifications";
+    let server = as_user(agent, session, &format!("{bus} GetServerInformation"));
+    println!("== the notification server on the session bus: {server}");
+    assert!(
+        server.contains("rachi-notifyd"),
+        "another program has the name: {server}"
+    );
+    let sent = as_user(
+        agent,
+        session,
+        &format!("{bus} Notify 'susssasa{{sv}}i' vmtest 0 '' {NOTICE} body 0 0 0"),
+    );
+    let listed = as_user(agent, session, "rachi notify list --json");
+    println!(
+        "== a notification sent over the bus ({sent}) as `rachi notify list` has it:\n{listed}"
+    );
+    assert!(
+        listed.contains(NOTICE),
+        "the notification is not in the daemon's state"
+    );
+    as_user(agent, session, "rachi notify dnd on --json");
+    let quiet = as_user(agent, session, "rachi notify dnd --json");
+    println!("== do not disturb after `rachi notify dnd on`: {quiet}");
+    let quiet: Value = serde_json::from_str(&quiet).expect("`rachi notify dnd` answers with JSON");
+    assert_eq!(
+        quiet.get("data").unwrap_or(&quiet)["dnd"],
+        true,
+        "do not disturb did not turn: {quiet}"
+    );
+    as_user(agent, session, "rachi notify dnd off --json");
+
+    for (unit, _) in SESSION_DAEMONS {
+        let (_, state) = user_manager(agent, session, &format!("is-active {unit}"));
+        assert_eq!(state, "active", "{unit} did not stay up");
+    }
 }
 
 /// The connectors of the video card as the kernel has them: `(name, status)`,

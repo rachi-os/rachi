@@ -1,0 +1,22 @@
+[Unit]
+Description=Search and ranking of the launcher (rachi-launcherd)
+Documentation=https://github.com/rachi-os/rachi
+# rachi-launcherd (05.1) runs the providers of the launcher (applications, windows, calculator, files) and
+# serves the `launcher.*` topics on launcher.sock of the runtime directory; a shell only shows the rows.
+# The windows come from rachi-wmd over its socket, when it is there. It starts no program itself.
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/rachi-launcherd
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=graphical-session.target

@@ -5,6 +5,9 @@ on the session bus over `rachi-notify-core`, and the `notify.*` ipc service (soc
 directory) for the shell and `rachi notify`. Both drive the same `Daemon`; the daemon works with no shell connected:
 history grows and a shell that connects later gets everything in the state.
 
+The user unit that runs it is `distributions/arch/packaging/notify/rachi-notifyd.service`, packaged with `rachi`
+and not enabled by the package.
+
 ## Interface
 
 `Notify`, `CloseNotification`, `GetCapabilities`, `GetServerInformation`; signals `NotificationClosed`, `ActionInvoked`.

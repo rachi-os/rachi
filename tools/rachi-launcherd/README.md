@@ -3,6 +3,9 @@
 The launcher daemon of a user (05.1). It runs the providers of `rachi-launcher-core` and speaks the `launcher.*`
 topics of `rachi-ipc` on the socket `launcher.sock` in the runtime directory (`UserPaths::socket("launcher")`).
 
+The user unit that runs it is `distributions/arch/packaging/launcher/rachi-launcherd.service`, packaged with
+`rachi` and not enabled by the package.
+
 ## Wire protocol
 
 Topics (`ipc::topics`, schemas snapshotted in `tests/snapshots`):

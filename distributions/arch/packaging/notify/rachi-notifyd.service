@@ -1,0 +1,23 @@
+[Unit]
+Description=Notifications of the session: the server of org.freedesktop.Notifications and its history (rachi-notifyd)
+Documentation=https://github.com/rachi-os/rachi
+# rachi-notifyd (05.1) takes the name org.freedesktop.Notifications on the session bus, keeps the history and
+# serves the `notify.*` topics on notify.sock of the runtime directory; a shell only shows what it holds.
+# One program owns the name: while another notification daemon has it this one ends with a failure and is
+# started again, so it takes over as soon as the other one is gone. Nothing activates it by the bus.
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/rachi-notifyd
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=graphical-session.target
