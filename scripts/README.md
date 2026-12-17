@@ -76,7 +76,8 @@ closed on its own surface with the reserved zone unchanged (D-007), and then
 keyboard, so `scripts/tests/virtual-input.py` gives it one of each (the Wayland wire protocol in
 plain python3, no library) and the test presses the islands, the window of a program beside an open
 island, and Escape, on the real surfaces: the end island with its sections over fixed data (a
-switch and a level ask their source and the island stays, a round button swaps the section), and
+switch and a level ask their source and the island stays, a round button swaps the section; with the end island taken
+away, the round buttons of the centre lead to its sections), and
 `shell.qml` itself, where no service is in reach, the end island is not on the bar and the central
 island opens the controls instead (counted in the shell's own requests to the compositor,
 `WAYLAND_DEBUG`, since sway lists no layer surfaces). Both D-Bus addresses and the PipeWire socket point into its temporary

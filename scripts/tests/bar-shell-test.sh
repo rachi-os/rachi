@@ -10,7 +10,8 @@
 #     (scripts/tests/virtual-input.py) with the window of a program below: a press opens, a press inside
 #     changes nothing, a press on the window, Escape and a press on the bar close, a switch and a level ask
 #     their source and leave the island as it is, a round button swaps the section, a press on another island
-#     opens that one.
+#     opens that one; and with the end island taken away, the round buttons of the centre lead to its
+#     sections.
 #  2. apps/rachi-shell/shell.qml itself, with a stand-in `rachi` that prints prepared answers: the bar on both
 #     outputs where the settings say, with every real source out of reach, and no error of QML; a press on
 #     the central island opens the controls there, because the end island has nothing to show.
@@ -334,14 +335,14 @@ expect "pointer: a switch and a level ask their sources" "$(asked)" "wifi false,
 expect "pointer: and the island stays as it was" "$(island_lines open) $(island_lines closed) $(island_last 'island HEADLESS-1')" "4 4 $controls"
 picture island-controls-changed HEADLESS-1
 # The round buttons stand before the island: the second one is the sound of programs.
-act press 838 84
+act press 838 128
 until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 400x162' '$work/shell.log'"
 expect "pointer: a round button swaps the section in place" "$(island_lines closed) $(island_last 'island HEADLESS-1')" "4 island HEADLESS-1 open 400x162 at 872,8"
 act press 1091 103
 pause 0.5
 expect "pointer: the level of a program asks its stream" "$(asked)" "wifi false,bluetooth true,volume 50,Browser 50,"
 picture island-sound HEADLESS-1
-act press 838 30
+act press 838 74
 until_holds 50 sh -c "[ \"\$(grep -c 'PROBE island HEADLESS-1 open 400x166' '$work/shell.log')\" -ge 5 ]"
 expect "pointer: and back to the controls" "$(island_last 'island HEADLESS-1')" "$controls"
 act press 640 24
@@ -349,6 +350,40 @@ until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 560x' '$work/shell.l
 expect "pointer: a press on another island opens that one in its place" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 560x156 at 360,8"
 expect "pointer: the zone is the same" "$(rects)" "$kept"
 expect "pointer: no error of QML" "$(qml_errors)" ""
+stop_input
+stop_shell
+
+# The end island with nothing to show is not on the bar, and the centre holds its sections (D-007): a press on
+# the central island opens its own section, and its round buttons, in a column at its start side, lead to
+# the controls and to the sound of programs, then to its own, each in place.
+start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer \
+    RACHI_PROBE_BREAK=microphone,layout,network,volume,battery
+until_holds 100 sh -c "[ \"\$(grep -c 'PROBE bar HEADLESS-[12] ' '$work/shell.log')\" -ge 2 ]"
+start_input
+section_last() {
+    grep 'PROBE section HEADLESS-1' "$work/shell.log" | tail -1 | sed 's/.*HEADLESS-1 //'
+}
+until_section() {
+    until_holds 50 sh -c "grep 'PROBE section HEADLESS-1' '$work/shell.log' | tail -1 | grep -q ' $1\$'"
+}
+pause 0.5
+act press 640 24
+until_lines open 1
+expect "centre: a press opens its own section" "$(section_last) $(island_last 'island HEADLESS-1')" "music island HEADLESS-1 open 560x156 at 360,8"
+act press 326 74
+until_section controls
+pause 0.3
+expect "centre: the first round button leads to the controls of the absent island" "$(section_last) $(island_lines closed)" "controls 1"
+picture island-centre-controls HEADLESS-1
+act press 326 128
+until_section volume
+pause 0.3
+expect "centre: the second one to the sound of programs, in place" "$(section_last) $(island_lines closed) $(island_last 'island HEADLESS-1' | sed 's/open [0-9x]* //')" "volume 1 island HEADLESS-1 at 360,8"
+picture island-centre-volume HEADLESS-1
+act press 326 182
+until_section music
+expect "centre: its own stands below them" "$(section_last) $(island_lines closed)" "music 1"
+expect "centre: no error of QML" "$(qml_errors)" ""
 stop_input
 stop_shell
 
@@ -421,10 +456,12 @@ until_holds 150 rects_are "$kept"
 pause 0.5
 start_input
 expect "shell.qml: every source could be made" "$(grep 'is left out' "$work/shell.log" | cut -c1-300)" ""
+expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume' "$work/shell.log")" 1
 expect "shell.qml: the bars are asked for and counted" "$(grep -c 'get_layer_surface(.*"rachi-bar"' "$work/shell.log") $(island_surfaces)" "2 0"
 act press 640 24
 until_holds 50 island_surfaces_are 1
 expect "shell.qml: a press on the central island opens an island surface" "$(island_surfaces)" 1
+expect "shell.qml: the log says what the press found" "$(grep -c 'island: a press on island .* has controls' "$work/shell.log")" 1
 expect "shell.qml: the zone is unchanged under it" "$(rects)" "$kept"
 picture shell-qml-island HEADLESS-1
 act press 640 40

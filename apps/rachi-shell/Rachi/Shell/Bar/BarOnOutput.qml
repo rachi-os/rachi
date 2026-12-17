@@ -145,6 +145,8 @@ Item {
             return false
         place.present = place.bar.homes()
         const wanted = place.choice(place.bar.islandHome(lane, index), section)
+        // One line per press for the journal: which island, and the section it has for it.
+        console.info("island: a press on island", lane, index, "of", place.output.name, "has", wanted === "" ? "no section" : wanted)
         if (wanted !== "" && place.opened === lane + " " + index && place.island !== null && place.island.opened) {
             place.island.shut()
             return true

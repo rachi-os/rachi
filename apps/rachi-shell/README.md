@@ -68,8 +68,10 @@ Rules every module follows (`BarEntry` is their base):
   the registry of `shell.qml`: `controls` and `volume`, both at home in the end island, over the sources of
   the bar. An island opens the section its press names, or the first one at home in it; while the home island
   of a section is not on the bar (it has nothing to show), the central island opens it instead. An open side
-  island with several sections has their round buttons in a column beside it; a press on one swaps the
-  section in place.
+  island with several sections has their round buttons in a column beside it, and the centre has them at its
+  start side for what it offers at that moment (the sections of the islands that are away, then its own); a press on one swaps the
+  section in place. The shell writes one line to its log when its sections are registered and one per press
+  on an island (`island: ...`: which island, and the section it has for it).
 - The sections (D-007). `ControlsSection`: the Wi-Fi switch with the name of the network in use, the Bluetooth
   switch, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
   there only while its source has the thing (a Wi-Fi device, an adapter, an output, a playing stream); with

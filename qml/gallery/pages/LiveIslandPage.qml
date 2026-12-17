@@ -3,8 +3,8 @@ import Rachi.Ui
 
 // Gallery page of `LiveIsland` (D-007): a bar of black islands over the wallpaper stand-in and one island of it
 // open in its place. `open` names it: "center" (the centre with one of its sections), "end" (the end group
-// with one of its own, from the end side), "" (closed). The sections are placeholders: the real ones are not
-// built, and neither are the round buttons that lead from one section of an island to the next.
+// with one of its own, from the end side), "" (closed). The sections are placeholders; the round buttons beside
+// the open island lead from one section it offers to the next.
 Item {
     id: page
 

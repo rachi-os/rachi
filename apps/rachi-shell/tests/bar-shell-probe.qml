@@ -161,6 +161,9 @@ ShellRoot {
             readonly property string islandSeen: island === null ? "closed"
                 : island.opened && !island.moving ? "open " + island.surface.width + "x" + island.surface.height + " at " + island.surface.x + "," + island.surface.y
                 : ""
+            // The section the island shows, said when it changes.
+            readonly property string sectionSeen: island !== null && island.opened ? island.section : ""
+            onSectionSeenChanged: if (root.opening && sectionSeen !== "") console.log("PROBE section " + connector + " " + sectionSeen)
             // Said once the geometry has settled: the bindings of one change arrive one by one.
             onIslandSeenChanged: said.restart()
 

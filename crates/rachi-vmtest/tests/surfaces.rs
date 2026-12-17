@@ -42,9 +42,13 @@
 //! and a press on a window do to an island that was never pressed inside is
 //! printed and not asserted: the compositor decides who has the keyboard
 //! then. The pointer is the hypervisor's tablet and the keys are the
-//! hypervisor's keyboard, as in `frame.rs`; the tablet's area is taken to be
-//! all outputs together, which the first press proves or fails with the
-//! points it used.
+//! hypervisor's keyboard, as in `frame.rs`. The tablet's area is all outputs
+//! together: QEMU passes an `input-send-event` without a device to the USB
+//! tablet unscaled, and niri lays an absolute pointer that is not a tablet
+//! tool over the rectangle holding every output. The scenario proves it
+//! before it relies on it: a press on the window of each output must give
+//! that output the focus. When an island does not open, what the shell
+//! wrote to the journal about its islands and sections is printed.
 //!
 //! How the second output is made: QEMU's video card gets `max_outputs=2`, so
 //! the guest's kernel has a second connector. The off-screen display of the
@@ -651,12 +655,83 @@ fn islands_later(agent: &mut Agent, session: &Session) -> Vec<String> {
     islands(agent, session)
 }
 
+/// What the shell wrote to the journal about its islands, its sections and
+/// its sources, or the end of what it wrote when it said nothing of them.
+fn shell_said(agent: &mut Agent) -> String {
+    let journal = format!("journalctl -b --no-pager -o cat _SYSTEMD_USER_UNIT={SHELL_UNIT}");
+    let script = format!(
+        "{journal} | grep -iE 'island|section|left out|error|warn' | tail -n 40 | grep . \
+         || {journal} | tail -n 40"
+    );
+    shell(agent, &script, LIMIT).1
+}
+
+/// Waits for `seen` in the open islands; when it does not come, prints what
+/// the shell said and panics with `what` and the islands last seen.
+fn wait_for_the_islands(
+    agent: &mut Agent,
+    session: &Session,
+    what: &str,
+    seen: impl Fn(&Vec<String>) -> bool,
+) -> Vec<String> {
+    let started = Instant::now();
+    loop {
+        let found = islands(agent, session);
+        if seen(&found) {
+            return found;
+        }
+        if started.elapsed() >= LIMIT {
+            println!("== the shell said:\n{}", shell_said(agent));
+            panic!("{what}: not within {LIMIT:?}; last seen: {found:?}");
+        }
+        sleep(Duration::from_millis(500));
+    }
+}
+
 fn wait_for_islands(agent: &mut Agent, session: &Session, what: &str, expected: &[&str]) {
-    wait_until(
+    wait_for_the_islands(
+        agent,
+        session,
         &format!("{what}: islands on {expected:?}"),
-        || islands(agent, session),
         |found| found == expected,
     );
+}
+
+/// The output and the window the compositor has in focus, as it names them.
+fn focus(agent: &mut Agent, session: &Session) -> (String, String) {
+    let output = session_json(agent, session, "niri msg --json focused-output");
+    let window = session_json(agent, session, "niri msg --json focused-window");
+    let named = |value: &Value, key: &str| value[key].as_str().unwrap_or("none").to_owned();
+    (
+        named(&output, "name"),
+        format!("{} {}", window["id"], named(&window, "app_id")),
+    )
+}
+
+/// Proves where a press lands before anything relies on it: a press on the
+/// window of an output gives that output the focus. The other output goes
+/// first, so the focus has to move at least once. A press that lands
+/// elsewhere fails here, with the point it used and where the focus is.
+fn presses_land_where_they_are_aimed(
+    agent: &mut Agent,
+    session: &Session,
+    presses: &mut Presses,
+    outputs: &[&str],
+) {
+    println!("== focus before any press: {:?}", focus(agent, session));
+    for output in outputs.iter().rev() {
+        presses.window(output);
+        let (focused, window) = wait_until(
+            &format!(
+                "a press on the window of {output} gives that output the focus (the pointer's \
+                 area is taken to be every output together: {:?})",
+                presses.places
+            ),
+            || focus(agent, session),
+            |(focused, _)| focused == output,
+        );
+        println!("== a press on the window of {output}: focus on {focused}, window {window}");
+    }
 }
 
 /// Presses the island that opens the controls on `output` unless one is open there, and waits for it.
@@ -682,13 +757,18 @@ fn find_island(agent: &mut Agent, session: &Session, presses: &mut Presses, outp
         sleep(Duration::from_millis(500));
     }
     println!(
-        "== the end island of {output} is not on the bar: the central island holds its sections"
+        "== no island on {output} after a press on its end island; the shell said:\n{}",
+        shell_said(agent)
+    );
+    println!(
+        "== the central island of {output} is pressed: it holds the sections of an island that is not on the bar"
     );
     presses.central.insert(output.to_owned());
     presses.island(output);
-    wait_until(
+    wait_for_the_islands(
+        agent,
+        session,
         &format!("a press on the central island of {output}"),
-        || islands(agent, session),
         opened,
     );
 }
@@ -737,6 +817,7 @@ fn island_opens_in_its_place(
         central: BTreeSet::new(),
     };
     println!("== outputs in the layout: {:?}", presses.places);
+    presses_land_where_they_are_aimed(agent, session, &mut presses, &[first, second]);
     assert_eq!(islands(agent, session), Vec::<String>::new());
 
     // A press opens the island on its output, over the windows: no tile moves.

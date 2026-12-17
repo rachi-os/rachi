@@ -167,6 +167,12 @@ TestCase {
         compare(openOn(bare), "controls@" + LiveIsland.Center)
         compare(bare.island.home, "center")
         verify(bare.island.offers("agents"), "and the other one whose island is absent")
+        // Its round buttons are those two, and one of them swaps the section in place.
+        const column = findChild(bare.island, "buttons")
+        compare(column.count, 2)
+        verify(column.visible)
+        mouseClick(findChild(bare.island, "button-agents"))
+        compare(openOn(bare), "agents@" + LiveIsland.Center)
         const full = place({ output: { name: "B" }, sections: sections(["controls"]) })
         wait(0)
         // The island of the agents is text only and has no width where no font is installed: not asked here.

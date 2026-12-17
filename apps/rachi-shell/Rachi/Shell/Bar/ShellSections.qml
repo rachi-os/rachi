@@ -29,5 +29,6 @@ IslandSections {
     Component.onCompleted: {
         register("controls", names.controls, "sliders-horizontal", "end", controls)
         register("volume", names.volume, "volume-2", "end", sound)
+        console.info("island: the sections are", order.join(", "))
     }
 }
