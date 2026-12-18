@@ -20,6 +20,9 @@ use rachi_module::registry::Installed;
 use rachi_plugin::host::find_cap;
 use serde_json::{Value, json};
 
+use rachi_doctor::{Finding, Fix, Severity};
+use rachi_paths::{SystemPaths, UserPaths};
+
 use crate::Environment;
 use crate::config::configuration;
 use crate::module::load;
@@ -190,5 +193,45 @@ pub fn schema() -> Result<Value, AgentError> {
         "resolved": rachi_agent::output_schema::<rachi_config::Resolved>(),
         "output": rachi_agent::output_schema::<report::BarReport>(),
         "show": rachi_agent::output_schema::<show::Shown>(),
+        "doctor": finding_ids(),
     }))
+}
+
+/// The user's layer has an edit of the lanes the shell does not draw: a module the bar does not have, or
+/// a place outside the module's island.
+pub const EDIT_IGNORED: &str = "bar.edit_ignored";
+
+/// The ids `rachi doctor` can raise about the bar.
+pub fn finding_ids() -> Vec<&'static str> {
+    vec![EDIT_IGNORED]
+}
+
+/// What `rachi doctor` says about the bar: one warning for every edit of the user's layer the shell
+/// leaves out. Nothing on a system without the shell, without a home or with a layer that does not read
+/// (that is `rachi config validate`'s to say). A setting the archetype ignores is no finding: it comes
+/// back with the archetype.
+pub fn findings(system: &SystemPaths, user: Option<&UserPaths>) -> Vec<Finding> {
+    let Some(user) = user.filter(|_| system.theme_dir().is_dir()) else {
+        return Vec::new();
+    };
+    let config = rachi_config::Config::new(user, system);
+    let (Ok(bar), Ok(file)) = (config.bar(), config.bar_file()) else {
+        return Vec::new();
+    };
+    bar.undrawn(&rachi_config::Lanes::standard())
+        .into_iter()
+        .map(|warning| Finding {
+            id: EDIT_IGNORED,
+            severity: Severity::Warning,
+            evidence: format!("{}: {}", file.display(), warning.message),
+            fix: Some(Fix {
+                hint:
+                    "The shell leaves the edit out; take it out of the file, or place the module \
+                       with `rachi bar module`"
+                        .to_owned(),
+                command: Some("rachi bar show".to_owned()),
+                auto: false,
+            }),
+        })
+        .collect()
 }

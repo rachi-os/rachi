@@ -19,8 +19,8 @@ pub struct Arguments {
     pub dry_run: DryRunFlag,
 }
 
-/// What the shell shows: the theme in force and the translations (05.6 rule 1, 23.1). Reads files only, and
-/// only when a package ships a theme or catalogs.
+/// What the shell shows: the theme in force, the translations (05.6 rule 1, 23.1) and the edits of the bar
+/// it leaves out (05.10). Reads files only, and only when a package ships a theme or catalogs.
 struct ShellLook;
 
 impl Check for ShellLook {
@@ -31,6 +31,7 @@ impl Check for ShellLook {
     fn run(&self, context: &mut Context) -> Result<Vec<Finding>, CheckError> {
         let mut findings = crate::theme::findings(context.paths, context.user);
         findings.extend(crate::i18n::findings(context.paths, context.user));
+        findings.extend(crate::bar::findings(context.paths, context.user));
         Ok(findings)
     }
 }

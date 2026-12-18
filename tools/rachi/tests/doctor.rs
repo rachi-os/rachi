@@ -437,9 +437,60 @@ fn catalogs_and_a_language_file_that_do_not_read_are_warnings_that_name_the_file
     assert_eq!(report["summary"]["critical"], 0);
 }
 
+const BAR_FILE: &str = ".config/rachi/bar.toml";
+
+#[test]
+fn an_edit_of_the_bar_the_shell_does_not_draw_is_a_warning_that_names_the_file_and_the_edit() {
+    let sandbox = Sandbox::new();
+    let theme = ship_the_shell(&sandbox);
+    sandbox.put_in_home(USER_THEME, &theme.to_string());
+    sandbox.put_in_home(
+        BAR_FILE,
+        r#"inset = 4
+edits = [{ op = "remove", id = "clock" }, { op = "add", id = "tray", lane = "end" }]
+
+[monitor."DP-1"]
+edits = [{ op = "add", id = "clock", lane = "end" }]
+"#,
+    );
+    let report = assert_json_ok(
+        &sandbox.rachi_as(USER_UID, &["doctor"]),
+        ExitCode::ProblemsFound,
+    );
+    assert_eq!(
+        ids(&report, "findings"),
+        ["bar.edit_ignored", "bar.edit_ignored"]
+    );
+    let evidence = evidence_of(&report, "bar.edit_ignored");
+    let file = sandbox.home().join(BAR_FILE).display().to_string();
+    assert!(
+        evidence[0].contains(&file) && evidence[0].contains("`bar.edits[1]`"),
+        "{evidence:?}"
+    );
+    assert!(evidence[0].contains("`tray`"), "{evidence:?}");
+    assert!(
+        evidence[1].contains("`bar.monitor.DP-1.edits[0]`") && evidence[1].contains("`clock`"),
+        "{evidence:?}"
+    );
+}
+
+#[test]
+fn a_bar_the_shell_draws_as_written_has_no_finding() {
+    let sandbox = Sandbox::new();
+    let theme = ship_the_shell(&sandbox);
+    sandbox.put_in_home(USER_THEME, &theme.to_string());
+    sandbox.put_in_home(
+        BAR_FILE,
+        "preset = \"fixed\"\ninset = 4\nedits = [{ op = \"remove\", id = \"clock\" }]\n",
+    );
+    let report = assert_json_ok(&sandbox.rachi_as(USER_UID, &["doctor"]), ExitCode::Ok);
+    assert_eq!(report["findings"], json!([]));
+}
+
 #[test]
 fn a_system_without_the_shell_has_no_finding_of_it() {
     let sandbox = Sandbox::new();
+    sandbox.put_in_home(BAR_FILE, "edits = [{ op = \"remove\", id = \"sound\" }]\n");
     sandbox.put_in_home(USER_THEME, "{");
     sandbox.put_in_home(LANGUAGE_FILE, "language = ");
     let report = assert_json_ok(&sandbox.rachi_as(USER_UID, &["doctor"]), ExitCode::Ok);

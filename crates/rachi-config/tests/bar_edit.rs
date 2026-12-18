@@ -43,7 +43,11 @@ fn an_edit_is_appended_to_the_ones_already_there() {
     assert_eq!(bar.edits[1], tray_at_the_end());
     assert!(config.validate().is_empty());
     let resolved = bar.resolve(&Lanes::standard(), None);
-    assert_eq!(resolved.lanes.end.last().unwrap(), "tray");
+    assert_eq!(
+        Lanes::standard().edited(&bar.edits).end.last().unwrap(),
+        "tray"
+    );
+    assert!(!resolved.lanes.end.contains(&"tray".to_owned()));
     assert!(!resolved.lanes.center.contains(&"clock".to_owned()));
 }
 

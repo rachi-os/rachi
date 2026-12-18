@@ -3,6 +3,9 @@ source: tools/rachi/tests/bar.rs
 expression: document
 ---
 {
+  "doctor": [
+    "bar.edit_ignored"
+  ],
   "file": {
     "$defs": {
       "AutoHide": {
@@ -470,10 +473,10 @@ expression: document
         "type": "string"
       },
       "Warning": {
-        "description": "A setting the archetype cannot honour: ignored, never an error.",
+        "description": "A setting the archetype cannot honour, or an edit of the lanes the shell does not draw: ignored,\nnever an error.",
         "properties": {
           "key": {
-            "description": "The key at fault, such as `bar.inset`.",
+            "description": "The key at fault, such as `bar.inset`, or the edit by its place in its list, such as\n`bar.edits[2]`.",
             "type": "string"
           },
           "message": {
@@ -688,10 +691,10 @@ expression: document
         "type": "string"
       },
       "Warning": {
-        "description": "A setting the archetype cannot honour: ignored, never an error.",
+        "description": "A setting the archetype cannot honour, or an edit of the lanes the shell does not draw: ignored,\nnever an error.",
         "properties": {
           "key": {
-            "description": "The key at fault, such as `bar.inset`.",
+            "description": "The key at fault, such as `bar.inset`, or the edit by its place in its list, such as\n`bar.edits[2]`.",
             "type": "string"
           },
           "message": {
@@ -940,10 +943,10 @@ expression: document
         "type": "object"
       },
       "Warning": {
-        "description": "A setting the archetype cannot honour: ignored, never an error.",
+        "description": "A setting the archetype cannot honour, or an edit of the lanes the shell does not draw: ignored,\nnever an error.",
         "properties": {
           "key": {
-            "description": "The key at fault, such as `bar.inset`.",
+            "description": "The key at fault, such as `bar.inset`, or the edit by its place in its list, such as\n`bar.edits[2]`.",
             "type": "string"
           },
           "message": {
@@ -970,7 +973,7 @@ expression: document
       },
       "resolved": {
         "$ref": "#/$defs/Resolved",
-        "description": "The bar as the shell draws it, with the warnings of the settings its archetype ignores."
+        "description": "The bar as the shell draws it, with the warnings of the settings its archetype ignores and of\nevery edit of the lanes the shell leaves out, the edits of the monitors included."
       },
       "sources": {
         "$ref": "#/$defs/Sources"

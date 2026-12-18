@@ -173,10 +173,12 @@ pub struct Resolved {
     pub warnings: Vec<Warning>,
 }
 
-/// A setting the archetype cannot honour: ignored, never an error.
+/// A setting the archetype cannot honour, or an edit of the lanes the shell does not draw: ignored,
+/// never an error.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Warning {
-    /// The key at fault, such as `bar.inset`.
+    /// The key at fault, such as `bar.inset`, or the edit by its place in its list, such as
+    /// `bar.edits[2]`.
     pub key: String,
     /// Not localised.
     pub message: String,

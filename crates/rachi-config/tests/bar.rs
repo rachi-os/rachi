@@ -72,12 +72,21 @@ proptest! {
         };
         target.insert(index.min(target.len()), "new-module".to_owned());
 
-        let bar = Bar { edits, ..Bar::default() };
-        let before = bar.resolve(&old_base, None).lanes;
-        let after = bar.resolve(&new_base, None).lanes;
+        // The replay itself: what of it the shell draws is `resolve`'s to say, by the modules it knows.
+        let before = old_base.edited(&edits);
+        let after = new_base.edited(&edits);
 
         prop_assert_eq!(count(&after, "new-module"), 1);
         prop_assert_eq!(without(&after, "new-module"), before);
+    }
+
+    #[test]
+    fn what_resolve_gives_can_always_be_drawn(
+        edits in proptest::collection::vec(edit_strategy(), 0..12),
+    ) {
+        let bar = Bar { edits, ..Bar::default() };
+        let resolved = bar.resolve(&Lanes::standard(), None);
+        prop_assert_eq!(resolved.lanes.misplaced(), None);
     }
 }
 
@@ -189,4 +198,84 @@ fn one_island_is_ignored_where_there_are_no_islands() {
         assert_eq!(resolved.warnings.len(), 1, "{preset}");
         assert_eq!(resolved.warnings[0].key, "bar.islands");
     }
+}
+
+fn layer(text: &str) -> Bar {
+    text.parse::<toml::Table>().unwrap().try_into().unwrap()
+}
+
+fn keys(warnings: &[rachi_config::Warning]) -> Vec<&str> {
+    warnings
+        .iter()
+        .map(|warning| warning.key.as_str())
+        .collect()
+}
+
+/// A layer written by hand, or by a release whose bar had other modules: what the shell would not
+/// draw is not applied, and a warning names the edit.
+#[test]
+fn an_edit_the_shell_does_not_draw_is_ignored_with_a_warning() {
+    let bar = layer(
+        r#"
+        edits = [
+            { op = "add", id = "tray", lane = "end" },
+            { op = "remove", id = "sound" },
+            { op = "move", id = "clock", lane = "end" },
+            { op = "move", id = "agentsUsage", lane = "start" },
+            { op = "move", id = "date", lane = "center" },
+        ]
+        "#,
+    );
+    let resolved = bar.resolve(&Lanes::standard(), None);
+
+    assert_eq!(
+        keys(&resolved.warnings),
+        [
+            "bar.edits[0]",
+            "bar.edits[1]",
+            "bar.edits[2]",
+            "bar.edits[3]"
+        ]
+    );
+    let said: Vec<&str> = resolved
+        .warnings
+        .iter()
+        .map(|warning| warning.message.as_str())
+        .collect();
+    assert!(said[0].contains("`tray`"), "{said:?}");
+    assert!(said[1].contains("`sound`"), "{said:?}");
+    assert!(
+        said[2].contains("`clock`") && said[2].contains("`center`"),
+        "{said:?}"
+    );
+    assert!(
+        said[3].contains("`agentsUsage`") && said[3].contains("`agents`"),
+        "{said:?}"
+    );
+    let base = Lanes::standard();
+    assert_eq!(resolved.lanes.start, base.start);
+    assert_eq!(resolved.lanes.end, base.end);
+    assert_eq!(
+        resolved.lanes.center,
+        ["date", "media", "clock", "timer", "bars"]
+    );
+    assert_eq!(resolved.lanes.misplaced(), None);
+}
+
+#[test]
+fn the_ignored_edit_of_a_monitor_is_named_by_its_own_key() {
+    let bar = layer(
+        r#"
+        edits = [{ op = "remove", id = "clock" }]
+        [monitor."DP-1"]
+        edits = [{ op = "add", id = "clock", lane = "start" }, { op = "remove", id = "timer" }]
+        "#,
+    );
+    let base = Lanes::standard();
+
+    assert!(bar.resolve(&base, None).warnings.is_empty());
+    let own = bar.resolve(&base, Some("DP-1"));
+    assert_eq!(keys(&own.warnings), ["bar.monitor.DP-1.edits[0]"]);
+    assert_eq!(own.lanes.center, ["media", "date", "bars"]);
+    assert!(bar.resolve(&base, Some("HDMI-A-1")).warnings.is_empty());
 }

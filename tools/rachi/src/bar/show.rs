@@ -31,7 +31,8 @@ pub struct Sources {
 /// What `rachi bar show` prints.
 #[derive(Serialize, JsonSchema)]
 pub struct Shown {
-    /// The bar as the shell draws it, with the warnings of the settings its archetype ignores.
+    /// The bar as the shell draws it, with the warnings of the settings its archetype ignores and of
+    /// every edit of the lanes the shell leaves out, the edits of the monitors included.
     pub resolved: Resolved,
     /// The lanes of every monitor that has an override of its own, by connector; the other monitors
     /// show the lanes of `resolved`.
@@ -56,8 +57,14 @@ pub fn run(config: &Config, environment: &Environment) -> Result<Report<Value>, 
         .keys()
         .map(|connector| (connector.clone(), resolved(&bar, Some(connector)).lanes))
         .collect();
+    let mut main = resolved(&bar, None);
+    main.warnings.extend(
+        bar.undrawn(&Lanes::standard())
+            .into_iter()
+            .filter(|warning| warning.key.starts_with("bar.monitor.")),
+    );
     let shown = Shown {
-        resolved: resolved(&bar, None),
+        resolved: main,
         monitors,
         sources: Sources {
             desktop: socket("wm"),

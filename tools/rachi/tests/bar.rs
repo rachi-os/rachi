@@ -630,3 +630,76 @@ fn show_gives_the_lanes_of_a_monitor_with_an_override() {
     assert_eq!(shown["monitors"].as_object().unwrap().len(), 1);
     assert_eq!(lane(&shown, "end").len(), 5);
 }
+
+const HAND_MADE: &str = r#"edits = [
+    { op = "add", id = "tray", lane = "end" },
+    { op = "remove", id = "sound" },
+    { op = "move", id = "clock", lane = "end" },
+    { op = "move", id = "date", lane = "center" },
+]
+
+[monitor."DP-1"]
+edits = [{ op = "move", id = "agentsUsage", lane = "start" }]
+"#;
+
+/// A layer written by hand, or left by a release whose bar had other modules: `show` gives the lanes
+/// the shell draws and names every edit it leaves out, the monitors' own too.
+#[test]
+fn show_names_every_edit_the_shell_does_not_draw() {
+    let sandbox = a_machine_with_a_bar();
+    sandbox.put_in_home(".config/rachi/bar.toml", HAND_MADE);
+
+    let shown = data(&sandbox, &["bar", "show"]);
+    let keys: Vec<&str> = shown["resolved"]["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|warning| warning["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "bar.edits[0]",
+            "bar.edits[1]",
+            "bar.edits[2]",
+            "bar.monitor.DP-1.edits[0]"
+        ]
+    );
+    assert_eq!(
+        lane(&shown, "center"),
+        ["date", "media", "clock", "timer", "bars"]
+    );
+    assert_eq!(
+        lane(&shown, "end"),
+        ["microphone", "layout", "network", "volume", "battery"]
+    );
+    assert_eq!(
+        shown["monitors"]["DP-1"]["start"],
+        json!(["workspaces", "agentsUsage", "agentsReset"])
+    );
+
+    let plain = sandbox.rachi_plain(&["bar", "module", "list"]);
+    let text = String::from_utf8_lossy(&plain.stdout).into_owned();
+    assert!(
+        text.contains("warning: `bar.edits[0]` is ignored: the bar has no module `tray`"),
+        "{text}"
+    );
+}
+
+/// An ignored edit in the file does not stand in the way of the next command, and the command still
+/// refuses what the shell would not draw.
+#[test]
+fn a_command_over_a_hand_made_layer_judges_only_its_own_edit() {
+    let sandbox = a_machine_with_a_bar();
+    sandbox.put_in_home(".config/rachi/bar.toml", HAND_MADE);
+
+    let removed = data(&sandbox, &["bar", "module", "remove", "timer"]);
+    assert_eq!(lane(&removed, "center"), ["date", "media", "clock", "bars"]);
+    let written = bar_file(&sandbox);
+    let refused = refusal(
+        &sandbox,
+        &["bar", "module", "move", "clock", "--lane", "end"],
+    );
+    assert!(refused.contains("`center`"), "{refused}");
+    assert_eq!(bar_file(&sandbox), written);
+}

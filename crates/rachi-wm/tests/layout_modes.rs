@@ -5,11 +5,16 @@ use rachi_wm::layout::{Action, LayoutsToml, State, TilingAction, on_event};
 use rachi_wm::{LayoutMode, Window, WindowId, WindowState, WmEvent, Workspace, WorkspaceId};
 
 fn workspace(id: u64, name: Option<&str>, output: &str) -> Workspace {
+    placed(id, name, output, 1)
+}
+
+/// A workspace at `index` of its output: the place the compositor gives and the bar prints.
+fn placed(id: u64, name: Option<&str>, output: &str, index: u32) -> Workspace {
     Workspace {
         id: WorkspaceId(id),
         name: name.map(str::to_owned),
         output: Some(output.to_owned()),
-        index: 1,
+        index,
         active: false,
         windows: Vec::new(),
     }
@@ -54,10 +59,10 @@ fn workspace_by_index_and_output() {
         master_ratio = 0.7
         "#,
         &[
-            workspace(10, None, "DP-1"),
-            workspace(11, None, "DP-1"),
-            workspace(12, None, "HDMI-1"),
-            workspace(13, Some("chat"), "DP-1"),
+            placed(10, None, "DP-1", 1),
+            placed(11, None, "DP-1", 2),
+            placed(12, None, "HDMI-1", 1),
+            placed(13, Some("chat"), "DP-1", 3),
         ],
     );
     assert_eq!(state.mode(WorkspaceId(10)), LayoutMode::Scrolling);
@@ -65,6 +70,57 @@ fn workspace_by_index_and_output() {
     assert_eq!(state.mode(WorkspaceId(12)), LayoutMode::Floating);
     assert_eq!(state.mode(WorkspaceId(13)), LayoutMode::Floating);
     assert_eq!(state.mode(WorkspaceId(99)), LayoutMode::Scrolling);
+}
+
+/// The row of `index = N` is the workspace the bar numbers N: both read `Workspace.index`, the place
+/// the compositor gives, never the order of the ids.
+#[test]
+fn a_row_by_index_is_the_workspace_the_bar_numbers_so() {
+    let rows = "[[workspace]]\nindex = 1\noutput = \"DP-1\"\nmode = \"tiling\"\n";
+    let state = state_with(
+        rows,
+        &[placed(10, None, "DP-1", 2), placed(11, None, "DP-1", 1)],
+    );
+    assert_eq!(state.mode(WorkspaceId(11)), LayoutMode::Tiling);
+    assert_eq!(state.mode(WorkspaceId(10)), LayoutMode::Scrolling);
+}
+
+#[test]
+fn a_reorder_in_the_compositor_moves_the_row_with_the_number() {
+    let rows = "[[workspace]]\nindex = 1\noutput = \"DP-1\"\nmode = \"tiling\"\n";
+    let mut state = state_with(
+        rows,
+        &[placed(10, None, "DP-1", 1), placed(11, None, "DP-1", 2)],
+    );
+    assert_eq!(state.mode(WorkspaceId(10)), LayoutMode::Tiling);
+
+    for workspace in [placed(10, None, "DP-1", 2), placed(11, None, "DP-1", 1)] {
+        let numbered = workspace.index;
+        let id = workspace.id;
+        on_event(&mut state, WmEvent::WorkspaceChanged { workspace });
+        let wanted = if numbered == 1 {
+            LayoutMode::Tiling
+        } else {
+            LayoutMode::Scrolling
+        };
+        assert_eq!(state.mode(id), wanted, "the workspace numbered {numbered}");
+    }
+}
+
+#[test]
+fn an_index_counts_within_the_output_of_the_workspace() {
+    let rows = "[[workspace]]\nindex = 1\nmode = \"floating\"\n";
+    let state = state_with(
+        rows,
+        &[
+            placed(20, None, "DP-1", 1),
+            placed(21, None, "HDMI-1", 1),
+            placed(22, None, "HDMI-1", 2),
+        ],
+    );
+    assert_eq!(state.mode(WorkspaceId(20)), LayoutMode::Floating);
+    assert_eq!(state.mode(WorkspaceId(21)), LayoutMode::Floating);
+    assert_eq!(state.mode(WorkspaceId(22)), LayoutMode::Scrolling);
 }
 
 #[test]

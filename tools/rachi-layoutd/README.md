@@ -21,7 +21,7 @@ The topics' types are `rachi_wm::layout::topics` and the service is `rachi_wm_ru
 
 ## Modes per workspace
 
-The mode of each workspace starts from the `[[workspace]]` rows of `layouts.toml` (selected by `name`, `index`, `output`; the first fit wins) or the file's `default`. `layout.set` changes one workspace and the windows already on it converge: to `floating` every window floats (remembered place or cascade), to `scrolling` every window is un-floated and widths stay, to `tiling` every window is un-floated and the master-stack model places all of them (`rachi_wm::layout::MasterStack`: one master column of `master_ratio`, the rest in one stack column; a new window joins the stack). `rachi layout set|get|list|next` talk to this daemon. Every decision goes into the journal with its reason (ring of 256).
+The mode of each workspace starts from the `[[workspace]]` rows of `layouts.toml` (selected by `name`, `index`, `output`; the first fit wins; `index` is the place the compositor gives the workspace on its output, the number the bar prints) or the file's `default`. `layout.set` changes one workspace and the windows already on it converge: to `floating` every window floats (remembered place or cascade), to `scrolling` every window is un-floated and widths stay, to `tiling` every window is un-floated and the master-stack model places all of them (`rachi_wm::layout::MasterStack`: one master column of `master_ratio`, the rest in one stack column; a new window joins the stack). `rachi layout set|get|list|next` talk to this daemon. Every decision goes into the journal with its reason (ring of 256).
 
 ## How an action reaches the compositor
 

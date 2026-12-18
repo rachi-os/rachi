@@ -50,6 +50,11 @@ impl Config {
             .map_err(AgentError::internal)
     }
 
+    /// Where the user's layer of the bar is, written or not.
+    pub fn bar_file(&self) -> Result<std::path::PathBuf, AgentError> {
+        Ok(self.user_file(locate(BAR_FILE)?.spec))
+    }
+
     /// Appends `edit` to the edits of the main bar, or of `monitor`'s own
     /// override, and writes the file back at once (or only says so under
     /// `dry_run`). The edits already there are kept in their order.

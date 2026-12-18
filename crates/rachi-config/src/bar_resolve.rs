@@ -258,15 +258,79 @@ fn reconciled(mut look: Look) -> (Look, Vec<Warning>) {
     (look, warnings)
 }
 
-impl Bar {
-    /// What the shell draws on `monitor` (`None`: the main bar): the base's
-    /// lanes, the user's edits, then the monitor's own edits on top.
-    pub fn resolve(&self, base: &Lanes, monitor: Option<&str>) -> Resolved {
-        let mut lanes = base.edited(&self.edits);
-        if let Some(own) = monitor.and_then(|connector| self.monitor.get(connector)) {
-            lanes = lanes.edited(&own.edits);
+impl Edit {
+    /// The module the edit names.
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Add { id, .. } | Self::Remove { id } | Self::Move { id, .. } => id,
         }
-        let (look, warnings) = reconciled(self.look.clone());
+    }
+}
+
+/// Why the shell would not draw `edit` laid over `lanes`, which it can draw; `None` when it would. The
+/// commands refuse such an edit, so it is one written by hand or by a release whose bar had other modules.
+fn undrawn(lanes: &Lanes, edit: &Edit) -> Option<String> {
+    let id = edit.id();
+    let Some(home) = Lanes::home_of(id) else {
+        return Some(format!("the bar has no module `{id}`"));
+    };
+    let wrong = lanes.edited(std::slice::from_ref(edit)).misplaced()?;
+    Some(match wrong {
+        Misplaced::Lane(_) => format!(
+            "`{id}` belongs to the `{}` lane and does not leave it",
+            home.lane.name()
+        ),
+        Misplaced::Island(_) | Misplaced::Unknown(_) => format!(
+            "`{id}` stays among the modules of its island `{}`",
+            home.island
+        ),
+    })
+}
+
+/// `lanes` with the edits of `key` replayed in order. An edit the shell would not draw is left out, and
+/// a warning names it by its place in the list; lanes the shell cannot draw to begin with (a base of
+/// another release) take every edit as it is.
+fn replayed(mut lanes: Lanes, edits: &[Edit], key: &str, warnings: &mut Vec<Warning>) -> Lanes {
+    if lanes.misplaced().is_some() {
+        return lanes.edited(edits);
+    }
+    for (place, edit) in edits.iter().enumerate() {
+        match undrawn(&lanes, edit) {
+            Some(reason) => warnings.push(Warning {
+                key: format!("{key}[{place}]"),
+                message: format!("`{key}[{place}]` is ignored: {reason}"),
+            }),
+            None => lanes = lanes.edited(std::slice::from_ref(edit)),
+        }
+    }
+    lanes
+}
+
+impl Bar {
+    /// Every edit of the layer the shell does not draw over `base`: the main list, then the list of
+    /// each monitor over the main one. What `resolve` warns of, for the whole file at once.
+    pub fn undrawn(&self, base: &Lanes) -> Vec<Warning> {
+        let mut warnings = Vec::new();
+        let lanes = replayed(base.clone(), &self.edits, "bar.edits", &mut warnings);
+        for (connector, own) in &self.monitor {
+            let key = format!("bar.monitor.{connector}.edits");
+            replayed(lanes.clone(), &own.edits, &key, &mut warnings);
+        }
+        warnings
+    }
+
+    /// What the shell draws on `monitor` (`None`: the main bar): the base's
+    /// lanes, the user's edits, then the monitor's own edits on top. An edit
+    /// the shell would not draw is left out with a warning.
+    pub fn resolve(&self, base: &Lanes, monitor: Option<&str>) -> Resolved {
+        let (look, mut warnings) = reconciled(self.look.clone());
+        let mut lanes = replayed(base.clone(), &self.edits, "bar.edits", &mut warnings);
+        if let Some((connector, own)) =
+            monitor.and_then(|connector| Some((connector, self.monitor.get(connector)?)))
+        {
+            let key = format!("bar.monitor.{connector}.edits");
+            lanes = replayed(lanes, &own.edits, &key, &mut warnings);
+        }
         Resolved {
             look,
             lanes,

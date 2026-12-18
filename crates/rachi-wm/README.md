@@ -158,8 +158,9 @@ column simulator with `proptest` checks the invariants (all windows on the strip
 equal stack heights).
 
 `State` now holds the modes per workspace: `with_rows` takes the `[[workspace]]` rows (selected by `name`, `index`
-and/or `output`, the first fit wins, `master_ratio` per row; `index` is the place among the workspaces of the same
-output by id, from 1: the rows do not read `Workspace.index` yet, the place the compositor gives, which the model has since M9 T85), `learn_workspaces` tells it which exist, a mode set
+and/or `output`, the first fit wins, `master_ratio` per row; `index` is `Workspace.index`, the place the
+compositor gives the workspace on its output, from 1: the number the bar prints, so a reorder in the compositor
+moves the row with the number), `learn_workspaces` tells it which exist, a mode set
 by `LayoutChanged` beats the row. A tiling workspace puts new windows through its `MasterStack` (`Action::Tile`, each
 decision with its reason in the journal). A switch (`switch.rs`) brings every window of the workspace to the new
 mode and loses none: to `floating` every tiled window floats (remembered place or cascade), to `scrolling` every

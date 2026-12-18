@@ -7,7 +7,9 @@
 //! No command promises a place the shell does not give (M9 T85). The shell orders a module within its
 //! island (D-007) and leaves it out when it is removed; it does not carry a module to another island or
 //! lane, and it has no module but its own until plugins bring theirs (M9 T86). So an edit whose lanes the
-//! shell could not draw (`Lanes::misplaced`) is refused and nothing is written.
+//! shell could not draw (`Lanes::misplaced`) is refused and nothing is written. The edit is judged over the
+//! lanes the shell draws now: an edit already in the file that it leaves out (written by hand, or by a
+//! release whose bar had other modules) is a warning of every report, not a refusal of the next command.
 
 use rachi_agent::{AgentError, Report};
 use rachi_config::{Config, Edit, Lanes, Misplaced};
@@ -28,12 +30,6 @@ const fn lane_of(lane: Lane) -> rachi_config::Lane {
 
 fn refuse(message: String, id: &str) -> AgentError {
     AgentError::invalid_input(message).detail("argument", id)
-}
-
-fn id_of(edit: &Edit) -> &str {
-    match edit {
-        Edit::Add { id, .. } | Edit::Remove { id } | Edit::Move { id, .. } => id,
-    }
 }
 
 /// The refusal of lanes the shell could not draw, said about the module the command names.
@@ -132,12 +128,8 @@ pub fn run(command: &ModuleCommand, config: &Config) -> Result<Report<Value>, Ag
             resolved(&bar, monitor),
         );
     };
-    let next = resolved(&bar.with_edit(monitor, &edit), monitor).lanes;
-    if let Some(found) = next
-        .misplaced()
-        .filter(|_| !matches!(edit, Edit::Remove { .. }))
-    {
-        return Err(misplaced(&found, id_of(&edit)));
+    if let Some(found) = lanes.edited(std::slice::from_ref(&edit)).misplaced() {
+        return Err(misplaced(&found, edit.id()));
     }
     let applied = config.push_bar_edit(monitor, &edit, dry_run)?;
     report(

@@ -110,15 +110,10 @@ impl State {
     }
 
     /// The first row whose every selector fits the workspace. The index is
-    /// the place among the workspaces of the same output, from 1, in the
-    /// order of their ids (the model has no index of its own).
+    /// `Workspace.index`: the place the compositor gives the workspace on
+    /// its output, from 1, the number the bar prints.
     pub(super) fn row_of(&self, id: WorkspaceId) -> Option<&WorkspaceLayout> {
         let workspace = self.workspaces.get(&id)?;
-        let index = self
-            .workspaces
-            .values()
-            .filter(|other| other.output == workspace.output && other.id <= id)
-            .count() as u32;
         self.rows.iter().find(|row| {
             row.name
                 .as_ref()
@@ -127,7 +122,7 @@ impl State {
                     .output
                     .as_ref()
                     .is_none_or(|output| workspace.output.as_ref() == Some(output))
-                && row.index.is_none_or(|wanted| wanted == index)
+                && row.index.is_none_or(|wanted| wanted == workspace.index)
         })
     }
 
