@@ -53,3 +53,10 @@ btrfs-progs
 cryptsetup
 dosfstools
 limine
+
+# The power source of rachi-idled and the battery of the bar; an optional dependency of rachi, so
+# named here.
+upower
+
+# The probes of the VM scenarios run Python (plugin confinement, the line client of the IPC).
+python

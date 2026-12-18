@@ -259,8 +259,8 @@ jobs:
                 -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci \
                 -p rachi-niri-bridge
               cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl
-              # Without the shell package: Quickshell and Qt would go into the repository of the disks.
-              scripts/build-package.sh /tmp/target/release /tmp/packages rachi rachi-mod-wm-niri
+              # The shell package goes in alone: its Quickshell and Qt come from the distribution's mirrors.
+              scripts/build-package.sh /tmp/target/release /tmp/packages rachi rachi-mod-wm-niri rachi-mod-shell-rachi
               scripts/adopt-fixtures.sh out/adopt --test-agent /tmp/target/release/rachi-testagent \
                 --packages /tmp/packages'
           sudo chown -R "$(id -u):$(id -g)" out ~/ci

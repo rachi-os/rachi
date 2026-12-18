@@ -121,6 +121,10 @@ const CAPABILITY_PACKAGES: &[(&str, Cap)] =
 /// the installer has no question about it, so every desktop gets its module.
 const SHELL_MODULE_PACKAGE: &str = "rachi-mod-shell-rachi";
 
+/// What the shell module runs on. It comes from the distribution, not from our
+/// repository, so it is named here to reach the offline repository of the medium.
+const SHELL_RUNTIME_PACKAGE: &str = "quickshell";
+
 /// The stand-ins of the session, the same ones as on the live medium.
 const SESSION_PACKAGES: &[&str] = &[
     "xwayland-satellite",
@@ -132,6 +136,7 @@ const SESSION_PACKAGES: &[&str] = &[
     "swaylock",
     "alacritty",
     "xdg-desktop-portal-gtk",
+    "upower",
     "mesa",
     "pipewire",
     "wireplumber",
@@ -225,6 +230,7 @@ fn packages_with(compositors: &[String], wanted: impl Fn(&str) -> bool) -> Vec<S
         packages.push(format!("rachi-mod-wm-{compositor}"));
     }
     packages.push(SHELL_MODULE_PACKAGE.to_owned());
+    packages.push(SHELL_RUNTIME_PACKAGE.to_owned());
     packages.extend(owned(SESSION_PACKAGES));
     packages
 }
