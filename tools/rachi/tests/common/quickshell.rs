@@ -3,6 +3,7 @@
 //! (the `qml` job of CI) turns the skip into a failure.
 
 use super::bus as isolation;
+use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -93,6 +94,48 @@ impl Probe {
                 return line;
             }
         }
+    }
+
+    /// How often each thread of this Quickshell gave the processor up by itself since it began, by thread:
+    /// each time a thread wakes for a timer or an event and sleeps again, its number grows by one. Read from
+    /// the kernel's account of the process this test started.
+    pub fn wakeups(&self) -> BTreeMap<String, u64> {
+        let tasks = PathBuf::from(format!("/proc/{}/task", self.child.id()));
+        std::fs::read_dir(tasks)
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter_map(|task| {
+                let status = std::fs::read_to_string(task.path().join("status")).ok()?;
+                let count = status
+                    .lines()
+                    .find_map(|line| line.strip_prefix("voluntary_ctxt_switches:"))?
+                    .trim()
+                    .parse::<u64>()
+                    .ok()?;
+                Some((task.file_name().to_string_lossy().into_owned(), count))
+            })
+            .collect()
+    }
+
+    /// The host is left alone for `window`: how many times it ran its command (`asked` lines) and how many
+    /// times a thread of the shell woke, over the threads that lived through the window.
+    pub fn at_rest(&self, window: Duration) -> (usize, u64) {
+        thread::sleep(Duration::from_secs(1));
+        self.lines.try_iter().for_each(drop);
+        let before = self.wakeups();
+        let deadline = std::time::Instant::now() + window;
+        let mut asked = 0;
+        while let Some(left) = deadline.checked_duration_since(std::time::Instant::now()) {
+            if let Ok(line) = self.lines.recv_timeout(left) {
+                asked += usize::from(line.starts_with("asked "));
+            }
+        }
+        let after = self.wakeups();
+        let woke = before
+            .iter()
+            .filter_map(|(thread, count)| Some(after.get(thread)?.saturating_sub(*count)))
+            .sum();
+        (asked, woke)
     }
 
     /// Every line that arrives within `window`.

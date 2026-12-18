@@ -32,8 +32,20 @@ this directory is QML.
 `IpcClient { path; topics }` speaks `rachi-ipc` (`crates/rachi-ipc`): waits for the server's `hello` (refuses a
 `proto` other than 1), sends `sub` with `topics`, and reports the answer's state once (`stateReceived(state)`,
 `ready` becomes true) and then every event (`eventReceived(topic, data)`). When the connection ends or cannot
-be made, it retries after `minRetryMs` (250), doubling up to `maxRetryMs` (5000); a `hello` resets the delay,
-and every new connection subscribes again, so a restarted daemon gives a fresh `stateReceived`.
+be made, it tries again after `minRetryMs` (250), doubling up to `maxRetryMs` (2000): five tries in under four
+seconds, which covers a daemon that is being restarted or has bound its socket and does not listen yet. A
+`hello` resets the delay, and every new connection subscribes again, so a restarted daemon gives a fresh
+`stateReceived`.
+
+A daemon that is not there costs nothing: after those tries the client rests (`resting`) and no timer runs.
+`agentctl` is optional and `rachi-notifyd` may not be enabled, so this is the usual state of some sources. While
+it rests the client watches the path of its socket (`FileView` with `watchChanges`, made anew at each rest): a
+watch of a path that does not exist is silent until the path appears, and hears nothing of the other sockets of
+the directory, so the daemon binding its socket is what starts the tries again, within a second. While the
+directory of the socket does not exist either, that directory is watched for, then the socket. The directory
+above that must exist (the session's runtime directory always does); a socket two missing directories deep
+would not be seen. No bounded backoff is kept as a fallback: a watch is possible for every socket `rachi bar
+show` names. `attempts` counts the tries.
 `send(topic, data)` asks the daemon something; its answer comes as `responseReceived(topic, data)`. Without a
 `path` nothing is opened and nothing is retried; a `path` set or changed later is connected to at once.
 
@@ -195,8 +207,10 @@ left out with one line in the log, and the others work. Each has `available` and
 | `SystemSource` | the command `rachi sys watch --json` (a host adapter, `Process` of Quickshell): the load, the memory, the temperature and the network rate of the machine. Read by the section "system" only | a line a second from the command, which runs only while the section is open; nothing at rest |
 
 Nothing is polled but the position of a playing track while its section is open, and the readings of the
-machine, by their command, while the section "system" is open. The other repeated action is the adapter's reconnection to a daemon that is not there (see "The
-adapter"). The paths of the four sockets come from `rachi bar show` (`sources`), so no path is written in QML;
+machine, by their command, while the section "system" is open. A daemon that is not there is waited for by a
+watch of its socket, not by asking for it (see "The adapter"), and the hosts of the theme, the language and
+the plugins watch for a file that does not exist yet in the same way: at rest no timer of the shell runs for
+any of them. The paths of the four sockets come from `rachi bar show` (`sources`), so no path is written in QML;
 a socket it does not name (no session, no such daemon) leaves that source unavailable.
 
 ## The plugin host (05.3)
@@ -211,9 +225,11 @@ with `--release <old N>` and the old directory goes.
 
 How the host learns of a change: Quickshell `FileView` with `watchChanges` on the two `revision.json` files, not a
 `rachi-ipc` topic. No daemon owns plugins (decision 5 of M9), and the writers of the revision (`rachi plugin`, the pacman
-hook, as root) are not daemons either, so the file is the one signal they all already produce. A file watch does not see
-a file appear, so while a `revision.json` is absent (`pending`) the host asks again every `pollMs` (5000): the command is
-cheap and makes no generation when nothing moved. Directories without a receipt never reach the host: the command does
+hook, as root) are not daemons either, so the file is the one signal they all already produce. While a `revision.json`
+does not exist (`pending`) the command names in `watch` the first path on the way to it that is missing; a watch of such
+a path is silent until it appears, the host then asks again and is told the next path, down to the file. Nothing is asked
+from time to time. The watchers are made again only when the list moved, and the host then asks once more, because the
+command looked before the new watchers stood; `asked` counts the runs. Directories without a receipt never reach the host: the command does
 not list them. Slots (placing the loaded items in the bar) come with the bar; today a loaded file is just created.
 
 ## The theme host (05.2, 05.6)
@@ -227,9 +243,10 @@ the whole of it against the schema and prints it by property path. The host read
 A refused theme (a missing key, a value of the wrong type) writes nothing: the previous theme stays, `error` holds the
 message and `refused(message)` is emitted. With no previous theme the shell has nothing to draw with: the host prints
 the message, which names the key, and ends Quickshell with the exit code 78 (`refusedExitCode`); the unit does not
-start it again for that code. While the user's theme does not exist a file watch cannot see it appear, so the host
-asks again every `pollMs` (30 s). `Theme.ui.effects` and `Theme.ui.motion` are what `rachi ui` says at the moment of
-the load; the host also watches the user's `ui.toml` once it exists.
+start it again for that code. While the user's theme does not exist the answer names, in place of it, the first
+path on the way to it that is missing (the plugin host above says how that works), so the first theme applied is
+followed at once and nothing is asked from time to time. `Theme.ui.effects` and `Theme.ui.motion` are what
+`rachi ui` says at the moment of the load; the user's `ui.toml` is watched the same way, also before it exists.
 
 `shell.qml` only holds the host: the placeholder draws nothing, so nothing reads `Theme` yet.
 
@@ -244,10 +261,11 @@ rule of a language; it sets `I18n.plurals`, `I18n.catalog` and `I18n.language`, 
 
 Nothing here stops the shell. A message that cannot be read comes from the next language of the chain and is listed in
 `problems`; an answer that is not a catalog keeps the previous one (`refused(message)`, `error`); with no catalog at all
-a text is shown as its id. While the user's `locale.toml` does not exist a file watch cannot see it appear, so the host
-asks again every `pollMs` (30 s). `rachi locale set <lang> --session` writes the file and `rachi locale reset --session`
-takes the language out of it: the first choice is therefore followed within `pollMs`, every later one at once, because the
-file is then watched (it is replaced as a whole, and the watch survives that). `rachi doctor` names a catalog, a
+a text is shown as its id. While the user's `locale.toml` does not exist the answer names, in place of it, the first
+path on the way to it that is missing, and the host watches that appear; nothing is asked from time to time.
+`rachi locale set <lang> --session` writes the file and `rachi locale reset --session` takes the language out of it:
+the first choice is followed at once, and so is every later one (the file is replaced as a whole, and the watch
+survives that). `rachi doctor` names a catalog, a
 `locale.toml` or a theme the shell could not use (`i18n.catalog_unreadable`, `i18n.language_file_unreadable`,
 `theme.refused`). See [rachi-i18n](../../crates/rachi-i18n/README.md).
 
@@ -255,7 +273,14 @@ file is then watched (it is replaced as a whole, and the watch survives that). `
 
 `crates/rachi-ipc/tests/shell_adapter.rs` starts a real `rachi-ipc` server in a temporary directory and Quickshell
 offscreen (`QT_QPA_PLATFORM=offscreen`, `QML_IMPORT_PATH=apps/rachi-shell`) with `tests/probe.qml`:
-`adapter_gets_state_then_events`, `adapter_reconnects_after_daemon_restart`. They run in the `qml` job of CI. The plugin host is tested in `tools/rachi/tests/shell_plugins.rs` (Quickshell offscreen over a sandbox, the real `rachi plugin loads`) and `plugin_loads.rs` (the command alone).
+`adapter_gets_state_then_events`, `adapter_reconnects_after_daemon_restart`, and for a daemon that is not there
+`adapter_rests_without_a_daemon_and_joins_one_that_appears` (after the first tries: no try and no wakeup of any
+thread of Quickshell in 30 s, by the kernel's count of the process; a daemon that starts then is joined within a
+second), `adapter_does_not_try_when_another_socket_appears_beside_its_own` and
+`adapter_joins_a_daemon_that_comes_back_after_the_tries_ended`. They run in the `qml` job of CI. Each host has the
+same proof (`shell_asks_for_no_…` in `shell_theme.rs`, `shell_i18n.rs`, `shell_plugins.rs`: no run of the command and
+no wakeup in 32 s, the first theme, language or plugin followed within a second), and `scripts/tests/bar-shell-test.sh`
+counts the calls of `rachi` by `shell.qml` itself over 32 s at rest. The plugin host is tested in `tools/rachi/tests/shell_plugins.rs` (Quickshell offscreen over a sandbox, the real `rachi plugin loads`) and `plugin_loads.rs` (the command alone).
 The theme host is tested in `tools/rachi/tests/shell_theme.rs` (Quickshell offscreen over a sandbox, the real
 `rachi theme show` and the base built from `design/tokens`): the singleton is filled, a theme applied later is
 loaded, a theme that lost a key is refused and the previous one stays, and with no whole theme at start the shell

@@ -8,7 +8,7 @@ ShellRoot {
     PluginHost {
         command: JSON.parse(Quickshell.env("RACHI_PLUGIN_COMMAND"))
         releaseDelayMs: 300
-        pollMs: 300
+        onAskedChanged: console.log("PROBE asked " + asked)
         onGenerationLoaded: generation => console.log("PROBE generation " + generation)
         onGenerationReleased: generation => console.log("PROBE released " + generation)
         onErrorChanged: console.log("PROBE error " + error)

@@ -3,7 +3,7 @@
 
 mod common;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use common::plugin::BAR_WIDGET;
 use common::{Sandbox, USER_UID};
@@ -56,10 +56,27 @@ fn loads_nothing_before_anything_is_installed() {
     let report = loads(&sandbox, runtime.path(), &[]);
     assert_eq!(report["entries"], Value::Array(Vec::new()));
     assert_eq!(report["generation"], 1);
-    assert_eq!(
-        report["watch"],
-        serde_json::json!([]),
-        "no revision.json exists yet"
+    // M9 T83: no revision.json exists yet, so the answer names for each the first path on the way to it that
+    // does not exist; the first installed plugin is seen by a watch and nothing asks again from time to time.
+    let watch: Vec<PathBuf> = report["watch"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| PathBuf::from(entry.as_str().unwrap()))
+        .collect();
+    assert!(!watch.is_empty(), "{watch:?}");
+    assert!(watch.iter().all(|entry| !entry.exists()), "{watch:?}");
+    assert!(
+        watch
+            .iter()
+            .all(|entry| entry.parent().is_some_and(Path::is_dir)),
+        "{watch:?}"
+    );
+    let home = sandbox.home();
+    let whole = home.parent().unwrap();
+    assert!(
+        watch.iter().all(|entry| entry.starts_with(whole)),
+        "{watch:?}"
     );
     assert_eq!(report["pending"], true);
 }

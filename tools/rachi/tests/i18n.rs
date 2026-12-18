@@ -167,6 +167,32 @@ fn build_refuses_catalogs_that_do_not_hold() {
     assert!(!out.path().join("catalogs").exists());
 }
 
+/// What `report` tells the shell to watch.
+fn watch_of(report: &Value) -> Vec<PathBuf> {
+    report["watch"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| PathBuf::from(entry.as_str().unwrap()))
+        .collect()
+}
+
+/// M9 T83: while the user's language file is absent the answer names the first path on the way to it that
+/// does not exist, so the first `rachi locale set` is seen by a watch and nothing asks again from time to time.
+#[test]
+fn show_names_where_the_users_language_file_will_appear() {
+    let sandbox = Sandbox::new();
+    ship(&sandbox, |_| {});
+    let file = sandbox.home().join(".config/rachi/locale.toml");
+    fs::create_dir_all(sandbox.home()).unwrap();
+    let default = assert_json_ok(&run(&sandbox, &["i18n", "show"]), ExitCode::Ok);
+    assert_eq!(watch_of(&default)[0], sandbox.home().join(".config"));
+
+    sandbox.put_in_home(".config/rachi/locale.toml", "language = \"ru\"\n");
+    let user = assert_json_ok(&run(&sandbox, &["i18n", "show"]), ExitCode::Ok);
+    assert_eq!(watch_of(&user)[0], file);
+}
+
 #[test]
 fn show_follows_the_argument_then_the_users_file_then_the_environment() {
     let sandbox = Sandbox::new();

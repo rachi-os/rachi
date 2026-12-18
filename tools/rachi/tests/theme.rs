@@ -183,6 +183,54 @@ fn build_names_the_key_of_broken_tokens() {
     }
 }
 
+/// What `report` tells the shell to watch.
+fn watch_of(report: &Value) -> Vec<PathBuf> {
+    report["watch"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|entry| PathBuf::from(entry.as_str().unwrap()))
+        .collect()
+}
+
+/// M9 T83: nothing asks again from time to time. While the user's theme is absent the answer names the first
+/// path on the way to it that does not exist, so its appearing is seen by a watch.
+#[test]
+fn show_names_where_the_users_theme_will_appear() {
+    let sandbox = Sandbox::new();
+    let theme_dir = ship_base(&sandbox);
+    let applied = sandbox.home().join(".config/rachi/shell/Theme.json");
+    fs::create_dir_all(sandbox.home()).unwrap();
+    let base = assert_json_ok(&sandbox.rachi(&["theme", "show"]), ExitCode::Ok);
+    assert_eq!(
+        watch_of(&base),
+        [
+            theme_dir.join("Theme-dark.json"),
+            sandbox.home().join(".config")
+        ]
+    );
+
+    let nearer = sandbox.home().join(".config/rachi");
+    fs::create_dir_all(&nearer).unwrap();
+    let base = assert_json_ok(&sandbox.rachi(&["theme", "show"]), ExitCode::Ok);
+    assert_eq!(
+        watch_of(&base),
+        [
+            theme_dir.join("Theme-dark.json"),
+            nearer.join("shell"),
+            nearer.join("ui.toml")
+        ]
+    );
+
+    sandbox.put_in_home(
+        ".config/rachi/shell/Theme.json",
+        &fs::read_to_string(theme_dir.join("Theme-light.json")).unwrap(),
+    );
+    let user = assert_json_ok(&sandbox.rachi(&["theme", "show"]), ExitCode::Ok);
+    // The settings of the look are not made yet: they are watched for by their own path.
+    assert_eq!(watch_of(&user), [applied, nearer.join("ui.toml")]);
+}
+
 #[test]
 fn show_gives_the_base_until_a_theme_is_applied_then_the_users() {
     let sandbox = Sandbox::new();

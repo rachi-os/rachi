@@ -136,9 +136,11 @@ struct Shown {
     plurals: Map<String, Value>,
     /// What could not be read; the messages of it come from the next language of the chain.
     problems: Vec<Problem>,
-    /// The files whose change means the catalog must be read again.
+    /// The paths whose change means the catalog must be read again: the user's language file and the catalogs
+    /// of the languages of the chain. While the language file does not exist, the first path on the way to
+    /// it that does not exist.
     watch: Vec<String>,
-    /// The user's language file does not exist and a file watch cannot see it appear: ask again from time to time.
+    /// The user's language file does not exist; `watch` names what will appear on the way to it.
     pending: bool,
 }
 
@@ -621,11 +623,11 @@ fn show(arguments: &ShowArguments, environment: &Environment) -> Result<Report<V
             .is_some_and(|locale| in_the_chain(&locale.to_string_lossy()))
     };
     let watched_language_file = language_file.as_ref().filter(|file| file.exists());
-    let watch: Vec<String> = watched_language_file
-        .into_iter()
-        .chain(tree.files.iter().filter(of_the_chain))
-        .map(|file| file.display().to_string())
-        .collect();
+    let watch = crate::watch::list(
+        language_file
+            .iter()
+            .chain(tree.files.iter().filter(of_the_chain)),
+    );
     let Value::Object(mut document) = printed(&catalog)? else {
         return Err(AgentError::internal("the catalog is not an object"));
     };

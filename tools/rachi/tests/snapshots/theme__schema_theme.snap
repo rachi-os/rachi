@@ -87,7 +87,7 @@ expression: document
           "type": "string"
         },
         "pending": {
-          "description": "The user's theme does not exist yet and a file watch cannot see it appear: ask again from time to time.",
+          "description": "The user's theme does not exist yet; `watch` names what will appear on the way to it.",
           "type": "boolean"
         },
         "theme": {
@@ -96,7 +96,7 @@ expression: document
           "type": "object"
         },
         "watch": {
-          "description": "The files whose change means the theme must be read again.",
+          "description": "The paths whose change means the theme must be read again: the file it was read from and the user's\nsettings of the look. For a file that does not exist yet (the user's theme before one is applied, the\nsettings before one is made), the first path on the way to it that does not exist.",
           "items": {
             "type": "string"
           },

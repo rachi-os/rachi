@@ -41,10 +41,10 @@ pub struct Loads {
     pub generation: u64,
     /// A generation was made by this run.
     pub changed: bool,
-    /// The `revision.json` files that exist; a change of one makes the host run this again.
+    /// The paths whose change makes the host run this again: the `revision.json` files, and for one that
+    /// does not exist yet the first path on the way to it that does not exist.
     pub watch: Vec<String>,
-    /// Some `revision.json` does not exist yet, and a file watch cannot see one appear: the host asks again
-    /// from time to time until this is false.
+    /// Some `revision.json` does not exist yet; `watch` names what will appear on the way to it.
     pub pending: bool,
     /// The ids of the plugins in the generation, in load order.
     pub plugins: Vec<String>,
@@ -144,12 +144,7 @@ pub fn run(release: &[u64], environment: &Environment) -> Result<Report<Value>, 
     let report = Loads {
         generation,
         changed,
-        watch: revision_files
-            .iter()
-            .zip(&states)
-            .filter(|(_, state)| !matches!(state, PlaceState::Absent))
-            .map(|(file, _)| file.display().to_string())
-            .collect(),
+        watch: crate::watch::list(&revision_files),
         pending: states
             .iter()
             .any(|state| matches!(state, PlaceState::Absent)),

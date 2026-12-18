@@ -23,7 +23,7 @@ ShellRoot {
 
     ThemeHost {
         command: JSON.parse(Quickshell.env("RACHI_THEME_COMMAND"))
-        pollMs: 300
+        onAskedChanged: console.log("PROBE asked " + asked)
         onLoaded: generation => console.log("PROBE loaded " + generation + " " + root.seen())
         onRefused: message => console.log("PROBE refused " + root.seen() + " | " + message)
     }

@@ -16,7 +16,7 @@ ShellRoot {
 
     I18nHost {
         command: JSON.parse(Quickshell.env("RACHI_I18N_COMMAND"))
-        pollMs: 300
+        onAskedChanged: console.log("PROBE asked " + asked)
         onLoaded: generation => console.log("PROBE loaded " + generation + " " + problems.length + " " + root.said)
         onRefused: message => console.log("PROBE refused " + root.said + " | " + message)
     }

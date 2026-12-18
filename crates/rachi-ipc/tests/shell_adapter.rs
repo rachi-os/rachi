@@ -220,6 +220,135 @@ fn adapter_reconnects_after_daemon_restart() {
     assert_eq!(probe.next_matching("state"), r#"state {"probe.level":2}"#);
 }
 
+/// How often each thread of process `pid` gave the processor up by itself since it began, by thread: each
+/// time a thread wakes for a timer or an event and goes back to sleep, its number grows by one. Read from the
+/// kernel's account of the process this test started.
+fn wakeups(pid: u32) -> std::collections::BTreeMap<String, u64> {
+    let tasks = PathBuf::from(format!("/proc/{pid}/task"));
+    std::fs::read_dir(tasks)
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter_map(|task| {
+            let status = std::fs::read_to_string(task.path().join("status")).ok()?;
+            let count = status
+                .lines()
+                .find_map(|line| line.strip_prefix("voluntary_ctxt_switches:"))?
+                .trim()
+                .parse::<u64>()
+                .ok()?;
+            Some((task.file_name().to_string_lossy().into_owned(), count))
+        })
+        .collect()
+}
+
+/// The wakeups between two readings, over the threads that lived through both.
+fn woken(
+    before: &std::collections::BTreeMap<String, u64>,
+    after: &std::collections::BTreeMap<String, u64>,
+) -> u64 {
+    before
+        .iter()
+        .filter_map(|(thread, count)| Some(after.get(thread)?.saturating_sub(*count)))
+        .sum()
+}
+
+/// M9 T83: a daemon that is not there costs nothing. After the first tries the adapter waits for the socket
+/// to appear in its directory: over half a minute it tries nothing and no thread of the shell wakes. A daemon
+/// that starts then is joined within a second.
+#[test]
+fn adapter_rests_without_a_daemon_and_joins_one_that_appears() {
+    const REST: Duration = Duration::from_secs(30);
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    let probe = Probe::start(&scene.socket, &scene.runtime, &repository_root());
+    assert_eq!(probe.next_matching("attempt"), "attempt 1");
+    thread::sleep(TRIES);
+    let tried = attempts(&probe);
+    assert!(tried <= 5, "the first tries are few: {tried} more");
+    let before = wakeups(probe.child.id());
+    thread::sleep(REST);
+    let woke = woken(&before, &wakeups(probe.child.id()));
+    let tried: Vec<String> = probe.lines.try_iter().collect();
+    assert_eq!(tried, Vec::<String>::new(), "nothing is tried at rest");
+    assert_eq!(woke, 0, "no thread of the shell woke in {REST:?}");
+
+    let started = std::time::Instant::now();
+    let daemon = Daemon::start(&scene.socket, 3);
+    assert_eq!(probe.next_matching("state"), r#"state {"probe.level":3}"#);
+    let took = started.elapsed();
+    assert!(took < Duration::from_secs(1), "joined in {took:?}");
+    daemon.publisher.publish("probe.level", json!(4)).unwrap();
+    assert_eq!(probe.next_matching("event"), "event probe.level 4");
+}
+
+/// The tries the client makes before it rests take under four seconds.
+const TRIES: Duration = Duration::from_secs(6);
+
+fn attempts(probe: &Probe) -> usize {
+    probe
+        .lines
+        .try_iter()
+        .filter(|line| line.starts_with("attempt"))
+        .count()
+}
+
+/// M9 T83: the directory of the socket is there and other daemons bind their sockets in it. That wakes
+/// nobody: only the client's own socket appearing makes it try.
+#[test]
+fn adapter_does_not_try_when_another_socket_appears_beside_its_own() {
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    std::fs::create_dir(scene.socket.parent().unwrap()).unwrap();
+    let probe = Probe::start(&scene.socket, &scene.runtime, &repository_root());
+    assert_eq!(probe.next_matching("attempt"), "attempt 1");
+    thread::sleep(TRIES);
+    attempts(&probe);
+
+    let _other = Daemon::start(&scene.socket.with_file_name("other.sock"), 1);
+    thread::sleep(Duration::from_secs(2));
+    assert_eq!(attempts(&probe), 0, "another daemon's socket is not ours");
+
+    let started = std::time::Instant::now();
+    let _daemon = Daemon::start(&scene.socket, 5);
+    assert_eq!(probe.next_matching("state"), r#"state {"probe.level":5}"#);
+    let took = started.elapsed();
+    assert!(took < Duration::from_secs(1), "joined in {took:?}");
+}
+
+/// M9 T83: a daemon that stays away longer than the tries last is joined when it comes back, by its socket
+/// appearing again, and not by asking for it meanwhile.
+#[test]
+fn adapter_joins_a_daemon_that_comes_back_after_the_tries_ended() {
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    let mut daemon = Daemon::start(&scene.socket, 1);
+    let probe = Probe::start(&scene.socket, &scene.runtime, &repository_root());
+    assert_eq!(probe.next_matching("state"), r#"state {"probe.level":1}"#);
+
+    daemon.stop();
+    assert_eq!(probe.next_matching("ready"), "ready false");
+    thread::sleep(TRIES);
+    attempts(&probe);
+    thread::sleep(Duration::from_secs(2));
+    assert_eq!(
+        attempts(&probe),
+        0,
+        "nothing is tried while the daemon is away"
+    );
+
+    let started = std::time::Instant::now();
+    let _restarted = Daemon::start(&scene.socket, 2);
+    assert_eq!(probe.next_matching("state"), r#"state {"probe.level":2}"#);
+    let took = started.elapsed();
+    assert!(took < Duration::from_secs(1), "joined in {took:?}");
+}
+
 /// A stand-in for one daemon the bar listens to: one event topic with a state that can be replaced, and a
 /// record of every request it was sent. `answers` is what a request for a topic is answered with.
 struct Stand {

@@ -28,6 +28,7 @@ mod theme;
 mod tx;
 mod ui;
 mod wallpaper;
+mod watch;
 mod wm;
 
 #[cfg(debug_assertions)]

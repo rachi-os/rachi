@@ -206,3 +206,30 @@ fn first_plugin_of_an_empty_session_is_loaded() {
         "plugin late arrived"
     );
 }
+
+/// M9 T83: what is not there costs nothing. For this long (more than the 30 s the host used to ask after) the
+/// host is left alone and must not run its command nor wake a thread of the shell.
+const REST: Duration = Duration::from_secs(32);
+const AT_ONCE: Duration = Duration::from_secs(1);
+
+#[test]
+fn shell_asks_for_no_plugins_while_none_is_installed_and_loads_the_first_one_at_once() {
+    let Some(session) = start(|_| {}) else {
+        return;
+    };
+    assert_eq!(session.probe.next_matching("generation"), "generation 1");
+    assert_eq!(
+        session.probe.at_rest(REST),
+        (0, 0),
+        "(asked, woke) in {REST:?}"
+    );
+
+    install_and_enable(&session.sandbox, "late", "arrived");
+    let installed = std::time::Instant::now();
+    assert_eq!(
+        session.probe.next_matching("plugin late"),
+        "plugin late arrived"
+    );
+    let took = installed.elapsed();
+    assert!(took < AT_ONCE, "the first plugin was loaded in {took:?}");
+}

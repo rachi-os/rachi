@@ -3,9 +3,11 @@ import QtQuick
 import Quickshell.Io
 
 // The host adapter of the shell to the plugins (05.3). It runs `command` (`rachi plugin loads --json`) at start and
-// whenever a revision.json it was told to watch changes; the Rust side decides what is loaded and makes the generation
-// directory g<N>. This file only loads the QML files that answer names (a new generation means new URLs, so an updated
-// plugin is compiled again without a restart) and, after `releaseDelayMs`, lets the previous generation go.
+// whenever a path it was told to watch changes, and at no other time: a revision.json, or while one does not exist
+// the first missing path on the way to it, so nothing is asked from time to time (M9 T83). The Rust side decides
+// what is loaded and makes the generation directory g<N>. This file only loads the QML files that answer names (a
+// new generation means new URLs, so an updated plugin is compiled again without a restart) and, after
+// `releaseDelayMs`, lets the previous generation go.
 QtObject {
     id: host
 
@@ -14,11 +16,12 @@ QtObject {
     property var entries: []
     property var watched: []
     property int releaseDelayMs: 500
-    property int pollMs: 5000
     property bool pending: false
     property int stale: 0
     property bool again: false
     property string error: ""
+    // How many times the command was run, for the journal and the tests.
+    property int asked: 0
 
     signal generationLoaded(int generation)
     signal generationReleased(int generation)
@@ -28,12 +31,22 @@ QtObject {
             host.again = true
             return
         }
+        host.asked += 1
         runner.exec(host.stale > 0 ? host.command.concat(["--release", String(host.stale)]) : host.command)
+    }
+
+    // The watchers are made again only when the list moved. The command looked before they stood, so
+    // what changed in between was seen by nobody: the host asks once more, and stops when the list holds.
+    function follow(paths) {
+        if (JSON.stringify(paths) === JSON.stringify(host.watched))
+            return
+        host.watched = paths
+        host.again = true
     }
 
     function apply(text) {
         const report = JSON.parse(text)
-        host.watched = report.watch
+        host.follow(report.watch)
         host.pending = report.pending
         if (report.released.indexOf(host.stale) >= 0) {
             host.generationReleased(host.stale)
@@ -64,14 +77,6 @@ QtObject {
 
     property Timer releaseTimer: Timer {
         interval: host.releaseDelayMs
-        onTriggered: host.refresh()
-    }
-
-    // A file watch does not see a file appear; until every revision.json exists the host asks again from time to time.
-    property Timer poll: Timer {
-        interval: host.pollMs
-        repeat: true
-        running: host.pending
         onTriggered: host.refresh()
     }
 

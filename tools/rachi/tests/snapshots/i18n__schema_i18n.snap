@@ -227,7 +227,7 @@ expression: document
           "type": "object"
         },
         "pending": {
-          "description": "The user's language file does not exist and a file watch cannot see it appear: ask again from time to time.",
+          "description": "The user's language file does not exist; `watch` names what will appear on the way to it.",
           "type": "boolean"
         },
         "plurals": {
@@ -247,7 +247,7 @@ expression: document
           "type": "string"
         },
         "watch": {
-          "description": "The files whose change means the catalog must be read again.",
+          "description": "The paths whose change means the catalog must be read again: the user's language file and the catalogs\nof the languages of the chain. While the language file does not exist, the first path on the way to\nit that does not exist.",
           "items": {
             "type": "string"
           },

@@ -634,16 +634,22 @@ stop_shell
 
 # shell.qml itself. The stand-in `rachi` prints the prepared answers; the sockets of the daemons are not
 # named and the services of the machine are out of reach, so the clock is the one source that answers.
+# Every call is written down, and the answers say that the user's theme, language file and plugins are not
+# there yet (`pending`): that is the state in which the shell used to ask again from time to time (M9 T83).
 cat > "$work/bin/rachi" << RACHI
 #!/bin/sh
+echo "\$1 \$2" >> "$work/calls"
 case "\$1 \$2" in
-"theme show") cat "$work/theme.json" ;;
-"i18n show") cat "$work/i18n-en.json" ;;
+"theme show") sed 's/"pending": false/"pending": true/' "$work/theme.json" ;;
+"i18n show") sed 's/"pending": false/"pending": true/' "$work/i18n-en.json" ;;
 "bar show") cat "$work/bar.json" ;;
-"plugin loads") echo '{"generation":0,"entries":[],"watch":[],"pending":false,"released":[]}' ;;
+"plugin loads") echo '{"generation":0,"entries":[],"watch":[],"pending":true,"released":[]}' ;;
 *) exit 2 ;;
 esac
 RACHI
+calls() {
+    wc -l < "$work/calls"
+}
 chmod +x "$work/bin/rachi"
 start_shell "$repo/apps/rachi-shell"
 kept='"rect":{"x":0,"y":0,"width":1280,"height":680} "rect":{"x":1280,"y":0,"width":1920,"height":1040} '
@@ -654,6 +660,11 @@ expect "shell.qml: the shell runs" "$(kill -0 "$shell_pid" 2> /dev/null && echo 
 expect "shell.qml: no error of QML" "$(qml_errors)" ""
 expect "shell.qml: no warning of a font or a binding" "$(grep -c 'QFont\|QML ' "$work/shell.log")" 0
 picture shell-qml HEADLESS-1
+# At rest the shell asks nothing again: over more than the half minute its hosts used to wait, no command runs.
+expect "shell.qml: each command was asked once at start" "$(sort "$work/calls" | tr '\n' ',')" "bar show,i18n show,plugin loads,theme show,"
+asked="$(calls)"
+pause 32
+expect "shell.qml: nothing is asked again in 32 s at rest" "$(($(calls) - asked))" 0
 stop_shell
 
 # Without an answer about the bar the defaults stand: islands at the top.

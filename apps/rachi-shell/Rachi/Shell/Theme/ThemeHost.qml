@@ -3,10 +3,12 @@ import QtQuick
 import Quickshell.Io
 
 // The host adapter of the shell to the theme (05.2, 05.6). It runs `command` (`rachi theme show --json`) at start
-// and whenever a file that answer names changes; the Rust side reads `Theme.json` and checks the whole of it. This
-// file reads no file: it writes the checked theme into the `Theme` singleton of `Rachi.Ui` in one call
-// (`ThemeFill`, generated from the schema). A refused theme writes nothing, so the previous theme stays; with no
-// previous theme there is nothing to show, and the shell ends with `refusedExitCode` after saying which key.
+// and whenever a path that answer names changes, and at no other time: while the user's theme does not exist the
+// answer names the first missing path on the way to it, so nothing is asked from time to time (M9 T83). The Rust
+// side reads `Theme.json` and checks the whole of it. This file reads no file: it writes the checked theme into the
+// `Theme` singleton of `Rachi.Ui` in one call (`ThemeFill`, generated from the schema). A refused theme writes
+// nothing, so the previous theme stays; with no previous theme there is nothing to show, and the shell ends with
+// `refusedExitCode` after saying which key.
 QtObject {
     id: host
 
@@ -15,9 +17,10 @@ QtObject {
     property string error: ""
     property var watched: []
     property bool pending: false
-    property int pollMs: 30000
     property bool again: false
     property string shown: ""
+    // How many times the command was run, for the journal and the tests.
+    property int asked: 0
     property int refusedExitCode: 78
 
     signal loaded(int generation)
@@ -28,13 +31,23 @@ QtObject {
             host.again = true
             return
         }
+        host.asked += 1
         runner.exec(host.command)
     }
 
-    // An answer equal to the one already shown (the host asks again while `pending`) writes nothing.
+    // The watchers are made again only when the list moved. The command looked before they stood, so
+    // what changed in between was seen by nobody: the host asks once more, and stops when the list holds.
+    function follow(paths) {
+        if (JSON.stringify(paths) === JSON.stringify(host.watched))
+            return
+        host.watched = paths
+        host.again = true
+    }
+
+    // An answer equal to the one already shown (a watched directory changed, the theme did not) writes nothing.
     function accept(report) {
         const answer = JSON.stringify(report.theme)
-        host.watched = report.watch
+        host.follow(report.watch)
         host.pending = report.pending
         host.error = ""
         if (answer === host.shown)
@@ -72,14 +85,6 @@ QtObject {
     }
 
     property ThemeFill fill: ThemeFill {}
-
-    // A file watch does not see a file appear; while the user's theme is absent the host asks again from time to time.
-    property Timer poll: Timer {
-        interval: host.pollMs
-        repeat: true
-        running: host.pending
-        onTriggered: host.refresh()
-    }
 
     property Process runner: Process {
         stdout: StdioCollector {

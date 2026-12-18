@@ -293,7 +293,7 @@ expression: report
           "type": "integer"
         },
         "pending": {
-          "description": "Some `revision.json` does not exist yet, and a file watch cannot see one appear: the host asks again\nfrom time to time until this is false.",
+          "description": "Some `revision.json` does not exist yet; `watch` names what will appear on the way to it.",
           "type": "boolean"
         },
         "plugins": {
@@ -313,7 +313,7 @@ expression: report
           "type": "array"
         },
         "watch": {
-          "description": "The `revision.json` files that exist; a change of one makes the host run this again.",
+          "description": "The paths whose change makes the host run this again: the `revision.json` files, and for one that\ndoes not exist yet the first path on the way to it that does not exist.",
           "items": {
             "type": "string"
           },

@@ -6,6 +6,7 @@ mod common;
 
 use std::fs;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use common::quickshell::{Probe, quickshell_missing, repository_root, runtime_dir};
 use common::{Sandbox, USER_UID};
@@ -171,5 +172,36 @@ fn shell_does_not_start_without_a_whole_theme_and_names_the_key() {
         session.probe.exit_code(),
         Some(78),
         "the shell must end, not run without a theme"
+    );
+}
+
+/// M9 T83: what is not there costs nothing. For this long (more than the 30 s the host used to ask after) the
+/// host is left alone and must not run its command nor wake a thread of the shell.
+const REST: Duration = Duration::from_secs(32);
+const AT_ONCE: Duration = Duration::from_secs(1);
+
+#[test]
+fn shell_asks_for_no_theme_while_none_is_applied_and_follows_the_first_one_at_once() {
+    let Some(session) = start(|_, _| {}) else {
+        return;
+    };
+    session.probe.next_matching("loaded 1 ");
+    assert_eq!(
+        session.probe.at_rest(REST),
+        (0, 0),
+        "(asked, woke) in {REST:?}"
+    );
+
+    let light = fs::read_to_string(session.theme_dir.join("Theme-light.json")).unwrap();
+    let applied = std::time::Instant::now();
+    session
+        .sandbox
+        .put_in_home(".config/rachi/shell/Theme.json", &light);
+    let second = session.probe.next_matching("loaded 2 ");
+    let took = applied.elapsed();
+    assert!(second.starts_with("loaded 2 light "), "{second}");
+    assert!(
+        took < AT_ONCE,
+        "the first applied theme was followed in {took:?}"
     );
 }

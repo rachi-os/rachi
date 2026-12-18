@@ -93,9 +93,11 @@ struct Shown {
     layer: String,
     /// Every property of the `Theme` interface by its path, checked as a whole.
     theme: Map<String, Value>,
-    /// The files whose change means the theme must be read again.
+    /// The paths whose change means the theme must be read again: the file it was read from and the user's
+    /// settings of the look. For a file that does not exist yet (the user's theme before one is applied, the
+    /// settings before one is made), the first path on the way to it that does not exist.
     watch: Vec<String>,
-    /// The user's theme does not exist yet and a file watch cannot see it appear: ask again from time to time.
+    /// The user's theme does not exist yet; `watch` names what will appear on the way to it.
     pending: bool,
 }
 
@@ -248,12 +250,15 @@ fn show(arguments: &ShowArguments, environment: &Environment) -> Result<Report<V
     theme.insert("ui.effects".to_owned(), effects);
     theme.insert("ui.motion".to_owned(), motion);
     let settings = user.as_ref().map(|user| user.config_file(UI_FILE));
-    let watch: Vec<String> = [Some(file.clone()), settings]
+    let applied = user
+        .as_ref()
+        .filter(|_| arguments.file.is_none())
+        .map(UserPaths::shell_theme_file);
+    let watched: Vec<PathBuf> = [Some(file.clone()), applied, settings]
         .into_iter()
         .flatten()
-        .filter(|watched| watched.exists())
-        .map(|watched| watched.display().to_string())
         .collect();
+    let watch = crate::watch::list(&watched);
     let shown = Shown {
         file: file.display().to_string(),
         layer: layer.to_owned(),

@@ -247,3 +247,35 @@ fn shell_follows_rachi_locale_set_without_a_restart() {
     );
     assert!(session.probe.alive());
 }
+
+/// M9 T83: what is not there costs nothing. For this long (more than the 30 s the host used to ask after) the
+/// host is left alone and must not run its command nor wake a thread of the shell.
+const REST: Duration = Duration::from_secs(32);
+const AT_ONCE: Duration = Duration::from_secs(1);
+
+#[test]
+fn shell_asks_for_no_language_while_none_is_chosen_and_follows_the_first_choice_at_once() {
+    let Some(session) = start_with(|argv| argv) else {
+        return;
+    };
+    let russian = said(&session.catalogs, "ru");
+    session.probe.next_matching("loaded 1 ");
+    assert_eq!(
+        session.probe.at_rest(REST),
+        (0, 0),
+        "(asked, woke) in {REST:?}"
+    );
+
+    let chosen = std::time::Instant::now();
+    assert_eq!(
+        locale(&session, &["set", "ru", "--session"])["changed"],
+        true
+    );
+    let second = session.probe.next_matching("loaded 2 ");
+    let took = chosen.elapsed();
+    assert_eq!(second, format!("loaded 2 0 {russian}"));
+    assert!(
+        took < AT_ONCE,
+        "the first choice of a language was followed in {took:?}"
+    );
+}

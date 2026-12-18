@@ -11,5 +11,6 @@ ShellRoot {
         onStateReceived: state => console.log("PROBE state " + JSON.stringify(state))
         onEventReceived: (topic, data) => console.log("PROBE event " + topic + " " + JSON.stringify(data))
         onReadyChanged: console.log("PROBE ready " + ready)
+        onAttemptsChanged: console.log("PROBE attempt " + attempts)
     }
 }
