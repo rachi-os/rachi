@@ -216,7 +216,10 @@ fn packages_with(compositors: &[String], wanted: impl Fn(&str) -> bool) -> Vec<S
         .filter(|package| wanted(package))
         .map(|package| (*package).to_owned())
         .collect();
-    packages.extend(compositors.iter().cloned());
+    for compositor in compositors {
+        packages.push(compositor.clone());
+        packages.push(format!("rachi-mod-wm-{compositor}"));
+    }
     packages.extend(owned(SESSION_PACKAGES));
     packages
 }
@@ -1232,6 +1235,14 @@ admin = true
         for package in ["sbctl", "systemd-ukify", "openssl"] {
             assert!(offered.iter().any(|name| name == package), "no {package}");
         }
+    }
+
+    #[test]
+    fn the_module_package_of_each_chosen_compositor_is_installed() {
+        let offered = target_packages(&["niri".to_owned()], BootScheme::Uefi);
+        assert!(offered.iter().any(|name| name == "rachi-mod-wm-niri"));
+        let everything = every_target_package(&["niri".to_owned()]);
+        assert!(everything.iter().any(|name| name == "rachi-mod-wm-niri"));
     }
 
     #[test]

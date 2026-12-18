@@ -145,6 +145,7 @@ fn only_missing_packages_are_added_and_replaced_files_are_the_present_ones() {
     };
     assert!(!packages_to_add.contains(&"niri".to_owned()));
     assert!(packages_to_add.contains(&"rachi".to_owned()));
+    assert!(packages_to_add.contains(&"rachi-mod-wm-niri".to_owned()));
     assert_eq!(files_to_replace, vec![wanted.system_files[0].clone()]);
 }
 

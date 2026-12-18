@@ -4,6 +4,7 @@
 # scripts/adopt-fixtures.sh, which puts them and their dependencies into the offline repository.
 rachi
 niri
+rachi-mod-wm-niri
 xwayland-satellite
 fuzzel
 mako

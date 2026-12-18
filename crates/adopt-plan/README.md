@@ -11,7 +11,7 @@ the apply step (T4) walks its steps.
 | `probe(host, paths, wanted)` | reads the facts through `Host`: `os-release`, the root file system and its btrfs subvolumes, dm-crypt under the root, the firmware (UEFI when `/sys/firmware/efi` is there), the boot partition (mount, device, file system, size and free bytes from `findmnt`) and the loader that left a directory in its `EFI`, Secure Boot, the snapper configuration of the root, the display manager, the Wayland sessions, the installed packages. It changes nothing |
 | `plan(facts, wanted)` | the pure function: `AdoptPlan::Refused` or `AdoptPlan::Plan` |
 | `AdoptFacts` | what the plan looks at; plain data, built by hand in tests |
-| `AdoptWanted::arch` | what adopt puts on a machine: the session packages (the installer medium's list without the base system and the display manager), the files it lays, the user configs it sets aside, the services |
+| `AdoptWanted::arch` | what adopt puts on a machine: the session packages (the installer medium's list without the base system and the display manager; it names `rachi-mod-wm-niri` beside `niri`, so an adopted machine gets the bridge and the session configuration), the files it lays, the user configs it sets aside, the services |
 | `AdoptPlan`, `AdoptStep` | the answer; serialisable, field names are the `--json` contract |
 
 ## Why a crate of its own

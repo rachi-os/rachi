@@ -33,6 +33,8 @@ the copy never has to change. The base starts no program: a session without a sh
 what a session runs besides the compositor is a user unit. If the unit fails, niri still starts; without the
 link the include of the base fails and niri falls back to its own built-in configuration and says so on the screen.
 
+Where it is installed: the live image, the installed system (`install-plan` adds `rachi-mod-wm-<compositor>` for each compositor of the answers, from the offline repository that `scripts/iso-build.sh` fills with every own package) and an adopted one (`distributions/arch/adopt/packages.txt`).
+
 `depends=(rachi niri)`. `scripts/build-package.sh` makes it together with `rachi`; `files.toml` does not list the
 bridge, so the VM scenarios that place the `rachi` files do not either. `scripts/tests/packaging-test.sh` checks
 the files, the licence line and that `rachi` has no bridge; `scripts/tests/niri-config-test.sh` checks the

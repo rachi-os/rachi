@@ -68,6 +68,10 @@ expect "nothing of the session configuration replaces or removes a file" \
     bash -c "! grep -vE '^(#|\$)' $niri_lines | grep -qvE '^(L|C) '"
 expect "the session configuration is in no package but the niri one" \
     bash -c "! grep -q 'niri' $rachi_files distributions/arch/packaging/rachi-mod-shell-rachi/PKGBUILD"
+expect "adopt puts the niri module package beside niri" \
+    grep -qxF 'rachi-mod-wm-niri' distributions/arch/adopt/packages.txt
+expect "the installer puts the module package of each chosen compositor on the disk" \
+    grep -qF 'rachi-mod-wm-{compositor}' crates/install-plan/src/plan.rs
 for package in rachi rachi-mod-wm-niri rachi-mod-shell-rachi; do
     expect "the package $package has a PKGBUILD and a README" \
         test -f "distributions/arch/packaging/$package/PKGBUILD" -a -f "distributions/arch/packaging/$package/README.md"

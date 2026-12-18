@@ -111,6 +111,7 @@ expression: bios_plan(&bios_facts())
           "openssl",
           "rachi",
           "niri",
+          "rachi-mod-wm-niri",
           "xwayland-satellite",
           "greetd",
           "greetd-tuigreet",
