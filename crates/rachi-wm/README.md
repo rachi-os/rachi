@@ -131,7 +131,7 @@ The layout chords `Mod+Alt+S/T/F/L` are default binds of the model, not code her
 without naming niri; an unknown id gives `None`.
 An option whose cap the compositor lacks (`blur = true` needs `blur.layer`, niri declares none) is code 6;
 bad toml, a bad bind or an unknown default mode is `input.invalid`. The file is a fragment: the session configuration of
-`rachi-mod-wm-niri` includes it by this name between its base and the user's own `user.kdl`
+`rachi-mod-wm-niri` includes it by this name, required, before the user's own `user.kdl`
 ([dotfiles](../../dotfiles/README.md)), and `rachi wm generate` writes it into `~/.config/niri` (with the default keyboard and effects of `WmToml`: the user's layouts are not fed in yet); outputs are not generated.
 
 The keyboard layouts come as a typed value, `WmToml.input: UserLayouts { layouts: [{name, variant}], options }`

@@ -370,8 +370,8 @@ fn windows(agent: &mut Agent, session: &Session) -> Vec<String> {
 }
 
 /// The configuration of the session (spec 08.1) as the user unit of `rachi-mod-wm-niri` laid it into the
-/// home of the session user before niri started, read by niri itself, and a few of the binds of its base
-/// pressed on the machine's keyboard: they are the base's, not those of niri's own default configuration
+/// home of the session user before niri started, read by niri itself, and a few of the binds of its generated file
+/// pressed on the machine's keyboard: they are the generated file's, not those of niri's own default configuration
 /// (which has `Mod+T` for the terminal and no `Mod+Return`, no `Mod+Ctrl+L`). Written once with the
 /// shell axis: the binds are the compositor's and need no shell.
 #[vmtest(shell = [rachi, none])]
@@ -383,6 +383,8 @@ fn session_binds(kind: ShellKind) {
         "home=\"$(getent passwd {SESSION_USER} | cut -d: -f6)\"; \
          cmp \"$home/.config/niri/config.kdl\" /usr/share/rachi/defaults/niri/config.template.kdl \
          && [ \"$(readlink \"$home/.config/rachi/defaults\")\" = /usr/share/rachi/defaults ] \
+         && [ -s \"$home/.config/niri/rachi-wm.kdl\" ] \
+         && grep -q 'Mod+Return' \"$home/.config/niri/rachi-wm.kdl\" \
          && sudo -u {SESSION_USER} niri validate -c \"$home/.config/niri/config.kdl\" 2>&1"
     );
     let (code, said) = shell(&mut agent, &script, LIMIT);
@@ -390,7 +392,7 @@ fn session_binds(kind: ShellKind) {
     assert_eq!(
         code,
         Some(0),
-        "the home has no configuration of the template, no link to the defaults, or niri refuses it:\n{said}"
+        "the home has no configuration of the template, no link to the defaults, no generated binds, or niri refuses it:\n{said}"
     );
     let (_, unit) = user_manager(
         &mut agent,

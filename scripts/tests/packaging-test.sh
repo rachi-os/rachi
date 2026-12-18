@@ -39,10 +39,10 @@ expect "rachi does not ship the niri manifest" bash -c "! grep -q 'modules/wm/ni
 expect "the rachi licence list has no GPL" bash -c "! grep -q 'GPL' distributions/arch/packaging/rachi/PKGBUILD"
 expect "build-package.sh builds the three packages" \
     grep -qxF 'all_packages=(rachi rachi-mod-wm-niri rachi-mod-shell-rachi)' scripts/build-package.sh
-# The session configuration of niri (spec 08.1): the base and the template of the defaults layer, and the
+# The session configuration of niri (spec 08.1): the template of the defaults layer, and the
 # user unit that lays the template into a home that has none, before niri starts.
 niri_defaults=dotfiles/apps/niri
-for file in base.kdl config.template.kdl meta.toml; do
+for file in config.template.kdl meta.toml; do
     expect "the defaults layer has niri/$file" test -s "$niri_defaults/$file"
     expect "the niri package installs the default $file" \
         grep -qF "\"\$pkgdir/usr/share/rachi/defaults/niri/$file\"" "$niri_package"
@@ -66,7 +66,7 @@ expect "the program is a file that can be run" test -x "$niri_program"
 expect "the program copies the template without its owner, mode or times" \
     grep -qF 'cp --no-preserve=all "$defaults/niri/config.template.kdl" "$file"' "$niri_program"
 expect "nothing of the session configuration replaces or removes a file" \
-    bash -c "! grep -vE '^\s*#' $niri_program | grep -qE '\b(rm|mv|ln -s?f|cp -f|install)\b|>'"
+    bash -c "! grep -vE '^\s*#' $niri_program | sed 's|>/dev/null 2>&1||g' | grep -qE '\b(rm|mv|ln -s?f|cp -f|install)\b|>'"
 expect "the session configuration is in no package but the niri one" \
     bash -c "! grep -q 'niri' $rachi_files distributions/arch/packaging/rachi-mod-shell-rachi/PKGBUILD"
 expect "adopt puts the niri module package beside niri" \

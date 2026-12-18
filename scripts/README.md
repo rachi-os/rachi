@@ -74,17 +74,19 @@ and the order of the calls. The VM scenarios do not run `adopt.sh`: the reposito
 adopt fixtures is unsigned and has no key.
 
 `run.sh` also runs `scripts/tests/niri-config-test.sh`: the session configuration of niri in
-`dotfiles/apps/niri` (spec 08.1). The template holds the three layers in order by relative paths; the base
-starts no program, runs no shell line, binds no key twice, leaves the chords of the generated file alone
-and runs only programs the list of the live image brings. The program of the user unit
-(`rachi-niri-config`) is run for real on temporary homes: an empty home gets the link and the copy and a
-second run writes nothing, a home that has both keeps its own, a dangling link is not written through,
-`XDG_CONFIG_HOME` is honoured, a template that belongs to another user becomes a file of the user's own,
-and without a template the program fails and leaves nothing. With niri at hand (`$RACHI_NIRI`, else `niri` on
-the `PATH`) the configuration is laid out as in a home and `niri validate` reads it: alone, with a
-generated and a user file that bind a key of the base again, and refused with a wrong user file or
-without the link. Without niri that part is skipped and says so; the VM scenario `session_binds`
-validates on the image.
+`dotfiles/apps/niri` (spec 08.1, ADR-0068). It builds `rachi` once (`cargo build -p rachi`) and puts it first on
+the `PATH` of everything it runs, with a temporary `HOME` and `XDG_CONFIG_HOME`. The template holds the two
+includes in order by relative paths; the file `rachi wm generate` makes in an empty home carries the touchpad and
+hotkey-overlay settings of the old base, starts no program, runs no shell line, binds no key twice, binds the
+keys of the session and the four layout chords, and runs only programs the list of the live image brings. The
+program of the user unit (`rachi-niri-config`) is run for real on temporary homes: an empty home gets the link,
+the copy and the generated file, a second run writes nothing, a broken `wm.toml` gives the file of the defaults
+and a non-zero exit, a home that has a configuration keeps its own, a dangling link is not written through,
+`XDG_CONFIG_HOME` is honoured, a template that belongs to another user becomes a file of the user's own, and
+without a template the program fails and leaves nothing. With niri at hand (`$RACHI_NIRI`, else `niri` on the
+`PATH`) the configuration is laid out as in a home and `niri validate` reads it: with the generated file, with a
+user file that binds a key again, refused with a wrong user file or without the generated file. Without niri
+that part is skipped and says so; the VM scenario `session_binds` validates on the image.
 
 `run.sh` also runs `scripts/tests/bar-surface-test.sh`: the bar surface of the shell
 (`Rachi.Ui.Surfaces.bar` through the adapter of `apps/rachi-shell`) on a real layer-shell, in a

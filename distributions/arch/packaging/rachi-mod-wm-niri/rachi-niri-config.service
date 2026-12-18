@@ -3,7 +3,8 @@ Description=Session configuration of niri from the RachiOS defaults
 Documentation=https://github.com/rachi-os/rachi
 # Lays what a home lacks before niri reads its configuration: the link to the defaults layer and
 # `niri/config.kdl`, a copy of the template that includes the layers in order (the program says how).
-# A file or a link that is there already is the user's and stays as it is. niri wants this unit (`niri.service.wants`), so
+# A file or a link that is there already is the user's and stays as it is. Then it makes `niri/rachi-wm.kdl`
+# with `rachi wm generate` (the defaults when that fails, and the unit fails to say so). niri wants this unit (`niri.service.wants`), so
 # every session of the user manager runs it; it is quick and leaves no process.
 Before=niri.service
 

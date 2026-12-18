@@ -61,7 +61,7 @@ const FONT_FAMILIES: [&str; 6] = [
 
 /// What the lists of our packages must name, by the end of the path: the
 /// places themselves are the distribution's (`files.toml`, the PKGBUILDs).
-const PACKAGED: [(&str, &str); 25] = [
+const PACKAGED: [(&str, &str); 24] = [
     ("rachi", "/bin/rachi"),
     ("rachi", "/bin/rachi-notifyd"),
     ("rachi", "/bin/rachi-launcherd"),
@@ -77,7 +77,6 @@ const PACKAGED: [(&str, &str); 25] = [
     ("rachi", "/systemd/user/rachi-plugin@.service"),
     ("rachi", "/rachi/lock/shell.qml"),
     ("rachi-mod-wm-niri", "/bin/rachi-niri-bridge"),
-    ("rachi-mod-wm-niri", "/rachi/defaults/niri/base.kdl"),
     (
         "rachi-mod-wm-niri",
         "/rachi/defaults/niri/config.template.kdl",

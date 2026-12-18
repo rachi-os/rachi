@@ -1,12 +1,16 @@
 #!/bin/sh
-# Lays into the home of the user what a niri session of RachiOS needs and the home lacks (spec 08.1):
-# the link to the defaults layer and `niri/config.kdl`, a copy of the template that includes the layers in
-# order. Run by `rachi-niri-config.service` before niri starts, as the user.
+# Lays into the home of the user what a niri session of RachiOS needs (spec 08.1): the link to the
+# defaults layer, `niri/config.kdl` (a copy of the template that includes the layers in order) where the
+# home lacks them, and always `niri/rachi-wm.kdl`, which `rachi wm generate` makes from `wm.toml`. Run by `rachi-niri-config.service` before niri starts, as the user.
 #
 # It only creates. A file or a link that is there, a dangling link too, is the user's and stays as it is:
 # a configuration of the user's own is never replaced, and a link turned to another defaults directory
 # (dev mode) stays turned. The copy is a new file of the user's: nothing of the owner, the mode or the
 # times of the packaged template is carried over.
+#
+# The generated file is written at every run. When it cannot be made (a wrong `wm.toml`) or niri refuses
+# it, the file of the defaults is written instead (`--defaults`: the user's layer is not read) and the
+# program fails, so the unit shows the failure and the session still has the default binds.
 #
 # RACHI_DEFAULTS_DIR names another defaults directory (dev mode, tests); XDG_CONFIG_HOME is honoured.
 set -eu
@@ -23,3 +27,10 @@ there() {
 mkdir -p "$config/rachi" "$config/niri"
 there "$link" || ln -s "$defaults" "$link"
 there "$file" || cp --no-preserve=all "$defaults/niri/config.template.kdl" "$file"
+
+generated="$config/niri/rachi-wm.kdl"
+generate() {
+    rachi wm generate "$@" || return 1
+    ! command -v niri >/dev/null 2>&1 || niri validate -c "$generated" >/dev/null 2>&1
+}
+generate || { generate --defaults; exit 1; }
