@@ -91,7 +91,7 @@ fn undo_after_a_whole_apply_puts_everything_back() {
     assert_eq!(report.method, UndoMethod::Record);
     assert!(!report.reboot_required);
     assert!(report.left.is_empty(), "{:?}", report.left);
-    assert_eq!(machine.removals(), [["rachi", "waybar", "waybar-portal"]]);
+    assert_eq!(machine.removals(), [["rachi", "swaybg", "swaybg-portal"]]);
     assert_as_before(&machine, &before);
     let hook = replaced_present();
     assert_eq!(host.tree().mode(Path::new(&hook)), Some(HOOK_MODE));
@@ -236,15 +236,15 @@ fn a_package_that_cannot_be_removed_stops_the_undo_and_names_it() {
     let machine = Arch::new();
     let mut host = machine.host.clone();
     let record = adopt(&mut host).unwrap();
-    machine.refuse_removal_of("waybar");
+    machine.refuse_removal_of("swaybg");
 
     let error = take_back(&mut host).unwrap_err();
 
     let ApplyError::PackagesInUse { packages, .. } = &error else {
         panic!("{error}");
     };
-    assert_eq!(packages, &["rachi", "waybar", "waybar-portal"]);
-    assert!(error.to_string().contains("waybar"));
+    assert_eq!(packages, &["rachi", "swaybg", "swaybg-portal"]);
+    assert!(error.to_string().contains("swaybg"));
     let entries = record.journal(&mut host).unwrap();
     let last = entries.last().unwrap();
     assert_eq!(
@@ -262,7 +262,7 @@ fn a_package_that_cannot_be_removed_stops_the_undo_and_names_it() {
         machine
             .installed()
             .iter()
-            .any(|line| line.starts_with("waybar"))
+            .any(|line| line.starts_with("swaybg"))
     );
 
     machine.allow_removals();

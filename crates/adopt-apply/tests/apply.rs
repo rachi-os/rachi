@@ -85,13 +85,13 @@ fn pacman_gets_exactly_the_missing_packages_and_they_are_recorded() {
         .iter()
         .find(|line| line.contains("pacman --sync"))
         .unwrap();
-    assert!(call.ends_with("rachi waybar"), "{call}");
+    assert!(call.ends_with("rachi swaybg"), "{call}");
     assert!(call.contains("--needed --noconfirm"), "{call}");
     assert!(!call.contains("--config"), "{call}");
     let added = progress_of(&mut host, &record, "install_packages");
     assert_eq!(
         added,
-        [serde_json::json!({ "added_packages": ["rachi", "waybar"] })]
+        [serde_json::json!({ "added_packages": ["rachi", "swaybg"] })]
     );
 }
 

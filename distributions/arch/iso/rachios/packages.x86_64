@@ -11,12 +11,12 @@ networkmanager
 syslinux
 
 # Session: the compositor and the stand-ins for the parts the project will
-# replace with its own (bar, launcher, notifications, wallpaper, lock, idle).
+# replace with its own (launcher, notifications, wallpaper, lock, idle). There is
+# no stand-in for the bar: a session without the shell has none (spec 01.7).
 niri
 xwayland-satellite
 greetd
 greetd-tuigreet
-waybar
 fuzzel
 mako
 swaybg

@@ -87,6 +87,12 @@ tests = ["vm:wm_contract_niri", "vm:layout_modes"]
 paths = ["distributions/arch/iso/**", "scripts/iso-build.sh", "scripts/ci-build-image.sh", "scripts/build-package.sh", "scripts/vmtest-live.sh", "apps/rachi-shell/**", "apps/rachi-lock/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/modules/shell/**", "distributions/arch/packaging/lock/**", "design/tokens/**", "qml/Rachi/Ui/**"]
 tests = ["vm:live_boots_rachios", "vm:shell_packages_present", "vm:shell_none_boots_to_session", "vm:shell_rachi_boots_to_session"]
 
+# The session configuration of niri: checked as text and by `niri validate` where niri is at hand (the
+# script tests), laid into a home and used by the keyboard on the live image (the VM scenarios).
+[[map]]
+paths = ["dotfiles/apps/niri/**", "distributions/arch/packaging/rachi-mod-wm-niri/**", "scripts/build-package.sh"]
+tests = ["task:scripts", "vm:shell_packages_present", "vm:shell_none_session_binds", "vm:shell_rachi_session_binds", "vm:shell_none_shell_smoke", "vm:shell_rachi_shell_smoke"]
+
 # The lock screen is QML and packaging beside its Rust: the adapter test of the bridge and the VM scenario.
 [[map]]
 paths = ["apps/rachi-lock/**", "distributions/arch/packaging/lock/**", "scripts/vmtest-live.sh"]

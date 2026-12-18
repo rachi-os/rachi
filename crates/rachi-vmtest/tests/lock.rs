@@ -29,13 +29,14 @@ use std::time::Duration;
 use rachi_vmtest::{Agent, ShellKind, vmtest};
 
 use common::lockscreen::{
-    FIRST_PAUSE, LIMIT, LOCK_UNIT, PASSWORD, SOON, WRONG_ANSWER, WRONG_BEFORE_PAUSE,
-    WRONG_PASSWORD, answer, answer_wrong_until, assert_compositor_holds_the_lock, assert_locked,
-    attempts, kill, lock, lock_process, pause_left, processes, processes_of_the_lock, record_file,
-    save_screen, session_with_witness, shorten_pause, uptime, wait_until, witness_keys,
+    FIRST_PAUSE, LIMIT, LOCK_UNIT, PASSWORD, SOON, WITNESS, WRONG_ANSWER, WRONG_BEFORE_PAUSE,
+    WRONG_PASSWORD, answer, answer_wrong_until, assert_compositor_holds_the_lock, assert_held,
+    assert_locked, attempts, kill, lock, lock_process, pause_left, processes,
+    processes_of_the_lock, record_file, save_screen, session_with_witness, shorten_pause, uptime,
+    wait_until, witness_keys,
 };
-use common::session::{SHELL_UNIT, Session, in_session, user_manager};
-use common::{ask, power_off};
+use common::session::{SESSION_USER, SHELL_UNIT, Session, in_session, user_manager};
+use common::{ask, power_off, shell};
 
 #[vmtest(shell = [rachi, none])]
 fn lock_client_crash(kind: ShellKind) {
@@ -340,6 +341,130 @@ fn lock_attempt_backoff(kind: ShellKind) {
 }
 
 /// What the open files of a process point at, as root sees them: `<number> <target>` per line.
+/// What niri says in JSON to `request` (`niri msg --json <request>`).
+fn compositor(agent: &mut Agent, session: &Session, request: &str) -> serde_json::Value {
+    let command = format!("niri msg --json {request} 2>/dev/null");
+    let (_, said) = in_session(agent, session, &command, LIMIT);
+    serde_json::from_str(&said).unwrap_or(serde_json::Value::Null)
+}
+
+/// The place of the focused workspace on its output, from 1.
+fn focused_workspace(agent: &mut Agent, session: &Session) -> Option<u64> {
+    compositor(agent, session, "workspaces")
+        .as_array()?
+        .iter()
+        .find(|workspace| workspace["is_focused"] == true)?["idx"]
+        .as_u64()
+}
+
+/// The application ids of the windows, sorted.
+fn windows(agent: &mut Agent, session: &Session) -> Vec<String> {
+    let mut found: Vec<String> = compositor(agent, session, "windows")
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|window| window["app_id"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    found.sort();
+    found
+}
+
+/// The configuration of the session (spec 08.1) as the user unit of `rachi-mod-wm-niri` laid it into the
+/// home of the session user before niri started, read by niri itself, and a few of the binds of its base
+/// pressed on the machine's keyboard: they are the base's, not those of niri's own default configuration
+/// (which has `Mod+T` for the terminal and no `Mod+Return`, no `Mod+Ctrl+L`). Written once with the
+/// shell axis: the binds are the compositor's and need no shell.
+#[vmtest(shell = [rachi, none])]
+fn session_binds(kind: ShellKind) {
+    let name = format!("shell_{kind}_session_binds");
+    let (mut scenario, mut agent, session) = session_with_witness(&name, kind);
+
+    let script = format!(
+        "home=\"$(getent passwd {SESSION_USER} | cut -d: -f6)\"; \
+         cmp \"$home/.config/niri/config.kdl\" /usr/share/rachi/defaults/niri/config.template.kdl \
+         && [ \"$(readlink \"$home/.config/rachi/defaults\")\" = /usr/share/rachi/defaults ] \
+         && sudo -u {SESSION_USER} niri validate -c \"$home/.config/niri/config.kdl\" 2>&1"
+    );
+    let (code, said) = shell(&mut agent, &script, LIMIT);
+    println!("== the configuration of the session (code {code:?})\n{said}");
+    assert_eq!(
+        code,
+        Some(0),
+        "the home has no configuration of the template, no link to the defaults, or niri refuses it:\n{said}"
+    );
+    let (_, unit) = user_manager(
+        &mut agent,
+        &session,
+        "systemctl --user show rachi-niri-config.service -p Result -p ExecMainStatus -p ActiveState",
+    );
+    println!("== the unit that laid it\n{unit}");
+    assert!(
+        unit.contains("Result=success") && unit.contains("ExecMainStatus=0"),
+        "rachi-niri-config.service did not run well:\n{unit}"
+    );
+
+    // Mod+2 and Mod+1: the witness terminal is on the first workspace, so there is a second one.
+    assert_eq!(focused_workspace(&mut agent, &session), Some(1));
+    scenario
+        .vm
+        .press(&["meta_l", "2"])
+        .expect("the keys are pressed");
+    wait_until("Mod+2 goes to the second workspace", SOON, || {
+        focused_workspace(&mut agent, &session) == Some(2)
+    });
+    scenario
+        .vm
+        .press(&["meta_l", "1"])
+        .expect("the keys are pressed");
+    wait_until("Mod+1 goes back to the first workspace", SOON, || {
+        focused_workspace(&mut agent, &session) == Some(1)
+    });
+
+    // Mod+Return opens a terminal, Mod+Q closes it: the witness is the only window again.
+    let before = windows(&mut agent, &session);
+    assert_eq!(before, [WITNESS], "the windows before a terminal is opened");
+    scenario
+        .vm
+        .press(&["meta_l", "ret"])
+        .expect("the keys are pressed");
+    wait_until("Mod+Return opens a terminal", SOON, || {
+        windows(&mut agent, &session).len() == 2
+    });
+    println!("== the windows: {:?}", windows(&mut agent, &session));
+    wait_until("the new terminal has the focus", SOON, || {
+        !compositor(&mut agent, &session, "focused-window")["app_id"]
+            .as_str()
+            .unwrap_or(WITNESS)
+            .contains(WITNESS)
+    });
+    scenario
+        .vm
+        .press(&["meta_l", "q"])
+        .expect("the keys are pressed");
+    wait_until("Mod+Q closes the window in focus", SOON, || {
+        windows(&mut agent, &session) == before
+    });
+
+    // Mod+Ctrl+L locks through `rachi lock`: the lock unit runs, the compositor holds the lock and the
+    // keyboard does not reach the terminal.
+    assert!(
+        lock_process(&mut agent, &session).is_none(),
+        "{LOCK_UNIT} runs before the bind"
+    );
+    scenario
+        .vm
+        .press(&["meta_l", "ctrl", "l"])
+        .expect("the keys are pressed");
+    wait_until("Mod+Ctrl+L starts the lock", LIMIT, || {
+        lock_process(&mut agent, &session).is_some()
+            && !processes_of_the_lock(&mut agent).is_empty()
+    });
+    lock(&mut agent, &session);
+    assert_held(&mut scenario, &mut agent, &session, "after Mod+Ctrl+L");
+
+    power_off(&mut scenario, agent);
+}
+
 fn open_files(agent: &mut Agent, process: u32) -> Vec<(String, String)> {
     ask(
         agent,

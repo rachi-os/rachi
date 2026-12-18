@@ -1,13 +1,15 @@
 # The niri module of RachiOS as its own package: the bridge to niri, which is
-# GPL-3.0-or-later (ADR-0062), and the manifest that tells `rachi module` about
-# it. Apart from `rachi`, whose licence list is MIT and Apache-2.0. Run by
+# GPL-3.0-or-later (ADR-0062), the manifest that tells `rachi module` about
+# it, and the session configuration of niri (spec 08.1): the base and the
+# template of the defaults layer, and the user unit that lays the template into
+# a home that has none. Apart from `rachi`, whose licence list is MIT and Apache-2.0. Run by
 # scripts/build-package.sh, which says where the program, the layer and the
 # sources are; it builds nothing itself.
 # shellcheck shell=bash disable=SC2034,SC2154
 pkgname=rachi-mod-wm-niri
 pkgver="$RACHI_VERSION"
 pkgrel=1
-pkgdesc="The niri window manager module of RachiOS: the bridge to niri"
+pkgdesc="The niri window manager module of RachiOS: the bridge to niri and the session configuration"
 arch=(x86_64)
 url="https://github.com/rachi-os/rachi"
 license=(GPL-3.0-or-later)
@@ -19,4 +21,13 @@ package() {
     install -D -m 755 "$RACHI_PROGRAMS/rachi-niri-bridge" "$pkgdir/usr/bin/rachi-niri-bridge"
     install -D -m 644 "$RACHI_LAYER/packaging/modules/wm/niri.toml" "$pkgdir/usr/share/rachi/modules/wm/niri.toml"
     install -D -m 644 "$RACHI_SOURCES/tools/rachi-niri-bridge/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    local defaults="$RACHI_LAYER/../../dotfiles/apps/niri"
+    install -D -m 644 "$defaults/base.kdl" "$pkgdir/usr/share/rachi/defaults/niri/base.kdl"
+    install -D -m 644 "$defaults/config.template.kdl" "$pkgdir/usr/share/rachi/defaults/niri/config.template.kdl"
+    install -D -m 644 "$defaults/meta.toml" "$pkgdir/usr/share/rachi/defaults/niri/meta.toml"
+    local unit="$RACHI_LAYER/packaging/rachi-mod-wm-niri"
+    install -D -m 644 "$unit/rachi-niri-config.conf" "$pkgdir/usr/share/rachi/wm-niri/rachi-niri-config.conf"
+    install -D -m 644 "$unit/rachi-niri-config.service" "$pkgdir/usr/lib/systemd/user/rachi-niri-config.service"
+    install -d "$pkgdir/usr/lib/systemd/user/niri.service.wants"
+    ln -s ../rachi-niri-config.service "$pkgdir/usr/lib/systemd/user/niri.service.wants/rachi-niri-config.service"
 }

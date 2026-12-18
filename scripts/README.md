@@ -73,6 +73,17 @@ touches nothing on the machine. It covers the refusals, the fingerprint mismatch
 and the order of the calls. The VM scenarios do not run `adopt.sh`: the repository image of the
 adopt fixtures is unsigned and has no key.
 
+`run.sh` also runs `scripts/tests/niri-config-test.sh`: the session configuration of niri in
+`dotfiles/apps/niri` (spec 08.1). The template holds the three layers in order by relative paths; the base
+starts no program, runs no shell line, binds no key twice, leaves the chords of the generated file alone
+and runs only programs the list of the live image brings. The two `tmpfiles.d` lines of the user unit are
+laid for real into a temporary home (after a dry run showed they stay inside it): an empty home gets the
+link and the copy, a home that has both keeps its own. With niri at hand (`$RACHI_NIRI`, else `niri` on
+the `PATH`) the configuration is laid out as in a home and `niri validate` reads it: alone, with a
+generated and a user file that bind a key of the base again, and refused with a wrong user file or
+without the link. Without niri that part is skipped and says so; the VM scenario `session_binds`
+validates on the image.
+
 `run.sh` also runs `scripts/tests/bar-surface-test.sh`: the bar surface of the shell
 (`Rachi.Ui.Surfaces.bar` through the adapter of `apps/rachi-shell`) on a real layer-shell, in a
 headless sway the test starts itself with its own `HOME` and `XDG_RUNTIME_DIR` in a temporary

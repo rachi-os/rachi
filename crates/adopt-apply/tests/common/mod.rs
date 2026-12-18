@@ -80,7 +80,7 @@ pub fn full_plan_with(snapshot_kind: SnapshotKind) -> AdoptPlan {
     else {
         unreachable!()
     };
-    let packages = vec!["niri".to_owned(), "rachi".to_owned(), "waybar".to_owned()];
+    let packages = vec!["niri".to_owned(), "rachi".to_owned(), "swaybg".to_owned()];
     let steps = vec![
         AdoptStep::TakeSnapshot { kind: snapshot },
         AdoptStep::WriteRecord,
@@ -100,7 +100,7 @@ pub fn full_plan_with(snapshot_kind: SnapshotKind) -> AdoptPlan {
         AdoptStep::WriteInstallToml,
     ];
     AdoptPlan::Plan {
-        packages_to_add: vec!["rachi".to_owned(), "waybar".to_owned()],
+        packages_to_add: vec!["rachi".to_owned(), "swaybg".to_owned()],
         files_to_replace,
         user_configs_to_move,
         snapshot,

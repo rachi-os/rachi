@@ -1,0 +1,4 @@
+# The niri configuration of the session (spec 08.1).
+id = "niri"
+# The format version of the user's layer, ~/.config/rachi/niri/user.kdl.
+user_layer = 1

@@ -122,7 +122,6 @@ const SESSION_PACKAGES: &[&str] = &[
     "xwayland-satellite",
     "greetd",
     "greetd-tuigreet",
-    "waybar",
     "fuzzel",
     "mako",
     "swaybg",

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks what the packages are made of without makepkg: the file list of
-# `rachi-mod-wm-niri`, its licence line, and that `rachi` has no bridge; what
+# `rachi-mod-wm-niri` (the bridge and the session configuration of niri with its
+# user unit), its licence line, and that `rachi` has no bridge; what
 # `rachi-mod-shell-rachi` takes from apps/rachi-shell; that the live image
 # names what the shell needs.
 # makepkg itself runs in CI (scripts/build-package.sh).
@@ -38,6 +39,35 @@ expect "rachi does not ship the niri manifest" bash -c "! grep -q 'modules/wm/ni
 expect "the rachi licence list has no GPL" bash -c "! grep -q 'GPL' distributions/arch/packaging/rachi/PKGBUILD"
 expect "build-package.sh builds the three packages" \
     grep -qxF 'all_packages=(rachi rachi-mod-wm-niri rachi-mod-shell-rachi)' scripts/build-package.sh
+# The session configuration of niri (spec 08.1): the base and the template of the defaults layer, and the
+# user unit that lays the template into a home that has none, before niri starts.
+niri_defaults=dotfiles/apps/niri
+for file in base.kdl config.template.kdl meta.toml; do
+    expect "the defaults layer has niri/$file" test -s "$niri_defaults/$file"
+    expect "the niri package installs the default $file" \
+        grep -qF "\"\$pkgdir/usr/share/rachi/defaults/niri/$file\"" "$niri_package"
+done
+expect "build-package.sh hands the defaults layer of niri to the package" \
+    grep -qxF 'cp -r dotfiles/apps/niri "$work/repo/dotfiles/apps/niri"' scripts/build-package.sh
+niri_unit=distributions/arch/packaging/rachi-mod-wm-niri/rachi-niri-config.service
+niri_lines=distributions/arch/packaging/rachi-mod-wm-niri/rachi-niri-config.conf
+expect "the niri package installs the unit of the session configuration" \
+    grep -qF '"$pkgdir/usr/lib/systemd/user/rachi-niri-config.service"' "$niri_package"
+expect "niri wants the unit, so no session starts without it" \
+    grep -qF '"$pkgdir/usr/lib/systemd/user/niri.service.wants/rachi-niri-config.service"' "$niri_package"
+expect "the unit is done before niri reads its configuration" grep -qxF 'Before=niri.service' "$niri_unit"
+expect "the unit lays the lines of the package and nothing else" \
+    grep -qxF 'ExecStart=/usr/bin/systemd-tmpfiles --user --create /usr/share/rachi/wm-niri/rachi-niri-config.conf' "$niri_unit"
+expect "the niri package installs the lines the unit lays" \
+    grep -qF '"$pkgdir/usr/share/rachi/wm-niri/rachi-niri-config.conf"' "$niri_package"
+expect "the link to the defaults is made only where there is none" \
+    grep -qxF 'L %h/.config/rachi/defaults - - - - /usr/share/rachi/defaults' "$niri_lines"
+expect "the configuration is copied only where there is none" \
+    grep -qxF 'C %h/.config/niri/config.kdl 0644 - - - /usr/share/rachi/defaults/niri/config.template.kdl' "$niri_lines"
+expect "nothing of the session configuration replaces or removes a file" \
+    bash -c "! grep -vE '^(#|\$)' $niri_lines | grep -qvE '^(L|C) '"
+expect "the session configuration is in no package but the niri one" \
+    bash -c "! grep -q 'niri' $rachi_files distributions/arch/packaging/rachi-mod-shell-rachi/PKGBUILD"
 for package in rachi rachi-mod-wm-niri rachi-mod-shell-rachi; do
     expect "the package $package has a PKGBUILD and a README" \
         test -f "distributions/arch/packaging/$package/PKGBUILD" -a -f "distributions/arch/packaging/$package/README.md"
@@ -143,8 +173,12 @@ for package in quickshell qt6-declarative qt6-wayland qt6-svg pam \
     expect "the live image has $package" grep -qxF "$package" "$image_packages"
 done
 # The stand-ins stay until what replaces each of them is accepted.
-for package in waybar fuzzel mako swaybg swaylock; do
+for package in fuzzel mako swaybg swaylock; do
     expect "the live image keeps the temporary $package" grep -qxF "$package" "$image_packages"
+done
+# A session without `shell.bar` has no bar (spec 01.7): no list brings a bar of another project.
+for list in "$image_packages" distributions/arch/adopt/packages.txt crates/install-plan/src/plan.rs; do
+    expect "$list names no bar of another project" bash -c "! grep -qiE 'waybar|polybar|yambar|eww' $list"
 done
 expect "no package of the live image is named twice" \
     bash -c "! grep -vE '^(#|\$)' $image_packages | sort | uniq -d | grep -q ."

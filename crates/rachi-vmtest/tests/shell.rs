@@ -47,7 +47,7 @@ const FONT_PACKAGES: [&str; 5] = [
 /// The packages of `scripts/build-package.sh`.
 const OWN_PACKAGES: [&str; 3] = ["rachi", "rachi-mod-wm-niri", "rachi-mod-shell-rachi"];
 /// The stand-ins that stay until what replaces each one is accepted.
-const TEMPORARY_PACKAGES: [&str; 5] = ["waybar", "fuzzel", "mako", "swaybg", "swaylock"];
+const TEMPORARY_PACKAGES: [&str; 4] = ["fuzzel", "mako", "swaybg", "swaylock"];
 
 /// The families of `design/tokens/typography.json`, fallbacks included.
 const FONT_FAMILIES: [&str; 6] = [
@@ -61,7 +61,7 @@ const FONT_FAMILIES: [&str; 6] = [
 
 /// What the lists of our packages must name, by the end of the path: the
 /// places themselves are the distribution's (`files.toml`, the PKGBUILDs).
-const PACKAGED: [(&str, &str); 19] = [
+const PACKAGED: [(&str, &str); 25] = [
     ("rachi", "/bin/rachi"),
     ("rachi", "/bin/rachi-notifyd"),
     ("rachi", "/bin/rachi-launcherd"),
@@ -77,6 +77,21 @@ const PACKAGED: [(&str, &str); 19] = [
     ("rachi", "/systemd/user/rachi-plugin@.service"),
     ("rachi", "/rachi/lock/shell.qml"),
     ("rachi-mod-wm-niri", "/bin/rachi-niri-bridge"),
+    ("rachi-mod-wm-niri", "/rachi/defaults/niri/base.kdl"),
+    (
+        "rachi-mod-wm-niri",
+        "/rachi/defaults/niri/config.template.kdl",
+    ),
+    ("rachi-mod-wm-niri", "/rachi/defaults/niri/meta.toml"),
+    ("rachi-mod-wm-niri", "/rachi/wm-niri/rachi-niri-config.conf"),
+    (
+        "rachi-mod-wm-niri",
+        "/systemd/user/rachi-niri-config.service",
+    ),
+    (
+        "rachi-mod-wm-niri",
+        "/systemd/user/niri.service.wants/rachi-niri-config.service",
+    ),
     ("rachi-mod-shell-rachi", "/rachi/shell/shell.qml"),
     ("rachi-mod-shell-rachi", "/systemd/user/rachi-shell.service"),
     (

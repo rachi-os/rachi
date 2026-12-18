@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The niri configuration of a RachiOS session. This file only puts the layers in order; what comes
+// later wins. Paths are relative to this file.
+//
+// Do not edit it: your own settings and binds go to ../rachi/niri/user.kdl, which no program writes.
+
+// The defaults of the package `rachi-mod-wm-niri`.
+include "../rachi/defaults/niri/base.kdl"
+
+// What `rachi` generates from wm.toml and layouts.toml.
+include optional=true "rachi-wm.kdl"
+
+// Yours.
+include optional=true "../rachi/niri/user.kdl"

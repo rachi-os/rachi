@@ -112,15 +112,14 @@ const INSIDE_END_ISLAND: f64 = 300.0;
 /// well under the height of an island, a depth of a few bars.
 const BAR_SEARCH_STEP: f64 = 6.0;
 const BAR_SEARCH_DEPTH: f64 = 160.0;
-/// The session has no compositor configuration of ours yet: niri writes its default one at the first
-/// start, and that one has `spawn-at-startup "waybar"`, so the temporary bar runs in every session, the
-/// shell's too, keeps the top of the output and pushes the bar of the shell under it. While this is true
-/// the scenario says so and finds the bar where it is; set it to false together with the configuration
-/// that stops starting the temporary bar beside the shell, and a layer surface of another program in a
-/// session of the shell fails the scenario.
-const FOREIGN_BAR_IS_KNOWN: bool = true;
-/// The namespace of the layer surface of the temporary bar (`waybar`), the bar of a session without a shell.
-const TEMPORARY_BAR: &str = "waybar";
+/// Whether a layer surface of another program beside the shell is a known gap. It was while the session
+/// had no compositor configuration of ours and niri's own default one started a bar of another project
+/// in every session. The configuration of the session (spec 08.1, `rachi-mod-wm-niri`) starts nothing,
+/// so a layer surface of another program in a session of the shell fails the scenario.
+const FOREIGN_BAR_IS_KNOWN: bool = false;
+/// The bar of another project the image carried as a stand-in: no package, no process and no layer
+/// surface of it is left (spec 01.7: a session without `shell.bar` has no bar).
+const FORMER_BAR: &str = "waybar";
 const END_ISLAND_OPENS: Duration = Duration::from_secs(6);
 /// How long the central island is given to open before the scenario finds out where the presses go.
 const CENTRAL_ISLAND_OPENS: Duration = Duration::from_secs(12);
@@ -376,7 +375,7 @@ fn shell_smoke(kind: ShellKind) {
         ShellKind::Rachi => wait_for_a_surface_on_each(&mut agent, &session, &outputs),
         ShellKind::None => {
             assert_no_shell_surface(&mut agent, &session);
-            temporary_bar_is_on_each(&mut agent, &session, &outputs);
+            assert_no_bar(&mut agent, &session);
         }
     }
     let before = alive(&mut agent, &session);
@@ -437,19 +436,31 @@ fn shell_smoke(kind: ShellKind) {
     power_off(&mut scenario, agent);
 }
 
-/// Without a shell the temporary bar of the table "Temporary components" is the bar of the session:
-/// every output has its layer surface.
-fn temporary_bar_is_on_each(agent: &mut Agent, session: &Session, outputs: &BTreeSet<String>) {
-    let bars = wait_until(
-        "the temporary bar has a surface on every output of a session without a shell",
-        || {
-            surfaces_of(agent, session, TEMPORARY_BAR)
-                .into_iter()
-                .collect::<BTreeSet<String>>()
-        },
-        |bars| bars == outputs,
+/// Without a shell the session has no bar at all (spec 01.7): for a whole [`WATCHED`] the compositor has
+/// no layer surface of any program, the bar the image once carried is no package and no process, and the
+/// configuration niri reads is the one of the session, which starts nothing.
+fn assert_no_bar(agent: &mut Agent, session: &Session) {
+    let started = Instant::now();
+    while started.elapsed() < WATCHED {
+        let layers = session_json(agent, session, "niri msg --json layers");
+        assert_eq!(
+            layers,
+            Value::Array(Vec::new()),
+            "a session without a shell has layer surfaces"
+        );
+        sleep(Duration::from_secs(1));
+    }
+    let script = format!(
+        "pacman -Qq {FORMER_BAR} 2>/dev/null; pgrep -x {FORMER_BAR}; \
+         grep -rn 'spawn-at-startup' /usr/share/rachi/defaults/niri/; true"
     );
-    println!("== the temporary bar is on {bars:?}");
+    let (_, found) = shell(agent, &script, LIMIT);
+    assert_eq!(
+        found.trim(),
+        "",
+        "the image has the former bar, runs it, or its session configuration starts a program"
+    );
+    println!("== no bar: no layer surface, no package or process of {FORMER_BAR}");
 }
 
 /// The user units of the two daemons of 05.1 that belong to no shell.
@@ -919,9 +930,8 @@ fn find_the_bar(agent: &mut Agent, session: &Session, presses: &mut Presses, out
         println!("== no layer surface of another program on {output}");
     } else if FOREIGN_BAR_IS_KNOWN {
         println!(
-            "== KNOWN GAP: {output} has layer surfaces of other programs beside the shell: {foreign:?}. \
-             The compositor's default configuration starts waybar in every session; with `shell.rachi` \
-             enabled it must not run (FOREIGN_BAR_IS_KNOWN). The bar is looked for where it is."
+            "== KNOWN GAP: {output} has layer surfaces of other programs beside the shell: {foreign:?} \
+             (FOREIGN_BAR_IS_KNOWN). The bar is looked for where it is."
         );
     } else {
         panic!(

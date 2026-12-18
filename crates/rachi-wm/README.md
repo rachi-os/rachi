@@ -124,8 +124,9 @@ mode. `layout { gaps / border }` for the first two; a `floating` default adds
 write); `binds` holds the three mode chords `Mod+Alt+S/T/F` running `rachi layout set <mode>` and `Mod+Alt+L`
 running `rachi layout next`. The chords are `MODE_CHORDS` and `NEXT_CHORD`, the spec 04.2 defaults (approved).
 An option whose cap the compositor lacks (`blur = true` needs `blur.layer`, niri declares none) is code 6;
-bad toml or an unknown default mode is `input.invalid`. The file is a fragment: outputs and the user's
-own `user.kdl` are not written and not included yet.
+bad toml or an unknown default mode is `input.invalid`. The file is a fragment: the session configuration of
+`rachi-mod-wm-niri` includes it by this name between its base and the user's own `user.kdl`
+([dotfiles](../../dotfiles/README.md)), but no command writes it into a home yet, and outputs are not generated.
 
 The keyboard layouts come as a typed value, `WmToml.input: UserLayouts { layouts: [{name, variant}], options }`
 (where the user's list is kept waits for owner decision 8, so the caller gives it). A non-empty list makes

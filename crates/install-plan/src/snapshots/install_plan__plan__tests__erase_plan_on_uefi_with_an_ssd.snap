@@ -116,7 +116,6 @@ expression: "plan(&config(), &facts()).unwrap()"
           "xwayland-satellite",
           "greetd",
           "greetd-tuigreet",
-          "waybar",
           "fuzzel",
           "mako",
           "swaybg",

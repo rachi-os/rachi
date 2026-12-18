@@ -38,6 +38,9 @@ mkdir -p "$work/repo/qml/Rachi" "$work/repo/design"
 cp -r qml/Rachi/Ui "$work/repo/qml/Rachi/Ui"
 cp -r design/tokens "$work/repo/design/tokens"
 cp -r design/icons "$work/repo/design/icons"
+# What the niri package ships besides the bridge: the session configuration of the defaults layer.
+mkdir -p "$work/repo/dotfiles/apps"
+cp -r dotfiles/apps/niri "$work/repo/dotfiles/apps/niri"
 layer="$work/repo/distributions/arch"
 mkdir "$work/programs" "$work/sources"
 while read -r program; do
