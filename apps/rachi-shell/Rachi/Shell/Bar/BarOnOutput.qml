@@ -16,6 +16,11 @@ Item {
     property string position: "top"
     // `bar.islands` (D-007): "small", or "one" for one central island.
     property string islands: "small"
+    // What `rachi bar module` arranged for this output (null: the decided order), `bar.background` and
+    // `bar.opacity` (negative: the theme's); see `ShellBar`.
+    property var lanes: null
+    property string background: "clear"
+    property real backgroundOpacity: -1
     // Set while what the look depends on is not known yet (the theme, the settings): nothing is asked.
     property bool hold: false
     property var surface: null
@@ -168,12 +173,18 @@ Item {
         if (place.surface !== null)
             place.surface.destroy()
         place.surface = place.ready ? Surfaces.bar(place.output, measure.edge, measure.thickness, barContent) : null
-        // Once per bar surface, for the journal: where the shell asked for it. Where the compositor put it is
-        // the compositor's word: another layer surface that keeps a zone at the same edge moves it.
         if (place.surface !== null)
-            console.info("bar: on", place.output.name, "at the", measure.edge, "edge,", measure.thickness, "thick")
-        if (place.surface !== null && measure.single)
+            place.say()
+    }
+
+    // Once per bar surface, for the journal: where the shell asked for it. Where the compositor put it is
+    // the compositor's word: another layer surface that keeps a zone at the same edge moves it.
+    function say() {
+        console.info("bar: on", place.output.name, "at the", measure.edge, "edge,", measure.thickness, "thick")
+        if (measure.single)
             console.info("bar: a single central island on", place.output.name)
+        if (place.lanes !== null)
+            console.info("bar: the lanes of", place.output.name, "are", JSON.stringify(place.lanes))
     }
 
     visible: false
@@ -234,6 +245,7 @@ Item {
         density: place.density
         position: place.position
         islands: place.islands
+        lanes: place.lanes
     }
 
     Component {
@@ -247,6 +259,9 @@ Item {
             density: place.density
             position: place.position
             islands: place.islands
+            lanes: place.lanes
+            background: place.background
+            backgroundOpacity: place.backgroundOpacity
             islandOpen: place.island !== null && place.island.opened
         }
     }

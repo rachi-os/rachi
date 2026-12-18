@@ -38,6 +38,9 @@ pub struct Workspace {
     /// Absent for a workspace nobody named.
     pub name: Option<String>,
     pub output: Option<String>,
+    /// The place of the workspace among the workspaces of its output, counted from 1, as the
+    /// compositor numbers them. The id says nothing of it: a workspace moved up keeps its id.
+    pub index: u32,
     pub active: bool,
     pub windows: Vec<WindowId>,
 }

@@ -239,7 +239,7 @@ TestCase {
         property var agents: QtObject { property bool available: true; property string name: "Claude"; property real percent: 13; property real resetsAt: NaN }
         property var desktop: QtObject {
             property bool available: true
-            property var workspaces: [{ id: 1, name: null, output: "A", active: true, windows: [] }, { id: 2, name: null, output: "B", active: true, windows: [] }, { id: 3, name: null, output: "B", active: false, windows: [] }]
+            property var workspaces: [{ id: 1, name: null, output: "A", index: 1, active: true, windows: [] }, { id: 2, name: null, output: "B", index: 1, active: true, windows: [] }, { id: 3, name: null, output: "B", index: 2, active: false, windows: [] }]
         }
     }
 

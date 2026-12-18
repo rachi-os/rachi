@@ -2,8 +2,9 @@
 //!
 //! What niri does not say is not invented: a window has no `fullscreen` flag
 //! in niri-ipc 26.4.0, so the model says `false` (an IPC gap, see README).
+//! `idx` of a workspace is its `index`: its place on its output from 1.
 //! Dropped on purpose: serials, physical size, VRR, custom-mode flag,
-//! `idx`, urgency of a workspace, the active window of a workspace, the
+//! urgency of a workspace, the active window of a workspace, the
 //! focus timestamp, the scrolling position, the window offset in its tile.
 
 use std::collections::HashMap;
@@ -106,6 +107,7 @@ pub fn workspace(niri: &ipc::Workspace, windows: &[ipc::Window]) -> Workspace {
         id: WorkspaceId(niri.id),
         name: niri.name.clone(),
         output: niri.output.clone(),
+        index: u32::from(niri.idx),
         active: niri.is_active,
         windows: own.iter().map(|window| WindowId(window.id)).collect(),
     }
@@ -114,7 +116,15 @@ pub fn workspace(niri: &ipc::Workspace, windows: &[ipc::Window]) -> Workspace {
 /// The workspaces, sorted by id.
 pub fn workspaces(niri: &[ipc::Workspace], windows: &[ipc::Window]) -> Vec<Workspace> {
     let mut all: Vec<Workspace> = niri.iter().map(|each| workspace(each, windows)).collect();
-    all.sort_by_key(|each| each.id);
+    // Output by output (a workspace without one last), each in the order of its places.
+    all.sort_by_key(|each| {
+        (
+            each.output.is_none(),
+            each.output.clone(),
+            each.index,
+            each.id,
+        )
+    });
     all
 }
 

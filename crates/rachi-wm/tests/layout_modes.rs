@@ -9,6 +9,7 @@ fn workspace(id: u64, name: Option<&str>, output: &str) -> Workspace {
         id: WorkspaceId(id),
         name: name.map(str::to_owned),
         output: Some(output.to_owned()),
+        index: 1,
         active: false,
         windows: Vec::new(),
     }

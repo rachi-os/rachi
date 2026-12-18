@@ -2,8 +2,8 @@ import QtQuick
 import Rachi.Ui
 
 // The workspaces of one output, from the desktop source (`workspaces` as the `wm.*` topics give them:
-// `id`, `name`, `output`, `active`). A workspace is drawn as a square with its name, or with its place
-// among the workspaces of this output when nobody named it; the one in use is marked. A click asks the
+// `id`, `name`, `output`, `index`, `active`, in the order of the places). A workspace is drawn as a square
+// with its name, or with its place on this output as the compositor counts it (`index`) when nobody named it; the one in use is marked. A click asks the
 // source for the focus (`focus(id)`); the module moves nothing itself.
 Item {
     id: module
@@ -50,14 +50,15 @@ Item {
 
             required property var modelData
             required property int index
-            readonly property bool mine: modelData.output === module.output || module.output === ""
-            // How many squares of this output stand before this one: the one before says.
+            // The place on its output as the compositor counts it (`index` of the `wm` contract); a record
+            // without one is no workspace the bar can name, and is not drawn.
+            readonly property bool placed: typeof modelData.index === "number" && modelData.index >= 1
+            readonly property bool mine: placed && (modelData.output === module.output || module.output === "")
             readonly property var before: index > 0 ? squares.itemAt(index - 1) : null
-            readonly property int place: before ? before.place + (before.mine ? 1 : 0) : 0
             readonly property real start: before ? before.start + (before.mine ? before.width + module.gap : 0) : 0
             readonly property bool current: modelData.active === true
             readonly property bool named: typeof modelData.name === "string" && modelData.name !== ""
-            readonly property string number: Number(place + 1).toLocaleString(Qt.locale(I18n.language), "f", 0)
+            readonly property string number: placed ? Number(modelData.index).toLocaleString(Qt.locale(I18n.language), "f", 0) : ""
             readonly property string label: named ? modelData.name : number
 
             visible: mine

@@ -412,6 +412,12 @@ expression: document
             "id": {
               "$ref": "#/$defs/WorkspaceId"
             },
+            "index": {
+              "description": "The place of the workspace among the workspaces of its output, counted from 1, as the\ncompositor numbers them. The id says nothing of it: a workspace moved up keeps its id.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
             "name": {
               "description": "Absent for a workspace nobody named.",
               "type": [
@@ -434,6 +440,7 @@ expression: document
           },
           "required": [
             "id",
+            "index",
             "active",
             "windows"
           ],

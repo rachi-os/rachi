@@ -61,6 +61,7 @@ fn workspace() -> Workspace {
         id: WorkspaceId(2),
         name: Some("work".into()),
         output: Some("DP-1".into()),
+        index: 2,
         active: true,
         windows: vec![WindowId(7)],
     }

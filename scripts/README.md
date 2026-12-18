@@ -80,7 +80,9 @@ directory. Without sway or quickshell it prints a skip.
 
 And `scripts/tests/bar-shell-test.sh`, in a compositor of the same kind: the bar of the shell itself
 (`Rachi.Shell.Bar`) on two outputs over fixed data, an output plugged in and unplugged, the three
-shapes, both edges and the sizes, sources taken away one by one, an island of the bar opened and
+shapes, both edges and the sizes, the modules in the order `rachi bar module` arranged with two taken off
+(small islands, the strip, the one island; and through `shell.qml` with the override of one monitor),
+sources taken away one by one, an island of the bar opened and
 closed on its own surface with the reserved zone unchanged (D-007), and then
 `apps/rachi-shell/shell.qml` with a stand-in `rachi`. A headless compositor has no pointer and no
 keyboard, so `scripts/tests/virtual-input.py` gives it one of each (the Wayland wire protocol in

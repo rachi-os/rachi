@@ -8,4 +8,4 @@ edits = [{ id = "clock", op = "remove" }]
 [monitor]
 
 [monitor.HDMI-A-1]
-edits = [{ id = "sound", op = "remove" }]
+edits = [{ id = "volume", op = "remove" }]

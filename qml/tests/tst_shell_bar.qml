@@ -42,10 +42,10 @@ TestCase {
     component Desktop: QtObject {
         property bool available: true
         property var workspaces: [
-            { id: 11, name: null, output: "A", active: false, windows: [1] },
-            { id: 12, name: null, output: "A", active: true, windows: [] },
-            { id: 21, name: null, output: "B", active: true, windows: [] },
-            { id: 13, name: "mail", output: "A", active: false, windows: [] }
+            { id: 11, name: null, output: "A", index: 1, active: false, windows: [1] },
+            { id: 12, name: null, output: "A", index: 2, active: true, windows: [] },
+            { id: 21, name: null, output: "B", index: 1, active: true, windows: [] },
+            { id: 13, name: "mail", output: "A", index: 3, active: false, windows: [] }
         ]
         property var focused: []
         function focus(id) { focused.push(id) }
@@ -78,7 +78,7 @@ TestCase {
         id: muteDesktop
         QtObject {
             property bool available: true
-            property var workspaces: [{ id: 1, name: null, output: "A", active: true, windows: [] }]
+            property var workspaces: [{ id: 1, name: null, output: "A", index: 1, active: true, windows: [] }]
         }
     }
     Component {
@@ -445,9 +445,26 @@ TestCase {
         bar.output = "B"
         wait(0)
         compare(cells(workspaces).map(cell => cell.label), ["1"])
-        bar.sources.desktop.workspaces = [{ id: 5, name: null, output: "B", active: true, windows: [] }, { id: 6, name: null, output: "B", active: false, windows: [] }]
+        bar.sources.desktop.workspaces = [{ id: 5, name: null, output: "B", index: 1, active: true, windows: [] }, { id: 6, name: null, output: "B", index: 2, active: false, windows: [] }]
         wait(0)
         compare(cells(workspaces).map(cell => cell.label), ["1", "2"])
+    }
+
+    // M9 T85: the number of a workspace is its place on the output as the compositor counts it (`index` of
+    // the `wm` contract), not what the bar would count: the ids and the length of the list say nothing of it.
+    function test_a_workspace_is_numbered_by_the_place_the_compositor_gives() {
+        const bar = make()
+        const workspaces = module(bar, "workspaces")
+        bar.sources.desktop.workspaces = [{ id: 9, name: null, output: "A", index: 3, active: false, windows: [] },
+            { id: 4, name: null, output: "A", index: 5, active: true, windows: [] }]
+        wait(0)
+        compare(cells(workspaces).map(cell => cell.label), ["3", "5"])
+        compare(cells(workspaces)[1].Accessible.name, "Workspace 5, current")
+        // A record without its place is not a workspace the bar can name: it is not drawn, the others are.
+        bar.sources.desktop.workspaces = [{ id: 9, name: null, output: "A", active: false, windows: [] },
+            { id: 4, name: null, output: "A", index: 2, active: true, windows: [] }]
+        wait(0)
+        compare(cells(workspaces).map(cell => cell.label), ["2"])
     }
 
     function test_a_source_that_cannot_focus_does_not_break_a_click() {
@@ -648,6 +665,90 @@ TestCase {
         compare(bar.endItems.length, 1)
         verify(bar.shownNames.indexOf("agentsUsage ") >= 0)
         compare(module(bar, "partStart").width, 0)
+    }
+
+    // M9 T85: `rachi bar module` is read. The modules of an island stand in the order of their lane as
+    // `rachi bar show` gives it, and a module the lane does not name is not on the bar.
+    readonly property var turned: ({ start: ["workspaces", "agentsReset", "agentsUsage"],
+        center: ["clock", "media", "date", "timer", "bars"],
+        end: ["battery", "volume", "network", "layout", "microphone"] })
+
+    function leftOf(bar, name) {
+        return module(bar, name).mapToItem(bar, 0, 0).x
+    }
+
+    function test_the_modules_stand_in_the_order_of_their_lane_data() {
+        return [{ tag: "islands", set: {} }, { tag: "fixed", set: { preset: "fixed" } }, { tag: "floating", set: { preset: "floating" } }]
+    }
+
+    function test_the_modules_stand_in_the_order_of_their_lane(data) {
+        const bar = make(Object.assign({ lanes: turned }, data.set))
+        wait(50)
+        const order = "workspaces agentsReset agentsUsage clock media date bars battery volume network layout microphone"
+        compare(bar.shownNames.trim(), order)
+        const names = order.split(" ")
+        for (let index = 1; index < names.length; index++)
+            verify(leftOf(bar, names[index - 1]) < leftOf(bar, names[index]), names[index - 1] + " stands before " + names[index])
+        compare(module(bar, "battery").parent.island, module(bar, "microphone").parent.island, "the island keeps its modules")
+    }
+
+    function test_without_lanes_the_order_is_the_decided_one() {
+        const bar = make()
+        wait(50)
+        compare(bar.shownNames.trim(), "workspaces agentsUsage agentsReset media clock date bars microphone layout network volume battery")
+    }
+
+    function test_a_module_taken_off_the_bar_is_not_drawn_and_its_island_closes_up() {
+        const whole = make()
+        const bar = make({ lanes: { start: ["workspaces", "agentsUsage"], center: ["media", "clock", "timer", "bars"], end: ["microphone", "network", "volume", "battery"] } })
+        wait(50)
+        compare(bar.shownNames.trim(), "workspaces agentsUsage media clock bars microphone network volume battery")
+        verify(bar.islandRect(BarPanel.End, 0).width < whole.islandRect(BarPanel.End, 0).width, "the end island is narrower without the layout")
+        verify(bar.islandRect(BarPanel.Center, 0).width < whole.islandRect(BarPanel.Center, 0).width)
+        compare(bar.hidden().length, 0, "a module taken off is not one hidden for lack of room")
+    }
+
+    function test_an_island_whose_modules_are_all_taken_off_is_not_drawn() {
+        const bar = make({ lanes: { start: ["workspaces"], center: ["clock"], end: [] } })
+        wait(50)
+        compare(bar.shownNames.trim(), "workspaces clock")
+        compare(Object.keys(bar.homes()), ["center"])
+    }
+
+    function test_the_one_island_follows_the_lanes_too() {
+        const bar = make({ islands: "one", lanes: { start: [], center: ["date", "clock"], end: ["battery", "volume"] } })
+        wait(50)
+        compare(bar.shownNames.trim(), "date clock battery volume")
+        verify(leftOf(bar, "date") < leftOf(bar, "clock"))
+        verify(leftOf(bar, "battery") < leftOf(bar, "volume"))
+        compare(findChild(bar, "partStart").width, 0, "no line before a part that is not there")
+        verify(findChild(bar, "partEnd").width > 0)
+    }
+
+    // M9 T85: `bar.background` and `bar.opacity` are drawn by the strip and the floating bar. The islands are
+    // black capsules (D-007); without effects every background is opaque (D-005).
+    function test_the_background_follows_the_settings_data() {
+        return [
+            { tag: "floating, as the theme says", set: { preset: "floating" }, effects: "full", alpha: 0.9 },
+            { tag: "floating at a half", set: { preset: "floating", backgroundOpacity: 0.5 }, effects: "full", alpha: 0.5 },
+            { tag: "fixed at a half", set: { preset: "fixed", backgroundOpacity: 0.5 }, effects: "full", alpha: 0.5 },
+            { tag: "opaque", set: { preset: "floating", background: "opaque", backgroundOpacity: 0.5 }, effects: "full", alpha: 1 },
+            { tag: "beyond the range", set: { preset: "fixed", backgroundOpacity: 7 }, effects: "full", alpha: 1 },
+            { tag: "without effects", set: { preset: "floating", backgroundOpacity: 0.5 }, effects: "none", alpha: 1 }
+        ]
+    }
+
+    function test_the_background_follows_the_settings(data) {
+        theme.load("dark", data.effects)
+        const bar = make(data.set)
+        fuzzyCompare(bar.bandLook().color.a, data.alpha, 0.004)
+    }
+
+    function test_the_islands_stay_black_whatever_the_background_says() {
+        theme.load("dark", "full")
+        const bar = make({ background: "clear", backgroundOpacity: 0.3 })
+        wait(50)
+        compare(bar.islandLook(BarPanel.Center, 0).color, Theme.color.island.bg)
     }
 
     function test_a_narrow_output_keeps_the_height_and_hides_by_priority() {

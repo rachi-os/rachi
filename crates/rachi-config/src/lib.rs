@@ -29,6 +29,7 @@ pub use bar::{
     AutoHide, Background, Bar, Edit, Islands, Lane, Lanes, Look, MonitorBar, Position, Preset,
     Resolved, Size, Warning,
 };
+pub use bar_resolve::{Home, Misplaced};
 pub use power::{IdleTimeouts, Power};
 pub use snapshots::{HomeMode, Snapboot, Snapshots};
 pub use ui::{Effects, Motion, Tempo, ThemeTransition, Ui};

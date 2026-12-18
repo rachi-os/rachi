@@ -6,8 +6,10 @@ import QtQuick.Effects
 // rounded band with a margin, `Islands` a black capsule per island with the wallpaper between them (D-007).
 // An island whose group `opens` is a button: a press on it is reported by `islandPressed` (and, like any
 // press no module takes, by `pressed`); the panel opens nothing itself.
-// The panel knows nothing of its modules but their width and two optional properties a module may declare:
-// `barPriority` (int, 0 when absent; the lowest hides first). A module of no width has nothing to show. The height comes from the
+// The panel knows nothing of its modules but their width, their `objectName` (a group may `order` its modules
+// by it, and `shown()` says them) and two optional properties a module may declare: `barPriority` (int, 0
+// when absent; the lowest hides first) and `decoration` (true for what is no module, a line between parts: it
+// is not said by `shown()`). A module of no width has nothing to show. The height comes from the
 // size token and never from the content. Widths are whole pixels: a module's width is rounded up, so an island
 // starts and ends on a pixel whatever text is in it. The file is a layout container of the lint (it may loop).
 Item {
@@ -32,6 +34,9 @@ Item {
         property string accessibleName
         // The modules keep their places and are not drawn: something lies over this island (its open form).
         property bool veiled: false
+        // The `objectName`s of the modules in the order they stand in; a module that is not named is not on
+        // the bar, a name that is no module of this island is passed over. Null: the modules as declared.
+        property var order: null
     }
 
     property int kind: BarPanel.Islands
@@ -42,6 +47,8 @@ Item {
     property list<Item> startItems
     property list<Item> centerItems
     property list<Item> endItems
+    // How much of the background the band shows over what is behind it, with effects; opaque without them.
+    property real surfaceOpacity: Theme.effects.opacity.bar
 
     // The modules hidden for lack of width, lowest priority first in lane order; the caller keeps them reachable.
     signal overflow(var hidden)
@@ -68,7 +75,7 @@ Item {
         : Theme.component.barPanel.zoneGap
     readonly property real room: width - inset - inset - bandPadding - bandPadding
     readonly property color surface: Qt.rgba(Theme.color.bg.base.r, Theme.color.bg.base.g, Theme.color.bg.base.b,
-        effects ? Theme.effects.opacity.bar : 1)
+        effects ? Math.max(0, Math.min(1, surfaceOpacity)) : 1)
     readonly property alias band: band
     property int revision: 0
 
@@ -89,6 +96,11 @@ Item {
 
     function hidden() {
         return startLane.hidden().concat(centerLane.hidden(), endLane.hidden())
+    }
+
+    // The `objectName`s of the modules that have a place now, in the order on the screen.
+    function shown() {
+        return startLane.shown().concat(centerLane.shown(), endLane.shown())
     }
 
     // The rectangle of an island in the panel's coordinates, for a surface that opens from it; null when absent.
@@ -243,7 +255,31 @@ Item {
             if (opens)
                 bar.islandPressed(lane.lane, index, group.section)
         }
-        readonly property var members: group ? group.modules : [modelData]
+        readonly property var members: group ? arranged(group.modules, group.order) : [modelData]
+
+        // The modules `order` names, as it names them.
+        function arranged(modules, order) {
+            if (!order)
+                return modules
+            const found = []
+            for (const name of order) {
+                for (let index = 0; index < modules.length; index++) {
+                    if (modules[index].objectName === name)
+                        found.push(modules[index])
+                }
+            }
+            return found
+        }
+
+        function shown() {
+            const found = []
+            for (let index = 0; index < slots.count; index++) {
+                const slot = slots.itemAt(index) as Slot
+                if (slot && slot.shown && island.visible && slot.declared.decoration !== true)
+                    found.push(slot.module.objectName)
+            }
+            return found
+        }
         readonly property real padding: !bar || bar.kind !== BarPanel.Islands ? 0
             : group && group.tight ? Theme.component.barPanel.paddingTight : Theme.component.barPanel.padding
         readonly property real span: bar && bar.revision >= 0 ? extent(slot => slot.shown) : 0
@@ -347,6 +383,15 @@ Item {
             for (let index = 0; index < islands.count; index++) {
                 const island = islandAt(index)
                 found = island ? found.concat(island.hidden()) : found
+            }
+            return found
+        }
+
+        function shown() {
+            let found = []
+            for (let index = 0; index < islands.count; index++) {
+                const island = islandAt(index)
+                found = island ? found.concat(island.shown()) : found
             }
             return found
         }

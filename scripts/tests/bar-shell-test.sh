@@ -244,6 +244,15 @@ probe_case islands-s top 36 "$everything" RACHI_PROBE_SIZE=s
 stop_shell
 probe_case islands-l-bottom bottom 48 "$everything" RACHI_PROBE_SIZE=l RACHI_PROBE_POSITION=bottom
 stop_shell
+# What `rachi bar module` arranged (M9 T85): the modules of each island in the order of their lane, the
+# layout indicator and the date taken off; the islands keep their modules and close up.
+turned_lanes='{"start":["workspaces","agentsReset","agentsUsage"],"center":["clock","media","timer","bars"],"end":["battery","volume","network","microphone"]}'
+probe_case islands-turned top 40 'workspaces agentsReset agentsUsage clock media bars battery volume network microphone' RACHI_PROBE_LANES="$turned_lanes"
+stop_shell
+probe_case fixed-turned top 32 'workspaces agentsReset agentsUsage clock media bars battery volume network microphone' RACHI_PROBE_PRESET=fixed RACHI_PROBE_LANES="$turned_lanes"
+stop_shell
+probe_case one-turned top 40 'workspaces clock media bars battery volume network microphone' RACHI_PROBE_ISLANDS=one RACHI_PROBE_LANES="$turned_lanes"
+stop_shell
 probe_case quiet top 40 'workspaces agentsUsage agentsReset clock date layout network volume battery' RACHI_PROBE_QUIET=1
 stop_shell
 probe_case no-battery top 40 'workspaces agentsUsage agentsReset media clock date bars microphone layout network volume' RACHI_PROBE_BREAK=battery
@@ -735,6 +744,29 @@ pause 0.5
 expect "shell.qml: one central island when the settings say so, on each output" "$(grep -c 'bar: a single central island on HEADLESS-[12]$' "$work/shell.log") $(rects)" "2 $kept"
 expect "shell.qml: no error of QML with one island" "$(qml_errors)" ""
 picture shell-qml-one HEADLESS-1
+stop_shell
+
+# The lanes on their way through shell.qml itself (M9 T85): `rachi bar show` gives the order of the main bar
+# and the override of one monitor, and each output's bar takes its own. Only the clock has a source here, so
+# the log says what each bar was given and the picture shows the centre.
+python3 -I - "$work/bar.json" << 'PYTHON'
+import json
+import sys
+
+main = {"start": ["workspaces", "agentsReset", "agentsUsage"], "center": ["date", "clock", "media", "timer", "bars"], "end": ["battery", "volume", "network", "layout", "microphone"]}
+own = {"start": ["workspaces"], "center": ["clock"], "end": ["volume", "battery"]}
+look = {"preset": "islands", "position": "top", "size": "m", "islands": "small", "background": "clear", "opacity": 0.9}
+bar = {"resolved": {"look": look, "lanes": main, "warnings": []}, "monitors": {"HEADLESS-2": own}, "sources": {"desktop": None, "layout": None, "agents": None, "notify": None}}
+with open(sys.argv[1], "w", encoding="utf-8") as file:
+    json.dump(bar, file)
+PYTHON
+start_shell "$repo/apps/rachi-shell"
+until_holds 150 rects_are "$kept"
+pause 0.5
+expect "shell.qml: the first output has the lanes of the main bar" "$(grep -c 'bar: the lanes of HEADLESS-1 are {"start":\["workspaces","agentsReset","agentsUsage"\],"center":\["date","clock",' "$work/shell.log")" 1
+expect "shell.qml: the second output has its own override" "$(grep -c 'bar: the lanes of HEADLESS-2 are {"start":\["workspaces"\],"center":\["clock"\],"end":\["volume","battery"\]}' "$work/shell.log")" 1
+expect "shell.qml: no error of QML with lanes" "$(qml_errors)" ""
+picture shell-qml-lanes HEADLESS-1
 stop_shell
 
 if [ "$failures" -ne 0 ]; then

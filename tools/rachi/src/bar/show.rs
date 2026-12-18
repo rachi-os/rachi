@@ -3,7 +3,9 @@
 //! holds no path of its own: where a daemon serves is known here, from `rachi-paths`.
 
 use rachi_agent::{AgentError, Report};
-use rachi_config::{Config, Resolved};
+use std::collections::BTreeMap;
+
+use rachi_config::{Config, Lanes, Resolved};
 use rachi_paths::UserPaths;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -31,6 +33,9 @@ pub struct Sources {
 pub struct Shown {
     /// The bar as the shell draws it, with the warnings of the settings its archetype ignores.
     pub resolved: Resolved,
+    /// The lanes of every monitor that has an override of its own, by connector; the other monitors
+    /// show the lanes of `resolved`.
+    pub monitors: BTreeMap<String, Lanes>,
     pub sources: Sources,
 }
 
@@ -45,8 +50,15 @@ pub fn run(config: &Config, environment: &Environment) -> Result<Report<Value>, 
             .and_then(|user| user.socket(service))
             .map(text)
     };
+    let bar = config.bar()?;
+    let monitors = bar
+        .monitor
+        .keys()
+        .map(|connector| (connector.clone(), resolved(&bar, Some(connector)).lanes))
+        .collect();
     let shown = Shown {
-        resolved: resolved(&config.bar()?, None),
+        resolved: resolved(&bar, None),
+        monitors,
         sources: Sources {
             desktop: socket("wm"),
             layout: Some(text(environment.system.input_socket())),

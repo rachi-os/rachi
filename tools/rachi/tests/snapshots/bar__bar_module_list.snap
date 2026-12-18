@@ -11,15 +11,23 @@ expression: document
   "resolved": {
     "lanes": {
       "center": [
-        "clock"
+        "media",
+        "clock",
+        "date",
+        "timer",
+        "bars"
       ],
       "end": [
+        "microphone",
+        "layout",
         "network",
-        "sound",
+        "volume",
         "battery"
       ],
       "start": [
-        "workspaces"
+        "workspaces",
+        "agentsUsage",
+        "agentsReset"
       ]
     },
     "look": {

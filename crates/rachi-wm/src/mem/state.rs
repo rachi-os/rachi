@@ -113,10 +113,16 @@ impl State {
     }
 
     pub(super) fn workspace_view(&self, state: &WorkspaceState) -> Workspace {
+        let place = self
+            .workspaces
+            .iter()
+            .position(|workspace| workspace.id == state.id)
+            .unwrap_or_default();
         Workspace {
             id: state.id,
             name: state.name.clone(),
             output: Some(OUTPUT_NAME.to_owned()),
+            index: u32::try_from(place + 1).unwrap_or(u32::MAX),
             active: state.id == self.active,
             windows: self
                 .windows

@@ -119,10 +119,10 @@ ShellRoot {
         id: desktopData
         property bool available: true
         property var workspaces: [
-            { id: 1, name: null, output: "HEADLESS-1", active: false }, { id: 2, name: null, output: "HEADLESS-1", active: true },
-            { id: 3, name: null, output: "HEADLESS-1", active: false }, { id: 4, name: null, output: "HEADLESS-1", active: false },
-            { id: 5, name: null, output: "HEADLESS-1", active: false }, { id: 6, name: null, output: "HEADLESS-2", active: true },
-            { id: 7, name: null, output: "HEADLESS-2", active: false }
+            { id: 1, name: null, output: "HEADLESS-1", index: 1, active: false }, { id: 2, name: null, output: "HEADLESS-1", index: 2, active: true },
+            { id: 3, name: null, output: "HEADLESS-1", index: 3, active: false }, { id: 4, name: null, output: "HEADLESS-1", index: 4, active: false },
+            { id: 5, name: null, output: "HEADLESS-1", index: 5, active: false }, { id: 6, name: null, output: "HEADLESS-2", index: 1, active: true },
+            { id: 7, name: null, output: "HEADLESS-2", index: 2, active: false }
         ]
         function focus(id) { console.log("PROBE focus " + id) }
     }
@@ -236,6 +236,9 @@ ShellRoot {
             density: Quickshell.env("RACHI_PROBE_SIZE") || "m"
             position: Quickshell.env("RACHI_PROBE_POSITION") || "top"
             islands: Quickshell.env("RACHI_PROBE_ISLANDS") || "small"
+            lanes: Quickshell.env("RACHI_PROBE_LANES") ? JSON.parse(Quickshell.env("RACHI_PROBE_LANES")) : null
+            background: Quickshell.env("RACHI_PROBE_BACKGROUND") || "clear"
+            backgroundOpacity: Quickshell.env("RACHI_PROBE_OPACITY") ? Number(Quickshell.env("RACHI_PROBE_OPACITY")) : -1
 
             onSeenChanged: if (seen !== "") {
                 console.log("PROBE bar " + seen)

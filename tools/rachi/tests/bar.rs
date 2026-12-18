@@ -5,7 +5,7 @@ mod common;
 use common::{Sandbox, catalog};
 use rachi_agent::ExitCode;
 use rachi_agent::testing::{assert_json_error, assert_json_ok};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const BAR_COMMANDS: &[&[&str]] = &[
     &["bar", "preset", "compact"],
@@ -161,7 +161,10 @@ fn a_dry_run_writes_nothing_and_says_what_it_would() {
     assert_eq!(document["changes"][0]["after"], "end");
     assert_eq!(bar_file(&sandbox), "");
     let document = data(&sandbox, &["bar", "module", "remove", "clock", "--dry-run"]);
-    assert!(lane(&document, "center").is_empty());
+    assert_eq!(
+        lane(&document, "center"),
+        ["media", "date", "timer", "bars"]
+    );
     assert_eq!(bar_file(&sandbox), "");
 }
 
@@ -198,30 +201,52 @@ fn set_of_an_ignored_setting_warns_and_does_not_fail() {
 #[test]
 fn an_index_is_the_place_in_the_lane_as_shown() {
     let sandbox = a_machine_with_a_bar();
+    data(&sandbox, &["bar", "module", "remove", "layout"]);
+    data(&sandbox, &["bar", "module", "remove", "microphone"]);
+    data(&sandbox, &["bar", "module", "remove", "battery"]);
     let added = data(
         &sandbox,
         &[
-            "bar", "module", "add", "tray", "--lane", "end", "--index", "1",
+            "bar", "module", "add", "layout", "--lane", "end", "--index", "1",
         ],
     );
-    assert_eq!(lane(&added, "end"), ["network", "tray", "sound", "battery"]);
+    assert_eq!(lane(&added, "end"), ["network", "layout", "volume"]);
     let first = data(
         &sandbox,
         &[
-            "bar", "module", "add", "mic", "--lane", "end", "--index", "0",
+            "bar",
+            "module",
+            "add",
+            "microphone",
+            "--lane",
+            "end",
+            "--index",
+            "0",
         ],
     );
-    assert_eq!(lane(&first, "end")[0], "mic");
-    let last = data(&sandbox, &["bar", "module", "add", "vpn", "--lane", "end"]);
-    assert_eq!(lane(&last, "end").last().unwrap(), "vpn");
+    assert_eq!(lane(&first, "end")[0], "microphone");
+    let last = data(
+        &sandbox,
+        &["bar", "module", "add", "battery", "--lane", "end"],
+    );
+    assert_eq!(lane(&last, "end").last().unwrap(), "battery");
     let moved = data(
         &sandbox,
         &[
-            "bar", "module", "move", "mic", "--lane", "start", "--index", "1",
+            "bar",
+            "module",
+            "move",
+            "microphone",
+            "--lane",
+            "end",
+            "--index",
+            "2",
         ],
     );
-    assert_eq!(lane(&moved, "start"), ["workspaces", "mic"]);
-    assert!(!lane(&moved, "end").contains(&"mic".to_owned()));
+    assert_eq!(
+        lane(&moved, "end"),
+        ["network", "layout", "microphone", "volume", "battery"]
+    );
     let listed = data(&sandbox, &["bar", "module", "list"]);
     assert_eq!(listed["resolved"]["lanes"], moved["resolved"]["lanes"]);
     insta::assert_snapshot!("bar_file_after_lane_edits", bar_file(&sandbox));
@@ -247,14 +272,23 @@ fn a_monitor_has_its_own_override_and_the_main_bar_stays() {
         &["bar", "module", "remove", "battery", "--monitor", "DP-1"],
     );
     assert_eq!(own["monitor"], "DP-1");
-    assert_eq!(lane(&own, "end"), ["network", "sound"]);
+    assert_eq!(
+        lane(&own, "end"),
+        ["microphone", "layout", "network", "volume"]
+    );
     let main = data(&sandbox, &["bar", "module", "list"]);
-    assert_eq!(lane(&main, "end"), ["network", "sound", "battery"]);
+    assert_eq!(
+        lane(&main, "end"),
+        ["microphone", "layout", "network", "volume", "battery"]
+    );
     let other = data(
         &sandbox,
         &["bar", "module", "list", "--monitor", "HDMI-A-1"],
     );
-    assert_eq!(lane(&other, "end"), ["network", "sound", "battery"]);
+    assert_eq!(
+        lane(&other, "end"),
+        ["microphone", "layout", "network", "volume", "battery"]
+    );
     let bad = sandbox.rachi(&["bar", "module", "remove", "clock", "--monitor", "a.b"]);
     assert_json_error(&bad, &catalog(), "input.invalid");
 }
@@ -269,7 +303,7 @@ fn reset_for_one_monitor() {
     );
     data(
         &sandbox,
-        &["bar", "module", "remove", "sound", "--monitor", "HDMI-A-1"],
+        &["bar", "module", "remove", "volume", "--monitor", "HDMI-A-1"],
     );
     data(&sandbox, &["bar", "module", "remove", "clock"]);
 
@@ -282,18 +316,24 @@ fn reset_for_one_monitor() {
 
     let reset = data(&sandbox, &["bar", "reset", "--monitor", "DP-1"]);
     assert_eq!(reset["monitor"], "DP-1");
-    assert_eq!(lane(&reset, "end"), ["network", "sound", "battery"]);
+    assert_eq!(
+        lane(&reset, "end"),
+        ["microphone", "layout", "network", "volume", "battery"]
+    );
     let text = bar_file(&sandbox);
     assert!(!text.contains("DP-1"), "{text}");
     assert!(text.contains("HDMI-A-1"), "{text}");
     assert!(text.contains("position"), "{text}");
     let main = data(&sandbox, &["bar", "module", "list"]);
-    assert!(lane(&main, "center").is_empty());
+    assert!(!lane(&main, "center").contains(&"clock".to_owned()));
     let other = data(
         &sandbox,
         &["bar", "module", "list", "--monitor", "HDMI-A-1"],
     );
-    assert_eq!(lane(&other, "end"), ["network", "battery"]);
+    assert_eq!(
+        lane(&other, "end"),
+        ["microphone", "layout", "network", "battery"]
+    );
 
     let nothing = data(&sandbox, &["bar", "reset", "--monitor", "DP-1"]);
     assert_eq!(nothing["changed"], false);
@@ -308,7 +348,7 @@ fn reset_of_a_key_and_of_everything() {
     data(&sandbox, &["bar", "module", "remove", "clock"]);
     data(
         &sandbox,
-        &["bar", "module", "remove", "sound", "--monitor", "DP-1"],
+        &["bar", "module", "remove", "volume", "--monitor", "DP-1"],
     );
     data(&sandbox, &["bar", "reset", "position"]);
     let text = bar_file(&sandbox);
@@ -349,16 +389,19 @@ const EDITOR_ACTIONS: &[(&str, &[&str])] = &[
     ),
     ("set a parameter: scale", &["bar", "set", "scale", "1.25"]),
     (
-        "switch a module on",
-        &["bar", "module", "add", "tray", "--lane", "end"],
-    ),
-    (
-        "drag a module between lanes",
+        "drag a module within its island",
         &[
-            "bar", "module", "move", "clock", "--lane", "end", "--index", "0",
+            "bar", "module", "move", "clock", "--lane", "center", "--index", "0",
         ],
     ),
-    ("switch a module off", &["bar", "module", "remove", "sound"]),
+    (
+        "switch a module off",
+        &["bar", "module", "remove", "volume"],
+    ),
+    (
+        "switch a module on",
+        &["bar", "module", "add", "volume", "--lane", "end"],
+    ),
     (
         "override the modules of one monitor",
         &["bar", "module", "remove", "battery", "--monitor", "DP-1"],
@@ -389,7 +432,10 @@ fn cli_parity_every_editor_action_has_a_command() {
         }
     }
     let listed = data(&sandbox, &["bar", "module", "list"]);
-    assert_eq!(lane(&listed, "end"), ["network", "sound", "battery"]);
+    assert_eq!(
+        lane(&listed, "end"),
+        ["microphone", "layout", "network", "volume", "battery"]
+    );
 }
 
 #[test]
@@ -405,7 +451,7 @@ fn the_last_override_of_a_monitor_takes_its_tables_with_it() {
     let sandbox = a_machine_with_a_bar();
     data(
         &sandbox,
-        &["bar", "module", "remove", "sound", "--monitor", "DP-1"],
+        &["bar", "module", "remove", "volume", "--monitor", "DP-1"],
     );
     data(&sandbox, &["bar", "reset", "--monitor", "DP-1"]);
     assert_eq!(bar_file(&sandbox), "");
@@ -431,4 +477,156 @@ fn one_central_island_is_a_setting_of_the_bar() {
     assert_eq!(fixed["resolved"]["warnings"][0]["key"], "bar.islands");
     data(&sandbox, &["bar", "reset", "islands"]);
     assert_eq!(bar_file(&sandbox), "preset = \"fixed\"\n");
+}
+
+fn refusal(sandbox: &Sandbox, arguments: &[&str]) -> String {
+    let output = sandbox.rachi(arguments);
+    assert!(!output.stdout.is_empty(), "{arguments:?}: {output:?}");
+    assert_json_error(&output, &catalog(), "input.invalid")
+        .error
+        .message
+}
+
+/// M9 T85: the lanes are the modules the shell has, by the names it gives them.
+#[test]
+fn the_base_names_the_modules_of_the_shell() {
+    let sandbox = a_machine_with_a_bar();
+    let listed = data(&sandbox, &["bar", "module", "list"]);
+    assert_eq!(
+        lane(&listed, "start"),
+        ["workspaces", "agentsUsage", "agentsReset"]
+    );
+    assert_eq!(
+        lane(&listed, "center"),
+        ["media", "clock", "date", "timer", "bars"]
+    );
+    assert_eq!(
+        lane(&listed, "end"),
+        ["microphone", "layout", "network", "volume", "battery"]
+    );
+}
+
+/// M9 T85: no command promises a place the shell does not give. A module is ordered within its island
+/// (D-007); another island, another lane and a module the bar does not have are refused, and nothing is
+/// written.
+#[test]
+fn a_module_moves_within_its_island_and_nowhere_else() {
+    let sandbox = a_machine_with_a_bar();
+    let moved = data(
+        &sandbox,
+        &[
+            "bar", "module", "move", "volume", "--lane", "end", "--index", "0",
+        ],
+    );
+    assert_eq!(
+        lane(&moved, "end"),
+        ["volume", "microphone", "layout", "network", "battery"]
+    );
+    let swapped = data(
+        &sandbox,
+        &[
+            "bar",
+            "module",
+            "move",
+            "agentsReset",
+            "--lane",
+            "start",
+            "--index",
+            "1",
+        ],
+    );
+    assert_eq!(
+        lane(&swapped, "start"),
+        ["workspaces", "agentsReset", "agentsUsage"]
+    );
+    let written = bar_file(&sandbox);
+
+    let lane_refused = refusal(
+        &sandbox,
+        &["bar", "module", "move", "clock", "--lane", "end"],
+    );
+    assert!(lane_refused.contains("`center`"), "{lane_refused}");
+    let island_refused = refusal(
+        &sandbox,
+        &[
+            "bar",
+            "module",
+            "move",
+            "agentsUsage",
+            "--lane",
+            "start",
+            "--index",
+            "0",
+        ],
+    );
+    assert!(island_refused.contains("island"), "{island_refused}");
+    let unknown = refusal(&sandbox, &["bar", "module", "add", "tray", "--lane", "end"]);
+    assert!(unknown.contains("not a module of the bar"), "{unknown}");
+    assert_eq!(bar_file(&sandbox), written, "a refusal writes nothing");
+
+    let removed = data(&sandbox, &["bar", "module", "remove", "layout"]);
+    assert!(!lane(&removed, "end").contains(&"layout".to_owned()));
+    refusal(
+        &sandbox,
+        &["bar", "module", "add", "layout", "--lane", "start"],
+    );
+    let back = data(
+        &sandbox,
+        &[
+            "bar", "module", "add", "layout", "--lane", "end", "--index", "1",
+        ],
+    );
+    assert_eq!(
+        lane(&back, "end"),
+        ["volume", "layout", "microphone", "network", "battery"]
+    );
+}
+
+/// M9 T85: the background and its opacity are drawn by the strip and the floating bar. The islands are black
+/// capsules (D-007) and say so; blur under the bar is not made yet, so `glass` says so on every bar.
+#[test]
+fn background_and_opacity_are_honoured_or_said_to_be_ignored() {
+    let sandbox = a_machine_with_a_bar();
+    let on_islands = data(&sandbox, &["bar", "set", "opacity", "0.5"]);
+    let warnings = on_islands["resolved"]["warnings"].as_array().unwrap();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(warnings[0]["key"], "bar.opacity");
+    assert_eq!(on_islands["resolved"]["look"]["opacity"], 0.9);
+
+    let floating = data(&sandbox, &["bar", "preset", "floating"]);
+    assert_eq!(floating["resolved"]["warnings"], json!([]));
+    assert_eq!(floating["resolved"]["look"]["opacity"], 0.5);
+    let opaque = data(&sandbox, &["bar", "set", "background", "opaque"]);
+    assert_eq!(opaque["resolved"]["warnings"], json!([]));
+    assert_eq!(opaque["resolved"]["look"]["background"], "opaque");
+
+    let glass = data(&sandbox, &["bar", "set", "background", "glass"]);
+    assert_eq!(glass["resolved"]["warnings"][0]["key"], "bar.background");
+    assert_eq!(glass["resolved"]["look"]["background"], "clear");
+    let beyond = data(&sandbox, &["bar", "set", "opacity", "7"]);
+    let keys: Vec<&str> = beyond["resolved"]["warnings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|warning| warning["key"].as_str().unwrap())
+        .collect();
+    assert!(keys.contains(&"bar.opacity"), "{keys:?}");
+    assert_eq!(beyond["resolved"]["look"]["opacity"], 0.9);
+}
+
+/// M9 T85: the override of a monitor reaches the shell: `show` gives the lanes of every monitor that has one.
+#[test]
+fn show_gives_the_lanes_of_a_monitor_with_an_override() {
+    let sandbox = a_machine_with_a_bar();
+    data(
+        &sandbox,
+        &["bar", "module", "remove", "battery", "--monitor", "DP-1"],
+    );
+    let shown = data(&sandbox, &["bar", "show"]);
+    assert_eq!(
+        shown["monitors"]["DP-1"]["end"],
+        json!(["microphone", "layout", "network", "volume"])
+    );
+    assert_eq!(shown["monitors"].as_object().unwrap().len(), 1);
+    assert_eq!(lane(&shown, "end").len(), 5);
 }

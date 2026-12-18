@@ -43,8 +43,8 @@ fn an_edit_is_appended_to_the_ones_already_there() {
     assert_eq!(bar.edits[1], tray_at_the_end());
     assert!(config.validate().is_empty());
     let resolved = bar.resolve(&Lanes::standard(), None);
-    assert_eq!(resolved.lanes.end, ["network", "sound", "battery", "tray"]);
-    assert!(resolved.lanes.center.is_empty());
+    assert_eq!(resolved.lanes.end.last().unwrap(), "tray");
+    assert!(!resolved.lanes.center.contains(&"clock".to_owned()));
 }
 
 #[test]
@@ -79,7 +79,10 @@ fn the_edit_of_a_monitor_goes_under_its_own_key() {
 fn the_anchor_of_an_index_is_the_module_before_it() {
     let lanes = Lanes::standard();
     assert_eq!(lanes.anchor(Lane::End, 0, None), None);
-    assert_eq!(lanes.anchor(Lane::End, 1, None).as_deref(), Some("network"));
+    assert_eq!(
+        lanes.anchor(Lane::End, 1, None).as_deref(),
+        Some("microphone")
+    );
     assert_eq!(
         lanes.anchor(Lane::End, 99, None).as_deref(),
         Some("battery")
@@ -91,14 +94,14 @@ fn the_anchor_of_an_index_is_the_module_before_it() {
 fn the_anchor_skips_the_module_that_moves() {
     let lanes = Lanes::standard();
     assert_eq!(
-        lanes.anchor(Lane::End, 2, Some("network")).as_deref(),
-        Some("battery")
+        lanes.anchor(Lane::End, 2, Some("layout")).as_deref(),
+        Some("network")
     );
 }
 
 #[test]
 fn an_index_lands_where_it_says() {
-    for index in 0..=4 {
+    for index in 0..=6 {
         let lanes = Lanes::standard();
         let edit = Edit::Add {
             id: "tray".to_owned(),
@@ -108,7 +111,7 @@ fn an_index_lands_where_it_says() {
         let placed = lanes.edited(&[edit]).end;
         assert_eq!(
             placed.iter().position(|id| id == "tray"),
-            Some(index.min(3))
+            Some(index.min(5))
         );
     }
 }

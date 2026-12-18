@@ -665,6 +665,15 @@ fn a_shell_with_a_bar(sandbox: &Sandbox) {
     sandbox.enabled_shell("rachi", &["shell.bar"]);
 }
 
+/// A bar whose user took the layout indicator off: `add` has a module of the bar to put back.
+fn a_bar_without_its_layout(sandbox: &Sandbox) {
+    a_shell_with_a_bar(sandbox);
+    sandbox.put_in_home(
+        ".config/rachi/bar.toml",
+        "edits = [{ op = \"remove\", id = \"layout\" }]\n",
+    );
+}
+
 const HOME_KEY: &str = "snapshots.snapboot.home";
 
 const TABLE: &[Row] = &[
@@ -907,8 +916,8 @@ const TABLE: &[Row] = &[
     refuses("bar module list", 6, "module.unsupported"),
     refuses("bar module list", 2, "input.invalid").with(&["everything"]),
     gives("bar module add", 0)
-        .with(&["tray", "--lane", "end", "--index", "1"])
-        .on(a_shell_with_a_bar),
+        .with(&["layout", "--lane", "end", "--index", "1"])
+        .on(a_bar_without_its_layout),
     refuses("bar module add", 6, "module.unsupported").with(&["clock", "--lane", "start"]),
     refuses("bar module add", 2, "input.invalid").with(&["clock", "--lane", "middle"]),
     gives("bar module remove", 0)
@@ -917,7 +926,7 @@ const TABLE: &[Row] = &[
     refuses("bar module remove", 6, "module.unsupported").with(&["clock"]),
     refuses("bar module remove", 2, "input.invalid"),
     gives("bar module move", 0)
-        .with(&["clock", "--lane", "end", "--monitor", "DP-1"])
+        .with(&["clock", "--lane", "center", "--monitor", "DP-1"])
         .on(a_shell_with_a_bar),
     refuses("bar module move", 6, "module.unsupported")
         .with(&["clock", "--lane", "end", "--index", "1"]),

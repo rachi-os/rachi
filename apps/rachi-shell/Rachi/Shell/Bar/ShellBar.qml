@@ -18,6 +18,13 @@ import Rachi.Ui
 // and the state of the system, parted by two lines. The limits of the agent are not on it: they are in
 // their section, which the island offers like every other. An event stands there alone. The modules are the
 // same objects in both; only the islands of the `islands` look can be one.
+//
+// `lanes` is what `rachi bar module` arranged, as `rachi bar show` gives it for this output (`start`,
+// `center`, `end`: names of modules): the modules of an island stand in the order of their lane, and a module
+// its lane does not name is not on the bar. An island keeps its modules: the command refuses to carry one to
+// another island or lane. Null: the order decided in D-006. `background` and `backgroundOpacity` are
+// `bar.background` and `bar.opacity`: the strip and the floating bar draw them (`opaque` is the whole
+// surface, a negative opacity is the theme's); the islands are black capsules (D-007) and read neither.
 BarPanel {
     id: bar
 
@@ -27,6 +34,9 @@ BarPanel {
     property string density: "m"
     property string position: "top"
     property string islands: "small"
+    property var lanes: null
+    property string background: "clear"
+    property real backgroundOpacity: -1
     readonly property bool single: kind === BarPanel.Islands && islands === "one"
     // The colours of the modules by role: one set for the whole bar, so another look changes it here.
     property BarInks inks: BarInks { island: bar.kind === BarPanel.Islands }
@@ -43,17 +53,20 @@ BarPanel {
     readonly property string edge: position === "bottom" ? "bottom" : "top"
     // The modules that have a place now, in order, each followed by a space: for a host or a test that says
     // what a bar shows.
-    readonly property string shownNames: revision < 0 ? "" : shownName(workspaces) + shownName(agentsUsage)
-        + shownName(agentsReset) + shownName(happened) + shownName(media) + shownName(clock) + shownName(date) + shownName(timer)
-        + shownName(bars) + shownName(microphone)
-        + shownName(layout) + shownName(network) + shownName(volume) + shownName(battery)
+    readonly property string shownNames: revision < 0 ? "" : named(shown())
 
-    function shownName(module) {
-        return module.width > 0 && module.parent !== null && module.parent.visible ? module.objectName + " " : ""
+    function named(names) {
+        return names.length > 0 ? names.join(" ") + " " : ""
+    }
+
+    // Whether a module has a place on the bar and something to show there.
+    function placed(module) {
+        return module.width > 0 && module.parent !== null
     }
 
     readonly property real square: barHeight - Theme.component.barPanel.paddingTight - Theme.component.barPanel.paddingTight
 
+    surfaceOpacity: background === "opaque" ? 1 : backgroundOpacity >= 0 ? backgroundOpacity : Theme.effects.opacity.bar
     kind: preset === "islands" ? BarPanel.Islands : preset === "floating" ? BarPanel.Floating : BarPanel.Fixed
     size: density === "s" ? BarPanel.S : density === "l" ? BarPanel.L : BarPanel.M
     placement: edge === "bottom" ? BarPanel.Bottom : BarPanel.Top
@@ -63,6 +76,8 @@ BarPanel {
     component Part: Rectangle {
         property bool shown: false
         property int barPriority: 0
+        // Not a module: the panel leaves it out of what it says the bar shows.
+        readonly property bool decoration: true
 
         width: shown ? Theme.component.barPanel.border.width : 0
         height: bar.textSize
@@ -73,12 +88,13 @@ BarPanel {
     readonly property Item partStart: Part {
         objectName: "partStart"
         barPriority: 9
-        shown: bar.single && !bar.eventful && workspaces.width > 0
+        shown: bar.single && !bar.eventful && bar.revision >= 0 && bar.placed(workspaces)
     }
     readonly property Item partEnd: Part {
         objectName: "partEnd"
         barPriority: 8
-        shown: bar.single && !bar.eventful && microphone.width + layout.width + network.width + volume.width + battery.width > 0
+        shown: bar.single && !bar.eventful && bar.revision >= 0 && (bar.placed(microphone) || bar.placed(layout)
+            || bar.placed(network) || bar.placed(volume) || bar.placed(battery))
     }
     // The one central island: every module of the face in one group, in the order of the mockup.
     readonly property BarPanel.Group whole: BarPanel.Group {
@@ -90,6 +106,7 @@ BarPanel {
         veiled: bar.islandOpen
         modules: bar.single ? [workspaces, bar.partStart, happened, media, clock, date, timer, bars, bar.partEnd,
             microphone, layout, network, volume, battery] : []
+        order: bar.lanes ? bar.lanes.start.concat(["partStart", "event"], bar.lanes.center, ["partEnd"], bar.lanes.end) : null
     }
 
     startItems: single ? [] : smallStart
@@ -99,6 +116,7 @@ BarPanel {
     readonly property list<Item> smallStart: [
         BarPanel.Group {
             tight: true
+            order: bar.lanes ? bar.lanes.start : null
             WorkspacesModule {
                 id: workspaces
                 objectName: "workspaces"
@@ -117,6 +135,7 @@ BarPanel {
             section: "agents"
             home: "agents"
             accessibleName: I18n.t("bar-island-agents-name")
+            order: bar.lanes ? bar.lanes.start : null
             AgentsModule {
                 id: agentsUsage
                 objectName: "agentsUsage"
@@ -145,6 +164,7 @@ BarPanel {
             section: bar.eventful && bar.event.section !== "" ? bar.event.section : timer.shown && !media.shown ? "timer" : "music"
             home: "center"
             accessibleName: I18n.t("bar-island-center-name")
+            order: bar.lanes ? ["event"].concat(bar.lanes.center) : null
             EventModule {
                 id: happened
                 objectName: "event"
@@ -208,6 +228,7 @@ BarPanel {
             section: "controls"
             home: "end"
             accessibleName: I18n.t("bar-island-end-name")
+            order: bar.lanes ? bar.lanes.end : null
             MicrophoneModule {
                 id: microphone
                 objectName: "microphone"

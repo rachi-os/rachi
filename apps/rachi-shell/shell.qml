@@ -64,6 +64,9 @@ ShellRoot {
             density: settings.density
             position: settings.position
             islands: settings.islands
+            lanes: settings.lanesFor(modelData.name)
+            background: settings.background
+            backgroundOpacity: settings.opacity
         }
     }
 

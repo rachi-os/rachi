@@ -173,3 +173,32 @@ fn niri_has_no_fullscreen_flag_so_the_model_says_not_fullscreen() {
     let windows = map::windows(&niri_windows(), &niri_workspaces());
     assert!(windows.iter().all(|window| !window.state.fullscreen));
 }
+
+/// M9 T85: the bar numbers a workspace by its place on its output as niri counts it (`idx`), and niri's ids
+/// say nothing of that place: a workspace moved up keeps its id. The record carries the place, and the list
+/// is in the order of the places, output by output.
+#[test]
+fn workspaces_carry_their_place_on_the_output_and_come_in_that_order() {
+    let mut niri = niri_workspaces();
+    for workspace in &mut niri {
+        match workspace.id {
+            1 => workspace.idx = 2,
+            2 => workspace.idx = 1,
+            _ => {}
+        }
+    }
+    let workspaces = map::workspaces(&niri, &niri_windows());
+    let seen: Vec<_> = workspaces
+        .iter()
+        .map(|workspace| (workspace.id, workspace.index))
+        .collect();
+    assert_eq!(
+        seen,
+        [
+            (WorkspaceId(2), 1),
+            (WorkspaceId(1), 2),
+            (WorkspaceId(3), 1)
+        ],
+        "by output (one without an output last), then by place"
+    );
+}

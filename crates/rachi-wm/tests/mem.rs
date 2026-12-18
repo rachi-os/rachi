@@ -50,6 +50,7 @@ fn a_new_compositor_has_workspaces_an_output_and_no_windows() {
     let workspaces = mem.workspaces().unwrap();
     assert_eq!(workspaces.len(), 2);
     assert!(workspaces[0].active && !workspaces[1].active);
+    assert_eq!((workspaces[0].index, workspaces[1].index), (1, 2));
     assert_eq!(mem.windows().unwrap(), vec![]);
     assert_eq!(mem.outputs().unwrap().len(), 1);
 }

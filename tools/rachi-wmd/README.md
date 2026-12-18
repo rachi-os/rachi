@@ -8,7 +8,7 @@ The window-manager daemon of a user. It serves the `wm.*` topics of `rachi-ipc` 
 
 | Topic | Answer |
 |---|---|
-| `wm.workspaces` | `Vec<Workspace>`, what `Compositor::workspaces` returns |
+| `wm.workspaces` | `Vec<Workspace>`, what `Compositor::workspaces` returns; each has `index`, its place on its output from 1 as the compositor counts it, and the niri bridge gives them output by output in the order of the places |
 | `wm.windows` | `Vec<Window>`, what `Compositor::windows` returns |
 | `wm.outputs` | `Vec<Output>`, what `Compositor::outputs` returns |
 | `wm.caps` | `WmCaps { module, contract, caps }`: the module `wm.<id>`, its contract version, its capability names |

@@ -1,17 +1,110 @@
 //! The bar's user layer laid over a base (spec 05.10).
 
-use crate::bar::{Bar, Edit, Islands, Lane, Lanes, Look, Position, Preset, Resolved, Warning};
+use crate::bar::{
+    Background, Bar, Edit, Islands, Lane, Lanes, Look, Position, Preset, Resolved, Warning,
+};
+
+/// `bar.opacity` when nothing says otherwise (D-005).
+const OPACITY: f64 = 0.9;
+
+/// The islands of the bar (D-006, D-007) in the order on the screen: the lane, the name of the island and
+/// its modules, by the names the shell gives them. An island is what a press opens as one, so a module is
+/// ordered within its island and does not leave it; the strip and the floating bar keep the same groups.
+const ISLANDS: &[(Lane, &str, &[&str])] = &[
+    (Lane::Start, "workspaces", &["workspaces"]),
+    (Lane::Start, "agents", &["agentsUsage", "agentsReset"]),
+    (
+        Lane::Center,
+        "center",
+        &["media", "clock", "date", "timer", "bars"],
+    ),
+    (
+        Lane::End,
+        "end",
+        &["microphone", "layout", "network", "volume", "battery"],
+    ),
+];
+
+/// Where a module of the bar is at home.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Home {
+    pub lane: Lane,
+    pub island: &'static str,
+    /// The place of the island among the islands of the bar.
+    order: usize,
+}
+
+/// Why lanes cannot be drawn as they are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Misplaced {
+    /// The bar has no such module.
+    Unknown(String),
+    /// The module stands in a lane that is not the lane of its island.
+    Lane(String),
+    /// The module stands among the modules of another island.
+    Island(String),
+}
+
+impl Lane {
+    /// The name as the commands and `bar.toml` write it.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Start => "start",
+            Self::Center => "center",
+            Self::End => "end",
+        }
+    }
+}
 
 impl Lanes {
-    /// The modules a bar shows at rest (05.10): workspaces, clock, network,
-    /// sound and battery. The ids are the base's data; later bases may add.
+    /// The modules of the first release (05.10, D-006) by lane, in the order of the islands. The ids
+    /// are the base's data; later bases may add.
     pub fn standard() -> Self {
-        let ids = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
-        Self {
-            start: ids(&["workspaces"]),
-            center: ids(&["clock"]),
-            end: ids(&["network", "sound", "battery"]),
+        let mut lanes = Self::default();
+        for (lane, _, modules) in ISLANDS {
+            lanes
+                .lane_mut(*lane)
+                .extend(modules.iter().map(|id| (*id).to_owned()));
         }
+        lanes
+    }
+
+    /// The island a module of the bar belongs to; `None` for an id the bar does not have.
+    pub fn home_of(id: &str) -> Option<Home> {
+        ISLANDS
+            .iter()
+            .enumerate()
+            .find(|(_, (_, _, modules))| modules.contains(&id))
+            .map(|(order, (lane, island, _))| Home {
+                lane: *lane,
+                island,
+                order,
+            })
+    }
+
+    /// The first module the shell cannot draw where these lanes put it: every module stands in the lane
+    /// of its island, and the modules of an island stand together, the islands in their order.
+    pub fn misplaced(&self) -> Option<Misplaced> {
+        for (lane, modules) in [
+            (Lane::Start, &self.start),
+            (Lane::Center, &self.center),
+            (Lane::End, &self.end),
+        ] {
+            let mut reached = 0;
+            for id in modules {
+                let Some(home) = Self::home_of(id) else {
+                    return Some(Misplaced::Unknown(id.clone()));
+                };
+                if home.lane != lane {
+                    return Some(Misplaced::Lane(id.clone()));
+                }
+                if home.order < reached {
+                    return Some(Misplaced::Island(id.clone()));
+                }
+                reached = home.order;
+            }
+        }
+        None
     }
 
     fn lane_mut(&mut self, lane: Lane) -> &mut Vec<String> {
@@ -126,6 +219,33 @@ fn reconciled(mut look: Look) -> (Look, Vec<Warning>) {
     if !matches!(preset, Preset::Islands) && look.islands != Islands::Small {
         warnings.push(warn("bar.islands", preset, "it has no islands"));
         look.islands = Islands::Small;
+    }
+    if matches!(preset, Preset::Islands) {
+        let black = "the islands are black capsules (D-007)";
+        if look.background != Background::Clear {
+            warnings.push(warn("bar.background", preset, black));
+            look.background = Background::Clear;
+        }
+        if (look.opacity - OPACITY).abs() > f64::EPSILON {
+            warnings.push(warn("bar.opacity", preset, black));
+            look.opacity = OPACITY;
+        }
+    }
+    if look.background == Background::Glass {
+        warnings.push(warn(
+            "bar.background",
+            preset,
+            "blur under the bar is not made yet, `clear` is used",
+        ));
+        look.background = Background::Clear;
+    }
+    if !(0.0..=1.0).contains(&look.opacity) {
+        warnings.push(warn(
+            "bar.opacity",
+            preset,
+            "it is a share from 0 to 1, 0.9 is used",
+        ));
+        look.opacity = OPACITY;
     }
     if matches!(preset, Preset::Rail) && matches!(look.position, Position::Top | Position::Bottom) {
         warnings.push(warn(

@@ -458,7 +458,7 @@ impl Drop for StandDaemon {
 }
 
 fn workspace(id: u64, output: &str, active: bool) -> Value {
-    json!({"id": id, "name": null, "output": output, "active": active, "windows": []})
+    json!({"id": id, "name": null, "output": output, "index": id, "active": active, "windows": []})
 }
 
 fn wait_for(what: &str, holds: impl Fn() -> bool) {

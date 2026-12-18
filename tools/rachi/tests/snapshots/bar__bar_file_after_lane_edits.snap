@@ -2,4 +2,4 @@
 source: tools/rachi/tests/bar.rs
 expression: bar_file(&sandbox)
 ---
-edits = [{ after = "network", id = "tray", lane = "end", op = "add" }, { id = "mic", lane = "end", op = "add" }, { after = "battery", id = "vpn", lane = "end", op = "add" }, { after = "workspaces", id = "mic", lane = "start", op = "move" }]
+edits = [{ id = "layout", op = "remove" }, { id = "microphone", op = "remove" }, { id = "battery", op = "remove" }, { after = "network", id = "layout", lane = "end", op = "add" }, { id = "microphone", lane = "end", op = "add" }, { after = "volume", id = "battery", lane = "end", op = "add" }, { after = "layout", id = "microphone", lane = "end", op = "move" }]

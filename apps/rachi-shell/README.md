@@ -178,11 +178,31 @@ Rules every module follows (`BarEntry` is their base):
   in use go last.
 - Only the workspaces take a click.
 
-The settings are `bar.preset`, `bar.position` and `bar.size` of `bar.toml` (`rachi bar preset|position|size`),
-read once at start through `rachi bar show --json`. `islands`, size `m`, at the top is the default. A preset or
-a position this bar does not draw (`minimal`, `left`, ...) falls back to `fixed` and to the top. Not followed
-yet: a change of the settings while the shell runs (it shows after a restart of the shell), the lanes of
-`rachi bar module`, `bar.background` and `bar.opacity`.
+The settings are `bar.preset`, `bar.position`, `bar.size`, `bar.background` and `bar.opacity` of `bar.toml`
+(`rachi bar preset|position|set`) and the lanes of `rachi bar module`, read once at start through
+`rachi bar show --json`. `islands`, size `m`, at the top is the default. A preset or a position this bar does
+not draw (`minimal`, `left`, ...) falls back to `fixed` and to the top. Not followed yet: a change of the
+settings while the shell runs (it shows after a restart of the shell, M9 T60).
+
+What `rachi bar module` arranged is drawn (M9 T85). `rachi bar show` gives the lanes (`start`, `center`, `end`:
+names of modules, which are the `objectName`s here) and, for a monitor with an override of its own, its lanes
+under `monitors`; `BarSettings.lanesFor(output)` is the one a bar takes. A `BarPanel.Group` has `order`: the
+modules of an island stand in the order of their lane, and a module its lane does not name is not on the bar
+(it takes no place, and an island left without modules is not drawn). An island keeps its modules, as D-007
+makes each island one thing to press: the command refuses to carry a module to another island or lane, and
+refuses a module the bar does not have, so nothing it accepts is ignored here. The event of the centre and the
+two lines of the one central island are not modules and are never in a lane. `shownNames` is what the panel
+says it shows (`BarPanel.shown()`), in the order on the screen.
+
+`bar.background` and `bar.opacity` are drawn by the strip and the floating bar (`BarPanel.surfaceOpacity`):
+`clear` is the base surface at `opacity`, `opaque` the whole surface whatever the opacity; without effects
+(`reduced`, `none`) every background is opaque (D-005). The islands are black capsules (D-007) and read
+neither: `rachi bar` warns that the key is ignored there. `glass` is `clear` with a warning on every bar,
+because blur under the bar is the compositor's rule and is not made yet.
+
+The number of a workspace is its place on its output as the compositor counts it (`index` of the `wm`
+contract, niri's `idx`), not a count of the bar's; `rachi-wmd` gives the workspaces in the order of the places.
+A record without a place is not drawn.
 
 ## The sources
 

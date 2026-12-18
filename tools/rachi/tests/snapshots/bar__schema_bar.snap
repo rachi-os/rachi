@@ -961,6 +961,13 @@ expression: document
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "description": "What `rachi bar show` prints.",
     "properties": {
+      "monitors": {
+        "additionalProperties": {
+          "$ref": "#/$defs/Lanes"
+        },
+        "description": "The lanes of every monitor that has an override of its own, by connector; the other monitors\nshow the lanes of `resolved`.",
+        "type": "object"
+      },
       "resolved": {
         "$ref": "#/$defs/Resolved",
         "description": "The bar as the shell draws it, with the warnings of the settings its archetype ignores."
@@ -971,6 +978,7 @@ expression: document
     },
     "required": [
       "resolved",
+      "monitors",
       "sources"
     ],
     "title": "Shown",
