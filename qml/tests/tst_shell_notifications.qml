@@ -391,16 +391,14 @@ TestCase {
 
     Component {
         id: bellMaker
-        ShellBar.NotifyModule {
-            source: notes
-            stack: heap
-            inks: ({ secondary: "white", danger: "red" })
-        }
+        ShellBar.NotifyModule {}
     }
 
     // D-006: the bell is on the bar only while it has something to say.
     function test_the_bell_shows_only_while_it_has_something_to_say() {
-        const bell = createTemporaryObject(bellMaker, runner)
+        const bell = createTemporaryObject(bellMaker, runner, { source: notes, stack: heap })
+        bell.inks.secondary = "white"
+        bell.inks.danger = "red"
         compare(bell.shown, false, "nothing unread, do not disturb off")
         posted(1, "normal", true)
         compare(bell.shown, true)
@@ -444,7 +442,6 @@ TestCase {
             width: 560
             height: 600
             offset: 48
-            sources: stacked
         }
     }
 
@@ -452,7 +449,7 @@ TestCase {
         heap.placement = "cards"
         for (let id = 1; id <= 4; id += 1)
             posted(id, "normal", true)
-        const layer = createTemporaryObject(layerMaker, runner)
+        const layer = createTemporaryObject(layerMaker, runner, { sources: stacked })
         waitForRendering(layer)
         const first = findChild(layer, "card-1")
         verify(first !== null)
@@ -472,7 +469,6 @@ TestCase {
         id: stackMaker
         ShellBar.ToastsSection {
             width: 400
-            sources: stacked
         }
     }
 
@@ -480,7 +476,7 @@ TestCase {
         heap.placement = "island"
         for (let id = 1; id <= 4; id += 1)
             posted(id, "normal", true, { actions: buttons })
-        const section = createTemporaryObject(stackMaker, runner)
+        const section = createTemporaryObject(stackMaker, runner, { sources: stacked })
         waitForRendering(section)
         verify(findChild(section, "card-1") === null)
         verify(findChild(section, "card-4") !== null)
@@ -502,13 +498,12 @@ TestCase {
         id: sectionMaker
         ShellBar.NotificationsSection {
             width: 400
-            sources: fixed
         }
     }
 
     // The section exists while it is open, as in the island.
     function opened() {
-        const made = createTemporaryObject(sectionMaker, runner)
+        const made = createTemporaryObject(sectionMaker, runner, { sources: fixed })
         waitForRendering(made)
         return made
     }
