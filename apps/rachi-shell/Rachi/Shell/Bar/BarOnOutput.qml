@@ -139,10 +139,13 @@ Item {
 
     // A press on an island of the bar: it opens `section` there, or the first section at home in that island
     // when `section` is not (see `choice`), closes when it is the open one, and takes the place of another
-    // open island. Answers whether something opened or closed.
+    // open island. Answers whether something opened or closed. Every press is said in the log, the one that
+    // opens nothing too: it is otherwise not told from a press that never arrived.
     function toggle(lane, index, section) {
-        if (place.bar === null || place.bar.kind !== BarPanel.Islands)
+        if (place.bar === null || place.bar.kind !== BarPanel.Islands) {
+            console.info("island: a press on island", lane, index, "is not taken:", place.bar === null ? "no bar is there" : "this bar has no islands")
             return false
+        }
         place.present = place.bar.homes()
         const wanted = place.choice(place.bar.islandHome(lane, index), section)
         // One line per press for the journal: which island, and the section it has for it.
@@ -162,6 +165,10 @@ Item {
         if (place.surface !== null)
             place.surface.destroy()
         place.surface = place.ready ? Surfaces.bar(place.output, measure.edge, measure.thickness, barContent) : null
+        // Once per bar surface, for the journal: where the shell asked for it. Where the compositor put it is
+        // the compositor's word: another layer surface that keeps a zone at the same edge moves it.
+        if (place.surface !== null)
+            console.info("bar: on", place.output.name, "at the", measure.edge, "edge,", measure.thickness, "thick")
     }
 
     visible: false
@@ -180,6 +187,8 @@ Item {
         }
         // A press on the bar beside the open island closes it; the island pressed, if any, opens after.
         function onPressed() {
+            // One line per press that reaches the bar, on an island or beside one.
+            console.info("island: a press on the bar of", place.output !== null ? place.output.name : "no output")
             if (place.island !== null && place.island.opened)
                 place.island.shut()
         }

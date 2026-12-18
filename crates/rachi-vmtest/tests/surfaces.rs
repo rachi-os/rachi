@@ -108,6 +108,19 @@ const END_ISLAND: f64 = 24.0;
 /// The header of the open end island from the end of its output: the island is 400 px wide.
 const INSIDE_END_ISLAND: f64 = 300.0;
 /// How long the end island is given to open before the centre is taken to hold its sections.
+/// How far apart the presses that look for the bar are, and how deep into the output they go: a step
+/// well under the height of an island, a depth of a few bars.
+const BAR_SEARCH_STEP: f64 = 6.0;
+const BAR_SEARCH_DEPTH: f64 = 160.0;
+/// The session has no compositor configuration of ours yet: niri writes its default one at the first
+/// start, and that one has `spawn-at-startup "waybar"`, so the temporary bar runs in every session, the
+/// shell's too, keeps the top of the output and pushes the bar of the shell under it. While this is true
+/// the scenario says so and finds the bar where it is; set it to false together with the configuration
+/// that stops starting the temporary bar beside the shell, and a layer surface of another program in a
+/// session of the shell fails the scenario.
+const FOREIGN_BAR_IS_KNOWN: bool = true;
+/// The namespace of the layer surface of the temporary bar (`waybar`), the bar of a session without a shell.
+const TEMPORARY_BAR: &str = "waybar";
 const END_ISLAND_OPENS: Duration = Duration::from_secs(6);
 /// How long the central island is given to open before the scenario finds out where the presses go.
 const CENTRAL_ISLAND_OPENS: Duration = Duration::from_secs(12);
@@ -361,7 +374,10 @@ fn shell_smoke(kind: ShellKind) {
     println!("== outputs: {outputs:?}");
     match kind {
         ShellKind::Rachi => wait_for_a_surface_on_each(&mut agent, &session, &outputs),
-        ShellKind::None => assert_no_shell_surface(&mut agent, &session),
+        ShellKind::None => {
+            assert_no_shell_surface(&mut agent, &session);
+            temporary_bar_is_on_each(&mut agent, &session, &outputs);
+        }
     }
     let before = alive(&mut agent, &session);
     println!("== the session: {before:?}");
@@ -419,6 +435,21 @@ fn shell_smoke(kind: ShellKind) {
 
     assert_eq!(compositor_outputs(&mut agent, &session), outputs);
     power_off(&mut scenario, agent);
+}
+
+/// Without a shell the temporary bar of the table "Temporary components" is the bar of the session:
+/// every output has its layer surface.
+fn temporary_bar_is_on_each(agent: &mut Agent, session: &Session, outputs: &BTreeSet<String>) {
+    let bars = wait_until(
+        "the temporary bar has a surface on every output of a session without a shell",
+        || {
+            surfaces_of(agent, session, TEMPORARY_BAR)
+                .into_iter()
+                .collect::<BTreeSet<String>>()
+        },
+        |bars| bars == outputs,
+    );
+    println!("== the temporary bar is on {bars:?}");
 }
 
 /// The user units of the two daemons of 05.1 that belong to no shell.
@@ -706,6 +737,9 @@ struct Presses<'machine> {
     places: Places,
     /// The outputs whose end island is not on the bar: the central island holds its sections there.
     central: BTreeSet<String>,
+    /// How far down its output the bar of the shell really is, found by [`find_the_bar`]: another layer
+    /// surface that keeps a zone at the top edge moves it. 0 until it is found.
+    down: BTreeMap<String, f64>,
 }
 
 impl Presses<'_> {
@@ -722,20 +756,26 @@ impl Presses<'_> {
     /// On the island of the bar the scenario opens on `output`.
     fn island(&mut self, output: &str) {
         let width = self.places[output].2;
+        let down = self.bar_down(output) + ISLAND_MIDDLE;
         if self.central.contains(output) {
-            self.at(output, width / 2.0, ISLAND_MIDDLE);
+            self.at(output, width / 2.0, down);
         } else {
-            self.at(output, width - END_ISLAND, ISLAND_MIDDLE);
+            self.at(output, width - END_ISLAND, down);
         }
+    }
+
+    fn bar_down(&self, output: &str) -> f64 {
+        self.down.get(output).copied().unwrap_or(0.0)
     }
 
     /// Inside the open island, on its header: no control is there.
     fn inside(&mut self, output: &str) {
         let width = self.places[output].2;
+        let down = self.bar_down(output) + INSIDE_ISLAND;
         if self.central.contains(output) {
-            self.at(output, width / 2.0, INSIDE_ISLAND);
+            self.at(output, width / 2.0, down);
         } else {
-            self.at(output, width - INSIDE_END_ISLAND, INSIDE_ISLAND);
+            self.at(output, width - INSIDE_END_ISLAND, down);
         }
     }
 
@@ -836,6 +876,94 @@ fn presses_land_where_they_are_aimed(
             |(focused, _)| focused == output,
         );
         println!("== a press on the window of {output}: focus on {focused}, window {window}");
+    }
+}
+
+/// How many presses the shell says reached the bar of `output` (its line `island: a press on the bar of`).
+fn bar_presses(agent: &mut Agent, output: &str) -> usize {
+    let script = format!(
+        "journalctl -b --no-pager -o cat _SYSTEMD_USER_UNIT={SHELL_UNIT} \
+         | grep -c 'island: a press on the bar of {output}$'; true"
+    );
+    shell(agent, &script, LIMIT).1.trim().parse().unwrap_or(0)
+}
+
+/// The layer surfaces of `output` that are not the shell's, as `namespace on layer`.
+fn foreign_layers(agent: &mut Agent, session: &Session, output: &str) -> Vec<String> {
+    let layers = session_json(agent, session, "niri msg --json layers");
+    layers
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|layer| layer["output"] == output)
+        .filter(|layer| {
+            !layer["namespace"]
+                .as_str()
+                .is_some_and(|namespace| namespace.starts_with("rachi-"))
+        })
+        .map(|layer| format!("{} on {}", layer["namespace"], layer["layer"]))
+        .collect()
+}
+
+/// Finds how far down `output` the bar of the shell is, from the shell's own word: the pointer presses the
+/// middle of the output's width step by step from its top until the shell says a press reached its bar.
+/// The place is not taken from the theme alone, because the compositor decides it: a layer surface of
+/// another program that keeps a zone at the top edge (a second bar) pushes ours down, and a press where the
+/// bar should have been lands on that program. What else is on the output is printed first.
+///
+/// The press that is found may have opened the central island; the same press again closes it. Leaves no
+/// island open and the offset in `presses.down`.
+fn find_the_bar(agent: &mut Agent, session: &Session, presses: &mut Presses, output: &str) {
+    let foreign = foreign_layers(agent, session, output);
+    if foreign.is_empty() {
+        println!("== no layer surface of another program on {output}");
+    } else if FOREIGN_BAR_IS_KNOWN {
+        println!(
+            "== KNOWN GAP: {output} has layer surfaces of other programs beside the shell: {foreign:?}. \
+             The compositor's default configuration starts waybar in every session; with `shell.rachi` \
+             enabled it must not run (FOREIGN_BAR_IS_KNOWN). The bar is looked for where it is."
+        );
+    } else {
+        panic!(
+            "{output} has layer surfaces of other programs in a session of the shell: {foreign:?}"
+        );
+    }
+    let width = presses.places[output].2;
+    let before = bar_presses(agent, output);
+    let mut found = None;
+    let mut down = BAR_SEARCH_STEP / 2.0;
+    while found.is_none() && down < BAR_SEARCH_DEPTH {
+        presses.at(output, width / 2.0, down);
+        if bar_presses(agent, output) > before {
+            found = Some(down);
+        } else {
+            down += BAR_SEARCH_STEP;
+        }
+    }
+    let Some(hit) = found else {
+        println!("== the shell said:\n{}", shell_said(agent));
+        where_the_presses_go(agent, session, presses, output);
+        panic!(
+            "no press in the top {BAR_SEARCH_DEPTH} px of {output} reached the bar of the shell; \
+             what was found out is printed above"
+        );
+    };
+    // The first press that arrives is in the top `BAR_SEARCH_STEP` px of the bar or of its island, which
+    // begins `ISLAND_MIDDLE - ISLAND_HALF` below the bar's top: the middle of the island is then within
+    // a step of this.
+    let top = (hit - BAR_SEARCH_STEP / 2.0).max(0.0);
+    println!(
+        "== the bar of {output} is {top} px down its output (the first press to reach it was at {hit})"
+    );
+    presses.down.insert(output.to_owned(), top);
+    if islands(agent, session).iter().any(|on| on == output) {
+        presses.at(output, width / 2.0, hit);
+        wait_for_islands(
+            agent,
+            session,
+            "the press that found the bar, pressed again",
+            &[],
+        );
     }
 }
 
@@ -1058,10 +1186,14 @@ fn island_opens_in_its_place(
         places: places(agent, session),
         scenario,
         central: BTreeSet::new(),
+        down: BTreeMap::new(),
     };
     println!("== outputs in the layout: {:?}", presses.places);
     presses_land_where_they_are_aimed(agent, session, &mut presses, &[first, second]);
     assert_eq!(islands(agent, session), Vec::<String>::new());
+    // Where the bar of each output really is, before anything on it is pressed.
+    find_the_bar(agent, session, &mut presses, first);
+    find_the_bar(agent, session, &mut presses, second);
 
     // A press opens the island on its output, over the windows: no tile moves.
     find_island(agent, session, &mut presses, first);

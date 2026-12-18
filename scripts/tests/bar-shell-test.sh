@@ -494,6 +494,7 @@ act press 640 24
 until_holds 50 island_surfaces_are 1
 expect "shell.qml: a press on the central island opens an island surface" "$(island_surfaces)" 1
 expect "shell.qml: the log says what the press found" "$(grep -c 'island: a press on island .* has music' "$work/shell.log")" 1
+expect "shell.qml: and that the bar was pressed, on which output" "$(grep -c 'island: a press on the bar of HEADLESS-1' "$work/shell.log")" 1
 expect "shell.qml: the zone is unchanged under it" "$(rects)" "$kept"
 picture shell-qml-island HEADLESS-1
 act press 640 40

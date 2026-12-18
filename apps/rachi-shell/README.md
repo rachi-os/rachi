@@ -71,8 +71,11 @@ Rules every module follows (`BarEntry` is their base):
   island with several sections has their round buttons in a column beside it, and the centre has them at its
   start side for what it offers at that moment (the sections of the islands that are away, then its own); a section
   registered with `below` (music) has its button under the middle of the open centre instead. A press on one swaps the
-  section in place. The shell writes one line to its log when its sections are registered and one per press
-  on an island (`island: ...`: which island, and the section it has for it).
+  section in place. The shell writes to its log one line when its sections are registered, one per bar surface it asks
+  for (`bar: on <output> at the <edge> edge, <n> thick`; where the compositor then puts it is not the shell's to
+  say: another layer surface that keeps a zone at that edge moves it), one per press that reaches a bar, on an
+  island or beside one (`island: a press on the bar of <output>`), and one per press on an island
+  (`island: a press on island ...`: which island, and the section it has for it, or why the press is not taken).
 - The sections of the centre (D-007). `MusicSection`: the cover, the title and the artist, the bars, the
   position and the length when the player gives a length, and shuffle, previous, play or pause, next, each
   only when the player can do it. The cover is shown only when the player names a file of this machine;
