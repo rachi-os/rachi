@@ -290,7 +290,7 @@ TestCase {
     }
 
     function test_the_shell_registers_both_in_the_end_island() {
-        compare(sections.order, ["controls", "volume", "music", "timer"])
+        compare(sections.order, ["controls", "volume", "music", "timer", "agents"])
         compare(sections.entries.controls.home, "end")
         compare(sections.entries.volume.home, "end")
         compare(sections.entries.controls.name, "Controls")
@@ -314,6 +314,6 @@ TestCase {
         compare(sections.entries.volume.name, "Звук программ")
         compare(sections.entries.music.name, "Музыка")
         compare(sections.entries.timer.name, "Таймер")
-        compare(sections.order, ["controls", "volume", "music", "timer"])
+        compare(sections.order, ["controls", "volume", "music", "timer", "agents"])
     }
 }

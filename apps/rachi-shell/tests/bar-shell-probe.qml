@@ -188,7 +188,22 @@ ShellRoot {
         function previous() { console.log("PROBE asked media previous") }
         function setShuffle(on) { shuffle = on; console.log("PROBE asked shuffle " + on) }
     }
-    QtObject { id: agentsData; property bool available: true; property string name: "Claude"; property real percent: 13; property real resetsAt: new Date(2026, 11, 20, 3, 32, 0).getTime() }
+    QtObject {
+        id: agentsData
+        property bool available: true
+        property string name: "Claude"
+        property real percent: 13
+        property real resetsAt: new Date(2026, 11, 20, 3, 32, 0).getTime()
+        // The status of the agent daemon the section "agents" reads: the account in use and another one.
+        property var accounts: [
+            { name: "Claude", active: true, limits: [
+                { kind: "session", label: "5 hours", used: 0.62, resetsAtMs: new Date(2026, 11, 16, 17, 10, 0).getTime(), aged: false },
+                { kind: "weekly", label: "7 days", used: 0.13, resetsAtMs: resetsAt, aged: false } ] },
+            { name: "Spare", active: false, limits: [
+                { kind: "session", label: "5 hours", used: 0, resetsAtMs: null, aged: false },
+                { kind: "weekly", label: "7 days", used: 0.5, resetsAtMs: new Date(2026, 11, 18, 9, 0, 0).getTime(), aged: false } ] }
+        ]
+    }
 
     Variants {
         model: Quickshell.screens

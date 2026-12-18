@@ -325,7 +325,7 @@ until_lines closed 3
 expect "pointer: Escape closes it" "$(island_lines closed)" 3
 act press 1100 24
 until_lines open 3
-act press 300 24
+act press 450 24
 until_lines closed 4
 expect "pointer: a press on the bar beside it closes it" "$(island_lines closed)" 4
 # The controls: Wi-Fi is the first switch, Bluetooth the second, do not disturb the third, the volume the
@@ -355,8 +355,33 @@ expect "pointer: and back to the controls" "$(island_last 'island HEADLESS-1')" 
 act press 640 24
 until_holds 50 sh -c "grep -q 'PROBE island HEADLESS-1 open 560x' '$work/shell.log'"
 expect "pointer: a press on another island opens that one in its place" "$(island_last 'island HEADLESS-1')" "island HEADLESS-1 open 560x190 at 360,8"
+# The agents island is the home of the section "agents" (D-007): the limits of the account in use as cards,
+# the other account as a row.
+act press 300 24
+until_holds 50 sh -c "grep -q 'PROBE section HEADLESS-1 agents' '$work/shell.log'"
+until_holds 50 sh -c "grep 'PROBE island HEADLESS-1' '$work/shell.log' | tail -1 | grep -q 'open 400x'"
+pause 0.3
+expect "pointer: a press on the agents island opens the agents in its place" "$(grep 'PROBE section HEADLESS-1' "$work/shell.log" | tail -1 | sed 's/.*HEADLESS-1 //') $(island_last 'island HEADLESS-1')" "agents island HEADLESS-1 open 400x245 at 152,8"
+picture island-agents HEADLESS-1
+act escape
+pause 0.5
 expect "pointer: the zone is the same" "$(rects)" "$kept"
 expect "pointer: no error of QML" "$(qml_errors)" ""
+stop_input
+stop_shell
+
+# The agents once more over the light theme: the island is black there too.
+start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer \
+    RACHI_PROBE_THEME="$work/theme-light.json" RACHI_PROBE_WINDOW="#e8e8e8"
+until_holds 100 rects_are "$kept"
+start_input
+pause 0.5
+act press 300 24
+until_lines open 1
+pause 0.3
+expect "light: the agents open the same" "$(island_last 'section HEADLESS-1') $(island_last 'island HEADLESS-1')" "section HEADLESS-1 agents island HEADLESS-1 open 400x245 at 152,8"
+expect "light: no error of QML" "$(qml_errors)" ""
+picture island-agents-light HEADLESS-1
 stop_input
 stop_shell
 
@@ -535,7 +560,7 @@ until_holds 150 rects_are "$kept"
 pause 0.5
 start_input
 expect "shell.qml: every source could be made" "$(grep 'is left out' "$work/shell.log" | cut -c1-300)" ""
-expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume, music, timer' "$work/shell.log")" 1
+expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume, music, timer, agents$' "$work/shell.log")" 1
 expect "shell.qml: the bars are asked for and counted" "$(grep -c 'get_layer_surface(.*"rachi-bar"' "$work/shell.log") $(island_surfaces)" "2 0"
 act press 640 24
 until_holds 50 island_surfaces_are 1

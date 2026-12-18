@@ -66,7 +66,7 @@ Rules every module follows (`BarEntry` is their base):
   change of the look, and with its output. Escape and the press on a window work once the island has the
   keyboard, which the compositor gives at the first press inside it, not when it opens. The sections come from an `IslandSections` registry
   (`register(id, name, icon, home, content)`; `home` is the island a section belongs to). `ShellSections` is
-  the registry of `shell.qml`: `controls` and `volume`, at home in the end island, and `music` and `timer`,
+  the registry of `shell.qml`: `controls` and `volume`, at home in the end island, `agents`, at home in the agents island, and `music` and `timer`,
   at home in the centre, all over the sources of the bar. An island opens the section its press names, or the first one at home in it; while the home island
   of a section is not on the bar (it has nothing to show), the central island opens it instead. An open side
   island with several sections has their round buttons in a column beside it, and the centre has them at its
@@ -113,6 +113,16 @@ Rules every module follows (`BarEntry` is their base):
   log per event shown (`island: the event <kind> is shown`). Not raised yet, for want of a source: a change
   of brightness (the shell reads no brightness), an agent that finished (the agents source has the limits only). Notifications are not events
   of this queue (M9 T63).
+- The section of the agents island (D-007). `AgentsSection` (`agents`, at home in the agents island, opened by a
+  press on it, in its place): the account in use by name with a card per limit window, two in a row (the
+  session, the week, or a limit of a model under the name `agentctl` gives it; the share used, a level, and
+  "resets in" counted from the clock source), and a row per other account with the share of its week. It reads
+  `accounts` of the agents source, which is the status of `agentctl daemon` as it came, and has no control.
+  Left out, because the status does not have it or the mockup does not show it: the running sessions of the
+  mockup ("Claude works, 4 min": `agentctl.status` has no list of running sessions, only the queue of sessions
+  to continue and what the daemon waits for, which are something else), an action to switch the account (the
+  mockup has none here), the e-mail, the plan and the state of the login of an account. A share that is not a
+  number, and a reset nobody knows or that has passed, are not shown.
 - The sections of the end island (D-007). `ControlsSection`: the Wi-Fi switch with the name of the network in use, the Bluetooth
   switch, do not disturb, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
   there only while its source has the thing (a Wi-Fi device, an adapter, a notification daemon that answers, an output, a playing stream); with
@@ -148,7 +158,7 @@ left out with one line in the log, and the others work. Each has `available` and
 | `Clock` (in `Rachi.Shell.Bar`) | the wall clock | one timer, set to the next whole minute after every tick |
 | `DesktopSource` | `rachi-wmd`, topic `wm.event` on `$XDG_RUNTIME_DIR/rachi/wm.sock` | pushed: the state at connection, then on every event but a focused window or a layout it asks `wm.workspaces` once; `focus(id)` sends `wm.focus` |
 | `LayoutSource` | `rachi-inputd`, topic `input.layout` on the system socket | pushed |
-| `AgentsSource` | `agentctl daemon`, topic `agentctl.status` on `$XDG_RUNTIME_DIR/rachi/agentctl.sock`: the weekly window of the account in use | pushed |
+| `AgentsSource` | `agentctl daemon`, topic `agentctl.status` on `$XDG_RUNTIME_DIR/rachi/agentctl.sock`: the weekly window of the account in use for the bar, and `accounts`, the accounts of the status as they came, for the section "agents" | pushed |
 | `NotifySource` | `rachi-notifyd`, topic `notify.event` on `$XDG_RUNTIME_DIR/rachi/notify.sock`: do not disturb; `set(on)` sends `notify.set_dnd` and the value turns when the daemon says so. Read by the sections only | pushed: the state at connection, then the event `dnd_changed` |
 | `BatterySource` | Quickshell `UPower`, the display device when it is a battery | signals of UPower |
 | `VolumeSource` | Quickshell `Pipewire`, the default output; `set(percent)` asks it for a volume, at most 100 | events of PipeWire |
@@ -244,6 +254,11 @@ The bar surface is checked on a real layer-shell by `scripts/tests/bar-surface-t
 headless sway with its own `HOME` and `XDG_RUNTIME_DIR` in a temporary directory, two outputs, and holds the workspace
 area of each against the reserved zone, at the top and at the bottom, and after the bar goes. Where sway or quickshell is
 missing it prints a skip. sway is not the compositor of the system: the same on niri is for the VM, with the bar itself.
+The section "agents" is in `qml/tests/tst_shell_agents.qml` (cards, rows, the time left, nonsense) over a fake
+source; `crates/rachi-ipc/tests/shell_adapter.rs` checks that the real source keeps every account and limit a
+`rachi-ipc` server gives as `agentctl.status`; `bar-shell-test.sh` opens it by a press on the agents island, over the
+dark and the light theme.
+
 The events of the island are in `qml/tests/tst_shell_events.qml` (the queue, what each source raises, the face) and,
 on the bar, in `tst_shell_bar.qml`; `bar-shell-test.sh` shows two that happen at the same moment one after the other
 on every output, over the dark and the light theme (`RACHI_PROBE_EVENT`).

@@ -36,6 +36,9 @@ ShellRoot {
     }
     onLayoutChanged: console.log("PROBE layout " + layout)
     onAgentsChanged: console.log("PROBE agents " + agents)
+    // What the section "agents" reads: the accounts of the status as the daemon gave them.
+    readonly property string accounts: JSON.stringify(sources.agents.accounts)
+    onAccountsChanged: console.log("PROBE accounts " + accounts)
     onNotifyChanged: {
         console.log("PROBE notify " + notify)
         if (sources.notify.available && root.dnd !== "" && !root.asked) {

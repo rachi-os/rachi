@@ -492,6 +492,61 @@ fn layout_and_agents_sources_show_the_state_and_every_change() {
     );
 }
 
+/// What the section "agents" of the island reads: every account of the status with its limits, as the
+/// daemon gave them, and again after a change.
+#[test]
+fn agents_source_keeps_every_account_and_limit_for_the_section() {
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    let agents_socket = scene.socket.with_file_name("agentctl.sock");
+    let account = |name: &str, active: bool, session: f64| {
+        json!({"name": name, "active": active, "limits": [
+            {"kind": "session", "label": "5 hours", "used": session, "resetsAtMs": 1_800_000_000_000_i64, "aged": false},
+            {"kind": "weekly", "label": "7 days", "used": 0.25, "resetsAtMs": null, "aged": false},
+        ]})
+    };
+    let agents = StandDaemon::start(
+        &agents_socket,
+        Stand::new(
+            "agentctl",
+            "agentctl.status",
+            json!({"accounts": [account("main", true, 0.5), account("spare", false, 0.0)]}),
+        ),
+    );
+    let variables = [("RACHI_PROBE_AGENTS", agents_socket.display().to_string())];
+    let probe = Probe::start_config(
+        "sources-probe.qml",
+        &variables,
+        &scene.runtime,
+        &repository_root(),
+    );
+    let said = |line: String| -> Value {
+        serde_json::from_str(line.strip_prefix("accounts ").unwrap()).unwrap()
+    };
+    let first = said(probe.next_matching("accounts [{"));
+    assert_eq!(first[0]["name"], "main");
+    assert_eq!(first[0]["active"], true);
+    assert_eq!(first[0]["limits"][0]["kind"], "session");
+    assert_eq!(first[0]["limits"][0]["used"], 0.5);
+    assert_eq!(first[0]["limits"][0]["resetsAtMs"], 1_800_000_000_000_i64);
+    assert_eq!(first[0]["limits"][1]["resetsAtMs"], Value::Null);
+    assert_eq!(first[1]["name"], "spare");
+    assert_eq!(first[1]["limits"].as_array().unwrap().len(), 2);
+
+    agents
+        .publisher
+        .publish(
+            "agentctl.status",
+            json!({"accounts": [account("main", true, 0.75)]}),
+        )
+        .unwrap();
+    let changed = said(probe.next_matching("accounts [{"));
+    assert_eq!(changed.as_array().unwrap().len(), 1);
+    assert_eq!(changed[0]["limits"][0]["used"], 0.75);
+}
+
 /// The state of `notify.event`, as `rachi-notifyd` gives it.
 fn notify_state(dnd: bool) -> Value {
     json!({"dnd": dnd, "active": [], "history_count": 0, "recent": []})
