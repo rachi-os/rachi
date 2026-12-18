@@ -453,6 +453,19 @@ events_case() {
 events_case event
 events_case event-light RACHI_PROBE_THEME="$work/theme-light.json"
 
+# A Bluetooth device that becomes connected: its name and the charge it tells, with the icon of what it is.
+start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_EVENT=device
+until_holds 100 sh -c "grep -q 'PROBE event HEADLESS-1 device' '$work/shell.log'"
+pause 0.3
+expect "device: connected, it takes the face of the centre" "$(last_bar HEADLESS-1)" "HEADLESS-1 top 40 1280x40 workspaces agentsUsage agentsReset event microphone layout network volume battery"
+expect "device: said with its name, its icon and its charge" "$(grep 'PROBE event-face HEADLESS-1' "$work/shell.log" | tail -1 | sed 's/.*HEADLESS-1 //')" "headphones|Buds|80%"
+picture event-device HEADLESS-1
+until_holds 100 sh -c "grep -q 'PROBE event HEADLESS-1 none' '$work/shell.log'"
+pause 0.3
+expect "device: the face is back" "$(last_bar HEADLESS-1)" "HEADLESS-1 top 40 1280x40 $everything"
+expect "device: no error of QML" "$(qml_errors)" ""
+stop_shell
+
 # The texts of the other language.
 start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-ru.json"
 until_holds 100 sh -c "[ \"\$(grep -c 'PROBE bar HEADLESS-[12] ' '$work/shell.log')\" -ge 2 ]"

@@ -88,3 +88,4 @@ bar-event-timer-detail = time is up
 bar-event-battery-title = Battery
 bar-event-charging-detail = charging, { $percent }
 bar-event-low-detail = { $percent } left
+bar-event-device-detail = connected

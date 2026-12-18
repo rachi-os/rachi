@@ -18,6 +18,7 @@ this directory is QML.
 | `Rachi/Shell/Surfaces/SurfaceHost.qml`, `BarSurface.qml` | the module `Rachi.Shell.Surfaces`: the shell's side of `Rachi.Ui.Surfaces`. `SurfaceHost` registers itself as the host of window surfaces; `Surfaces.bar(output, edge, reserved, content)` then gives a `BarSurface`: a layer-shell surface (layer `top`, namespace `rachi-bar`) along the top or bottom edge of one output, `reserved` pixels thick with an exclusive zone of that size, `content` created inside it. `shell.qml` asks it for the bar of every output. `Surfaces.island(output, edge, content)` gives an `IslandSurface` (D-007): a layer-shell surface over the whole output (layer `top`, namespace `rachi-island`), above the windows, with nothing reserved, keyboard on demand, and input only inside the `shapes` of its content; a press anywhere else reaches what is below |
 | `tests/bar-shell-probe.qml` | a test entry, not the shell: the bar as `shell.qml` places it, over fixed data, one line per bar with what it shows; with `RACHI_PROBE_OPEN` its bars have the sections of the shell over the fixed data (which do what is asked of them and say it; the timer is the real one), and it says when an island opens and closes; run by `scripts/tests/bar-shell-test.sh` in a headless sway |
 | `tests/sources-probe.qml` | the config of the source tests in `crates/rachi-ipc/tests/shell_adapter.rs`: the sources that listen to a daemon, one line per change |
+| `tests/bluetooth-probe.qml` | the config of `tools/rachi/tests/shell_bluetooth.rs`: the Bluetooth source over the system bus the test gives, where a fake bluez stands; one line per change and per device that was connected |
 | `tests/media-probe.qml` | the config of `tools/rachi/tests/shell_media.rs`: the media source over the session bus the test gives, where a fake MPRIS player stands; one line per change |
 | `tests/bar-probe.qml` | a test entry, not the shell: one bar surface per output through `Surfaces.bar`; run by `scripts/tests/bar-surface-test.sh` in a headless sway |
 | `i18n/<locale>/shell.ftl` | the translation catalogs of the shell (`en`, `ru`; spec 23.1). `shell-name`; `badge-over-max`, which `Rachi.Ui.Badge` asks its host for; and the `bar-*` texts: the accessible names of the bar and of its modules, the formats of the clock and the date, the percent and the agent limits; and the `island-*` texts: the close button of an open island, the names of its sections and of their controls |
@@ -106,11 +107,11 @@ Rules every module follows (`BarEntry` is their base):
   | `volume` | the volume of the output in use changed or was muted, whoever did it (a key, a program, the level of the island on another output) | the level and its value; passes | the usual section |
   | `charging` | the charger was plugged in | "Battery, charging, N%" | the usual section |
   | `battery-low` | the battery fell to 20 % while not charging; once, when the level is crossed | "Battery, N% left", in the colour of danger | the usual section |
+  | `device` | a Bluetooth device became connected (`joined` of `BluetoothSource`); not the ones connected when the shell started | its name and the charge it tells ("Buds 80%", the mockup), or "connected"; the icon of headphones, a keyboard, a mouse, or Bluetooth | the usual section |
 
   A source that appears raises nothing: its first reading is not a change. The shell writes one line to its
   log per event shown (`island: the event <kind> is shown`). Not raised yet, for want of a source: a change
-  of brightness (the shell reads no brightness), a Bluetooth device connected (`BluetoothSource` reads the
-  adapter only), an agent that finished (the agents source has the limits only). Notifications are not events
+  of brightness (the shell reads no brightness), an agent that finished (the agents source has the limits only). Notifications are not events
   of this queue (M9 T63).
 - The sections of the end island (D-007). `ControlsSection`: the Wi-Fi switch with the name of the network in use, the Bluetooth
   switch, do not disturb, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
@@ -155,7 +156,7 @@ left out with one line in the log, and the others work. Each has `available` and
 | `MediaSource` | Quickshell `Mpris`: the player that started playing last (what the bar shows while it plays; the section keeps it after a pause), its track, cover (a local file only), length, shuffle and what it can do; `toggle()`, `next()`, `previous()`, `setShuffle(on)` ask it | signals of MPRIS; the position, which MPRIS does not announce, is read once a second while a section watches and the player plays |
 | `Countdown` (in `Rachi.Shell.Bar`) | nothing outside the shell: the timer, pomodoro and stopwatch of the section "timer" | one timer, once a second, only while it runs |
 | `NetworkSource` | Quickshell `Networking` (NetworkManager): the connection, the Wi-Fi devices, whether Wi-Fi is on; `setWifi(on)` switches it | signals of NetworkManager |
-| `BluetoothSource` | Quickshell `Bluetooth` (bluez), the default adapter; `set(on)` switches it. Read by the sections only | signals of bluez |
+| `BluetoothSource` | Quickshell `Bluetooth` (bluez), the default adapter; `set(on)` switches it. `connected` counts its connected devices and `joined(name, kind, charge)` says each one that becomes connected (a watcher per device, armed once the device's first reading has settled, so nothing is said at start). Read by the sections and by the events of the island | signals of bluez |
 | `ProgramsSource` | Quickshell `Pipewire`: the playback streams, by program; `set(percent)` on a stream. Read by the sections only | events of PipeWire |
 
 Nothing is polled but the position of a playing track while its section is open. The other repeated action is the adapter's reconnection to a daemon that is not there (see "The

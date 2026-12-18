@@ -270,6 +270,11 @@ clean system, a transaction left open by another boot, and the two repairs of `-
 `tests/shell_media.rs` runs the media source of the shell (`apps/rachi-shell`, `MediaSource`) under Quickshell
 offscreen against a fake MPRIS player on a `dbus-daemon` of the test.
 
+`tests/shell_bluetooth.rs` runs the Bluetooth source of the shell (`BluetoothSource`) the same way against a fake
+bluez (`org.bluez` with an adapter and devices under an object manager) on a `dbus-daemon` of the test, given to
+Quickshell as its system bus: a device connected at start is counted and not said, one that becomes connected
+is said with its kind and the charge of its battery, and without bluez the source is not available.
+
 Every bus of a test is `Bus` of `../../tests/support/isolation.rs` (no service directory, so nothing of the
 machine can be started through it), and Quickshell is started by `tests/common/quickshell.rs` with the
 environment that file gives: a home and a runtime directory of the test, and the buses of the machine out of

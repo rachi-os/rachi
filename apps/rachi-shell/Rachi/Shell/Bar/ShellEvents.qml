@@ -7,7 +7,9 @@ import Rachi.Ui
 // - `volume`: the volume of the output changed or was muted, whoever changed it (a key, a program): a level
 //   that passes;
 // - `charging`: the charger was plugged in; `battery-low`: the battery fell to `low` percent while not
-//   charging, said once when the level is crossed.
+//   charging, said once when the level is crossed;
+// - `device`: a Bluetooth device became connected (`joined` of the Bluetooth source): its name, and the
+//   charge of its battery when it tells one (the mockup), else that it is connected; the icon by what it is.
 // A source that appears (the shell starts, a service comes back) raises nothing: its first reading is not a
 // change, so the sources are listened to only once they are `settled`.
 IslandEvents {
@@ -18,6 +20,8 @@ IslandEvents {
     readonly property var timer: live("timer")
     readonly property var volume: live("volume")
     readonly property var battery: live("battery")
+    readonly property var bluetooth: live("bluetooth")
+    readonly property var deviceIcons: ({ headphones: "headphones", keyboard: "keyboard", mouse: "mouse" })
     readonly property int low: 20
     property bool settled: false
 
@@ -63,6 +67,20 @@ IslandEvents {
         heard = loud
         charged = charge
         settled = true
+    }
+
+    function device(name, kind, charge) {
+        const icon = typeof deviceIcons[kind] === "string" ? deviceIcons[kind] : "bluetooth"
+        said("device", icon, name, charge >= 0 ? number(charge) : I18n.t("bar-event-device-detail"), "", false)
+    }
+
+    property Connections devices: Connections {
+        target: events.bluetooth
+        ignoreUnknownSignals: true
+        function onJoined(name, kind, charge) {
+            if (events.settled)
+                events.device(name, kind, charge)
+        }
     }
 
     onTimerChanged: settle()

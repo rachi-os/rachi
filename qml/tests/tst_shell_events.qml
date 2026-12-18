@@ -29,7 +29,13 @@ TestCase {
     QtObject { id: volumeData; property bool available: true; property real percent: 45; property bool muted: false }
     QtObject { id: batteryData; property bool available: true; property real percent: 50; property bool charging: false }
     QtObject {
+        id: bluetoothData
+        property bool available: true
+        signal joined(string name, string kind, int charge)
+    }
+    QtObject {
         id: fixed
+        property var bluetooth: bluetoothData
         property var timer: timerData
         property var volume: volumeData
         property var battery: batteryData
@@ -154,6 +160,31 @@ TestCase {
         batteryData.percent = 19
         verify(!watch.showing, "said once, when the level is crossed")
         batteryData.percent = 50
+    }
+
+    function test_a_device_that_was_connected_is_an_event_data() {
+        return [
+            { tag: "headphones", kind: "headphones", charge: 80, icon: "headphones", detail: "80%" },
+            { tag: "keyboard", kind: "keyboard", charge: -1, icon: "keyboard", detail: "connected" },
+            { tag: "mouse", kind: "mouse", charge: -1, icon: "mouse", detail: "connected" },
+            { tag: "anything else", kind: "generic", charge: -1, icon: "bluetooth", detail: "connected" },
+            { tag: "a kind nobody knows", kind: "toaster", charge: -1, icon: "bluetooth", detail: "connected" }
+        ]
+    }
+
+    function test_a_device_that_was_connected_is_an_event(data) {
+        I18n.plurals = ({})
+        I18n.catalog = ({ "bar-percent": "{ $percent }%", "bar-event-device-detail": "connected" })
+        I18n.language = "en"
+        bluetoothData.joined("Buds", data.kind, data.charge)
+        compare(kindOf(watch.current), "device")
+        compare(watch.current.icon, data.icon)
+        compare(watch.current.title, "Buds")
+        compare(watch.current.detail, data.detail)
+        compare(watch.current.name, "Buds, " + data.detail)
+        verify(watch.current.passing !== true, "it waits for an open island to close")
+        compare(watch.current.section, "")
+        I18n.catalog = ({})
     }
 
     function test_a_source_that_appears_raises_nothing() {

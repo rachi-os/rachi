@@ -49,6 +49,11 @@ tests = ["task:scripts"]
 paths = ["apps/rachi-shell/Rachi/Shell/Ipc/**", "apps/rachi-shell/Rachi/Shell/Sources/**", "apps/rachi-shell/tests/probe.qml", "apps/rachi-shell/tests/sources-probe.qml"]
 tests = ["crate:rachi-ipc"]
 
+# The Bluetooth source against a fake bluez on a bus of the test (`shell_bluetooth`).
+[[map]]
+paths = ["apps/rachi-shell/Rachi/Shell/Sources/BluetoothSource.qml", "apps/rachi-shell/tests/bluetooth-probe.qml"]
+tests = ["crate:rachi"]
+
 # The media source against a fake MPRIS player on a bus of the test (`shell_media`).
 [[map]]
 paths = ["apps/rachi-shell/Rachi/Shell/Sources/MediaSource.qml", "apps/rachi-shell/tests/media-probe.qml"]

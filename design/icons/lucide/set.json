@@ -54,6 +54,14 @@
       "sha256": "d41ce2b714ec2ac195d70d78e5fc8579bc8a43ae7f6d954f1d7540400fbbeb45",
       "directional": false
     },
+    "headphones": {
+      "sha256": "cd6823a7dcd64152fbfb2e679c29e4dd862ec86f76f6d1d553ad7f7cbe2fc099",
+      "directional": false
+    },
+    "keyboard": {
+      "sha256": "a22b56662d247b3c807a84996a8cbf24ceb37e6efef7f006945b2d9beb1e84f4",
+      "directional": false
+    },
     "layout-grid": {
       "sha256": "996795073f4630f396ebb11837bc9ea1cb4ba7fa4df1582af8946bc51b284c9d",
       "directional": false
@@ -64,6 +72,10 @@
     },
     "moon": {
       "sha256": "11dcb5ab43b036158074914bf38c5443ee3c0ac0bb8d1eb1c6756a5777190b5e",
+      "directional": false
+    },
+    "mouse": {
+      "sha256": "c34fcb3334ee7b41cfd908fda8ad0c809bb1ce21a1a840aa47fb162440a5baf8",
       "directional": false
     },
     "music": {

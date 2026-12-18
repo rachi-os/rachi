@@ -88,3 +88,4 @@ bar-event-timer-detail = время вышло
 bar-event-battery-title = Батарея
 bar-event-charging-detail = заряжается, { $percent }
 bar-event-low-detail = осталось { $percent }
+bar-event-device-detail = подключено

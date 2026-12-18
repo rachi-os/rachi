@@ -17,7 +17,8 @@ import Rachi.Ui
 // of the shell at once (a real one: the time it shows goes on); `RACHI_PROBE_WINDOW` is the colour of the
 // window under the island, for a picture over something light; `RACHI_PROBE_EVENT` names what happens half
 // a second after the bars stand (`volume`: the volume is turned up; `charging`: the charger is plugged in;
-// `low`: the battery falls to 15 %; `timer`: a countdown ends), all at the same moment, and a PROBE line says
+// `low`: the battery falls to 15 %; `timer`: a countdown ends; `device`: the
+// headphones "Buds" with 80 % of charge are connected), all at the same moment, and a PROBE line says
 // each event the central island of an output shows and when it shows none again. Run by scripts/tests/bar-shell-test.sh in a headless compositor.
 ShellRoot {
     id: root
@@ -42,6 +43,8 @@ ShellRoot {
             batteryData.charging = true
         if (happens("low"))
             batteryData.percent = 15
+        if (happens("device"))
+            bluetoothData.joined("Buds", "headphones", 80)
         if (happens("timer")) {
             timerData.start(0)
             timerData.at(Date.now())
@@ -136,6 +139,7 @@ ShellRoot {
         id: bluetoothData
         property bool available: true
         property bool enabled: false
+        signal joined(string name, string kind, int charge)
         function set(on) { enabled = on; console.log("PROBE asked bluetooth " + on) }
     }
     QtObject {
@@ -211,6 +215,9 @@ ShellRoot {
             // `RACHI_PROBE_EVENT`: what the central island of this output shows in place of its face.
             readonly property string eventSeen: bar === null || bar.event === undefined ? "" : bar.event === null ? "none" : bar.event.kind
             onEventSeenChanged: if (root.happening !== ",," && eventSeen !== "" && (eventSeen !== "none" || happened)) console.log("PROBE event " + connector + " " + eventSeen)
+            readonly property string eventFace: bar === null || bar.event === undefined || bar.event === null ? ""
+                : bar.event.icon + "|" + bar.event.title + "|" + bar.event.detail
+            onEventFaceChanged: if (eventFace !== "") console.log("PROBE event-face " + connector + " " + eventFace)
             property bool happened: false
             Timer {
                 interval: 500
