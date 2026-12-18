@@ -22,3 +22,6 @@ Countdown 1.0 Countdown.qml
 MusicBars 1.0 MusicBars.qml
 TimerSection 1.0 TimerSection.qml
 MusicSection 1.0 MusicSection.qml
+IslandEvents 1.0 IslandEvents.qml
+ShellEvents 1.0 ShellEvents.qml
+EventModule 1.0 EventModule.qml

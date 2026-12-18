@@ -240,6 +240,7 @@ Item {
             preset: place.preset
             density: place.density
             position: place.position
+            islandOpen: place.island !== null && place.island.opened
         }
     }
 }

@@ -11,6 +11,9 @@ Item {
     property var source: null
     readonly property bool live: source !== null && typeof source === "object" && source.available === true
     property bool shown: live
+    // Something else stands in the module's place for a while (an event on the face of the central island):
+    // it has no width until then, and is what it was after.
+    property bool covered: false
     property int barPriority: 0
     property string icon
     property string label
@@ -24,9 +27,9 @@ Item {
 
     implicitWidth: row.implicitWidth
     implicitHeight: row.implicitHeight
-    width: shown ? implicitWidth : 0
+    width: shown && !covered ? implicitWidth : 0
     height: implicitHeight
-    visible: shown
+    visible: shown && !covered
 
     Accessible.role: Accessible.StaticText
     Accessible.name: accessibleName

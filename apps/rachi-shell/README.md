@@ -84,9 +84,34 @@ Rules every module follows (`BarEntry` is their base):
   timer of the shell (`Countdown`, one for every output): a countdown of 1 to 30 minutes set on a ruler, a
   pomodoro of 25 minutes, or a stopwatch; start, stop. It lives in the shell process, so it goes on while the
   island is closed and is lost when the shell ends. When the time is up it stops at `0:00` and says so, in
-  the section and on the resting face, until it is stopped: no sound, no notification (D-007's event of the
-  island and the notification daemon are not wired yet). It ticks once a second and only while it runs.
+  the section and on the resting face, until it is stopped, and the island shows it as an event (below): no sound, no notification (the
+  notification daemon is not wired yet). It ticks once a second and only while it runs.
   The bars are animated only while music plays, the motion of the theme is on and they are on screen.
+- The events of the island (D-007, ADR-0067 p. 3): on islands the central one shows what happened in place of
+  its resting face for a short time and gives the face back; the fixed and the floating bar show none.
+  `IslandEvents` is the queue, one per bar: one event at a time in the order they came, the next one in place
+  at once; an event of a kind that is shown or waits takes the place of the earlier one of that kind, so a
+  level that goes on changing is one event. An open island of the output is not interrupted (`ShellBar.islandOpen`,
+  said by `BarOnOutput`): nothing is shown, an event that only passes (a level) is dropped, the others wait
+  until it is closed, and an island that opens takes the event on the face away. An event stays for twice
+  `motion.delay.hold` and twice `motion.duration.island` (3.24 s; 3.2 s in the mockup), with reduced motion
+  too: only its short fade is left out then. `EventModule` is its face: the icon, then a level 110 px long
+  with its value in a column of one width, or a name and what happened to it. A press on the island during
+  an event opens the section the event is about, when it has one. `ShellEvents` raises the events of the
+  sources that exist today:
+
+  | Event | Raised when | Face | A press opens |
+  |---|---|---|---|
+  | `timer` | the countdown of the shell ended | "Timer, time is up" | `timer` |
+  | `volume` | the volume of the output in use changed or was muted, whoever did it (a key, a program, the level of the island on another output) | the level and its value; passes | the usual section |
+  | `charging` | the charger was plugged in | "Battery, charging, N%" | the usual section |
+  | `battery-low` | the battery fell to 20 % while not charging; once, when the level is crossed | "Battery, N% left", in the colour of danger | the usual section |
+
+  A source that appears raises nothing: its first reading is not a change. The shell writes one line to its
+  log per event shown (`island: the event <kind> is shown`). Not raised yet, for want of a source: a change
+  of brightness (the shell reads no brightness), a Bluetooth device connected (`BluetoothSource` reads the
+  adapter only), an agent that finished (the agents source has the limits only). Notifications are not events
+  of this queue (M9 T63).
 - The sections of the end island (D-007). `ControlsSection`: the Wi-Fi switch with the name of the network in use, the Bluetooth
   switch, do not disturb, the general volume. `SoundSection` (`volume`): one level per program that plays sound. A control is
   there only while its source has the thing (a Wi-Fi device, an adapter, a notification daemon that answers, an output, a playing stream); with
@@ -218,6 +243,10 @@ The bar surface is checked on a real layer-shell by `scripts/tests/bar-surface-t
 headless sway with its own `HOME` and `XDG_RUNTIME_DIR` in a temporary directory, two outputs, and holds the workspace
 area of each against the reserved zone, at the top and at the bottom, and after the bar goes. Where sway or quickshell is
 missing it prints a skip. sway is not the compositor of the system: the same on niri is for the VM, with the bar itself.
+The events of the island are in `qml/tests/tst_shell_events.qml` (the queue, what each source raises, the face) and,
+on the bar, in `tst_shell_bar.qml`; `bar-shell-test.sh` shows two that happen at the same moment one after the other
+on every output, over the dark and the light theme (`RACHI_PROBE_EVENT`).
+
 The bar is checked at three levels. `qml/tests/tst_shell_bar.qml` (every module over fake sources: data, absent and
 failing sources, the clock at a minute, a date and a year boundary in both languages, the roles of the colours, the
 priorities) and `qml/tests/tst_shell_bar_outputs.qml` (a bar per output over a fake host of surfaces), both run by

@@ -102,6 +102,11 @@ with open(repo + "/qml/gallery/fixtures/theme/Theme-dark.json", encoding="utf-8"
 theme["ui"]["effects"] = "none"
 with open(work + "/theme.json", "w", encoding="utf-8") as file:
     json.dump({"theme": flatten("", theme, {}), "watch": [], "pending": False}, file)
+with open(repo + "/qml/gallery/fixtures/theme/Theme-light.json", encoding="utf-8") as file:
+    theme = json.load(file)
+theme["ui"]["effects"] = "none"
+with open(work + "/theme-light.json", "w", encoding="utf-8") as file:
+    json.dump({"theme": flatten("", theme, {}), "watch": [], "pending": False}, file)
 for language in ("en", "ru"):
     messages = {}
     with open(repo + "/apps/rachi-shell/i18n/" + language + "/shell.ftl", encoding="utf-8") as file:
@@ -418,6 +423,35 @@ expect "centre: and the time goes on" "$(grep -c 'PROBE timer 14:59' "$work/shel
 expect "centre: no error of QML" "$(qml_errors)" ""
 stop_input
 stop_shell
+
+# The events of the central island (D-007): the probe changes the volume and plugs the charger in at the same
+# moment (`RACHI_PROBE_EVENT`). One event at a time on the face of the centre, in the order they came, each
+# for its time, then the face is back; the zone and the other islands are what they were. Once more over the
+# light theme: the island is black there too.
+events_case() {
+    local name=$1 during='workspaces agentsUsage agentsReset event microphone layout network volume battery'
+    shift
+    start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_EVENT=volume,charging "$@"
+    until_holds 100 sh -c "grep -q 'PROBE event HEADLESS-1 volume' '$work/shell.log'"
+    pause 0.3
+    expect "$name: a change of volume takes the face of the centre" "$(last_bar HEADLESS-1)" "HEADLESS-1 top 40 1280x40 $during"
+    expect "$name: on every output" "$(last_bar HEADLESS-2)" "HEADLESS-2 top 40 1920x40 $during"
+    expect "$name: the zone is what it was" "$(rects)" '"rect":{"x":0,"y":40,"width":1280,"height":680} "rect":{"x":1280,"y":40,"width":1920,"height":1040} '
+    picture "$name-volume" HEADLESS-1
+    until_holds 100 sh -c "grep -q 'PROBE event HEADLESS-1 charging' '$work/shell.log'"
+    pause 0.3
+    expect "$name: the charger waited for its turn" "$(last_bar HEADLESS-1)" "HEADLESS-1 top 40 1280x40 $during"
+    picture "$name-charging" HEADLESS-1
+    until_holds 100 sh -c "grep -q 'PROBE event HEADLESS-1 none' '$work/shell.log'"
+    pause 0.3
+    expect "$name: one at a time, in order, then none" "$(grep 'PROBE event HEADLESS-1' "$work/shell.log" | sed 's/.*HEADLESS-1 //' | tr '\n' ' ')" "volume charging none "
+    expect "$name: the face is back" "$(last_bar HEADLESS-1)" "HEADLESS-1 top 40 1280x40 $everything"
+    expect "$name: the log names each event once" "$(grep -c 'island: the event' "$work/shell.log")" 4
+    expect "$name: no error of QML" "$(qml_errors)" ""
+    stop_shell
+}
+events_case event
+events_case event-light RACHI_PROBE_THEME="$work/theme-light.json"
 
 # The texts of the other language.
 start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-ru.json"

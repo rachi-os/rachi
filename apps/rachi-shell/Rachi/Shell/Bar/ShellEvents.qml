@@ -1,0 +1,99 @@
+import QtQml
+import Rachi.Ui
+
+// What raises the events of the central island in the shell (D-007): the changes of the sources of the bar
+// that exist today. `sources` is the object `ShellBar` reads.
+// - `timer`: the countdown ended (a press then opens the section "timer");
+// - `volume`: the volume of the output changed or was muted, whoever changed it (a key, a program): a level
+//   that passes;
+// - `charging`: the charger was plugged in; `battery-low`: the battery fell to `low` percent while not
+//   charging, said once when the level is crossed.
+// A source that appears (the shell starts, a service comes back) raises nothing: its first reading is not a
+// change, so the sources are listened to only once they are `settled`.
+IslandEvents {
+    id: events
+
+    property var sources: null
+    readonly property bool has: sources !== null && typeof sources === "object"
+    readonly property var timer: live("timer")
+    readonly property var volume: live("volume")
+    readonly property var battery: live("battery")
+    readonly property int low: 20
+    property bool settled: false
+
+    readonly property bool ended: timer !== null && timer.ended === true
+    readonly property real loud: volume !== null && Number.isFinite(volume.percent) ? Math.round(volume.percent) : NaN
+    readonly property bool mute: volume !== null && volume.muted === true
+    readonly property real charge: battery !== null && Number.isFinite(battery.percent) ? Math.round(battery.percent) : NaN
+    readonly property bool charging: battery !== null && battery.charging === true
+    // The last readings, to tell a change from a first reading and a level crossed from one already under.
+    property real heard: NaN
+    property real charged: NaN
+
+    function live(name) {
+        const source = has ? sources[name] : null
+        return source !== null && source !== undefined && typeof source === "object" && source.available === true ? source : null
+    }
+
+    function digits(percent) {
+        return Number(percent).toLocaleString(Qt.locale(I18n.language), "f", 0)
+    }
+
+    function number(percent) {
+        return I18n.t("bar-percent", { percent: digits(percent) })
+    }
+
+    function said(kind, icon, title, detail, section, alarm) {
+        raise({ kind: kind, icon: icon, title: title, detail: detail, level: -1, number: "", name: title + ", " + detail,
+            section: section, passing: false, alarm: alarm })
+    }
+
+    function sound() {
+        const name = mute ? I18n.t("bar-volume-muted-name") : I18n.t("bar-volume-name", { percent: digits(loud) })
+        raise({ kind: "volume", icon: mute ? "volume-x" : "volume-2", title: "", detail: "", level: mute ? 0 : loud,
+            number: number(loud), name: name, section: "", passing: true, alarm: false })
+    }
+
+    function settle() {
+        settled = false
+        Qt.callLater(events.arm)
+    }
+
+    function arm() {
+        heard = loud
+        charged = charge
+        settled = true
+    }
+
+    onTimerChanged: settle()
+    onVolumeChanged: settle()
+    onBatteryChanged: settle()
+    Component.onCompleted: settle()
+
+    onEndedChanged: {
+        if (settled && ended)
+            said("timer", "timer", I18n.t("bar-event-timer-title"), I18n.t("bar-event-timer-detail"), "timer", false)
+    }
+    onLoudChanged: {
+        const before = heard
+        heard = loud
+        if (settled && Number.isFinite(before) && Number.isFinite(loud) && before !== loud)
+            sound()
+    }
+    onMuteChanged: {
+        if (settled && Number.isFinite(loud))
+            sound()
+    }
+    onChargingChanged: {
+        if (settled && charging)
+            said("charging", "battery-charging", I18n.t("bar-event-battery-title"),
+                I18n.t("bar-event-charging-detail", { percent: number(charge) }), "", false)
+    }
+    onChargeChanged: {
+        const before = charged
+        charged = charge
+        if (settled && !charging && before > low && charge <= low)
+            said("battery-low", "battery-low", I18n.t("bar-event-battery-title"),
+                I18n.t("bar-event-low-detail", { percent: number(charge) }), "", true)
+    }
+}

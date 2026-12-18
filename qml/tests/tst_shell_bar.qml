@@ -312,6 +312,8 @@ TestCase {
         bar.sources.timer.at(600000)
         compare(module(bar, "timer").label, "0:00")
         compare(module(bar, "timer").Accessible.name, "Timer, time is up")
+        compare(bar.events.current.kind, "timer", "the end of the timer is an event of the island")
+        bar.events.done()
         bar.sources.timer.stop()
         bar.sources.timer.choose("stopwatch")
         bar.sources.timer.start(0)
@@ -332,6 +334,64 @@ TestCase {
         Theme.ui.motion = "normal"
         verify(!module(bar, "bars").moving, "nothing plays: nothing moves")
         theme.load("dark", "none")
+    }
+
+    // An event takes the resting face of the central island for a while and gives it back (D-007).
+    function test_an_event_takes_the_face_of_the_centre_and_returns_it() {
+        const bar = make()
+        const centre = bar.centerItems[0]
+        const event = module(bar, "event")
+        bar.events.ticking = false
+        tryVerify(() => bar.events.settled)
+        compare(event.width, 0, "no event: the face is the usual one")
+        verify(bar.shownNames.indexOf("clock ") >= 0)
+        bar.sources.volume.percent = 60
+        verify(event.width > 0, "a change of volume is shown")
+        compare(event.parent.island, module(bar, "clock").parent.island, "in the central island")
+        compare(module(bar, "clock").width, 0, "in place of the face")
+        compare(module(bar, "media").width, 0)
+        compare(module(bar, "bars").width, 0)
+        verify(module(bar, "volume").width > 0, "the other islands are what they were")
+        compare(event.Accessible.name, "Volume: 60 %")
+        compare(centre.section, "music", "a level opens what the island opens")
+        bar.events.done()
+        compare(event.width, 0)
+        verify(module(bar, "clock").width > 0, "the face is back")
+        verify(module(bar, "media").width > 0)
+
+        bar.sources.timer.setMinutes(1)
+        bar.sources.timer.start(0)
+        bar.sources.timer.at(60000)
+        compare(bar.events.current.kind, "timer")
+        compare(findChild(event, "title").text, "Timer")
+        compare(findChild(event, "detail").text, "time is up")
+        compare(centre.section, "timer", "a press on the event opens its section")
+
+        // An open island is not interrupted: the event goes, a level is not kept, another waits.
+        bar.islandOpen = true
+        compare(event.width, 0)
+        bar.sources.volume.percent = 70
+        bar.sources.battery.charging = true
+        compare(event.width, 0)
+        bar.islandOpen = false
+        compare(bar.events.current.kind, "charging")
+        compare(findChild(event, "detail").text, "charging, 82%")
+        bar.events.done()
+        compare(event.width, 0)
+    }
+
+    function test_only_the_islands_show_events_data() {
+        return [{ tag: "fixed", preset: "fixed" }, { tag: "floating", preset: "floating" }]
+    }
+
+    // ADR-0067 p. 3: the fixed and the floating bar keep the indicator of their own.
+    function test_only_the_islands_show_events(data) {
+        const bar = make({ preset: data.preset })
+        bar.events.ticking = false
+        tryVerify(() => bar.events.settled)
+        bar.sources.volume.percent = 60
+        compare(module(bar, "event").width, 0)
+        verify(module(bar, "clock").width > 0)
     }
 
     function test_quiet_modules_appear_only_with_something_to_show() {

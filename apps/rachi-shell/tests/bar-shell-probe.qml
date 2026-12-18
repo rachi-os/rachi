@@ -15,7 +15,10 @@ import Rachi.Ui
 // the shell over the fixed data, and opens and closes the central island of every output (D-007);
 // `RACHI_PROBE_ART` is the cover of what plays (a URL of a local file), `RACHI_PROBE_TIMER` starts the timer
 // of the shell at once (a real one: the time it shows goes on); `RACHI_PROBE_WINDOW` is the colour of the
-// window under the island, for a picture over something light. Run by scripts/tests/bar-shell-test.sh in a headless compositor.
+// window under the island, for a picture over something light; `RACHI_PROBE_EVENT` names what happens half
+// a second after the bars stand (`volume`: the volume is turned up; `charging`: the charger is plugged in;
+// `low`: the battery falls to 15 %; `timer`: a countdown ends), all at the same moment, and a PROBE line says
+// each event the central island of an output shows and when it shows none again. Run by scripts/tests/bar-shell-test.sh in a headless compositor.
 ShellRoot {
     id: root
 
@@ -24,6 +27,25 @@ ShellRoot {
 
     function kept(name, source) {
         return root.broken.indexOf("," + name + ",") < 0 ? source : null
+    }
+
+    readonly property string happening: "," + (Quickshell.env("RACHI_PROBE_EVENT") || "") + ","
+
+    function happens(name) {
+        return root.happening.indexOf("," + name + ",") >= 0
+    }
+
+    function happen() {
+        if (happens("volume"))
+            volumeData.percent = 60
+        if (happens("charging"))
+            batteryData.charging = true
+        if (happens("low"))
+            batteryData.percent = 15
+        if (happens("timer")) {
+            timerData.start(0)
+            timerData.at(Date.now())
+        }
     }
 
     readonly property bool opening: (Quickshell.env("RACHI_PROBE_OPEN") || "") !== ""
@@ -185,6 +207,19 @@ ShellRoot {
             position: Quickshell.env("RACHI_PROBE_POSITION") || "top"
 
             onSeenChanged: if (seen !== "") console.log("PROBE bar " + seen)
+
+            // `RACHI_PROBE_EVENT`: what the central island of this output shows in place of its face.
+            readonly property string eventSeen: bar === null || bar.event === undefined ? "" : bar.event === null ? "none" : bar.event.kind
+            onEventSeenChanged: if (root.happening !== ",," && eventSeen !== "" && (eventSeen !== "none" || happened)) console.log("PROBE event " + connector + " " + eventSeen)
+            property bool happened: false
+            Timer {
+                interval: 500
+                running: root.happening !== ",," && place.seen !== "" && place.connector === "HEADLESS-1" && !place.happened
+                onTriggered: {
+                    place.happened = true
+                    root.happen()
+                }
+            }
 
             // `RACHI_PROBE_OPEN`: the sections are there and the central island of this output is
             // pressed once the bar stands, then pressed again 1.5 s later (with `pointer` the script presses);

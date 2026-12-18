@@ -7,6 +7,11 @@ import Rachi.Ui
 // that is missing or fails hides that module and nothing else. `preset`, `density` and `position` are the
 // settings `bar.preset`, `bar.size` and `bar.position`: a preset that is not built is drawn as the simple
 // bar (`fixed`, 05.10 "the fallback bar"), a side position as `top` (24.22 open question 2).
+//
+// On islands the central one shows the events (D-007, ADR-0067 p. 3): `events` raises them from the sources
+// and gives one at a time, which stands in place of the island's face (`event`) for `events.stay` and goes.
+// `islandOpen` is whether an island of this output is open: the host says it, and no event is shown until it
+// is closed. The fixed and the floating bar show none.
 BarPanel {
     id: bar
 
@@ -18,11 +23,20 @@ BarPanel {
     // The colours of the modules by role: one set for the whole bar, so another look changes it here.
     property BarInks inks: BarInks { island: bar.kind === BarPanel.Islands }
     readonly property bool has: sources !== null && typeof sources === "object"
+    property bool islandOpen: false
+    // Long enough to read: twice the least time on screen, and the time the island takes to change twice.
+    readonly property ShellEvents events: ShellEvents {
+        sources: bar.sources
+        held: bar.islandOpen
+        stay: Theme.motion.delay.hold + Theme.motion.delay.hold + Theme.motion.duration.island + Theme.motion.duration.island
+    }
+    readonly property var event: kind === BarPanel.Islands ? events.current : null
+    readonly property bool eventful: event !== null
     readonly property string edge: position === "bottom" ? "bottom" : "top"
     // The modules that have a place now, in order, each followed by a space: for a host or a test that says
     // what a bar shows.
     readonly property string shownNames: revision < 0 ? "" : shownName(workspaces) + shownName(agentsUsage)
-        + shownName(agentsReset) + shownName(media) + shownName(clock) + shownName(date) + shownName(timer)
+        + shownName(agentsReset) + shownName(happened) + shownName(media) + shownName(clock) + shownName(date) + shownName(timer)
         + shownName(bars) + shownName(microphone)
         + shownName(layout) + shownName(network) + shownName(volume) + shownName(battery)
 
@@ -80,13 +94,21 @@ BarPanel {
     centerItems: [
         BarPanel.Group {
             opens: true
-            // What goes on is what a press opens: the timer when only it does.
-            section: timer.shown && !media.shown ? "timer" : "music"
+            // What goes on is what a press opens: the timer when only it does; on an event, what it is about.
+            section: bar.eventful && bar.event.section !== "" ? bar.event.section : timer.shown && !media.shown ? "timer" : "music"
             home: "center"
             accessibleName: I18n.t("bar-island-center-name")
+            EventModule {
+                id: happened
+                objectName: "event"
+                event: bar.event
+                textSize: bar.textSize
+                inks: bar.inks
+            }
             MediaModule {
                 id: media
                 objectName: "media"
+                covered: bar.eventful
                 barPriority: 3
                 source: bar.has ? bar.sources.media : null
                 textSize: bar.textSize
@@ -95,6 +117,7 @@ BarPanel {
             ClockModule {
                 id: clock
                 objectName: "clock"
+                covered: bar.eventful
                 barPriority: 9
                 source: bar.has ? bar.sources.clock : null
                 textSize: bar.textSize
@@ -103,6 +126,7 @@ BarPanel {
             ClockModule {
                 id: date
                 objectName: "date"
+                covered: bar.eventful
                 part: ClockModule.Date
                 barPriority: 4
                 source: bar.has ? bar.sources.clock : null
@@ -112,6 +136,7 @@ BarPanel {
             TimerModule {
                 id: timer
                 objectName: "timer"
+                covered: bar.eventful
                 barPriority: 8
                 source: bar.has ? bar.sources.timer : null
                 textSize: bar.textSize
@@ -120,6 +145,7 @@ BarPanel {
             MediaModule {
                 id: bars
                 objectName: "bars"
+                covered: bar.eventful
                 part: MediaModule.Bars
                 aside: timer.shown
                 barPriority: 2
