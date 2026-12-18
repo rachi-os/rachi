@@ -46,6 +46,57 @@ expression: document
       "title": "Capabilities",
       "type": "object"
     },
+    "generate": {
+      "$defs": {
+        "Generated": {
+          "description": "One generated file.",
+          "properties": {
+            "changed": {
+              "description": "Whether its text differs from what was there.",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "The file's name inside the compositor's configuration directory.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "changed"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi wm generate` prints.",
+      "properties": {
+        "directory_name": {
+          "description": "The compositor's directory under the user's configuration home.",
+          "type": "string"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "files": {
+          "items": {
+            "$ref": "#/$defs/Generated"
+          },
+          "type": "array"
+        },
+        "wm": {
+          "description": "The compositor the files are for.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "wm",
+        "directory_name",
+        "files",
+        "dry_run"
+      ],
+      "title": "Generation",
+      "type": "object"
+    },
     "info": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "description": "A compositor, as `rachi wm list` and `rachi wm info` print it.",

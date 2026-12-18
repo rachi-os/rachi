@@ -230,3 +230,101 @@ fn schema_wm() {
     let document = assert_json_ok(&output, ExitCode::Ok);
     insta::assert_json_snapshot!("schema_wm", document);
 }
+
+const USER_WM_TOML: &str = ".config/rachi/wm.toml";
+const GENERATED: &str = ".config/niri/rachi-wm.kdl";
+
+fn generated(sandbox: &Sandbox) -> String {
+    std::fs::read_to_string(sandbox.home().join(GENERATED)).unwrap()
+}
+
+fn modified(sandbox: &Sandbox) -> std::time::SystemTime {
+    std::fs::metadata(sandbox.home().join(GENERATED))
+        .unwrap()
+        .modified()
+        .unwrap()
+}
+
+#[test]
+fn generate_writes_the_file_of_the_compositor() {
+    let sandbox = Sandbox::new();
+    let printed = json_of(&sandbox, USER_UID, &["generate"]);
+    let report = assert_json_ok(&printed, ExitCode::Ok);
+    assert_eq!(
+        report,
+        json!({
+            "wm": "niri",
+            "directory_name": "niri",
+            "files": [{"name": "rachi-wm.kdl", "changed": true}],
+            "dry_run": false,
+        })
+    );
+    assert!(generated(&sandbox).contains("Mod+Return"));
+    let home = sandbox.home().display().to_string();
+    assert!(!String::from_utf8_lossy(&printed.stdout).contains(&home));
+}
+
+#[test]
+fn generate_again_changes_nothing() {
+    let sandbox = Sandbox::new();
+    json_of(&sandbox, USER_UID, &["generate"]);
+    let before = modified(&sandbox);
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    let report = assert_json_ok(&json_of(&sandbox, USER_UID, &["generate"]), ExitCode::Ok);
+    assert_eq!(report["files"][0]["changed"], false);
+    assert_eq!(modified(&sandbox), before);
+}
+
+#[test]
+fn generate_reads_the_users_wm_toml() {
+    let sandbox = Sandbox::new();
+    sandbox.put_in_home(USER_WM_TOML, "[bind.\"Super+Q\"]\noff = true\n");
+    json_of(&sandbox, USER_UID, &["generate"]);
+    assert!(!generated(&sandbox).contains("Mod+Q "));
+}
+
+#[test]
+fn generate_dry_run_writes_nothing() {
+    let sandbox = Sandbox::new();
+    let report = assert_json_ok(
+        &json_of(&sandbox, USER_UID, &["generate", "--dry-run"]),
+        ExitCode::Ok,
+    );
+    assert_eq!(report["dry_run"], true);
+    assert_eq!(report["files"][0]["changed"], true);
+    assert!(!sandbox.home().join(GENERATED).exists());
+}
+
+#[test]
+fn generate_from_a_broken_file_keeps_the_earlier_result() {
+    let sandbox = Sandbox::new();
+    json_of(&sandbox, USER_UID, &["generate"]);
+    let earlier = generated(&sandbox);
+    sandbox.put_in_home(USER_WM_TOML, "bind = [");
+    let output = json_of(&sandbox, USER_UID, &["generate"]);
+    assert_eq!(output.status.code(), Some(4));
+    assert_json_error(&output, &catalog(), "config.invalid");
+    assert_eq!(generated(&sandbox), earlier);
+}
+
+#[test]
+fn generate_defaults_ignores_a_broken_file() {
+    let sandbox = Sandbox::new();
+    sandbox.put_in_home(USER_WM_TOML, "bind = [");
+    let report = assert_json_ok(
+        &json_of(&sandbox, USER_UID, &["generate", "--defaults"]),
+        ExitCode::Ok,
+    );
+    assert_eq!(report["files"][0]["changed"], true);
+    assert!(generated(&sandbox).contains("Mod+Return"));
+}
+
+#[test]
+fn generate_for_hyprland_is_deferred() {
+    let sandbox = Sandbox::new();
+    sandbox.put(GREETER, "schema = 1\nwm = \"hyprland\"\n");
+    let output = json_of(&sandbox, USER_UID, &["generate"]);
+    assert_eq!(output.status.code(), Some(6));
+    assert_json_error(&output, &catalog(), "module.deferred");
+    assert!(!sandbox.home().join(GENERATED).exists());
+}

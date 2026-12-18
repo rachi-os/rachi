@@ -578,6 +578,11 @@ impl UserPaths {
         self.config_home.join("rachi")
     }
 
+    /// The configuration directory of another program, beside rachi's own: `niri` is `~/.config/niri`.
+    pub fn app_config_dir(&self, app: &str) -> PathBuf {
+        self.config_home.join(app)
+    }
+
     /// One of rachi's own configuration files in the user's layer, by its
     /// name without the extension: `snapshots` is `snapshots.toml`.
     pub fn config_file(&self, name: &str) -> PathBuf {
@@ -1039,6 +1044,21 @@ mod tests {
         assert_eq!(user.state_dir(), Path::new("/home/test/.local/state/rachi"));
         assert_eq!(user.data_dir(), Path::new("/home/test/.local/share/rachi"));
         assert_eq!(user.socket("wmd"), None);
+    }
+
+    #[test]
+    fn another_apps_configuration_directory_is_beside_ours() {
+        let user = UserPaths::from_lookup(lookup(&[("HOME", "/home/test")])).unwrap();
+        assert_eq!(
+            user.app_config_dir("niri"),
+            Path::new("/home/test/.config/niri")
+        );
+        let moved = UserPaths::from_lookup(lookup(&[
+            ("HOME", "/home/test"),
+            ("XDG_CONFIG_HOME", "/cfg"),
+        ]))
+        .unwrap();
+        assert_eq!(moved.app_config_dir("niri"), Path::new("/cfg/niri"));
     }
 
     #[test]

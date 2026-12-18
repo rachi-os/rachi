@@ -7,6 +7,7 @@
 //! guard of `rachi-tx`.
 
 mod compositors;
+mod generate;
 mod greeter;
 
 use clap::Subcommand;
@@ -43,6 +44,14 @@ pub enum Command {
     SetDefault {
         /// The compositor, `niri` or `wm.niri`
         wm: String,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
+    /// Make the compositor's own files from `wm.toml` and `layouts.toml`
+    Generate {
+        /// Leave the user's `wm.toml` out: write what the defaults make
+        #[arg(long)]
+        defaults: bool,
         #[command(flatten)]
         dry_run: DryRunFlag,
     },
@@ -254,6 +263,9 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
         Command::Caps => caps(environment),
         Command::State => state(environment),
         Command::SetDefault { wm, dry_run } => set_default(wm, dry_run.dry_run, environment),
+        Command::Generate { defaults, dry_run } => {
+            generate::run(*defaults, dry_run.dry_run, environment)
+        }
     }
 }
 
@@ -268,6 +280,7 @@ pub fn schema() -> Result<Value, AgentError> {
             "caps": output_schema::<Capabilities>(),
             "state": output_schema::<State>(),
             "set-default": output_schema::<Chosen>(),
+            "generate": output_schema::<generate::Generation>(),
         },
     }))
 }

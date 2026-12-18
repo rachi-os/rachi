@@ -384,6 +384,14 @@ fn a_greeter_toml_nobody_can_read(sandbox: &Sandbox) {
     sandbox.put("etc/rachi/greeter.toml", "wm = [");
 }
 
+fn a_wm_toml_nobody_can_parse(sandbox: &Sandbox) {
+    sandbox.put_in_home(".config/rachi/wm.toml", "bind = [");
+}
+
+fn hyprland_is_the_default(sandbox: &Sandbox) {
+    sandbox.put("etc/rachi/greeter.toml", "wm = \"hyprland\"\n");
+}
+
 fn a_module_is_installed(sandbox: &Sandbox) {
     sandbox.put(
         "usr/share/rachi/modules/pkg/flatpak.toml",
@@ -910,6 +918,15 @@ const TABLE: &[Row] = &[
         .with(&["niri"])
         .on(a_greeter_toml_nobody_can_read),
     refuses("wm set-default", 6, "module.deferred").with(&["hyprland"]),
+    gives("wm generate", 0),
+    gives("wm generate", 0).with(&["--dry-run"]),
+    gives("wm generate", 0)
+        .with(&["--defaults"])
+        .on(a_wm_toml_nobody_can_parse),
+    refuses("wm generate", 1, "internal.error").without_home(),
+    refuses("wm generate", 2, "input.invalid").with(&["everything"]),
+    refuses("wm generate", 4, "config.invalid").on(a_wm_toml_nobody_can_parse),
+    refuses("wm generate", 6, "module.deferred").on(hyprland_is_the_default),
     gives("bar preset", 0)
         .with(&["floating"])
         .on(a_shell_with_a_bar),
