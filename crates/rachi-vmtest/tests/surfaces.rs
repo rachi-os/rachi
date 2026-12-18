@@ -463,10 +463,12 @@ fn assert_no_bar(agent: &mut Agent, session: &Session) {
     println!("== no bar: no layer surface, no package or process of {FORMER_BAR}");
 }
 
-/// The user units of the two daemons of 05.1 that belong to no shell.
-const SESSION_DAEMONS: [(&str, &str); 2] = [
-    ("rachi-notifyd.service", "notify.sock"),
-    ("rachi-launcherd.service", "launcher.sock"),
+/// The user units of the two daemons of 05.1 that belong to no shell, and
+/// whether a session starts each by itself: the notification daemon runs in
+/// every session since T63, the launcher daemon waits for T62.
+const SESSION_DAEMONS: [(&str, &str, bool); 2] = [
+    ("rachi-notifyd.service", "notify.sock", true),
+    ("rachi-launcherd.service", "launcher.sock", false),
 ];
 /// The summary of the notification the scenario sends over the bus.
 const NOTICE: &str = "vmtest-notice";
@@ -481,19 +483,23 @@ fn as_user(agent: &mut Agent, session: &Session, command: &str) -> String {
 
 /// `rachi-notifyd` and `rachi-launcherd` in a live session, with the shell
 /// enabled and with none: the daemons belong to the base (05.1, 01.7), so
-/// both states are the same here. Nothing enables the units yet, so both are
-/// at rest first; started, each serves its socket, the notification daemon
+/// both states are the same here. The session starts the notification daemon,
+/// the launcher daemon is at rest first; started, each serves its socket, the notification daemon
 /// has the name on the session bus, a notification sent over the bus is in
 /// what `rachi notify list` reads from the socket, and do not disturb turns.
 fn session_daemons_run(agent: &mut Agent, session: &Session, kind: ShellKind) {
-    for (unit, _) in SESSION_DAEMONS {
+    for (unit, _, started_by_the_session) in SESSION_DAEMONS {
         let (_, state) = user_manager(agent, session, &format!("is-active {unit}"));
-        println!("== shell = {kind}: {unit} before it is started: {state}");
-        assert_eq!(state, "inactive", "something starts {unit} already");
+        println!("== shell = {kind}: {unit} before the scenario starts it: {state}");
+        if started_by_the_session {
+            assert_ne!(state, "inactive", "the session did not start {unit}");
+        } else {
+            assert_eq!(state, "inactive", "something starts {unit} already");
+        }
         let (code, said) = user_manager(agent, session, &format!("start {unit}"));
         assert_eq!(code, Some(0), "{unit} was not started:\n{said}");
     }
-    for (unit, socket) in SESSION_DAEMONS {
+    for (unit, socket, _) in SESSION_DAEMONS {
         let served = format!("test -S {}/rachi/{socket}", session.runtime_dir);
         wait_until(
             &format!("{unit} serves {socket}"),
@@ -538,7 +544,7 @@ fn session_daemons_run(agent: &mut Agent, session: &Session, kind: ShellKind) {
     );
     as_user(agent, session, "rachi notify dnd off --json");
 
-    for (unit, _) in SESSION_DAEMONS {
+    for (unit, _, _) in SESSION_DAEMONS {
         let (_, state) = user_manager(agent, session, &format!("is-active {unit}"));
         assert_eq!(state, "active", "{unit} did not stay up");
     }

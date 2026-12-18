@@ -259,7 +259,7 @@ jobs:
                 -p rachi-pkg-backend-flatpak -p rachi-pkg-backend-mise -p rachi-pkg-backend-oci \
                 -p rachi-niri-bridge
               cargo build --release --locked --manifest-path apps/agentctl/Cargo.toml -p agentctl
-              # The shell package goes in alone: its Quickshell and Qt come from the distribution's mirrors.
+              # The shell package goes in alone: its Quickshell and Qt come from the mirrors of the distribution.
               scripts/build-package.sh /tmp/target/release /tmp/packages rachi rachi-mod-wm-niri rachi-mod-shell-rachi
               scripts/adopt-fixtures.sh out/adopt --test-agent /tmp/target/release/rachi-testagent \
                 --packages /tmp/packages'
