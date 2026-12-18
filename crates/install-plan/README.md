@@ -13,7 +13,7 @@ parameters.
 | `Facts` | what was probed of the machine before planning: disk size, rotating or not, memory, firmware and its Secure Boot state, where the package repository is, the processor and display adapters (`hwprobe::Hardware`) |
 | `hardware_packages(hardware)` | the packages the `hwdrivers` step installs: microcode of the processor's maker, the Vulkan driver of an Intel or AMD adapter; nothing yet for NVIDIA |
 | `swapfile_bytes(memory)` | the size of the file hibernation writes to: the memory, in whole mebibytes |
-| `target_packages(compositors, scheme)`, `repository_packages` | what goes on every machine that starts this way (the base list, each chosen compositor with its module package `rachi-mod-wm-<compositor>`, the session set), and the packages of every way of starting plus what any hardware may ask for: the live medium's repository is built from the second |
+| `target_packages(compositors, scheme)`, `repository_packages` | what goes on every machine that starts this way (the base list, each chosen compositor with its module package `rachi-mod-wm-<compositor>`, the shell module `rachi-mod-shell-rachi` (the installer has no shell question: the shell is the one implementation of its kind), the session set), and the packages of every way of starting plus what any hardware may ask for: the live medium's repository is built from the second |
 | `InstallPlan`, `Step` | the list and its entries; serialisable, so a plan can be shown, stored and compared. `InstallPlan::scheme` says which firmware it was made for |
 
 ## UEFI and BIOS

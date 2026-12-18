@@ -114,6 +114,7 @@ expression: "plan(&config(), &facts()).unwrap()"
           "rachi",
           "niri",
           "rachi-mod-wm-niri",
+          "rachi-mod-shell-rachi",
           "xwayland-satellite",
           "greetd",
           "greetd-tuigreet",

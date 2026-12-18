@@ -72,6 +72,10 @@ expect "adopt puts the niri module package beside niri" \
     grep -qxF 'rachi-mod-wm-niri' distributions/arch/adopt/packages.txt
 expect "the installer puts the module package of each chosen compositor on the disk" \
     grep -qF 'rachi-mod-wm-{compositor}' crates/install-plan/src/plan.rs
+expect "adopt puts the shell module package on the machine" \
+    grep -qxF 'rachi-mod-shell-rachi' distributions/arch/adopt/packages.txt
+expect "the installer puts the shell module package on the disk" \
+    grep -qF '"rachi-mod-shell-rachi"' crates/install-plan/src/plan.rs
 for package in rachi rachi-mod-wm-niri rachi-mod-shell-rachi; do
     expect "the package $package has a PKGBUILD and a README" \
         test -f "distributions/arch/packaging/$package/PKGBUILD" -a -f "distributions/arch/packaging/$package/README.md"

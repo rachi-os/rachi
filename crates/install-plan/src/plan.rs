@@ -117,6 +117,10 @@ const BASE_PACKAGES: &[&str] = &[
 const CAPABILITY_PACKAGES: &[(&str, Cap)] =
     &[("sbctl", boot::SECUREBOOT), ("systemd-ukify", boot::UKI)];
 
+/// The shell is the only implementation of the `shell` kind before v1.0 and
+/// the installer has no question about it, so every desktop gets its module.
+const SHELL_MODULE_PACKAGE: &str = "rachi-mod-shell-rachi";
+
 /// The stand-ins of the session, the same ones as on the live medium.
 const SESSION_PACKAGES: &[&str] = &[
     "xwayland-satellite",
@@ -220,6 +224,7 @@ fn packages_with(compositors: &[String], wanted: impl Fn(&str) -> bool) -> Vec<S
         packages.push(compositor.clone());
         packages.push(format!("rachi-mod-wm-{compositor}"));
     }
+    packages.push(SHELL_MODULE_PACKAGE.to_owned());
     packages.extend(owned(SESSION_PACKAGES));
     packages
 }
@@ -1243,6 +1248,18 @@ admin = true
         assert!(offered.iter().any(|name| name == "rachi-mod-wm-niri"));
         let everything = every_target_package(&["niri".to_owned()]);
         assert!(everything.iter().any(|name| name == "rachi-mod-wm-niri"));
+    }
+
+    #[test]
+    fn the_shell_module_package_is_installed_with_the_desktop() {
+        let offered = target_packages(&["niri".to_owned()], BootScheme::Uefi);
+        assert!(offered.iter().any(|name| name == "rachi-mod-shell-rachi"));
+        let everything = every_target_package(&["niri".to_owned()]);
+        assert!(
+            everything
+                .iter()
+                .any(|name| name == "rachi-mod-shell-rachi")
+        );
     }
 
     #[test]

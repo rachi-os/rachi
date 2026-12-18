@@ -5,6 +5,7 @@
 rachi
 niri
 rachi-mod-wm-niri
+rachi-mod-shell-rachi
 xwayland-satellite
 fuzzel
 mako

@@ -56,3 +56,7 @@ The manifest declares one capability, `shell.lock`: a shell module without it is
 `scripts/tests/packaging-test.sh` checks the package's lines and what `apps/rachi-shell` would put in it; the VM
 scenario `shell_packages_present` checks the installed files on the live image, `shell_none_boots_to_session` the
 state without a shell and `shell_rachi_boots_to_session` the two steps above.
+
+## Where it is installed
+
+The live image, the installed system (`install-plan` adds `rachi-mod-shell-rachi` to every desktop installation, since the installer has no shell question and this is the one implementation of the `shell` kind; the package comes from the offline repository that `scripts/iso-build.sh` fills with every own package) and an adopted one (`distributions/arch/adopt/packages.txt`).
