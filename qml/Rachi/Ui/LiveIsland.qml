@@ -55,6 +55,9 @@ Item {
     readonly property var order: known ? registry.order : []
     readonly property var entry: known && section !== "" && registry.entries[section] !== undefined ? registry.entries[section] : null
     readonly property string heading: entry !== null ? entry.name : accessibleName
+    // A section the shell opens itself has no close button in the header: its cards carry their own close,
+    // and Escape or a click outside still closes the island.
+    readonly property bool closable: entry === null || entry.hidden !== true
     readonly property bool effects: Theme.ui.effects === "full"
     readonly property bool animated: Theme.ui.motion === "normal" && Theme.ui.effects !== "none"
     readonly property bool moving: motion.running
@@ -173,8 +176,14 @@ Item {
     }
 
     function aim() {
-        close.forceActiveFocus()
+        if (closable)
+            close.forceActiveFocus()
+        else
+            body.forceActiveFocus()
     }
+
+    // The focus leaves a close button that goes away with the section.
+    onClosableChanged: if (opened) aim()
 
     // Another section of this island: the content is swapped in place, the island stays open.
     function choose(wanted) {
@@ -276,8 +285,8 @@ Item {
                 objectName: "title"
                 anchors.left: parent.left
                 anchors.leftMargin: Theme.component.island.padding
-                anchors.right: close.left
-                anchors.rightMargin: Theme.space.m
+                anchors.right: island.closable ? close.left : parent.right
+                anchors.rightMargin: island.closable ? Theme.space.m : Theme.component.island.padding
                 height: Theme.component.island.buttonSize
                 verticalAlignment: Text.AlignVCenter
                 horizontalAlignment: Text.AlignLeft
@@ -296,6 +305,7 @@ Item {
                 property string accessibleName: I18n.t("island-close")
 
                 objectName: "close"
+                visible: island.closable
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.component.island.padding - Theme.space.s
                 y: (Theme.component.island.buttonSize - height) >> 1

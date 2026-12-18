@@ -88,7 +88,8 @@ Rules every module follows (`BarEntry` is their base):
 - An island that opens (D-007: agent limits, centre, end) is a button with an accessible name
   (`bar-island-*-name`); a press or Return/Space on it is reported by `BarPanel.islandPressed`, and
   `BarOnOutput` opens the section it names in a `Rachi.Ui.LiveIsland` on an island surface of that output, in
-  the island's place. One island is open per output; it closes by its close button, Escape, a second press
+  the island's place. One island is open per output; it closes by its close button (a section the shell opens itself,
+  `hidden`, has none: its cards carry their own close), Escape, a second press
   on its island, a press on the bar beside it, a press on a window (its surface loses the keyboard), a
   change of the look, and with its output. Escape and the press on a window work once the island has the
   keyboard, which the compositor gives at the first press inside it, not when it opens. The sections come from an `IslandSections` registry

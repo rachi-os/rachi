@@ -147,6 +147,22 @@ TestCase {
         verify(findChild(island, "button-music") === null)
     }
 
+    function test_a_hidden_section_has_no_close_button_and_escape_still_closes_it() {
+        island.registry = shown
+        verify(island.show("alert"))
+        verify(!findChild(island, "close").visible, "its cards have their own close")
+        const title = findChild(island, "title")
+        compare(title.x + title.width, island.surface.width - Theme.component.island.padding)
+        verify(island.surface.activeFocus)
+        keyClick(Qt.Key_Escape)
+        compare(island.progress, 0)
+        verify(island.show("music"))
+        verify(findChild(island, "close").visible)
+        verify(findChild(island, "close").activeFocus)
+        island.choose("alert")
+        verify(island.surface.activeFocus, "the focus leaves the close button that went away")
+    }
+
     function test_closed_it_is_the_rectangle_of_the_island_and_draws_nothing() {
         compare(island.progress, 0)
         compare(body(), Qt.rect(900, 8, 120, 32))
