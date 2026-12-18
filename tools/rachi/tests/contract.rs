@@ -866,6 +866,8 @@ const TABLE: &[Row] = &[
         .without_daemon(),
     refuses("summon", 2, "input.invalid").with(&["nothing.here"]),
     refuses("summon", 2, "input.invalid"),
+    gives("sys watch", 0).with(&["--count", "1", "--interval-ms", "10"]),
+    refuses("sys watch", 2, "input.invalid").with(&["--interval-ms", "soon"]),
     gives("notify list", 0),
     refuses("notify list", 1, "internal.error").without_daemon(),
     refuses("notify list", 2, "input.invalid").with(&["everything"]),

@@ -1116,6 +1116,7 @@ dependencies = [
  "rachi-snapboot-core",
  "rachi-state",
  "rachi-summon",
+ "rachi-sysmon-core",
  "rachi-theme",
  "rachi-tx",
  "rachi-wallpaper",
@@ -1743,6 +1744,15 @@ dependencies = [
  "rachi-agent",
  "rachi-wm",
  "tempfile",
+]
+
+[[package]]
+name = "rachi-sysmon-core"
+version = "0.0.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

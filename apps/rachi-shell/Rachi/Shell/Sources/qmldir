@@ -12,3 +12,4 @@ NetworkSource 1.0 NetworkSource.qml
 BluetoothSource 1.0 BluetoothSource.qml
 NotifySource 1.0 NotifySource.qml
 ProgramsSource 1.0 ProgramsSource.qml
+SystemSource 1.0 SystemSource.qml

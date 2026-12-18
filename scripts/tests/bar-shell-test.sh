@@ -385,9 +385,75 @@ picture island-agents-light HEADLESS-1
 stop_input
 stop_shell
 
+# The section "system" is the third of the end island (05.12). Its readings come from `rachi sys watch`, which
+# the real source of the shell runs only while the section is open: no such process before the island opens,
+# none while another section of the island shows, one while "system" shows, none after a swap to another
+# section, after the island closes and after the shell ends. `rachi` is a command of this test that prints
+# one fixed line five times a second while somebody reads it; only its processes are counted, by its path.
+cat > "$work/bin/rachi" << 'RACHI'
+#!/bin/sh
+[ "$1 $2" = "sys watch" ] || exit 2
+while echo '{"load":12.4,"memory":{"used":10093173760,"total":34359738368},"temperature":47.3,"network":{"down":2000000,"up":202010}}'; do
+    sleep 0.2
+done
+RACHI
+chmod +x "$work/bin/rachi"
+watching() {
+    pgrep -f "^/bin/sh $work/bin/rachi sys watch" | wc -l
+}
+watching_is() {
+    [ "$(watching)" = "$1" ]
+}
+system_said() {
+    grep 'PROBE system' "$work/shell.log" | sed 's/.*PROBE system //' | tr '\n' ' '
+}
+system_case() {
+    local name=$1
+    shift
+    start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer "$@"
+    until_holds 100 rects_are "$kept"
+    start_input
+    pause 0.5
+    expect "$name: nothing reads the machine before the island opens" "$(watching)" 0
+    act press 1100 24
+    until_lines open 1
+    pause 0.3
+    expect "$name: nor while the controls show" "$(island_last 'section HEADLESS-1') $(watching)" "section HEADLESS-1 controls 0"
+    act press 838 182
+    until_holds 50 sh -c "grep -q 'PROBE section HEADLESS-1 system' '$work/shell.log'"
+    until_holds 50 sh -c "grep -q 'PROBE system known' '$work/shell.log'"
+    pause 0.5
+    expect "$name: the third round button opens the system in place" "$(island_last 'section HEADLESS-1') $(island_last 'island HEADLESS-1')" "section HEADLESS-1 system island HEADLESS-1 open 400x198 at 872,8"
+    expect "$name: one command reads the machine while it shows" "$(watching)" 1
+    expect "$name: and its line is what the source holds" "$(system_said)" "known 12.4 10093173760 47.3 2202010 "
+    picture "$name" HEADLESS-1
+    act press 838 74
+    until_holds 50 sh -c "grep 'PROBE section HEADLESS-1' '$work/shell.log' | tail -1 | grep -q controls"
+    until_holds 30 watching_is 0
+    expect "$name: a swap to another section stops the command" "$(watching) $(system_said | awk '{ print $NF }')" "0 forgotten"
+    act press 838 182
+    until_holds 50 watching_is 1
+    expect "$name: opened again it runs again" "$(watching)" 1
+    act press 450 24
+    until_lines closed 2
+    until_holds 30 watching_is 0
+    expect "$name: a closed island leaves no command" "$(watching)" 0
+    act press 1100 24
+    until_lines open 2
+    act press 838 182
+    until_holds 50 watching_is 1
+    expect "$name: no error of QML" "$(qml_errors)" ""
+    stop_input
+    stop_shell
+    until_holds 30 watching_is 0
+    expect "$name: a shell that ends with the section open leaves none either" "$(watching)" 0
+}
+system_case island-system
+system_case island-system-light RACHI_PROBE_THEME="$work/theme-light.json" RACHI_PROBE_WINDOW="#e8e8e8"
+
 # The end island with nothing to show is not on the bar, and the centre holds its sections (D-007): a press on
 # the central island opens its own section, and its round buttons, in a column at its start side, lead to
-# the controls and to the sound of programs, then to its own, each in place.
+# the controls, to the sound of programs and to the system, then to its own, each in place.
 start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer \
     RACHI_PROBE_BREAK=microphone,layout,network,volume,battery
 until_holds 100 sh -c "[ \"\$(grep -c 'PROBE bar HEADLESS-[12] ' '$work/shell.log')\" -ge 2 ]"
@@ -413,9 +479,16 @@ pause 0.3
 expect "centre: the second one to the sound of programs, in place" "$(section_last) $(island_lines closed) $(island_last 'island HEADLESS-1' | sed 's/open [0-9x]* //')" "volume 1 island HEADLESS-1 at 360,8"
 picture island-centre-volume HEADLESS-1
 act press 326 182
-until_section timer
+until_section system
+until_holds 50 watching_is 1
 pause 0.3
-expect "centre: its own timer stands below them in the column" "$(section_last) $(island_lines closed)" "timer 1"
+expect "centre: the third to the system, and its command runs here too" "$(section_last) $(island_lines closed) $(watching)" "system 1 1"
+picture island-centre-system HEADLESS-1
+act press 326 236
+until_section timer
+until_holds 30 watching_is 0
+pause 0.3
+expect "centre: its own timer stands below them in the column, and the command is gone" "$(section_last) $(island_lines closed) $(watching)" "timer 1 0"
 picture island-timer HEADLESS-1
 # The button of music stands under the middle of the island, whatever its height is now.
 under() {
@@ -431,7 +504,7 @@ expect "centre: the button in the middle asks the player to pause" "$(asked)" "m
 picture island-music-paused HEADLESS-1
 # The timer is started in its section and goes on with the island closed: the resting face of the centre
 # shows what is left, and no longer what played.
-act press 326 182
+act press 326 236
 until_section timer
 pause 0.3
 act press 866 67
@@ -560,7 +633,7 @@ until_holds 150 rects_are "$kept"
 pause 0.5
 start_input
 expect "shell.qml: every source could be made" "$(grep 'is left out' "$work/shell.log" | cut -c1-300)" ""
-expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume, music, timer, agents$' "$work/shell.log")" 1
+expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume, music, timer, agents, system$' "$work/shell.log")" 1
 expect "shell.qml: the bars are asked for and counted" "$(grep -c 'get_layer_surface(.*"rachi-bar"' "$work/shell.log") $(island_surfaces)" "2 0"
 act press 640 24
 until_holds 50 island_surfaces_are 1

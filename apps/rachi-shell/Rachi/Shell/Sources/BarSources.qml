@@ -2,8 +2,8 @@ import QtQml
 import Rachi.Shell.Bar
 
 // The sources of the bar, one per kind of data, in the shape `ShellBar` reads (`desktop`, `clock`, `layout`,
-// `battery`, `network`, `volume`, `microphone`, `media`, `agents`), and the two only the sections of the islands
-// read (`bluetooth`, `programs`). Each source is a file of its own and is
+// `battery`, `network`, `volume`, `microphone`, `media`, `agents`), and the ones only the sections of the islands
+// read (`bluetooth`, `programs`, and `system`, which runs its command only while its section is open). Each source is a file of its own and is
 // made by name: one that cannot be made (a service module of Quickshell is not installed, a mistake in the
 // file) is said once and left out, so its module has nothing to show and the rest of the bar is drawn.
 // `sockets` are the sockets of the daemons, as `BarSettings` got them; a source without its socket waits.
@@ -45,5 +45,6 @@ QtObject {
     // Read by the sections of the islands, not by the bar.
     property var bluetooth: make("BluetoothSource.qml")
     property var programs: make("ProgramsSource.qml")
+    property var system: make("SystemSource.qml")
     property var notify: path(make("NotifySource.qml"), "notify")
 }

@@ -256,6 +256,58 @@ impl SystemPaths {
         self.root.join("sys/class/power_supply")
     }
 
+    /// The time the processors spent since the start, by kind.
+    pub fn processor_times(&self) -> PathBuf {
+        self.root.join("proc/stat")
+    }
+
+    /// The kernel's account of the memory.
+    pub fn memory_info(&self) -> PathBuf {
+        self.root.join("proc/meminfo")
+    }
+
+    /// The bytes every network interface moved since the start.
+    pub fn network_counters(&self) -> PathBuf {
+        self.root.join("proc/net/dev")
+    }
+
+    /// The network interfaces, one directory each.
+    pub fn network_interfaces_dir(&self) -> PathBuf {
+        self.root.join("sys/class/net")
+    }
+
+    /// What says that the interface `name` is a device, not a bridge or a tunnel.
+    pub fn network_device(&self, name: &str) -> PathBuf {
+        self.network_interfaces_dir().join(name).join("device")
+    }
+
+    /// The chips that measure the hardware, one directory each (`hwmon0`, ...).
+    pub fn hardware_monitors_dir(&self) -> PathBuf {
+        self.root.join("sys/class/hwmon")
+    }
+
+    /// The name of the chip `monitor` (`coretemp`, `k10temp`, `nvme`, ...).
+    pub fn hardware_monitor_name(&self, monitor: &str) -> PathBuf {
+        self.hardware_monitors_dir().join(monitor).join("name")
+    }
+
+    /// The first temperature of the chip `monitor`, in thousandths of a degree.
+    pub fn hardware_monitor_temperature(&self, monitor: &str) -> PathBuf {
+        self.hardware_monitors_dir()
+            .join(monitor)
+            .join("temp1_input")
+    }
+
+    /// The thermal zones and cooling devices, one directory each.
+    pub fn thermal_dir(&self) -> PathBuf {
+        self.root.join("sys/class/thermal")
+    }
+
+    /// The temperature of the thermal zone `zone` (`thermal_zone0`, ...), in thousandths of a degree.
+    pub fn thermal_zone_temperature(&self, zone: &str) -> PathBuf {
+        self.thermal_dir().join(zone).join("temp")
+    }
+
     /// The power profile the firmware runs in (`low-power`, `balanced`, `performance`).
     pub fn platform_profile(&self) -> PathBuf {
         self.root.join("sys/firmware/acpi/platform_profile")

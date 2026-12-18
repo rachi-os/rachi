@@ -23,6 +23,8 @@ MusicBars 1.0 MusicBars.qml
 TimerSection 1.0 TimerSection.qml
 MusicSection 1.0 MusicSection.qml
 AgentsSection 1.0 AgentsSection.qml
+SystemReadings 1.0 SystemReadings.qml
+SystemSection 1.0 SystemSection.qml
 IslandEvents 1.0 IslandEvents.qml
 ShellEvents 1.0 ShellEvents.qml
 EventModule 1.0 EventModule.qml

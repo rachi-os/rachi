@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Rachi.Shell.Bar
 import Rachi.Shell.I18n
+import Rachi.Shell.Sources
 import Rachi.Shell.Surfaces
 import Rachi.Shell.Theme
 import Rachi.Ui
@@ -19,7 +20,8 @@ import Rachi.Ui
 // a second after the bars stand (`volume`: the volume is turned up; `charging`: the charger is plugged in;
 // `low`: the battery falls to 15 %; `timer`: a countdown ends; `device`: the
 // headphones "Buds" with 80 % of charge are connected), all at the same moment, and a PROBE line says
-// each event the central island of an output shows and when it shows none again. Run by scripts/tests/bar-shell-test.sh in a headless compositor.
+// each event the central island of an output shows and when it shows none again. The readings of the machine
+// are the one source that is real (`SystemSource`). Run by scripts/tests/bar-shell-test.sh in a headless compositor.
 ShellRoot {
     id: root
 
@@ -95,6 +97,15 @@ ShellRoot {
         property var programs: root.kept("programs", programsData)
         property var notify: root.kept("notify", notifyData)
         property var timer: root.kept("timer", timerData)
+        property var system: root.kept("system", systemData)
+    }
+
+    // The real source of the readings of the machine: it runs `rachi sys watch --json`, which is whatever
+    // the script put first in PATH, and only while a section "system" is open. A PROBE line says the first
+    // line it took and when it forgot the readings.
+    SystemSource {
+        id: systemData
+        onKnownChanged: console.log("PROBE system " + (known ? "known " + load + " " + memoryUsed + " " + temperature + " " + (down + up) : "forgotten"))
     }
 
     Countdown {

@@ -8,7 +8,7 @@ this directory is QML.
 |---|---|
 | `shell.qml` | the entry: the hosts, the sources of the bar, one bar per output (see "The bar"), and one empty layer-shell surface per output (background layer, transparent, empty input region) |
 | `Rachi/Shell/Bar/` | the module `Rachi.Shell.Bar`: the bar and its modules, plain QtQuick over `Rachi.Ui`; see "The bar" |
-| `Rachi/Shell/Sources/` | the module `Rachi.Shell.Sources`: where the modules get their data; `BarSettings.qml` is a host adapter (in `HOST_ADAPTERS`): runs `rachi bar show`; see "The sources" |
+| `Rachi/Shell/Sources/` | the module `Rachi.Shell.Sources`: where the modules get their data; `BarSettings.qml` is a host adapter (in `HOST_ADAPTERS`): runs `rachi bar show`; `SystemSource.qml` is another: runs `rachi sys watch` while the section "system" is open; see "The sources" |
 | `Rachi/Shell/Ipc/IpcClient.qml` | the module `Rachi.Shell.Ipc`, a host adapter (in `HOST_ADAPTERS` of `rachi-dev qml-lint`): one Quickshell `Socket` to a `rachi-ipc` daemon |
 | `shell.qml` also holds one `PluginHost` | see "The plugin host" |
 | `Rachi/Shell/Plugins/PluginHost.qml` | the module `Rachi.Shell.Plugins`, a host adapter (in `HOST_ADAPTERS`): runs `rachi plugin loads`, watches `revision.json`, loads the QML it names |
@@ -66,7 +66,7 @@ Rules every module follows (`BarEntry` is their base):
   change of the look, and with its output. Escape and the press on a window work once the island has the
   keyboard, which the compositor gives at the first press inside it, not when it opens. The sections come from an `IslandSections` registry
   (`register(id, name, icon, home, content)`; `home` is the island a section belongs to). `ShellSections` is
-  the registry of `shell.qml`: `controls` and `volume`, at home in the end island, `agents`, at home in the agents island, and `music` and `timer`,
+  the registry of `shell.qml`: `controls`, `volume` and `system`, at home in the end island, `agents`, at home in the agents island, and `music` and `timer`,
   at home in the centre, all over the sources of the bar. An island opens the section its press names, or the first one at home in it; while the home island
   of a section is not on the bar (it has nothing to show), the central island opens it instead. An open side
   island with several sections has their round buttons in a column beside it, and the centre has them at its
@@ -130,10 +130,19 @@ Rules every module follows (`BarEntry` is their base):
   island changes. Do not disturb is switched by `rachi-notifyd`, whose unit (`rachi-notifyd.service` of the
   package `rachi`) nothing enables yet: until a user starts it, that switch is not there. Not there, because the shell has no source or no program for
   them yet: the night light (`rachi nightlight` is not written), a screenshot (`rachi-capture` is not
-  written), the settings (`rachi-hub` is not written), the brightness (nothing reads or sets a backlight),
-  and the whole section `system` (processor, memory, temperature, network rate: nothing reads them; QML may
-  hold no system path, so it needs a command of `rachi` or a source in Rust, polled only while the section
-  is open).
+  written), the settings (`rachi-hub` is not written), the brightness (nothing reads or sets a backlight).
+- The section "system" of the end island (D-007, spec 05.12), its third round button. `SystemSection`: four
+  cards, two in a row, each a label and a value: the load of the processors in percent, the memory in use of
+  the total, the temperature, and the rate of the network (received and sent together) in the unit of its
+  size; the numbers are written as the language writes them. A reading that is not known is a dash, and so is
+  every one before the first line came, so the island keeps its size. The readings are lines of
+  [`rachi sys watch --json`](../../tools/rachi/README.md), which `SystemSource` runs only while a section
+  "system" is there (it counts itself in `watchers`); with the last one gone the command is stopped and the
+  readings are forgotten. No daemon counts them and at rest the shell runs nothing and keeps no timer for
+  them. `SystemReadings` (in `Rachi.Shell.Bar`) is the part without the process: it takes a line and holds
+  the readings. The section shows and has no control. Left out: a card opens nothing (the mockup gives the
+  cards no action), nothing of it is on the bar itself (that would need the command running at rest), and the
+  memory is the kernel's total, which is a little less than what is installed.
   The workspaces keep their own presses.
 - Colours are roles of `BarInks`, which `ShellBar` holds once and hands to every module; no module names a
   colour of the theme.
@@ -168,8 +177,10 @@ left out with one line in the log, and the others work. Each has `available` and
 | `NetworkSource` | Quickshell `Networking` (NetworkManager): the connection, the Wi-Fi devices, whether Wi-Fi is on; `setWifi(on)` switches it | signals of NetworkManager |
 | `BluetoothSource` | Quickshell `Bluetooth` (bluez), the default adapter; `set(on)` switches it. `connected` counts its connected devices and `joined(name, kind, charge)` says each one that becomes connected (a watcher per device, armed once the device's first reading has settled, so nothing is said at start). Read by the sections and by the events of the island | signals of bluez |
 | `ProgramsSource` | Quickshell `Pipewire`: the playback streams, by program; `set(percent)` on a stream. Read by the sections only | events of PipeWire |
+| `SystemSource` | the command `rachi sys watch --json` (a host adapter, `Process` of Quickshell): the load, the memory, the temperature and the network rate of the machine. Read by the section "system" only | a line a second from the command, which runs only while the section is open; nothing at rest |
 
-Nothing is polled but the position of a playing track while its section is open. The other repeated action is the adapter's reconnection to a daemon that is not there (see "The
+Nothing is polled but the position of a playing track while its section is open, and the readings of the
+machine, by their command, while the section "system" is open. The other repeated action is the adapter's reconnection to a daemon that is not there (see "The
 adapter"). The paths of the four sockets come from `rachi bar show` (`sources`), so no path is written in QML;
 a socket it does not name (no session, no such daemon) leaves that source unavailable.
 
@@ -258,6 +269,13 @@ The section "agents" is in `qml/tests/tst_shell_agents.qml` (cards, rows, the ti
 source; `crates/rachi-ipc/tests/shell_adapter.rs` checks that the real source keeps every account and limit a
 `rachi-ipc` server gives as `agentctl.status`; `bar-shell-test.sh` opens it by a press on the agents island, over the
 dark and the light theme.
+
+The section "system" is in `qml/tests/tst_shell_system.qml` (a line taken, nonsense, the cards in two languages,
+the dashes, the count of watchers, the readings forgotten) over `SystemReadings`, without a process;
+`tools/rachi/tests/sys.rs` proves the command over a tree of fixtures; `bar-shell-test.sh` runs the real
+`SystemSource` with a stand-in `rachi` and counts its processes: none before the island opens, none while another
+section shows, one while "system" shows, none after a swap, after the island closes and after the shell ends,
+over the dark and the light theme and from the central island.
 
 The events of the island are in `qml/tests/tst_shell_events.qml` (the queue, what each source raises, the face) and,
 on the bar, in `tst_shell_bar.qml`; `bar-shell-test.sh` shows two that happen at the same moment one after the other

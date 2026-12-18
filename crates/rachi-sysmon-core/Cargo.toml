@@ -1,0 +1,18 @@
+[package]
+name = "rachi-sysmon-core"
+description = "The readings of the machine the shell shows: load, memory, temperature and network rate, counted from the text of the kernel's files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+schemars = "1.2.3"
+serde = { version = "1.0.229", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1.0.154"

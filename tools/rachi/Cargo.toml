@@ -36,6 +36,7 @@ rachi-osd-core = { workspace = true }
 rachi-input-core = { workspace = true }
 rachi-xkb = { workspace = true }
 rachi-summon = { workspace = true }
+rachi-sysmon-core = { workspace = true }
 rachi-theme = { workspace = true }
 rachi-i18n = { workspace = true }
 base64 = "0.23.1"

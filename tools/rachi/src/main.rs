@@ -22,6 +22,7 @@ mod sandbox;
 mod snap;
 mod state;
 mod summon;
+mod sys;
 mod system_change;
 mod theme;
 mod tx;
@@ -218,6 +219,11 @@ enum Command {
         #[command(subcommand)]
         command: bar::Command,
     },
+    /// The readings of the machine: load, memory, temperature, network rate
+    Sys {
+        #[command(subcommand)]
+        command: sys::Command,
+    },
     /// The plugins of the shell: install, update, rollback, uninstall, new, list, validate, enable, disable
     Plugin {
         #[command(subcommand)]
@@ -282,6 +288,7 @@ enum SchemaName {
     Kbd,
     Ui,
     Bar,
+    Sys,
     Theme,
     I18n,
     Locale,
@@ -312,6 +319,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Kbd => kbd::schema(),
         SchemaName::Ui => ui::schema(),
         SchemaName::Bar => bar::schema(),
+        SchemaName::Sys => sys::schema(),
         SchemaName::Theme => theme::schema(),
         SchemaName::I18n => i18n::schema(),
         SchemaName::Locale => locale::schema(),
@@ -344,6 +352,7 @@ fn main() -> ExitCode {
         Command::Osd { command } => emit(osd::run(command, &environment), json),
         Command::Ui { command } => emit(ui::run(command, &environment), json),
         Command::Bar { command } => emit(bar::run(command, &environment), json),
+        Command::Sys { command } => sys::run(command, &environment, json),
         Command::Plugin { command } => emit(plugin::run(command, &environment), json),
         Command::Theme { command } => emit(theme::run(command, &environment), json),
         Command::I18n { command } => emit(i18n::run(command, &environment), json),
