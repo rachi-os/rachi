@@ -57,6 +57,11 @@
 //! `wl_pointer` it was sent), the bar started again with `WAYLAND_DEBUG` and
 //! pressed, and a picture of the output.
 //!
+//! `notifications_end_to_end` (D-008): a real `notify-send` to `rachi-notifyd`, the centre of the shell
+//! (an event on its face, a card with an action pressed by the machine's pointer, where the shell's journal
+//! says it is), do not disturb, and the binds of the session for notifications pressed on the machine's
+//! keyboard. One output, no `rachi-wmd`.
+//!
 //! How the second output is made: QEMU's video card gets `max_outputs=2`, so
 //! the guest's kernel has a second connector. The off-screen display of the
 //! harness plugs a monitor into the first only, so the scenario forces the
@@ -548,6 +553,412 @@ fn session_daemons_run(agent: &mut Agent, session: &Session, kind: ShellKind) {
         let (_, state) = user_manager(agent, session, &format!("is-active {unit}"));
         assert_eq!(state, "active", "{unit} did not stay up");
     }
+}
+
+/// The program name the notification scenario sends with, and the summaries of what it sends: each its own,
+/// so the journal of the shell and `rachi notify list` tell them apart.
+const SENDER: &str = "vmtest";
+const ON_THE_FACE: &str = "vmtest-face";
+const ASKING: &str = "vmtest-asking";
+const HELD: &str = "vmtest-held";
+const URGENT: &str = "vmtest-urgent";
+const PILED: [&str; 2] = ["vmtest-piled-1", "vmtest-piled-2"];
+/// The key of the action of [`ASKING`]; `notify-send` prints it when it is invoked.
+const ANSWER: &str = "answer";
+/// Where `notify-send` of a notification with an action writes, in the guest: its id, then the key invoked.
+const SENT_TO: &str = "/tmp/rachi-notify";
+/// How long the centre shows a card with actions (D-008); the scenario outlasts it under the pointer.
+const CARD_STAYS: Duration = Duration::from_secs(6);
+/// The binds of the session for notifications (`dotfiles/apps/niri/base.kdl`), as keys of the machine.
+const DISMISS_LAST: &[&str] = &["meta_l", "alt", "comma"];
+const DISMISS_ALL: &[&str] = &["meta_l", "shift", "comma"];
+const TOGGLE_DND: &[&str] = &["meta_l", "ctrl", "alt", "comma"];
+
+/// The start of a command of the session user that speaks to its session bus, as a program of the session does.
+fn on_the_bus(session: &Session) -> String {
+    format!(
+        "{} DBUS_SESSION_BUS_ADDRESS=unix:path={}/bus",
+        session.as_user(),
+        session.runtime_dir
+    )
+}
+
+/// `notify-send` of libnotify, the way a program sends: its id.
+fn notify_send(agent: &mut Agent, session: &Session, arguments: &str) -> u32 {
+    let script = format!(
+        "{} notify-send --print-id --app-name={SENDER} {arguments} 2>&1",
+        on_the_bus(session)
+    );
+    let (code, said) = shell(agent, &script, LIMIT);
+    assert_eq!(code, Some(0), "notify-send {arguments} failed:\n{said}");
+    said.lines()
+        .find_map(|line| line.trim().parse().ok())
+        .unwrap_or_else(|| panic!("notify-send printed no id: {said}"))
+}
+
+/// `notify-send` of a notification with actions, left waiting for an answer as it does; its id. What it
+/// prints goes to [`SENT_TO`]`-<summary>`.
+fn notify_send_waiting(agent: &mut Agent, session: &Session, summary: &str, action: &str) -> u32 {
+    let file = format!("{SENT_TO}-{summary}");
+    ask(
+        agent,
+        &format!(
+            "{} setsid notify-send --print-id --app-name={SENDER} --action={action}=Answer \
+             {summary} 'press Answer' </dev/null >{file} 2>&1 &",
+            on_the_bus(session)
+        ),
+    );
+    let printed = wait_until(
+        &format!("notify-send of {summary} prints its id"),
+        || ask(agent, &format!("cat {file}; true")),
+        |printed| {
+            printed
+                .lines()
+                .next()
+                .is_some_and(|id| id.parse::<u32>().is_ok())
+        },
+    );
+    printed
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .parse()
+        .unwrap_or_default()
+}
+
+/// Whether a `notify-send` that waits for an answer still runs.
+fn still_waiting(agent: &mut Agent, summary: &str) -> bool {
+    ask(
+        agent,
+        &format!("pgrep -f '[n]otify-send.* {summary} ' >/dev/null && echo yes; true"),
+    ) == "yes"
+}
+
+/// The lines of the shell's journal that match `pattern` (extended).
+fn shell_lines(agent: &mut Agent, pattern: &str) -> Vec<String> {
+    let script = format!(
+        "journalctl -b --no-pager -o cat _SYSTEMD_USER_UNIT={SHELL_UNIT} | grep -E '{pattern}'; true"
+    );
+    shell(agent, &script, LIMIT)
+        .1
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Waits for the shell to say a line that matches `pattern`; panics with what it said when it does not.
+fn wait_for_the_shell(agent: &mut Agent, what: &str, pattern: &str) -> String {
+    let started = Instant::now();
+    loop {
+        if let Some(line) = shell_lines(agent, pattern).pop() {
+            println!("== {what}: the shell said `{line}`");
+            return line;
+        }
+        if started.elapsed() >= LIMIT {
+            println!("== the shell said:\n{}", shell_said(agent));
+            panic!("{what}: the shell did not say /{pattern}/ within {LIMIT:?}");
+        }
+        sleep(Duration::from_millis(300));
+    }
+}
+
+/// A point of an output, across and down.
+type Point = (f64, f64);
+
+/// A point of the shell's line `x,y`.
+fn point_of(words: &str) -> Point {
+    let (across, down) = words
+        .split_once(',')
+        .unwrap_or_else(|| panic!("no point: {words}"));
+    let number = |part: &str| {
+        part.trim()
+            .parse::<f64>()
+            .unwrap_or_else(|_| panic!("no point: {words}"))
+    };
+    (number(across), number(down))
+}
+
+/// A card in the centre as `AlertSection` says it: `island: notification <id> is a card at x,y[, its action
+/// <key> at x,y]`, on the island's surface, which covers its output.
+struct Card {
+    /// A place on the card that answers nothing when pressed.
+    at: Point,
+    /// The key of its first action and where it is.
+    action: Option<(String, Point)>,
+}
+
+fn card_line(line: &str) -> Card {
+    let (_, rest) = line
+        .split_once(" is a card at ")
+        .unwrap_or_else(|| panic!("no card: {line}"));
+    match rest.split_once(", its action ") {
+        None => Card {
+            at: point_of(rest),
+            action: None,
+        },
+        Some((card, action)) => {
+            let (key, at) = action
+                .split_once(" at ")
+                .unwrap_or_else(|| panic!("no action: {line}"));
+            Card {
+                at: point_of(card),
+                action: Some((key.to_owned(), point_of(at))),
+            }
+        }
+    }
+}
+
+/// The line of `AlertSection`, read as the scenario reads it (no machine needed).
+#[test]
+fn a_card_line_gives_the_card_and_its_action() {
+    let card =
+        card_line("island: notification 7 is a card at 68,148, its action answer at 119,198");
+    assert_eq!(card.at, (68.0, 148.0));
+    assert_eq!(card.action, Some(("answer".to_owned(), (119.0, 198.0))));
+    let bare = card_line("island: notification 8 is a card at 600,40");
+    assert_eq!(bare.at, (600.0, 40.0));
+    assert_eq!(bare.action, None);
+}
+
+/// What `rachi notify list --json` says, without its envelope.
+fn notify_list(agent: &mut Agent, session: &Session) -> Value {
+    let listed = as_user(agent, session, "rachi notify list --json");
+    let listed: Value = serde_json::from_str(&listed)
+        .unwrap_or_else(|cause| panic!("`rachi notify list` printed no JSON ({cause}):\n{listed}"));
+    listed.get("data").cloned().unwrap_or(listed)
+}
+
+/// The active notification `id` in the list, if it is active.
+fn active(list: &Value, id: u32) -> Option<Value> {
+    list["active"]
+        .as_array()?
+        .iter()
+        .find(|entry| entry["id"] == id)
+        .cloned()
+}
+
+/// Why `id` closed, as the list has it among the recent ones.
+fn closed_because(list: &Value, id: u32) -> Option<String> {
+    list["recent"]
+        .as_array()?
+        .iter()
+        .find(|entry| entry["id"] == id)
+        .and_then(|entry| entry["reason"].as_str().map(str::to_owned))
+}
+
+/// Do not disturb as `rachi notify dnd --json` says it.
+fn dnd(agent: &mut Agent, session: &Session) -> bool {
+    let said = as_user(agent, session, "rachi notify dnd --json");
+    let said: Value = serde_json::from_str(&said).expect("`rachi notify dnd` answers with JSON");
+    said.get("data").unwrap_or(&said)["dnd"] == true
+}
+
+/// Presses a bind of the session on the machine's keyboard.
+fn press_bind(scenario: &mut Scenario, keys: &[&str]) {
+    println!("== the bind {}", keys.join("+"));
+    scenario.vm.press(keys).expect("the bind is pressed");
+}
+
+/// Notifications end to end in a live session with the shell (D-008, the placement through the centre, the
+/// default). A real `notify-send` of libnotify sends over the session bus to `rachi-notifyd`, and what the
+/// shell does is read from its journal: a notification without actions is an event on the face of the central
+/// island; one with an action opens the centre into its card, which says where it and its action are; the
+/// machine's pointer rests on the card (its time stops: it outlasts its 6 s), a picture is taken, and a press on
+/// the action is the key `notify-send` prints. Do not disturb, switched by its bind, holds a normal one (no
+/// event, held in the list) and lets a critical one open the centre. The binds dismiss the last one and all
+/// of them, which `rachi notify list` and the `notify-send` that waited both see, and switch do not disturb back.
+#[test]
+#[ignore = "needs a test image, QEMU and OVMF: scripts/vmtest-live.sh runs it"]
+fn notifications_end_to_end() {
+    let (mut scenario, mut agent) = live_machine_of("notifications_end_to_end", |spec| {
+        // The compositor needs a 3D card to draw on; the disk is not used.
+        spec.accelerated_3d = true;
+        spec.disk_gb = 1;
+    });
+    let session = wait_for_session(&mut agent);
+    let module = ShellKind::Rachi
+        .module()
+        .expect("the shell `rachi` is a module");
+    enable_shell(&mut agent, &session, module);
+    let outputs = compositor_outputs(&mut agent, &session);
+    wait_for_a_surface_on_each(&mut agent, &session, &outputs);
+    let output = outputs.first().expect("the session has an output").clone();
+    wait_until(
+        "rachi-notifyd serves its socket",
+        || {
+            ask(
+                &mut agent,
+                &format!(
+                    "test -S {}/rachi/notify.sock && echo yes; true",
+                    session.runtime_dir
+                ),
+            )
+        },
+        |served| served == "yes",
+    );
+    wait_for_the_shell(&mut agent, "the bar is up", &format!("bar: on {output} "));
+    assert!(
+        !dnd(&mut agent, &session),
+        "do not disturb is on before the scenario"
+    );
+    let mut presses = Presses {
+        places: places(&mut agent, &session),
+        scenario: &mut scenario,
+        central: BTreeSet::new(),
+        down: BTreeMap::new(),
+    };
+
+    // Without actions: an event on the face of the central island, not a card.
+    let face = notify_send(
+        &mut agent,
+        &session,
+        &format!("{ON_THE_FACE} 'a line of text'"),
+    );
+    wait_for_the_shell(
+        &mut agent,
+        "a notification without actions",
+        &format!("island: the event notification-{face} is shown$"),
+    );
+    let list = notify_list(&mut agent, &session);
+    assert!(
+        active(&list, face).is_some() || closed_because(&list, face).is_some(),
+        "the notification on the face is not in the list:\n{list:#}"
+    );
+
+    // With an action: the centre opens into its card; the pointer rests on it, the action answers.
+    let asking = notify_send_waiting(&mut agent, &session, ASKING, ANSWER);
+    let line = wait_for_the_shell(
+        &mut agent,
+        "a notification with an action",
+        &format!("island: notification {asking} is a card at "),
+    );
+    let seen = Instant::now();
+    let card = card_line(&line);
+    let (key, pill) = card.action.expect("the card names its action");
+    assert_eq!(key, ANSWER);
+    wait_for_islands(&mut agent, &session, "the card in the centre", &[&output]);
+    presses.at(&output, card.at.0, card.at.1);
+    common::lockscreen::save_screen(&mut agent, &session, "notifications_centre_card");
+    sleep((CARD_STAYS + Duration::from_secs(1)).saturating_sub(seen.elapsed()));
+    assert_eq!(
+        islands(&mut agent, &session),
+        [output.as_str()],
+        "the card did not outlast its {CARD_STAYS:?} under the pointer"
+    );
+    presses.at(&output, pill.0, pill.1);
+    let printed = wait_until(
+        "notify-send prints the action pressed on the card",
+        || ask(&mut agent, &format!("cat {SENT_TO}-{ASKING}; true")),
+        |printed| printed.lines().any(|line| line == ANSWER),
+    );
+    println!("== notify-send of {ASKING} printed:\n{printed}");
+    wait_for_the_shell(
+        &mut agent,
+        "the action pressed",
+        &format!("island: notification {asking} answered with {ANSWER}$"),
+    );
+    wait_for_islands(&mut agent, &session, "the card answered", &[]);
+    wait_until(
+        "notify-send of the answered notification ends",
+        || still_waiting(&mut agent, ASKING),
+        |waiting| !waiting,
+    );
+
+    // Do not disturb by its bind: a normal one is held, a critical one opens the centre.
+    press_bind(presses.scenario, TOGGLE_DND);
+    wait_until(
+        "do not disturb is on after its bind",
+        || dnd(&mut agent, &session),
+        |on| *on,
+    );
+    let held = notify_send(&mut agent, &session, &format!("{HELD} 'held back'"));
+    let urgent = notify_send(
+        &mut agent,
+        &session,
+        &format!("--urgency=critical {URGENT} 'passes'"),
+    );
+    wait_for_the_shell(
+        &mut agent,
+        "a critical notification under do not disturb",
+        &format!("island: notification {urgent} is a card at "),
+    );
+    wait_for_islands(
+        &mut agent,
+        &session,
+        "the critical card in the centre",
+        &[&output],
+    );
+    let held_said = shell_lines(&mut agent, &format!("notification[- ]{held}( |$)"));
+    assert_eq!(
+        held_said,
+        Vec::<String>::new(),
+        "do not disturb did not hold a normal one"
+    );
+    let list = notify_list(&mut agent, &session);
+    println!("== under do not disturb, `rachi notify list` has:\n{list:#}");
+    if let Some(entry) = active(&list, held) {
+        assert_eq!(
+            entry["held"], true,
+            "a normal one under do not disturb is not held: {entry}"
+        );
+    } else {
+        assert!(
+            closed_because(&list, held).is_some(),
+            "the held one is not in the list"
+        );
+    }
+    let entry = active(&list, urgent).expect("the critical one is on screen");
+    assert_eq!(
+        entry["held"], false,
+        "do not disturb held a critical one: {entry}"
+    );
+
+    // The binds: dismiss the last one (the critical card closes), then all of them.
+    press_bind(presses.scenario, DISMISS_LAST);
+    let list = wait_until(
+        "the last notification is dismissed by its bind",
+        || notify_list(&mut agent, &session),
+        |list| closed_because(list, urgent).as_deref() == Some("dismissed"),
+    );
+    assert!(active(&list, urgent).is_none());
+    wait_for_islands(&mut agent, &session, "the critical card dismissed", &[]);
+    let piled: Vec<u32> = PILED
+        .iter()
+        .map(|summary| notify_send_waiting(&mut agent, &session, summary, ANSWER))
+        .collect();
+    wait_until(
+        "both notifications with actions are on screen",
+        || notify_list(&mut agent, &session),
+        |list| piled.iter().all(|id| active(list, *id).is_some()),
+    );
+    press_bind(presses.scenario, DISMISS_ALL);
+    let list = wait_until(
+        "every notification is dismissed by its bind",
+        || notify_list(&mut agent, &session),
+        |list| list["active"].as_array().is_some_and(Vec::is_empty),
+    );
+    for id in &piled {
+        assert_eq!(
+            closed_because(&list, *id).as_deref(),
+            Some("dismissed"),
+            "{id}: {list:#}"
+        );
+    }
+    for summary in PILED {
+        wait_until(
+            &format!("notify-send of {summary} ends when it is dismissed"),
+            || still_waiting(&mut agent, summary),
+            |waiting| !waiting,
+        );
+    }
+    press_bind(presses.scenario, TOGGLE_DND);
+    wait_until(
+        "do not disturb is off after its bind",
+        || dnd(&mut agent, &session),
+        |on| !*on,
+    );
+
+    power_off(&mut scenario, agent);
 }
 
 /// The connectors of the video card as the kernel has them: `(name, status)`,

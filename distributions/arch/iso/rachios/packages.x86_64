@@ -58,5 +58,9 @@ limine
 # named here.
 upower
 
+# notify-send: how a program sends a notification over the session bus; the VM scenario of notifications
+# sends with it, and agentctld its notices. An optional dependency of rachi, so named here.
+libnotify
+
 # The probes of the VM scenarios run Python (plugin confinement, the line client of the IPC).
 python

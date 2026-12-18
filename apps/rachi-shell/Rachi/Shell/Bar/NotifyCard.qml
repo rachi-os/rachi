@@ -18,9 +18,16 @@ Rectangle {
         Theme.color.accent.bg]
     readonly property color circle: hot ? Theme.color.status.danger.bg : circles[has ? item.tone % circles.length : 0]
     readonly property bool hovered: hover.hovered
+    // The bell in its circle: a place on the card that answers nothing when pressed.
+    readonly property Item emblem: badge
 
     signal acted(string key)
     signal closed()
+
+    // The pill of the action at `index`, or null.
+    function pill(index) {
+        return index < actions.length ? pills.itemAt(index) : null
+    }
 
     function time(at) {
         return at > 0 ? new Date(at).toLocaleTimeString(Qt.locale(I18n.language), Locale.ShortFormat) : ""
@@ -148,6 +155,7 @@ Rectangle {
             topPadding: Theme.space.xs
 
             Repeater {
+                id: pills
                 model: card.actions
 
                 Pill {

@@ -66,7 +66,8 @@ BIOS = {"VMTEST_FIRMWARE": "bios"}
 LIVE_UEFI = {"VMTEST_FIRMWARES": "uefi"}
 LIVE_BIOS = {"VMTEST_FIRMWARES": "bios"}
 INSTALLS_ONLY = {"VMTEST_FIRMWARES": ""}
-INSTALLS_ON_BIOS = {"VMTEST_FIRMWARES": "", "VMTEST_INSTALL_FIRMWARE": "bios"}
+# The live image on UEFI for the scenarios named, then the installations on BIOS.
+LIVE_UEFI_INSTALLS_ON_BIOS = {"VMTEST_FIRMWARES": "uefi", "VMTEST_INSTALL_FIRMWARE": "bios"}
 
 # Measured per shard in CI (run 49076023269, setup and one install included, ~4.5
 # min of it): three boot scenarios in one shard took 12-13 min, bootcount_fallback
@@ -94,7 +95,9 @@ SHARDS = [
     ("live", LIVE_UEFI, ["shell_none_lock_client_crash", "shell_rachi_lock_client_crash", "shell_rachi_lock_shell_crash", "shell_none_lock_attempt_backoff", "shell_rachi_lock_attempt_backoff", "shell_none_session_binds", "shell_rachi_session_binds", "shell_none_session_lock_password_isolation", "shell_rachi_session_lock_password_isolation", "shell_none_plugin_permission_denied", "shell_rachi_plugin_permission_denied", "shell_none_shell_smoke", "shell_rachi_shell_smoke", "shell_none_two_outputs_are_listed_by_wm_outputs", "shell_rachi_two_outputs_are_listed_by_wm_outputs", "shell_rachi_ui_frame_budget"]),
     ("live", LIVE_BIOS, ["live_boots_rachios", "install_erase_bios", "install_resume_bios_initramfs"]),
     ("live", INSTALLS_ONLY, ["install_secure_boot", "install_luks", "install_resume_after_failure"]),
-    ("live", INSTALLS_ON_BIOS, ["install_hibernate_resume"]),
+    # The shortest shard (3.8 and 4.3 min in runs 50237530656 and 50233269311) also runs the notifications
+    # end to end, one machine with a session: both session shards on UEFI took 13.5-14.5 min.
+    ("live", LIVE_UEFI_INSTALLS_ON_BIOS, ["notifications_end_to_end", "install_hibernate_resume"]),
     # One shard since the lock screen took a runner (8.0 and 6.9 min as two in run 49477529016,
     # with the same setup in each): 20 is all a wave has.
     ("pkg", {}, ["pkg_pacman_tx", "polkit_pkg_denied", "pkg_sync_idempotent", "pkg_backend_crash_mid_install", "pkg_reboot_guard", "pkg_module_disabled_sync", "module_enable_tx", "pkg_all_backends"]),

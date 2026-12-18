@@ -152,7 +152,11 @@ Rules every module follows (`BarEntry` is their base):
     daemon meanwhile keeps its turn); a press opens the history. One with actions, or a critical one, opens the
     centre into its card (`NotifyStage`, the hidden section `alert`): only the latest, 6 s paused under the
     pointer, a critical one until answered; an island the user opened is not taken over, the card waits for it
-    to close. A button answers and closes the centre, the close button dismisses.
+    to close. A button answers and closes the centre, the close button dismisses. The log gets one line once
+    a card is shown and the island had the time to open (`island: notification <id> is a card at x,y, its action
+    <key> at x,y`: a place on the card that answers nothing and the first action, on the island's surface, which
+    covers its output, so a pointer outside the shell finds them) and one per answer (`island: notification
+    <id> answered with <key>`, `island: notification <id> is closed`).
   - `island`: the notifications island opens into the stack (`NotifyToasts`, the hidden section `toasts`): the
     last three of the daemon's `toasts` and how many more, then back to the bell.
   - `cards`: black cards under the bar at the end side (`NotifyCardsLayer`, on a surface of its own that takes

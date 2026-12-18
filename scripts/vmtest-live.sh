@@ -69,7 +69,7 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
         # asked of the privileged side, with and without a shell.
         VMTEST_FIRMWARE=uefi vmtest_run plugin --ignored --nocapture "${@:3}"
         # The shell in a running session: a surface on every output, also on one plugged in later,
-        # and the session kept when the shell or a plugin service is killed.
+        # and the session kept when the shell or a plugin service is killed; notifications end to end.
         VMTEST_FIRMWARE=uefi vmtest_run surfaces --ignored --nocapture "${@:3}"
         # ui_frame_budget, the part of CI: an input gets its frame within 50 ms at the effect level
         # `none`, drawn by llvmpipe. Last of the session scenarios, so no other machine runs beside it.

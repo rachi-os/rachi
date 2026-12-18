@@ -565,4 +565,48 @@ TestCase {
         const section = opened()
         verify(findChild(section, "empty").visible)
     }
+
+    readonly property var staged: ({ stage: stage, notify: notes })
+
+    Component {
+        id: alertMaker
+        ShellBar.AlertSection { x: 40; y: 120; width: 400 }
+    }
+
+    // The line the journal gets for a card (`where()`), read as a pointer outside the shell reads it: the place
+    // of the card is on the card and answers nothing, the place of its first action is that action.
+    function test_the_card_says_where_it_and_its_first_action_are() {
+        const alert = createTemporaryObject(alertMaker, runner, { sources: staged })
+        posted(1, "normal", true, { actions: [{ key: "reply", label: "Reply" }, { key: "read", label: "Read" }] })
+        compare(alert.shown.id, 1)
+        waitForRendering(alert)
+        const said = /^notification 1 is a card at (\d+),(\d+), its action reply at (\d+),(\d+)$/.exec(alert.where())
+        verify(said !== null, alert.where())
+        const card = runner.mapFromItem(null, Number(said[1]), Number(said[2]))
+        const action = runner.mapFromItem(null, Number(said[3]), Number(said[4]))
+        mouseMove(runner, card.x, card.y)
+        tryCompare(stage, "hovered", true, 1000, "the place of the card is on the card")
+        mouseClick(runner, card.x, card.y)
+        compare(notes.said, [], "a press on the place of the card answers nothing")
+        compare(stage.shown.id, 1)
+        mouseClick(runner, action.x, action.y)
+        compare(notes.said, ["invoke 1 reply"])
+        compare(stage.shown, null)
+        compare(alert.where(), "")
+    }
+
+    function test_a_card_without_actions_says_only_where_it_is() {
+        const alert = createTemporaryObject(alertMaker, runner, { sources: staged })
+        posted(1, "critical", true)
+        waitForRendering(alert)
+        verify(/^notification 1 is a card at \d+,\d+$/.test(alert.where()), alert.where())
+    }
+
+    // The island makes the section after the card is there: the line is still said, once the island had its time.
+    function test_a_section_made_for_a_card_says_it() {
+        posted(1, "normal", true, { actions: buttons })
+        const alert = createTemporaryObject(alertMaker, runner, { sources: staged })
+        verify(alert.saying, "the line waits for the island to open")
+        tryCompare(alert, "saying", false, 2000)
+    }
 }
