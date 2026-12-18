@@ -8,10 +8,14 @@
 mod bar;
 mod bar_edit;
 mod bar_resolve;
+mod chord;
 mod layers;
 mod power;
 mod snapshots;
 mod ui;
+mod wm;
+mod wm_action;
+mod wm_keys;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -30,9 +34,12 @@ pub use bar::{
     Position, Preset, Resolved, Size, Warning,
 };
 pub use bar_resolve::{Home, Misplaced};
+pub use chord::Chord;
 pub use power::{IdleTimeouts, Power};
 pub use snapshots::{HomeMode, Snapboot, Snapshots};
 pub use ui::{Effects, Motion, Tempo, ThemeTransition, Ui};
+pub use wm::{Bind, Input, Touchpad, Wm};
+pub use wm_action::{Action, Arg, Takes};
 
 /// The error ids of this crate; a binary adds them to its catalogue.
 pub mod ids {
@@ -120,6 +127,10 @@ pub struct Issue {
 struct FileSpec {
     name: &'static str,
     defaults: fn() -> Table,
+    /// The keys that exist; the defaults unless a file has keys without one.
+    shape: fn() -> Table,
+    /// The user's layer over the defaults.
+    merge: fn(&Table, &Table) -> Table,
     check: fn(Table) -> Result<(), String>,
     schema: fn() -> Json,
 }
@@ -142,6 +153,8 @@ where
     FileSpec {
         name,
         defaults: defaults_of::<File>,
+        shape: defaults_of::<File>,
+        merge: layers::merged,
         check: check_of::<File>,
         schema: rachi_agent::output_schema::<File>,
     }
@@ -152,6 +165,12 @@ const FILES: &[FileSpec] = &[
     file::<Power>("power"),
     file::<Snapshots>("snapshots"),
     file::<Ui>("ui"),
+    FileSpec {
+        shape: wm::shape,
+        merge: wm::merged,
+        check: wm::check,
+        ..file::<Wm>("wm")
+    },
 ];
 
 /// The JSON Schema of every configuration file, by its name.
@@ -166,7 +185,7 @@ pub fn file_schemas() -> BTreeMap<&'static str, Json> {
 pub fn known_keys() -> Vec<String> {
     let mut keys: Vec<String> = FILES
         .iter()
-        .flat_map(|spec| layers::leaves(spec.name, &(spec.defaults)()))
+        .flat_map(|spec| layers::leaves(spec.name, &(spec.shape)()))
         .map(|(key, _)| key)
         .collect();
     keys.sort();
@@ -203,6 +222,18 @@ struct Located<'key> {
     spec: &'static FileSpec,
     path: Vec<&'key str>,
     defaults: Table,
+    shape: Table,
+}
+
+impl<'key> Located<'key> {
+    fn of(spec: &'static FileSpec, path: Vec<&'key str>) -> Self {
+        Self {
+            spec,
+            path,
+            defaults: (spec.defaults)(),
+            shape: (spec.shape)(),
+        }
+    }
 }
 
 fn locate(key: &str) -> Result<Located<'_>, AgentError> {
@@ -213,18 +244,14 @@ fn locate(key: &str) -> Result<Located<'_>, AgentError> {
         .iter()
         .find(|spec| spec.name == name)
         .ok_or_else(|| unknown_key(key))?;
-    let defaults = (spec.defaults)();
-    if !path.is_empty()
-        && layers::lookup(&defaults, &path).is_none()
-        && !layers::in_open_map(&defaults, &path)
+    let located = Located::of(spec, path);
+    if !located.path.is_empty()
+        && layers::lookup(&located.shape, &located.path).is_none()
+        && !layers::in_open_map(&located.shape, &located.path)
     {
         return Err(unknown_key(key));
     }
-    Ok(Located {
-        spec,
-        path,
-        defaults,
-    })
+    Ok(located)
 }
 
 fn at(table: &Table, path: &[&str]) -> Option<Value> {
@@ -271,15 +298,16 @@ impl Config {
 
     fn user_issues(&self, spec: &FileSpec) -> Vec<Issue> {
         let defaults = (spec.defaults)();
+        let shape = (spec.shape)();
         let user = match layers::read(&self.user_file(spec)) {
             Ok(user) => user,
             Err(message) => return vec![Self::user_issue(spec, None, message)],
         };
-        let mut issues: Vec<Issue> = layers::unknown_keys(spec.name, &user, &defaults)
+        let mut issues: Vec<Issue> = layers::unknown_keys(spec.name, &user, &shape)
             .into_iter()
             .map(|key| Self::user_issue(spec, Some(key), "the key is not known".to_owned()))
             .collect();
-        let effective = layers::merged(&defaults, &layers::known_only(&user, &defaults));
+        let effective = (spec.merge)(&defaults, &layers::known_only(&user, &shape));
         if let Err(message) = (spec.check)(effective) {
             issues.push(Self::user_issue(spec, None, message));
         }
@@ -308,9 +336,11 @@ impl Config {
     pub fn get(&self, key: &str) -> Result<Entry, AgentError> {
         let located = locate(key)?;
         let user = self.user_layer(located.spec)?;
-        let known = layers::known_only(&user, &located.defaults);
-        let effective = layers::merged(&located.defaults, &known);
-        let value = at(&effective, &located.path).ok_or_else(|| unknown_key(key))?;
+        let known = layers::known_only(&user, &located.shape);
+        let effective = (located.spec.merge)(&located.defaults, &known);
+        let value = at(&effective, &located.path)
+            .or_else(|| at(&located.shape, &located.path))
+            .ok_or_else(|| unknown_key(key))?;
         let from_user = if located.path.is_empty() {
             !known.is_empty()
         } else {
@@ -337,7 +367,8 @@ impl Config {
                 .detail("value", raw)
                 .detail("expected", expected)
         };
-        let default = at(&located.defaults, &located.path);
+        let default =
+            at(&located.defaults, &located.path).or_else(|| at(&located.shape, &located.path));
         if default.as_ref().is_some_and(Value::is_table) || located.path.is_empty() {
             return Err(refuse(
                 "the key names a table; set one of the keys in it".to_owned(),
@@ -352,10 +383,13 @@ impl Config {
         };
 
         let user = self.parsed_user_layer(located.spec)?;
-        let known = layers::known_only(&user, &located.defaults);
-        let before = at(&layers::merged(&located.defaults, &known), &located.path)
-            .or_else(|| default.clone())
-            .unwrap_or_else(|| Value::String(String::new()));
+        let known = layers::known_only(&user, &located.shape);
+        let before = at(
+            &(located.spec.merge)(&located.defaults, &known),
+            &located.path,
+        )
+        .or_else(|| default.clone())
+        .unwrap_or_else(|| Value::String(String::new()));
         if before == value {
             return Ok(Applied {
                 dry_run,
@@ -364,7 +398,8 @@ impl Config {
         }
         let mut candidate = known;
         layers::set_at(&mut candidate, &located.path, value.clone());
-        (located.spec.check)(layers::merged(&located.defaults, &candidate)).map_err(refuse)?;
+        (located.spec.check)((located.spec.merge)(&located.defaults, &candidate))
+            .map_err(refuse)?;
 
         if !dry_run {
             let file = self.user_file(located.spec);
@@ -390,11 +425,7 @@ impl Config {
             Some(key) => vec![locate(key)?],
             None => FILES
                 .iter()
-                .map(|spec| Located {
-                    spec,
-                    path: Vec::new(),
-                    defaults: (spec.defaults)(),
-                })
+                .map(|spec| Located::of(spec, Vec::new()))
                 .collect(),
         };
         let mut changes = Vec::new();
@@ -445,7 +476,7 @@ impl Config {
         let mut differences = Vec::new();
         for spec in FILES {
             let defaults = (spec.defaults)();
-            let user = layers::known_only(&self.user_layer(spec)?, &defaults);
+            let user = layers::known_only(&self.user_layer(spec)?, &(spec.shape)());
             for (key, value) in layers::leaves(spec.name, &user) {
                 let path: Vec<&str> = key.split('.').skip(1).collect();
                 let default = layers::lookup(&defaults, &path);

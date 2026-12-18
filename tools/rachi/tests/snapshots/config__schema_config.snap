@@ -1,5 +1,6 @@
 ---
 source: tools/rachi/tests/config.rs
+assertion_line: 321
 expression: schema
 ---
 {
@@ -680,6 +681,613 @@ expression: schema
         }
       },
       "title": "Ui",
+      "type": "object"
+    },
+    "wm": {
+      "$defs": {
+        "Action": {
+          "description": "The closed list of actions a bind can run (spec 08.2). The names move to\nthe action registry unchanged.",
+          "enum": [
+            "keys.show",
+            "session.quit",
+            "screenshot.area",
+            "window.close",
+            "window.fullscreen",
+            "window.maximize",
+            "window.float",
+            "window.tabbed",
+            "focus.left",
+            "focus.right",
+            "focus.up",
+            "focus.down",
+            "window.move-left",
+            "window.move-right",
+            "window.move-up",
+            "window.move-down",
+            "window.consume-or-expel-left",
+            "window.consume-or-expel-right",
+            "window.width",
+            "window.height",
+            "monitor.focus-next",
+            "monitor.focus-previous",
+            "window.to-monitor-left",
+            "window.to-monitor-right",
+            "window.to-monitor-up",
+            "window.to-monitor-down",
+            "workspace.to-monitor-left",
+            "workspace.to-monitor-right",
+            "workspace.to-monitor-up",
+            "workspace.to-monitor-down",
+            "workspace.focus",
+            "window.to-workspace",
+            "window.send-to-workspace",
+            "workspace.next",
+            "workspace.previous",
+            "workspace.last"
+          ],
+          "type": "string"
+        },
+        "Arg": {
+          "anyOf": [
+            {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The `arg` of an action."
+        },
+        "Bind": {
+          "additionalProperties": false,
+          "description": "One bind: exactly one of `action` and `command`, unless `off`.",
+          "properties": {
+            "action": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Action"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "arg": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Arg"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "command": {
+              "description": "A program and its arguments, not a shell line.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "cooldown_ms": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "locked": {
+              "description": "Whether the bind works while the screen is locked.",
+              "type": "boolean"
+            },
+            "off": {
+              "description": "Takes the default bind of this chord away.",
+              "type": "boolean"
+            },
+            "repeat": {
+              "description": "Whether holding the chord repeats it.",
+              "type": "boolean"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "type": "object"
+        },
+        "Input": {
+          "additionalProperties": false,
+          "properties": {
+            "touchpad": {
+              "$ref": "#/$defs/Touchpad",
+              "default": {
+                "natural_scroll": true,
+                "tap": true
+              }
+            }
+          },
+          "type": "object"
+        },
+        "Touchpad": {
+          "additionalProperties": false,
+          "properties": {
+            "natural_scroll": {
+              "default": true,
+              "type": "boolean"
+            },
+            "tap": {
+              "default": true,
+              "description": "A tap is a click.",
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "description": "`wm.toml`: the binds and the input of the session, for any compositor\n(ADR-0068). `bind` is a map **with** defaults: an entry of the user's\nreplaces the default entry of the same chord whole.",
+      "properties": {
+        "bind": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Bind"
+          },
+          "default": {
+            "Alt+XF86AudioLowerVolume": {
+              "command": [
+                "wpctl",
+                "set-volume",
+                "@DEFAULT_AUDIO_SINK@",
+                "1%-"
+              ],
+              "locked": true
+            },
+            "Alt+XF86AudioRaiseVolume": {
+              "command": [
+                "wpctl",
+                "set-volume",
+                "-l",
+                "1.0",
+                "@DEFAULT_AUDIO_SINK@",
+                "1%+"
+              ],
+              "locked": true
+            },
+            "Ctrl+Alt+Shift+Tab": {
+              "action": "monitor.focus-previous"
+            },
+            "Ctrl+Alt+Tab": {
+              "action": "monitor.focus-next"
+            },
+            "Print": {
+              "action": "screenshot.area"
+            },
+            "Super+0": {
+              "action": "workspace.focus",
+              "arg": 10
+            },
+            "Super+1": {
+              "action": "workspace.focus",
+              "arg": 1
+            },
+            "Super+2": {
+              "action": "workspace.focus",
+              "arg": 2
+            },
+            "Super+3": {
+              "action": "workspace.focus",
+              "arg": 3
+            },
+            "Super+4": {
+              "action": "workspace.focus",
+              "arg": 4
+            },
+            "Super+5": {
+              "action": "workspace.focus",
+              "arg": 5
+            },
+            "Super+6": {
+              "action": "workspace.focus",
+              "arg": 6
+            },
+            "Super+7": {
+              "action": "workspace.focus",
+              "arg": 7
+            },
+            "Super+8": {
+              "action": "workspace.focus",
+              "arg": 8
+            },
+            "Super+9": {
+              "action": "workspace.focus",
+              "arg": 9
+            },
+            "Super+Alt+Comma": {
+              "command": [
+                "rachi",
+                "notify",
+                "dismiss",
+                "--last"
+              ],
+              "title": "Dismiss the last notification"
+            },
+            "Super+Alt+Equal": {
+              "action": "window.width",
+              "arg": "+2%"
+            },
+            "Super+Alt+F": {
+              "command": [
+                "rachi",
+                "layout",
+                "set",
+                "floating"
+              ]
+            },
+            "Super+Alt+L": {
+              "command": [
+                "rachi",
+                "layout",
+                "next"
+              ]
+            },
+            "Super+Alt+Left": {
+              "action": "window.consume-or-expel-left"
+            },
+            "Super+Alt+Minus": {
+              "action": "window.width",
+              "arg": "-2%"
+            },
+            "Super+Alt+Right": {
+              "action": "window.consume-or-expel-right"
+            },
+            "Super+Alt+S": {
+              "command": [
+                "rachi",
+                "layout",
+                "set",
+                "scrolling"
+              ]
+            },
+            "Super+Alt+Shift+0": {
+              "action": "window.send-to-workspace",
+              "arg": 10
+            },
+            "Super+Alt+Shift+1": {
+              "action": "window.send-to-workspace",
+              "arg": 1
+            },
+            "Super+Alt+Shift+2": {
+              "action": "window.send-to-workspace",
+              "arg": 2
+            },
+            "Super+Alt+Shift+3": {
+              "action": "window.send-to-workspace",
+              "arg": 3
+            },
+            "Super+Alt+Shift+4": {
+              "action": "window.send-to-workspace",
+              "arg": 4
+            },
+            "Super+Alt+Shift+5": {
+              "action": "window.send-to-workspace",
+              "arg": 5
+            },
+            "Super+Alt+Shift+6": {
+              "action": "window.send-to-workspace",
+              "arg": 6
+            },
+            "Super+Alt+Shift+7": {
+              "action": "window.send-to-workspace",
+              "arg": 7
+            },
+            "Super+Alt+Shift+8": {
+              "action": "window.send-to-workspace",
+              "arg": 8
+            },
+            "Super+Alt+Shift+9": {
+              "action": "window.send-to-workspace",
+              "arg": 9
+            },
+            "Super+Alt+Shift+Down": {
+              "action": "workspace.to-monitor-down"
+            },
+            "Super+Alt+Shift+Equal": {
+              "action": "window.height",
+              "arg": "+2%"
+            },
+            "Super+Alt+Shift+Left": {
+              "action": "workspace.to-monitor-left"
+            },
+            "Super+Alt+Shift+Minus": {
+              "action": "window.height",
+              "arg": "-2%"
+            },
+            "Super+Alt+Shift+Right": {
+              "action": "workspace.to-monitor-right"
+            },
+            "Super+Alt+Shift+Up": {
+              "action": "workspace.to-monitor-up"
+            },
+            "Super+Alt+T": {
+              "command": [
+                "rachi",
+                "layout",
+                "set",
+                "tiling"
+              ]
+            },
+            "Super+Ctrl+Alt+C": {
+              "action": "screenshot.area"
+            },
+            "Super+Ctrl+Alt+Comma": {
+              "command": [
+                "rachi",
+                "notify",
+                "dnd",
+                "toggle"
+              ],
+              "title": "Toggle do not disturb"
+            },
+            "Super+Ctrl+Equal": {
+              "action": "window.width",
+              "arg": "+25%"
+            },
+            "Super+Ctrl+F": {
+              "action": "window.maximize"
+            },
+            "Super+Ctrl+L": {
+              "command": [
+                "rachi",
+                "lock"
+              ],
+              "title": "Lock the session"
+            },
+            "Super+Ctrl+Minus": {
+              "action": "window.width",
+              "arg": "-25%"
+            },
+            "Super+Ctrl+Shift+Down": {
+              "action": "window.to-monitor-down"
+            },
+            "Super+Ctrl+Shift+Equal": {
+              "action": "window.height",
+              "arg": "+25%"
+            },
+            "Super+Ctrl+Shift+Left": {
+              "action": "window.to-monitor-left"
+            },
+            "Super+Ctrl+Shift+Minus": {
+              "action": "window.height",
+              "arg": "-25%"
+            },
+            "Super+Ctrl+Shift+Right": {
+              "action": "window.to-monitor-right"
+            },
+            "Super+Ctrl+Shift+Up": {
+              "action": "window.to-monitor-up"
+            },
+            "Super+Ctrl+Tab": {
+              "action": "workspace.last"
+            },
+            "Super+Down": {
+              "action": "focus.down"
+            },
+            "Super+Equal": {
+              "action": "window.width",
+              "arg": "+10%"
+            },
+            "Super+F": {
+              "action": "window.fullscreen"
+            },
+            "Super+G": {
+              "action": "window.tabbed"
+            },
+            "Super+K": {
+              "action": "keys.show"
+            },
+            "Super+Left": {
+              "action": "focus.left"
+            },
+            "Super+Minus": {
+              "action": "window.width",
+              "arg": "-10%"
+            },
+            "Super+Q": {
+              "action": "window.close",
+              "repeat": false
+            },
+            "Super+Return": {
+              "command": [
+                "alacritty"
+              ],
+              "title": "Open a terminal"
+            },
+            "Super+Right": {
+              "action": "focus.right"
+            },
+            "Super+Shift+0": {
+              "action": "window.to-workspace",
+              "arg": 10
+            },
+            "Super+Shift+1": {
+              "action": "window.to-workspace",
+              "arg": 1
+            },
+            "Super+Shift+2": {
+              "action": "window.to-workspace",
+              "arg": 2
+            },
+            "Super+Shift+3": {
+              "action": "window.to-workspace",
+              "arg": 3
+            },
+            "Super+Shift+4": {
+              "action": "window.to-workspace",
+              "arg": 4
+            },
+            "Super+Shift+5": {
+              "action": "window.to-workspace",
+              "arg": 5
+            },
+            "Super+Shift+6": {
+              "action": "window.to-workspace",
+              "arg": 6
+            },
+            "Super+Shift+7": {
+              "action": "window.to-workspace",
+              "arg": 7
+            },
+            "Super+Shift+8": {
+              "action": "window.to-workspace",
+              "arg": 8
+            },
+            "Super+Shift+9": {
+              "action": "window.to-workspace",
+              "arg": 9
+            },
+            "Super+Shift+Comma": {
+              "command": [
+                "rachi",
+                "notify",
+                "dismiss",
+                "--all"
+              ],
+              "title": "Dismiss all notifications"
+            },
+            "Super+Shift+Down": {
+              "action": "window.move-down"
+            },
+            "Super+Shift+E": {
+              "action": "session.quit"
+            },
+            "Super+Shift+Equal": {
+              "action": "window.height",
+              "arg": "+10%"
+            },
+            "Super+Shift+Left": {
+              "action": "window.move-left"
+            },
+            "Super+Shift+Minus": {
+              "action": "window.height",
+              "arg": "-10%"
+            },
+            "Super+Shift+Right": {
+              "action": "window.move-right"
+            },
+            "Super+Shift+Tab": {
+              "action": "workspace.previous"
+            },
+            "Super+Shift+Up": {
+              "action": "window.move-up"
+            },
+            "Super+Space": {
+              "command": [
+                "fuzzel"
+              ],
+              "title": "Run an application"
+            },
+            "Super+T": {
+              "action": "window.float"
+            },
+            "Super+Tab": {
+              "action": "workspace.next"
+            },
+            "Super+Up": {
+              "action": "focus.up"
+            },
+            "Super+W": {
+              "action": "window.close",
+              "repeat": false
+            },
+            "Super+WheelDown": {
+              "action": "workspace.next",
+              "cooldown_ms": 150
+            },
+            "Super+WheelUp": {
+              "action": "workspace.previous",
+              "cooldown_ms": 150
+            },
+            "XF86AudioLowerVolume": {
+              "command": [
+                "wpctl",
+                "set-volume",
+                "@DEFAULT_AUDIO_SINK@",
+                "5%-"
+              ],
+              "locked": true
+            },
+            "XF86AudioMicMute": {
+              "command": [
+                "wpctl",
+                "set-mute",
+                "@DEFAULT_AUDIO_SOURCE@",
+                "toggle"
+              ],
+              "locked": true
+            },
+            "XF86AudioMute": {
+              "command": [
+                "wpctl",
+                "set-mute",
+                "@DEFAULT_AUDIO_SINK@",
+                "toggle"
+              ],
+              "locked": true
+            },
+            "XF86AudioRaiseVolume": {
+              "command": [
+                "wpctl",
+                "set-volume",
+                "-l",
+                "1.0",
+                "@DEFAULT_AUDIO_SINK@",
+                "5%+"
+              ],
+              "locked": true
+            }
+          },
+          "description": "By chord; the key is any spelling of the chord (`Shift+Super+A`).",
+          "type": "object"
+        },
+        "blur": {
+          "default": false,
+          "description": "Blur behind translucent surfaces.",
+          "type": "boolean"
+        },
+        "borders": {
+          "description": "The width of a window's border; the compositor's own when absent.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "gaps": {
+          "description": "The gap between windows, in logical pixels; the compositor's own when absent.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "input": {
+          "$ref": "#/$defs/Input",
+          "default": {
+            "touchpad": {
+              "natural_scroll": true,
+              "tap": true
+            }
+          }
+        }
+      },
+      "title": "Wm",
       "type": "object"
     }
   }

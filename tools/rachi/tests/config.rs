@@ -179,7 +179,12 @@ fn an_unknown_key_is_exit_code_2_with_the_known_keys() {
                 "ui.effects",
                 "ui.motion",
                 "ui.tempo",
-                "ui.theme_transition"
+                "ui.theme_transition",
+                "wm.blur",
+                "wm.borders",
+                "wm.gaps",
+                "wm.input.touchpad.natural_scroll",
+                "wm.input.touchpad.tap"
             ])
         );
     }

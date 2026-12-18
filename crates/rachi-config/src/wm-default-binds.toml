@@ -1,0 +1,344 @@
+# The default binds of wm.toml (ADR-0068): the 89 binds of dotfiles/apps/niri/base.kdl at development 74a29fbb,
+# made by a script from that file, and the four layout chords of rachi-wm (MODE_CHORDS, NEXT_CHORD).
+# Input for T91a: `Default for Wm` in crates/rachi-config must deserialize to exactly this table.
+
+[input.touchpad]
+tap = true
+natural_scroll = true
+
+[bind."Alt+XF86AudioLowerVolume"]
+command = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "1%-"]
+locked = true
+
+[bind."Alt+XF86AudioRaiseVolume"]
+command = ["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", "1%+"]
+locked = true
+
+[bind."Ctrl+Alt+Shift+Tab"]
+action = "monitor.focus-previous"
+
+[bind."Ctrl+Alt+Tab"]
+action = "monitor.focus-next"
+
+[bind."Print"]
+action = "screenshot.area"
+
+[bind."Super+0"]
+action = "workspace.focus"
+arg = 10
+
+[bind."Super+1"]
+action = "workspace.focus"
+arg = 1
+
+[bind."Super+2"]
+action = "workspace.focus"
+arg = 2
+
+[bind."Super+3"]
+action = "workspace.focus"
+arg = 3
+
+[bind."Super+4"]
+action = "workspace.focus"
+arg = 4
+
+[bind."Super+5"]
+action = "workspace.focus"
+arg = 5
+
+[bind."Super+6"]
+action = "workspace.focus"
+arg = 6
+
+[bind."Super+7"]
+action = "workspace.focus"
+arg = 7
+
+[bind."Super+8"]
+action = "workspace.focus"
+arg = 8
+
+[bind."Super+9"]
+action = "workspace.focus"
+arg = 9
+
+[bind."Super+Alt+Comma"]
+command = ["rachi", "notify", "dismiss", "--last"]
+title = "Dismiss the last notification"
+
+[bind."Super+Alt+Equal"]
+action = "window.width"
+arg = "+2%"
+
+[bind."Super+Alt+F"]
+command = ["rachi", "layout", "set", "floating"]
+
+[bind."Super+Alt+L"]
+command = ["rachi", "layout", "next"]
+
+[bind."Super+Alt+Left"]
+action = "window.consume-or-expel-left"
+
+[bind."Super+Alt+Minus"]
+action = "window.width"
+arg = "-2%"
+
+[bind."Super+Alt+Right"]
+action = "window.consume-or-expel-right"
+
+[bind."Super+Alt+S"]
+command = ["rachi", "layout", "set", "scrolling"]
+
+[bind."Super+Alt+Shift+0"]
+action = "window.send-to-workspace"
+arg = 10
+
+[bind."Super+Alt+Shift+1"]
+action = "window.send-to-workspace"
+arg = 1
+
+[bind."Super+Alt+Shift+2"]
+action = "window.send-to-workspace"
+arg = 2
+
+[bind."Super+Alt+Shift+3"]
+action = "window.send-to-workspace"
+arg = 3
+
+[bind."Super+Alt+Shift+4"]
+action = "window.send-to-workspace"
+arg = 4
+
+[bind."Super+Alt+Shift+5"]
+action = "window.send-to-workspace"
+arg = 5
+
+[bind."Super+Alt+Shift+6"]
+action = "window.send-to-workspace"
+arg = 6
+
+[bind."Super+Alt+Shift+7"]
+action = "window.send-to-workspace"
+arg = 7
+
+[bind."Super+Alt+Shift+8"]
+action = "window.send-to-workspace"
+arg = 8
+
+[bind."Super+Alt+Shift+9"]
+action = "window.send-to-workspace"
+arg = 9
+
+[bind."Super+Alt+Shift+Down"]
+action = "workspace.to-monitor-down"
+
+[bind."Super+Alt+Shift+Equal"]
+action = "window.height"
+arg = "+2%"
+
+[bind."Super+Alt+Shift+Left"]
+action = "workspace.to-monitor-left"
+
+[bind."Super+Alt+Shift+Minus"]
+action = "window.height"
+arg = "-2%"
+
+[bind."Super+Alt+Shift+Right"]
+action = "workspace.to-monitor-right"
+
+[bind."Super+Alt+Shift+Up"]
+action = "workspace.to-monitor-up"
+
+[bind."Super+Alt+T"]
+command = ["rachi", "layout", "set", "tiling"]
+
+[bind."Super+Ctrl+Alt+C"]
+action = "screenshot.area"
+
+[bind."Super+Ctrl+Alt+Comma"]
+command = ["rachi", "notify", "dnd", "toggle"]
+title = "Toggle do not disturb"
+
+[bind."Super+Ctrl+Equal"]
+action = "window.width"
+arg = "+25%"
+
+[bind."Super+Ctrl+F"]
+action = "window.maximize"
+
+[bind."Super+Ctrl+L"]
+command = ["rachi", "lock"]
+title = "Lock the session"
+
+[bind."Super+Ctrl+Minus"]
+action = "window.width"
+arg = "-25%"
+
+[bind."Super+Ctrl+Shift+Down"]
+action = "window.to-monitor-down"
+
+[bind."Super+Ctrl+Shift+Equal"]
+action = "window.height"
+arg = "+25%"
+
+[bind."Super+Ctrl+Shift+Left"]
+action = "window.to-monitor-left"
+
+[bind."Super+Ctrl+Shift+Minus"]
+action = "window.height"
+arg = "-25%"
+
+[bind."Super+Ctrl+Shift+Right"]
+action = "window.to-monitor-right"
+
+[bind."Super+Ctrl+Shift+Up"]
+action = "window.to-monitor-up"
+
+[bind."Super+Ctrl+Tab"]
+action = "workspace.last"
+
+[bind."Super+Down"]
+action = "focus.down"
+
+[bind."Super+Equal"]
+action = "window.width"
+arg = "+10%"
+
+[bind."Super+F"]
+action = "window.fullscreen"
+
+[bind."Super+G"]
+action = "window.tabbed"
+
+[bind."Super+K"]
+action = "keys.show"
+
+[bind."Super+Left"]
+action = "focus.left"
+
+[bind."Super+Minus"]
+action = "window.width"
+arg = "-10%"
+
+[bind."Super+Q"]
+action = "window.close"
+repeat = false
+
+[bind."Super+Return"]
+command = ["alacritty"]
+title = "Open a terminal"
+
+[bind."Super+Right"]
+action = "focus.right"
+
+[bind."Super+Shift+0"]
+action = "window.to-workspace"
+arg = 10
+
+[bind."Super+Shift+1"]
+action = "window.to-workspace"
+arg = 1
+
+[bind."Super+Shift+2"]
+action = "window.to-workspace"
+arg = 2
+
+[bind."Super+Shift+3"]
+action = "window.to-workspace"
+arg = 3
+
+[bind."Super+Shift+4"]
+action = "window.to-workspace"
+arg = 4
+
+[bind."Super+Shift+5"]
+action = "window.to-workspace"
+arg = 5
+
+[bind."Super+Shift+6"]
+action = "window.to-workspace"
+arg = 6
+
+[bind."Super+Shift+7"]
+action = "window.to-workspace"
+arg = 7
+
+[bind."Super+Shift+8"]
+action = "window.to-workspace"
+arg = 8
+
+[bind."Super+Shift+9"]
+action = "window.to-workspace"
+arg = 9
+
+[bind."Super+Shift+Comma"]
+command = ["rachi", "notify", "dismiss", "--all"]
+title = "Dismiss all notifications"
+
+[bind."Super+Shift+Down"]
+action = "window.move-down"
+
+[bind."Super+Shift+E"]
+action = "session.quit"
+
+[bind."Super+Shift+Equal"]
+action = "window.height"
+arg = "+10%"
+
+[bind."Super+Shift+Left"]
+action = "window.move-left"
+
+[bind."Super+Shift+Minus"]
+action = "window.height"
+arg = "-10%"
+
+[bind."Super+Shift+Right"]
+action = "window.move-right"
+
+[bind."Super+Shift+Tab"]
+action = "workspace.previous"
+
+[bind."Super+Shift+Up"]
+action = "window.move-up"
+
+[bind."Super+Space"]
+command = ["fuzzel"]
+title = "Run an application"
+
+[bind."Super+T"]
+action = "window.float"
+
+[bind."Super+Tab"]
+action = "workspace.next"
+
+[bind."Super+Up"]
+action = "focus.up"
+
+[bind."Super+W"]
+action = "window.close"
+repeat = false
+
+[bind."Super+WheelDown"]
+action = "workspace.next"
+cooldown_ms = 150
+
+[bind."Super+WheelUp"]
+action = "workspace.previous"
+cooldown_ms = 150
+
+[bind."XF86AudioLowerVolume"]
+command = ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "5%-"]
+locked = true
+
+[bind."XF86AudioMicMute"]
+command = ["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"]
+locked = true
+
+[bind."XF86AudioMute"]
+command = ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]
+locked = true
+
+[bind."XF86AudioRaiseVolume"]
+command = ["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", "5%+"]
+locked = true
