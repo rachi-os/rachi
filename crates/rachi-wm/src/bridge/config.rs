@@ -1,20 +1,20 @@
-//! The kdl of what M8 owns in niri's configuration: gaps, borders, the
-//! default layout mode and the three mode chords. Made here, in the MIT
-//! client; the bridge only validates and reloads it (ADR-0062).
+//! The kdl of what the universal `wm.toml` owns in niri's configuration: the
+//! input, gaps, borders, the default layout mode and the binds (ADR-0068).
+//! Made here, in the MIT client; the bridge only validates and reloads it
+//! (ADR-0062).
 //!
 //! The file is a fragment of the whole configuration: it holds nothing else
-//! (outputs, the window rules of the user are not M8's here). The keyboard layouts are the one
-//! `input` the generator makes, from the user's list (`xkb.rs`).
+//! (outputs, the window rules of the user are not its business). The keyboard
+//! layouts and the touchpad are the one `input` the generator makes (`xkb.rs`).
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use rachi_agent::AgentError;
 use rachi_caps::{CapSet, wm};
-use schemars::JsonSchema;
-use serde::Deserialize;
+use rachi_config::{Touchpad, Wm};
 
-use super::xkb;
+use super::{binds, xkb};
 use crate::compositor::Result;
 use crate::layout::LayoutsToml;
 use crate::model::LayoutMode;
@@ -27,44 +27,23 @@ pub const CONFIG_FILE: &str = "rachi-wm.kdl";
 /// a test keeps the two equal.
 pub const SHELL_NAMESPACE: &str = "rachi-shell";
 
-/// The program the chords run, and its words before the mode.
-const LAYOUT_COMMAND: [&str; 3] = ["rachi", "layout", "set"];
-
-/// The chord that goes to the next mode in the cycle (`rachi layout next`).
-pub const NEXT_CHORD: (&str, [&str; 3]) = ("Mod+Alt+L", ["rachi", "layout", "next"]);
-
-/// The chord of each layout mode: the defaults of spec 04.2 (`Mod+Alt+S/T/F`).
-pub const MODE_CHORDS: [(&str, &str); 3] = [
-    ("Mod+Alt+S", "scrolling"),
-    ("Mod+Alt+T", "tiling"),
-    ("Mod+Alt+F", "floating"),
-];
-
-/// The keys of `wm.toml` this generator reads; everything else in the file
-/// (hotkeys, window rules, `[niri]`) is the business of other generators.
-#[derive(Debug, Default, Deserialize, JsonSchema)]
-pub struct WmKeys {
-    /// The gap between windows, in logical pixels.
-    pub gaps: Option<u32>,
-    /// The width of the window border, in logical pixels.
-    pub borders: Option<u32>,
-    /// Blur layer-shell surfaces; refused with code 6 where the compositor cannot.
-    #[serde(default)]
-    pub blur: bool,
-}
-
 /// The kdl for `source`; `caps` are those of the compositor, and an option
 /// whose cap is missing is refused with code 6, not dropped.
 pub fn generate(source: &WmToml, caps: &CapSet, module: &str) -> Result<GeneratedConfig> {
-    let keys: WmKeys = parse("wm.toml", &source.text)?;
+    let wm = Wm::layered(&source.text)
+        .map_err(|message| AgentError::invalid_input(format!("wm.toml: {message}")))?;
     let layouts = LayoutsToml::parse_valid(&source.layouts, caps, module)?;
-    if keys.blur {
+    if wm.blur {
         caps.require(wm::BLUR_LAYER, module)?;
     }
+    let binds = wm
+        .binds()
+        .map_err(|message| AgentError::invalid_input(format!("wm.toml: {message}")))?;
     let text = kdl(
-        &keys,
+        &wm,
         layouts.default_mode(),
-        &xkb::block(&source.input)?,
+        &xkb::keyboard(&source.input)?,
+        &binds::block(&binds)?,
         source.effects,
     );
     Ok(GeneratedConfig {
@@ -72,32 +51,35 @@ pub fn generate(source: &WmToml, caps: &CapSet, module: &str) -> Result<Generate
     })
 }
 
-fn parse<Keys: for<'de> Deserialize<'de> + Default>(name: &str, text: &str) -> Result<Keys> {
-    if text.trim().is_empty() {
-        return Ok(Keys::default());
+fn input_block(keyboard: &str, touchpad: &Touchpad) -> String {
+    let mut flags = String::new();
+    if touchpad.tap {
+        flags.push_str("        tap\n");
     }
-    toml::from_str(text).map_err(|cause| AgentError::invalid_input(format!("{name}: {cause}")))
+    if touchpad.natural_scroll {
+        flags.push_str("        natural-scroll\n");
+    }
+    let mut text = String::from(keyboard);
+    if !flags.is_empty() {
+        let _ = write!(text, "    touchpad {{\n{flags}    }}\n");
+    }
+    if text.is_empty() {
+        return text;
+    }
+    format!("input {{\n{text}}}\n")
 }
 
-fn bind<'word>(text: &mut String, chord: &str, words: impl IntoIterator<Item = &'word str>) {
-    let command = words
-        .into_iter()
-        .map(|word| format!("\"{word}\""))
-        .collect::<Vec<_>>()
-        .join(" ");
-    let _ = writeln!(text, "    {chord} {{ spawn {command}; }}");
-}
-
-fn kdl(keys: &WmKeys, mode: LayoutMode, input: &str, effects: ShellEffects) -> String {
+fn kdl(wm: &Wm, mode: LayoutMode, keyboard: &str, binds: &str, effects: ShellEffects) -> String {
     let mut text =
         String::from("// Made by rachi-wm from wm.toml and layouts.toml; edits are lost.\n");
-    text.push_str(input);
-    if keys.gaps.is_some() || keys.borders.is_some() {
+    text.push_str(&input_block(keyboard, &wm.input.touchpad));
+    text.push_str("hotkey-overlay {\n    skip-at-startup\n}\n");
+    if wm.gaps.is_some() || wm.borders.is_some() {
         text.push_str("layout {\n");
-        if let Some(gaps) = keys.gaps {
+        if let Some(gaps) = wm.gaps {
             let _ = writeln!(text, "    gaps {gaps}");
         }
-        match keys.borders {
+        match wm.borders {
             Some(0) => text.push_str("    border {\n        off\n    }\n"),
             Some(width) => {
                 let _ = writeln!(text, "    border {{\n        width {width}\n    }}");
@@ -115,15 +97,6 @@ fn kdl(keys: &WmKeys, mode: LayoutMode, input: &str, effects: ShellEffects) -> S
             "layer-rule {{\n    match namespace=\"^{SHELL_NAMESPACE}$\"\n    background-effect {{\n        blur true\n    }}\n}}\n"
         );
     }
-    text.push_str("binds {\n");
-    for (chord, name) in MODE_CHORDS {
-        bind(
-            &mut text,
-            chord,
-            LAYOUT_COMMAND.iter().copied().chain([name]),
-        );
-    }
-    bind(&mut text, NEXT_CHORD.0, NEXT_CHORD.1);
-    text.push_str("}\n");
+    text.push_str(binds);
     text
 }

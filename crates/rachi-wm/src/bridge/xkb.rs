@@ -1,4 +1,4 @@
-//! The `input { keyboard { xkb { ... } } }` block of niri, made from the user's layout list.
+//! The `keyboard { xkb { ... } }` part of niri's `input` block, made from the user's layout list.
 //!
 //! The order of the list is the order of switching. Switching itself is done by `rachi-inputd`
 //! (19.2: `Alt+Shift` in any order, per keyboard), so no option that makes niri switch on its own
@@ -13,8 +13,8 @@ use crate::setup::UserLayouts;
 
 const SWITCHING_GROUP: &str = "grp:";
 
-/// The block, or nothing when the user's list is empty.
-pub fn block(input: &UserLayouts) -> Result<String> {
+/// The part, indented for the `input` block, or nothing when the user's list is empty.
+pub fn keyboard(input: &UserLayouts) -> Result<String> {
     if input.layouts.is_empty() {
         return Ok(String::new());
     }
@@ -44,7 +44,7 @@ pub fn block(input: &UserLayouts) -> Result<String> {
         .iter()
         .map(|layout| layout.variant.as_deref().unwrap_or(""))
         .collect();
-    let mut text = String::from("input {\n    keyboard {\n        xkb {\n");
+    let mut text = String::from("    keyboard {\n        xkb {\n");
     let _ = writeln!(text, "            layout \"{}\"", names.join(","));
     if variants.iter().any(|variant| !variant.is_empty()) {
         let _ = writeln!(text, "            variant \"{}\"", variants.join(","));
@@ -52,7 +52,7 @@ pub fn block(input: &UserLayouts) -> Result<String> {
     if !input.options.is_empty() {
         let _ = writeln!(text, "            options \"{}\"", input.options.join(","));
     }
-    text.push_str("        }\n    }\n}\n");
+    text.push_str("        }\n    }\n");
     Ok(text)
 }
 

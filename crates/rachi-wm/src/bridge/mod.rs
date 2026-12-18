@@ -3,12 +3,13 @@
 //! that this crate stays `MIT OR Apache-2.0` (ADR-0062). Nothing here
 //! depends on the bridge crate; the two meet only in the protocol.
 
+mod binds;
 mod config;
 mod connection;
 pub mod protocol;
 mod xkb;
 
-pub use config::{CONFIG_FILE, MODE_CHORDS, NEXT_CHORD, SHELL_NAMESPACE, WmKeys};
+pub use config::{CONFIG_FILE, SHELL_NAMESPACE, generate};
 
 use std::io::BufReader;
 use std::path::{Path, PathBuf};

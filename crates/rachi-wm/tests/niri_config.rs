@@ -7,8 +7,8 @@ use std::thread::{self, JoinHandle};
 
 use rachi_agent::ExitCode;
 use rachi_wm::bridge::protocol::{Method, Request, ValidateConfigParams};
-use rachi_wm::bridge::{BridgeCompositor, CONFIG_FILE, MODE_CHORDS, NEXT_CHORD, SHELL_NAMESPACE};
-use rachi_wm::{Compositor, IssueLevel, ShellEffects, UserLayout, UserLayouts, WmToml};
+use rachi_wm::bridge::{BridgeCompositor, CONFIG_FILE, SHELL_NAMESPACE};
+use rachi_wm::{Compositor, IssueLevel, ShellEffects, UserLayout, UserLayouts, WmToml, adapter};
 use serde_json::{Value, json};
 
 struct Writer(UnixStream);
@@ -85,21 +85,74 @@ fn niri_kdl_for_a_floating_default_and_no_borders() {
 }
 
 #[test]
-fn niri_kdl_of_empty_files_has_only_the_chords() {
+fn niri_kdl_of_empty_files_is_the_default_config() {
     insta::assert_snapshot!(generated("", ""));
 }
 
 #[test]
-fn the_mode_chords_are_the_spec_defaults() {
-    assert_eq!(
-        MODE_CHORDS,
-        [
-            ("Mod+Alt+S", "scrolling"),
-            ("Mod+Alt+T", "tiling"),
-            ("Mod+Alt+F", "floating"),
-        ]
+fn the_empty_files_make_the_default_binds() {
+    let text = generated("", "");
+    for line in [
+        "    Mod+Return hotkey-overlay-title=\"Open a terminal\" { spawn \"alacritty\"; }",
+        "    Mod+Q repeat=false { close-window; }",
+        "    Mod+Alt+Shift+1 { move-window-to-workspace 1 focus=false; }",
+        "    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }",
+        "    Mod+Alt+F { spawn \"rachi\" \"layout\" \"set\" \"floating\"; }",
+        "touchpad {",
+        "skip-at-startup",
+    ] {
+        assert!(text.contains(line), "missing: {line}\n{text}");
+    }
+    assert_eq!(text.matches("input {").count(), 1);
+}
+
+#[test]
+fn a_bind_turned_off_leaves_the_line_out() {
+    let text = generated("[bind.\"Super+Q\"]\noff = true\n", "");
+    assert!(!text.contains("Mod+Q "));
+    assert!(text.contains("Mod+Return"));
+}
+
+#[test]
+fn a_touchpad_flag_turned_off_leaves_its_word_out() {
+    let text = generated("[input.touchpad]\ntap = false\n", "");
+    assert!(text.contains("touchpad {"));
+    assert!(text.contains("natural-scroll"));
+    assert!(!text.contains("tap"));
+}
+
+#[test]
+fn a_quote_in_a_command_word_is_escaped() {
+    let text = generated(
+        "[bind.\"Super+Alt+Q\"]\ncommand = [\"say\", \"a \\\"b\\\" c\\\\\"]\n",
+        "",
     );
-    assert_eq!(NEXT_CHORD, ("Mod+Alt+L", ["rachi", "layout", "next"]));
+    assert!(
+        text.contains("    Mod+Alt+Q { spawn \"say\" \"a \\\"b\\\" c\\\\\"; }"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_control_character_in_a_command_word_is_refused() {
+    let (compositor, _bridge) = fake_bridge(json!(null));
+    let error = compositor
+        .generate_config(&source(
+            "[bind.\"Super+Alt+Q\"]\ncommand = [\"say\", \"a\\nb\"]\n",
+            "",
+        ))
+        .unwrap_err();
+    assert_eq!(error.id(), "input.invalid");
+}
+
+#[test]
+fn the_adapter_of_niri_makes_the_same_text() {
+    let niri = adapter("niri").unwrap();
+    assert_eq!(niri.id, "niri");
+    assert_eq!(niri.entry, CONFIG_FILE);
+    let made = (niri.generate)(&source("gaps = 4\n", ""), &(niri.caps)(), "wm.niri").unwrap();
+    assert_eq!(made.files[CONFIG_FILE], generated("gaps = 4\n", ""));
+    assert!(adapter("sway").is_none());
 }
 
 #[test]

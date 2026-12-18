@@ -11,7 +11,7 @@ mod greeter;
 
 use clap::Subcommand;
 use rachi_agent::{AgentError, DryRunFlag, Report, ids, output_schema};
-use rachi_wm::bridge::WmKeys;
+use rachi_config::Wm;
 use rachi_wm::{Output, Window, Workspace};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -261,7 +261,7 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
 /// configuration reads it, and of what each command prints.
 pub fn schema() -> Result<Value, AgentError> {
     Ok(json!({
-        "files": { "wm": output_schema::<WmKeys>() },
+        "files": { "wm": output_schema::<Wm>() },
         "commands": {
             "list": output_schema::<Listing>(),
             "info": output_schema::<Compositor>(),

@@ -115,16 +115,22 @@ dependency on the bridge); the two meet only in the protocol.
 - `bridge_program()`: `$RACHI_NIRI_BRIDGE`, else `rachi-niri-bridge` beside the running program.
 - Tests: `tests/bridge.rs` against a fake bridge on a socket pair; the real mapping is tested in the bridge.
 
-### niri config (`bridge::config`)
+### niri config (`bridge::config`, `adapter`)
 
-`generate_config` makes `rachi-wm.kdl` in the client from `WmToml { text, layouts }` (`wm.toml` and
-`layouts.toml` as raw text): `gaps`, `borders` (0 = `border { off }`), `blur` and `layouts.toml`'s `default`
-mode. `layout { gaps / border }` for the first two; a `floating` default adds
-`window-rule { open-floating true }` (`scrolling` is niri's own, `tiling` is `rachi-layoutd`'s, nothing to
-write); `binds` holds the three mode chords `Mod+Alt+S/T/F` running `rachi layout set <mode>` and `Mod+Alt+L`
-running `rachi layout next`. The chords are `MODE_CHORDS` and `NEXT_CHORD`, the spec 04.2 defaults (approved).
+`generate_config` makes `rachi-wm.kdl` in the client from `WmToml { text, layouts, input, effects }`. `text` is
+read as `rachi_config::Wm::layered`: the shipped default binds under the user's `wm.toml` (ADR-0068), so the
+generator holds no key data of its own. The file, in order: the "made by" line; one `input { }` block (the keyboard
+layouts of `input` from `bridge::xkb`, and `touchpad { tap / natural-scroll }` by `[input.touchpad]`, a false
+flag leaves its word out); `hotkey-overlay { skip-at-startup }`; `layout { gaps / border }` (`borders = 0` is
+`border { off }`); a `floating` default adds `window-rule { open-floating true }` (`scrolling` is niri's own,
+`tiling` is `rachi-layoutd`'s, nothing to write); the blur `layer-rule` at full effects; `binds`, one line per bind
+that is on, in canonical-chord order (`bridge::binds`: `Super` is `Mod`, `WheelUp|Down` is `WheelScrollUp|Down`,
+the action by the table of spec 04.3, strings escaped and a control character refused as `input.invalid`).
+The layout chords `Mod+Alt+S/T/F/L` are default binds of the model, not code here.
+`adapter("niri")` is the `Adapter` record (`id`, `config_dir`, `entry`, `caps`, `generate`) that callers use
+without naming niri; an unknown id gives `None`.
 An option whose cap the compositor lacks (`blur = true` needs `blur.layer`, niri declares none) is code 6;
-bad toml or an unknown default mode is `input.invalid`. The file is a fragment: the session configuration of
+bad toml, a bad bind or an unknown default mode is `input.invalid`. The file is a fragment: the session configuration of
 `rachi-mod-wm-niri` includes it by this name between its base and the user's own `user.kdl`
 ([dotfiles](../../dotfiles/README.md)), but no command writes it into a home yet, and outputs are not generated.
 
