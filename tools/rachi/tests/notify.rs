@@ -127,6 +127,70 @@ fn dismiss_closes_one_on_screen_and_says_whether_it_was() {
     );
 }
 
+/// The newest is the one shown last, not the one with the highest id.
+#[test]
+fn dismiss_last_closes_the_newest_on_screen() {
+    let world = World::with_active(&[(4, 10), (7, 5), (9, 8)], 0);
+    assert_eq!(
+        world.ok(&["dismiss", "--last", "--dry-run"]),
+        json!({"id": 4, "dismissed": true, "dry_run": true})
+    );
+    assert_eq!(world.ok(&["list"])["active"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        world.ok(&["dismiss", "--last"]),
+        json!({"id": 4, "dismissed": true, "dry_run": false})
+    );
+    assert_eq!(world.ok(&["dismiss", "--last"])["id"], 9);
+    let left = world.ok(&["list"]);
+    assert_eq!(left["active"].as_array().unwrap().len(), 1);
+    assert_eq!(left["active"][0]["id"], 7);
+}
+
+#[test]
+fn dismiss_all_closes_everything_on_screen() {
+    let world = World::with_active(&[(4, 10), (7, 5), (9, 8)], 2);
+    assert_eq!(
+        world.ok(&["dismiss", "--all", "--dry-run"]),
+        json!({"dismissed": [4, 7, 9], "dry_run": true})
+    );
+    assert_eq!(world.ok(&["list"])["active"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        world.ok(&["dismiss", "--all"]),
+        json!({"dismissed": [4, 7, 9], "dry_run": false})
+    );
+    let left = world.ok(&["list"]);
+    assert_eq!(left["active"], json!([]));
+    assert_eq!(left["history_count"], 2, "the history is not touched");
+}
+
+#[test]
+fn dismiss_last_and_all_with_nothing_on_screen_succeed() {
+    let world = World::with_active(&[], 0);
+    assert_eq!(
+        world.ok(&["dismiss", "--last"]),
+        json!({"id": null, "dismissed": false, "dry_run": false})
+    );
+    assert_eq!(
+        world.ok(&["dismiss", "--all"]),
+        json!({"dismissed": [], "dry_run": false})
+    );
+}
+
+#[test]
+fn dismiss_takes_exactly_one_of_id_last_all() {
+    let world = World::new();
+    for arguments in [
+        &["dismiss"][..],
+        &["dismiss", "1", "--last"],
+        &["dismiss", "1", "--all"],
+        &["dismiss", "--last", "--all"],
+    ] {
+        let output = world.rachi(arguments);
+        assert_eq!(output.status.code(), Some(2), "{arguments:?}");
+        assert_json_error(&output, &catalog(), "input.invalid");
+    }
+}
+
 #[test]
 fn dnd_of_a_word_that_is_not_on_or_off_is_input_invalid() {
     let world = World::new();

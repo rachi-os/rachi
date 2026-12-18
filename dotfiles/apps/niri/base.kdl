@@ -28,6 +28,11 @@ binds {
     Mod+Ctrl+L hotkey-overlay-title="Lock the session" { spawn "rachi" "lock"; }
     Mod+Shift+E { quit; }
 
+    // Notifications.
+    Mod+Alt+Comma hotkey-overlay-title="Dismiss the last notification" { spawn "rachi" "notify" "dismiss" "--last"; }
+    Mod+Shift+Comma hotkey-overlay-title="Dismiss all notifications" { spawn "rachi" "notify" "dismiss" "--all"; }
+    Mod+Ctrl+Alt+Comma hotkey-overlay-title="Toggle do not disturb" { spawn "rachi" "notify" "dnd" "toggle"; }
+
     // Programs.
     Mod+Return hotkey-overlay-title="Open a terminal" { spawn "alacritty"; }
 

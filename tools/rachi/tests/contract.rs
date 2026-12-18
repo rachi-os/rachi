@@ -896,6 +896,10 @@ const TABLE: &[Row] = &[
         .with(&["1"])
         .without_daemon(),
     refuses("notify dismiss", 2, "input.invalid").with(&["first"]),
+    gives("notify dismiss", 0).with(&["--last"]),
+    gives("notify dismiss", 0).with(&["--all", "--dry-run"]),
+    refuses("notify dismiss", 2, "input.invalid").with(&["--last", "--all"]),
+    refuses("notify dismiss", 2, "input.invalid"),
     gives("wm set-default", 0).with(&["niri"]),
     gives("wm set-default", 0).with(&["niri", "--dry-run"]),
     refuses("wm set-default", 2, "input.invalid").with(&["sway"]),

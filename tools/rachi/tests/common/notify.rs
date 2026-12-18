@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 struct Memory {
     dnd: bool,
     closed: usize,
-    dismissed: bool,
+    active: Vec<(u32, u64)>,
 }
 
 struct Notifications(Mutex<Memory>);
@@ -35,18 +35,20 @@ impl Notifications {
                 })
             })
             .collect();
-        let active = if memory.dismissed {
-            json!([])
-        } else {
-            json!([{
-                "id": 1, "app": "chat", "summary": "hello", "body": "text", "urgency": "critical",
-                "actions": [], "hints": {}, "shown_at": 3, "held": false,
-            }])
-        };
+        let active: Vec<Value> = memory
+            .active
+            .iter()
+            .map(|(id, shown_at)| {
+                json!({
+                    "id": id, "app": "chat", "summary": "hello", "body": "text", "urgency": "critical",
+                    "actions": [], "hints": {}, "shown_at": shown_at, "held": false,
+                })
+            })
+            .collect();
         json!({
             "dnd": memory.dnd,
             "active": active,
-            "history_count": 1 + memory.closed,
+            "history_count": memory.active.len() + memory.closed,
             "recent": recent,
         })
     }
@@ -63,8 +65,10 @@ impl Notifications {
             }
             "notify.dismiss" => {
                 let mut memory = self.0.lock().unwrap();
-                let dismissed = request.data["id"] == 1 && !memory.dismissed;
-                memory.dismissed |= dismissed;
+                let id = request.data["id"].as_u64().unwrap_or(0);
+                let before = memory.active.len();
+                memory.active.retain(|(active, _)| u64::from(*active) != id);
+                let dismissed = memory.active.len() < before;
                 Ok(json!({"dismissed": dismissed}))
             }
             "notify.clear" => {
@@ -114,12 +118,17 @@ pub struct World {
 impl World {
     /// A daemon that holds one active notification and `closed` closed ones.
     pub fn with_closed(closed: usize) -> Self {
+        Self::with_active(&[(1, 3)], closed)
+    }
+
+    /// A daemon that holds the active notifications `(id, shown_at)` and `closed` closed ones.
+    pub fn with_active(active: &[(u32, u64)], closed: usize) -> Self {
         let mut world = Self::without_daemon();
         let sockets = world.directory.path().join("rachi");
         let service = Notifications(Mutex::new(Memory {
             dnd: false,
             closed,
-            dismissed: false,
+            active: active.to_vec(),
         }));
         let server = Server::bind(
             &sockets.join("notify.sock"),

@@ -37,17 +37,44 @@ expression: document
           "type": "boolean"
         },
         "id": {
+          "description": "The id asked for, or the newest one with `--last`; null when `--last` found nothing on screen.",
           "format": "uint32",
           "minimum": 0,
-          "type": "integer"
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [
-        "id",
         "dismissed",
         "dry_run"
       ],
       "title": "Dismissed",
+      "type": "object"
+    },
+    "dismiss_all": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi notify dismiss --all` prints.",
+      "properties": {
+        "dismissed": {
+          "description": "The ids closed (that would be, under `--dry-run`), in the order the daemon lists them.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "dry_run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "dismissed",
+        "dry_run"
+      ],
+      "title": "DismissedAll",
       "type": "object"
     },
     "dnd": {

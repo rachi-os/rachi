@@ -3,7 +3,7 @@
 //! The daemon is the one that knows; every command needs it running. `clear`, `dnd` and `dismiss`
 //! change it, so they take `--dry-run`: they read the state and say what they would do.
 
-use clap::{Subcommand, ValueEnum};
+use clap::{ArgGroup, Subcommand, ValueEnum};
 use rachi_agent::{AgentError, DryRunFlag, Report, output_schema};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -40,10 +40,17 @@ pub enum Command {
         #[command(flatten)]
         dry_run: DryRunFlag,
     },
-    /// Close one notification on screen, as its close button does
+    /// Close notifications on screen, as the close button does: one by id, the newest, or all
+    #[command(group(ArgGroup::new("target").required(true).args(["id", "last", "all"])))]
     Dismiss {
         /// The id `rachi notify list` gives
-        id: u32,
+        id: Option<u32>,
+        /// The newest notification on screen (the one shown last)
+        #[arg(long)]
+        last: bool,
+        /// Every notification on screen; the history stays
+        #[arg(long)]
+        all: bool,
         #[command(flatten)]
         dry_run: DryRunFlag,
     },
@@ -66,6 +73,7 @@ struct DaemonNotification {
     body: String,
     urgency: String,
     held: bool,
+    shown_at: u64,
 }
 
 #[derive(Deserialize)]
@@ -135,9 +143,18 @@ struct Cleared {
 /// What `rachi notify dismiss` prints.
 #[derive(Serialize, JsonSchema)]
 struct Dismissed {
-    id: u32,
+    /// The id asked for, or the newest one with `--last`; null when `--last` found nothing on screen.
+    id: Option<u32>,
     /// False when it was not on screen (already closed, or no such id).
     dismissed: bool,
+    dry_run: bool,
+}
+
+/// What `rachi notify dismiss --all` prints.
+#[derive(Serialize, JsonSchema)]
+struct DismissedAll {
+    /// The ids closed (that would be, under `--dry-run`), in the order the daemon lists them.
+    dismissed: Vec<u32>,
     dry_run: bool,
 }
 
@@ -243,10 +260,9 @@ fn dnd(
     Ok(Report::ok(printed(&found)?, text))
 }
 
-fn dismiss(id: u32, dry_run: bool, environment: &Environment) -> Result<Report<Value>, AgentError> {
-    let mut daemon = reach(environment)?;
+fn dismiss(id: u32, dry_run: bool, daemon: &mut Connection) -> Result<Report<Value>, AgentError> {
     let dismissed = if dry_run {
-        read(&mut daemon)?.active.iter().any(|entry| entry.id == id)
+        read(daemon)?.active.iter().any(|entry| entry.id == id)
     } else {
         daemon
             .ask::<DismissAnswer>("notify.dismiss", json!({"id": id}))?
@@ -259,7 +275,7 @@ fn dismiss(id: u32, dry_run: bool, environment: &Environment) -> Result<Report<V
     };
     Ok(Report::ok(
         printed(&Dismissed {
-            id,
+            id: Some(id),
             dismissed,
             dry_run,
         })?,
@@ -267,12 +283,74 @@ fn dismiss(id: u32, dry_run: bool, environment: &Environment) -> Result<Report<V
     ))
 }
 
+/// The one shown last; of two shown together, the later id.
+fn newest(state: &DaemonState) -> Option<u32> {
+    state
+        .active
+        .iter()
+        .max_by_key(|entry| (entry.shown_at, entry.id))
+        .map(|entry| entry.id)
+}
+
+fn dismiss_last(dry_run: bool, daemon: &mut Connection) -> Result<Report<Value>, AgentError> {
+    match newest(&read(daemon)?) {
+        Some(id) => dismiss(id, dry_run, daemon),
+        None => Ok(Report::ok(
+            printed(&Dismissed {
+                id: None,
+                dismissed: false,
+                dry_run,
+            })?,
+            "no notifications on screen".to_owned(),
+        )),
+    }
+}
+
+fn dismiss_all(dry_run: bool, daemon: &mut Connection) -> Result<Report<Value>, AgentError> {
+    let ids: Vec<u32> = read(daemon)?.active.iter().map(|entry| entry.id).collect();
+    let mut dismissed = Vec::new();
+    for id in ids {
+        let closed = dry_run
+            || daemon
+                .ask::<DismissAnswer>("notify.dismiss", json!({"id": id}))?
+                .dismissed;
+        if closed {
+            dismissed.push(id);
+        }
+    }
+    let text = match (dismissed.len(), dry_run) {
+        (0, _) => "no notifications on screen".to_owned(),
+        (count, true) => format!("would close {count} notification(s)"),
+        (count, false) => format!("closed {count} notification(s)"),
+    };
+    Ok(Report::ok(
+        printed(&DismissedAll { dismissed, dry_run })?,
+        text,
+    ))
+}
+
+fn dismiss_target(
+    id: Option<u32>,
+    all: bool,
+    dry_run: bool,
+    environment: &Environment,
+) -> Result<Report<Value>, AgentError> {
+    let mut daemon = reach(environment)?;
+    match (id, all) {
+        (Some(id), _) => dismiss(id, dry_run, &mut daemon),
+        (None, true) => dismiss_all(dry_run, &mut daemon),
+        (None, false) => dismiss_last(dry_run, &mut daemon),
+    }
+}
+
 pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>, AgentError> {
     match command {
         Command::List => list(environment),
         Command::Clear { dry_run } => clear(dry_run.dry_run, environment),
         Command::Dnd { switch, dry_run } => dnd(*switch, dry_run.dry_run, environment),
-        Command::Dismiss { id, dry_run } => dismiss(*id, dry_run.dry_run, environment),
+        Command::Dismiss {
+            id, all, dry_run, ..
+        } => dismiss_target(*id, *all, dry_run.dry_run, environment),
     }
 }
 
@@ -284,6 +362,7 @@ pub fn schema() -> Result<Value, AgentError> {
             "clear": output_schema::<Cleared>(),
             "dnd": output_schema::<Dnd>(),
             "dismiss": output_schema::<Dismissed>(),
+            "dismiss_all": output_schema::<DismissedAll>(),
         },
     }))
 }
