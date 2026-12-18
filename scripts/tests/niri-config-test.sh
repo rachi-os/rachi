@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the session configuration of niri (spec 08.1) as the defaults layer has it: the template puts
 # the layers in order with relative paths, the base starts nothing and runs only programs the lists of
-# the image bring, and the lines the user unit lays never replace a file. With niri at hand (`$RACHI_NIRI`,
+# the image bring, and the program the user unit runs lays a home and never replaces a file. With niri at hand (`$RACHI_NIRI`,
 # else `niri` on the PATH) the configuration is laid out as in a home and `niri validate` reads it:
 # alone, with a user's file, and with a user's file that is wrong. Nothing of the host is read or written.
 # shellcheck disable=SC2016
@@ -11,7 +11,7 @@ cd "$(dirname "$0")/../.."
 defaults=dotfiles/apps/niri
 base="$defaults/base.kdl"
 template="$defaults/config.template.kdl"
-lines=distributions/arch/packaging/rachi-mod-wm-niri/rachi-niri-config.conf
+laying=distributions/arch/packaging/rachi-mod-wm-niri/rachi-niri-config
 image_packages=distributions/arch/iso/rachios/packages.x86_64
 failures=0
 
@@ -87,7 +87,7 @@ if [ -z "$niri" ]; then
     echo "skip niri validate: no niri here (set RACHI_NIRI); the VM scenario validates on the image"
 else
     home="$(mktemp -d)"
-    trap 'rm -rf "$home"' EXIT
+    trap 'rm -rf "$home" "${work:-}"' EXIT
     mkdir -p "$home/.config/niri" "$home/.config/rachi/niri" "$home/run"
     ln -s "$PWD/dotfiles/apps" "$home/.config/rachi/defaults"
     cp "$template" "$home/.config/niri/config.kdl"
@@ -109,38 +109,69 @@ else
     expect "niri refuses it without the link to the defaults" refused
 fi
 
-# The lines of the user unit, laid for real into an empty home and into one that has both already.
-if command -v systemd-tmpfiles >/dev/null 2>&1; then
-    work="$(mktemp -d)"
-    trap 'rm -rf "$work" "${home:-}"' EXIT
-    mkdir -p "$work/home" "$work/run" "$work/share/niri"
-    cp "$template" "$work/share/niri/config.template.kdl"
-    sed "s|/usr/share/rachi/defaults|$work/share|g" "$lines" > "$work/lines.conf"
-    lay() {
-        env -i PATH=/usr/bin HOME="$work/home" XDG_RUNTIME_DIR="$work/run" \
-            systemd-tmpfiles --user --create "$work/lines.conf"
-    }
-    # First only asked: laid for real only if both lines land in the home made here.
-    stays_in_the_home() {
-        local planned
-        planned="$(env -i PATH=/usr/bin HOME="$work/home" XDG_RUNTIME_DIR="$work/run" \
-            systemd-tmpfiles --user --dry-run --create "$work/lines.conf" 2>&1)"
-        [ "$(grep -c "$work/home/.config/" <<< "$planned")" = 2 ] && [ "$(wc -l <<< "$planned")" = 2 ]
-    }
-    if ! stays_in_the_home; then
-        echo "skip the lines of the user unit: this systemd-tmpfiles cannot say what it would do"
-    else
-        expect "the lines are laid into an empty home" lay
-        expect "the home has the configuration of the template" cmp "$template" "$work/home/.config/niri/config.kdl"
-        expect "the home has the link to the defaults" test "$(readlink "$work/home/.config/rachi/defaults")" = "$work/share"
-        echo "the user's own" > "$work/home/.config/niri/config.kdl"
-        ln -sfn /elsewhere "$work/home/.config/rachi/defaults"
-        expect "the lines are laid again" lay
-        expect "a configuration of the user's own is kept" grep -qxF "the user's own" "$work/home/.config/niri/config.kdl"
-        expect "a link turned elsewhere is kept" test "$(readlink "$work/home/.config/rachi/defaults")" = /elsewhere
+# The program of the user unit, run for real with a home, a configuration directory and a defaults
+# directory made here: nothing of the host is written.
+work="$(mktemp -d)"
+trap 'rm -rf "$work" "${home:-}"' EXIT
+mkdir -p "$work/share/niri"
+cp "$template" "$work/share/niri/config.template.kdl"
+# lay <home> [<defaults>] [NAME=value...]: the program as the unit runs it, as this user.
+lay() {
+    local in_home="$1" from="${2:-$work/share}"
+    shift
+    [ "$#" = 0 ] || shift
+    env -i PATH=/usr/bin HOME="$in_home" RACHI_DEFAULTS_DIR="$from" "$@" "$PWD/$laying"
+}
+mkdir "$work/empty"
+expect "the program lays an empty home" lay "$work/empty"
+expect "the home has the configuration of the template" cmp "$template" "$work/empty/.config/niri/config.kdl"
+expect "the home has the link to the defaults" test "$(readlink "$work/empty/.config/rachi/defaults")" = "$work/share"
+before="$(stat -c '%y %i' "$work/empty/.config/niri/config.kdl")"
+expect "the program runs again on a home it laid" lay "$work/empty"
+expect "the second run wrote nothing" test "$(stat -c '%y %i' "$work/empty/.config/niri/config.kdl")" = "$before"
+
+mkdir -p "$work/own/.config/niri" "$work/own/.config/rachi"
+echo "the user's own" > "$work/own/.config/niri/config.kdl"
+ln -s /elsewhere "$work/own/.config/rachi/defaults"
+expect "the program runs on a home that has both" lay "$work/own"
+expect "a configuration of the user's own is kept" grep -qxF "the user's own" "$work/own/.config/niri/config.kdl"
+expect "a link turned elsewhere is kept, dangling as it is" test "$(readlink "$work/own/.config/rachi/defaults")" = /elsewhere
+
+mkdir -p "$work/linked/.config/niri"
+ln -s "$work/linked/nowhere.kdl" "$work/linked/.config/niri/config.kdl"
+expect "the program runs on a home whose configuration is a dangling link" lay "$work/linked"
+expect "nothing is written through the link" test ! -e "$work/linked/nowhere.kdl"
+
+mkdir "$work/moved"
+expect "the program honours XDG_CONFIG_HOME" lay "$work/moved" "$work/share" XDG_CONFIG_HOME="$work/moved/settings"
+expect "the configuration is where XDG_CONFIG_HOME says" cmp "$template" "$work/moved/settings/niri/config.kdl"
+expect "nothing is laid beside it" test ! -e "$work/moved/.config"
+
+# The packaged template belongs to root and the session to a user: a copy that carries the owner over
+# fails there (it did, with the file made and the unit failed). A file of another owner stands in for it.
+foreign=""
+for candidate in /etc/hostname /etc/passwd /usr/lib/os-release; do
+    if [ -f "$candidate" ] && [ -r "$candidate" ] && [ "$(stat -c %u "$candidate")" != "$(id -u)" ]; then
+        foreign="$candidate"
+        break
     fi
+done
+if [ -z "$foreign" ]; then
+    echo "skip the template of another owner: no readable file of another user here"
 else
-    echo "skip the lines of the user unit: no systemd-tmpfiles here"
+    mkdir -p "$work/foreign-share/niri" "$work/user"
+    ln -s "$foreign" "$work/foreign-share/niri/config.template.kdl"
+    expect "the program copies a template that belongs to another user" lay "$work/user" "$work/foreign-share"
+    expect "the copy has the content" cmp "$foreign" "$work/user/.config/niri/config.kdl"
+    expect "the copy is a file of the user's own" \
+        test "$(stat -c '%u %F' "$work/user/.config/niri/config.kdl")" = "$(id -u) regular file"
 fi
+
+mkdir "$work/bare"
+missing() {
+    ! lay "$work/bare" "$work/no-defaults"
+}
+expect "without a template the program fails and says so to the unit" missing
+expect "and leaves no empty configuration behind" test ! -e "$work/bare/.config/niri/config.kdl"
 
 [ "$failures" = 0 ] || { echo "$failures failed" >&2; exit 1; }

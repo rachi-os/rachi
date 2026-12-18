@@ -83,7 +83,7 @@ const PACKAGED: [(&str, &str); 25] = [
         "/rachi/defaults/niri/config.template.kdl",
     ),
     ("rachi-mod-wm-niri", "/rachi/defaults/niri/meta.toml"),
-    ("rachi-mod-wm-niri", "/rachi/wm-niri/rachi-niri-config.conf"),
+    ("rachi-mod-wm-niri", "/lib/rachi/rachi-niri-config"),
     (
         "rachi-mod-wm-niri",
         "/systemd/user/rachi-niri-config.service",

@@ -50,22 +50,23 @@ done
 expect "build-package.sh hands the defaults layer of niri to the package" \
     grep -qxF 'cp -r dotfiles/apps/niri "$work/repo/dotfiles/apps/niri"' scripts/build-package.sh
 niri_unit=distributions/arch/packaging/rachi-mod-wm-niri/rachi-niri-config.service
-niri_lines=distributions/arch/packaging/rachi-mod-wm-niri/rachi-niri-config.conf
+niri_program=distributions/arch/packaging/rachi-mod-wm-niri/rachi-niri-config
 expect "the niri package installs the unit of the session configuration" \
     grep -qF '"$pkgdir/usr/lib/systemd/user/rachi-niri-config.service"' "$niri_package"
 expect "niri wants the unit, so no session starts without it" \
     grep -qF '"$pkgdir/usr/lib/systemd/user/niri.service.wants/rachi-niri-config.service"' "$niri_package"
 expect "the unit is done before niri reads its configuration" grep -qxF 'Before=niri.service' "$niri_unit"
-expect "the unit lays the lines of the package and nothing else" \
-    grep -qxF 'ExecStart=/usr/bin/systemd-tmpfiles --user --create /usr/share/rachi/wm-niri/rachi-niri-config.conf' "$niri_unit"
-expect "the niri package installs the lines the unit lays" \
-    grep -qF '"$pkgdir/usr/share/rachi/wm-niri/rachi-niri-config.conf"' "$niri_package"
-expect "the link to the defaults is made only where there is none" \
-    grep -qxF 'L %h/.config/rachi/defaults - - - - /usr/share/rachi/defaults' "$niri_lines"
-expect "the configuration is copied only where there is none" \
-    grep -qxF 'C %h/.config/niri/config.kdl 0644 - - - /usr/share/rachi/defaults/niri/config.template.kdl' "$niri_lines"
+expect "the unit runs the program of the package and nothing else" \
+    bash -c "[ \"\$(grep '^ExecStart' $niri_unit)\" = 'ExecStart=/usr/lib/rachi/rachi-niri-config' ]"
+expect "the niri package installs the program the unit runs, to be run" \
+    grep -qF 'install -D -m 755 "$unit/rachi-niri-config" "$pkgdir/usr/lib/rachi/rachi-niri-config"' "$niri_package"
+expect "the program is a file that can be run" test -x "$niri_program"
+# A copy that keeps the owner of the packaged file fails for a user (systemd-tmpfiles `C` did, with the
+# file made and the unit failed): the program copies the content only.
+expect "the program copies the template without its owner, mode or times" \
+    grep -qF 'cp --no-preserve=all "$defaults/niri/config.template.kdl" "$file"' "$niri_program"
 expect "nothing of the session configuration replaces or removes a file" \
-    bash -c "! grep -vE '^(#|\$)' $niri_lines | grep -qvE '^(L|C) '"
+    bash -c "! grep -vE '^\s*#' $niri_program | grep -qE '\b(rm|mv|ln -s?f|cp -f|install)\b|>'"
 expect "the session configuration is in no package but the niri one" \
     bash -c "! grep -q 'niri' $rachi_files distributions/arch/packaging/rachi-mod-shell-rachi/PKGBUILD"
 expect "adopt puts the niri module package beside niri" \

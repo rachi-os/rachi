@@ -1,0 +1,25 @@
+#!/bin/sh
+# Lays into the home of the user what a niri session of RachiOS needs and the home lacks (spec 08.1):
+# the link to the defaults layer and `niri/config.kdl`, a copy of the template that includes the layers in
+# order. Run by `rachi-niri-config.service` before niri starts, as the user.
+#
+# It only creates. A file or a link that is there, a dangling link too, is the user's and stays as it is:
+# a configuration of the user's own is never replaced, and a link turned to another defaults directory
+# (dev mode) stays turned. The copy is a new file of the user's: nothing of the owner, the mode or the
+# times of the packaged template is carried over.
+#
+# RACHI_DEFAULTS_DIR names another defaults directory (dev mode, tests); XDG_CONFIG_HOME is honoured.
+set -eu
+
+defaults="${RACHI_DEFAULTS_DIR:-/usr/share/rachi/defaults}"
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+link="$config/rachi/defaults"
+file="$config/niri/config.kdl"
+
+there() {
+    [ -e "$1" ] || [ -L "$1" ]
+}
+
+mkdir -p "$config/rachi" "$config/niri"
+there "$link" || ln -s "$defaults" "$link"
+there "$file" || cp --no-preserve=all "$defaults/niri/config.template.kdl" "$file"

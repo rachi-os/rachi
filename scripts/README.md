@@ -76,9 +76,11 @@ adopt fixtures is unsigned and has no key.
 `run.sh` also runs `scripts/tests/niri-config-test.sh`: the session configuration of niri in
 `dotfiles/apps/niri` (spec 08.1). The template holds the three layers in order by relative paths; the base
 starts no program, runs no shell line, binds no key twice, leaves the chords of the generated file alone
-and runs only programs the list of the live image brings. The two `tmpfiles.d` lines of the user unit are
-laid for real into a temporary home (after a dry run showed they stay inside it): an empty home gets the
-link and the copy, a home that has both keeps its own. With niri at hand (`$RACHI_NIRI`, else `niri` on
+and runs only programs the list of the live image brings. The program of the user unit
+(`rachi-niri-config`) is run for real on temporary homes: an empty home gets the link and the copy and a
+second run writes nothing, a home that has both keeps its own, a dangling link is not written through,
+`XDG_CONFIG_HOME` is honoured, a template that belongs to another user becomes a file of the user's own,
+and without a template the program fails and leaves nothing. With niri at hand (`$RACHI_NIRI`, else `niri` on
 the `PATH`) the configuration is laid out as in a home and `niri validate` reads it: alone, with a
 generated and a user file that bind a key of the base again, and refused with a wrong user file or
 without the link. Without niri that part is skipped and says so; the VM scenario `session_binds`

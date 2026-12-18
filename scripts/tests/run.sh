@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 if command -v shellcheck >/dev/null 2>&1; then
-    shellcheck -x scripts/lib/isolate.sh scripts/adopt.sh scripts/tests/adopt-sh-test.sh scripts/tests/run.sh scripts/tests/packaging-test.sh scripts/tests/niri-config-test.sh scripts/build-package.sh scripts/qmltest.sh scripts/tests/qmltest-sh-test.sh scripts/design-export.sh scripts/tests/bar-surface-test.sh scripts/tests/bar-shell-test.sh
+    shellcheck -x scripts/lib/isolate.sh scripts/adopt.sh scripts/tests/adopt-sh-test.sh scripts/tests/run.sh scripts/tests/packaging-test.sh scripts/tests/niri-config-test.sh distributions/arch/packaging/rachi-mod-wm-niri/rachi-niri-config scripts/build-package.sh scripts/qmltest.sh scripts/tests/qmltest-sh-test.sh scripts/design-export.sh scripts/tests/bar-surface-test.sh scripts/tests/bar-shell-test.sh
 else
     echo "shellcheck is not installed, skipping it" >&2
 fi

@@ -395,7 +395,7 @@ fn session_binds(kind: ShellKind) {
     let (_, unit) = user_manager(
         &mut agent,
         &session,
-        "systemctl --user show rachi-niri-config.service -p Result -p ExecMainStatus -p ActiveState",
+        "show rachi-niri-config.service -p Result -p ExecMainStatus -p ActiveState",
     );
     println!("== the unit that laid it\n{unit}");
     assert!(
