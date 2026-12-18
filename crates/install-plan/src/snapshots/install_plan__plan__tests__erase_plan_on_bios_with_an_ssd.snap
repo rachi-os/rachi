@@ -378,7 +378,8 @@ expression: bios_plan(&bios_facts())
           "rachi-boot-disarm.service"
         ],
         "enable_for_users": [
-          "rachi-idle.service"
+          "rachi-idle.service",
+          "rachi-notifyd.service"
         ]
       }
     },

@@ -143,6 +143,19 @@ impl Shared {
         })
     }
 
+    /// `false` when `id` is active or not in the history: nothing is announced then.
+    pub fn forget(&self, id: NotificationId) -> Result<bool, StoreError> {
+        self.announcing(|store| {
+            let forgotten = store.forget(id)?;
+            let changes = if forgotten {
+                vec![Change::Forgotten { id }]
+            } else {
+                Vec::new()
+            };
+            Ok((forgotten, changes))
+        })
+    }
+
     pub fn active(&self, id: NotificationId) -> Option<Notification> {
         self.lock()
             .active()

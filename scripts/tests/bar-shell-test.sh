@@ -11,7 +11,9 @@
 #     changes nothing, a press on the window, Escape and a press on the bar close, a switch and a level ask
 #     their source and leave the island as it is, a round button swaps the section, a press on another island
 #     opens that one; and with the end island taken away, the round buttons of the centre lead to its
-#     sections.
+#     sections; the notifications (T63) through the centre: one on the face, three in a row, a low one,
+#     one with actions and a critical one opening the centre into their card, the history of the bell island;
+#     the bell island opening into the stack (`island`) and the cards under the bar (`cards`).
 #  2. apps/rachi-shell/shell.qml itself, with a stand-in `rachi` that prints prepared answers: the bar on both
 #     outputs where the settings say, with every real source out of reach, and no error of QML; a press on
 #     the central island opens the controls there, because the end island has nothing to show.
@@ -259,7 +261,7 @@ probe_case no-battery top 40 'workspaces agentsUsage agentsReset media clock dat
 stop_shell
 probe_case only-the-clock top 40 'clock date' RACHI_PROBE_BREAK=desktop,agents,media,microphone,layout,network,volume,battery
 stop_shell
-probe_case no-source-at-all top 40 '' RACHI_PROBE_BREAK=desktop,clock,agents,media,microphone,layout,network,volume,battery
+probe_case no-source-at-all top 40 '' RACHI_PROBE_BREAK=desktop,clock,agents,media,microphone,layout,network,volume,battery,notify
 stop_shell
 
 # D-007: an island opens on its own surface over the windows and closes again; the zone the bar keeps free
@@ -370,7 +372,7 @@ act press 300 24
 until_holds 50 sh -c "grep -q 'PROBE section HEADLESS-1 agents' '$work/shell.log'"
 until_holds 50 sh -c "grep 'PROBE island HEADLESS-1' '$work/shell.log' | tail -1 | grep -q 'open 400x'"
 pause 0.3
-expect "pointer: a press on the agents island opens the agents in its place" "$(grep 'PROBE section HEADLESS-1' "$work/shell.log" | tail -1 | sed 's/.*HEADLESS-1 //') $(island_last 'island HEADLESS-1')" "agents island HEADLESS-1 open 400x245 at 152,8"
+expect "pointer: a press on the agents island opens the agents in its place" "$(grep 'PROBE section HEADLESS-1' "$work/shell.log" | tail -1 | sed 's/.*HEADLESS-1 //') $(island_last 'island HEADLESS-1')" "agents island HEADLESS-1 open 400x245 at 200,8"
 picture island-agents HEADLESS-1
 act escape
 pause 0.5
@@ -393,6 +395,129 @@ expect "light: no error of QML" "$(qml_errors)" ""
 picture island-agents-light HEADLESS-1
 stop_input
 stop_shell
+
+# Where the pointer presses: the bell island; the first action of the card the centre opens into, and its
+# close button (the mockup of 2026-12-18 laid out with the base theme).
+bell="172 24"
+alert_height=148
+first_action="463 116"
+urgent_close="875 72"
+stack_height=264
+# Notifications (T63), through the centre (the default of `bar.notifications`): one notification takes the
+# face of the central island for 4 s; three in a row come one after another; one with actions opens the
+# centre into its card, whose first action is pressed there; a critical one opens it under do not disturb and
+# stays; a low one only counts; the bell island opens the history. The zone of the bar never changes.
+notice_start() {
+    start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer "$@"
+    until_holds 100 rects_are "$kept"
+    start_input
+}
+notice_stop() {
+    expect "$1: the zone is the same" "$(rects)" "$kept"
+    expect "$1: no error of QML" "$(qml_errors)" ""
+    stop_input
+    stop_shell
+}
+faces() {
+    grep 'PROBE event HEADLESS-1 notification' "$work/shell.log" | sed 's/.*HEADLESS-1 //' | tr '\n' ' '
+}
+notice_start RACHI_PROBE_NOTICE=one
+until_holds 50 sh -c "grep -q 'PROBE event HEADLESS-1 notification-1' '$work/shell.log'"
+pause 0.3
+expect "notice: one takes the face of the centre" "$(island_last 'event-face HEADLESS-1')" "event-face HEADLESS-1 bell|Anna|At seven, bring bread and milk from the shop by the station"
+expect "notice: on both outputs" "$(grep -c 'PROBE event HEADLESS-2 notification-1' "$work/shell.log")" 1
+picture notice-one HEADLESS-1
+until_holds 60 sh -c "grep 'PROBE event HEADLESS-1' '$work/shell.log' | tail -1 | grep -q none"
+expect "notice: and gives it back after its time" "$(grep 'PROBE event HEADLESS-1' "$work/shell.log" | tail -1 | sed 's/.*HEADLESS-1 //')" "none"
+expect "notice: no island opened for it" "$(island_lines open)" 0
+notice_stop notice
+
+notice_start RACHI_PROBE_NOTICE=three
+until_holds 150 sh -c "grep 'PROBE event HEADLESS-1' '$work/shell.log' | tail -1 | grep -q none && grep -q 'notification-3' '$work/shell.log'"
+expect "three: one after another, none dropped" "$(faces)" "notification-1 notification-2 notification-3 "
+notice_stop three
+
+notice_start RACHI_PROBE_NOTICE=low
+until_holds 50 sh -c "grep -q 'PROBE notice 1 low' '$work/shell.log'"
+pause 1
+expect "low: it does not pop" "$(grep 'PROBE notice' "$work/shell.log" | sed 's/.*PROBE //') $(faces)$(island_lines open)" "notice 1 low pops false 0"
+picture notice-low HEADLESS-1
+notice_stop low
+
+notice_start RACHI_PROBE_NOTICE=actions
+until_lines open 1
+pause 0.3
+expect "actions: the centre opens into the card" "$(island_last 'section HEADLESS-1') $(island_last 'island HEADLESS-1' | cut -d' ' -f3-4)" "section HEADLESS-1 alert open 560x$alert_height"
+expect "actions: not on the face" "$(faces)" ""
+picture notice-actions HEADLESS-1
+act press "$first_action"
+until_lines closed 2
+expect "actions: its first action is asked and the centre closes" "$(asked)" "invoke 1 install,"
+notice_stop actions
+
+notice_start RACHI_PROBE_NOTICE=urgent
+until_lines open 1
+pause 0.3
+picture notice-urgent HEADLESS-1
+pause 7
+expect "urgent: under do not disturb it opens the centre and stays" "$(island_last 'section HEADLESS-1') $(island_lines open) $(island_lines closed)" "section HEADLESS-1 alert 1 1"
+act press "$urgent_close"
+until_lines closed 2
+expect "urgent: the close button dismisses it" "$(asked)" "dismiss 1,"
+notice_stop urgent
+
+for scheme in dark light; do
+    theme_file="$work/theme.json"
+    [ "$scheme" = light ] && theme_file="$work/theme-light.json"
+    notice_start RACHI_PROBE_NOTICE=history RACHI_PROBE_THEME="$theme_file" RACHI_PROBE_WINDOW="$([ "$scheme" = light ] && echo '#e8e8e8' || echo '#404040')"
+    until_holds 50 sh -c "grep -q 'PROBE notice 6' '$work/shell.log'"
+    pause 0.5
+    act press "$bell"
+    until_holds 50 sh -c "grep -q 'PROBE section HEADLESS-1 notifications' '$work/shell.log'"
+    pause 0.5
+    expect "history ($scheme): the bell island opens the history" "$(island_last 'section HEADLESS-1') $(island_last 'island HEADLESS-1' | cut -d' ' -f3)" "section HEADLESS-1 notifications open"
+    picture "notice-history-$scheme" HEADLESS-1
+    notice_stop "history ($scheme)"
+done
+notice_start RACHI_PROBE_NOTICE=urgent RACHI_PROBE_THEME="$work/theme-light.json" RACHI_PROBE_WINDOW="#e8e8e8"
+until_lines open 1
+pause 0.3
+picture notice-urgent-light HEADLESS-1
+notice_stop "urgent (light)"
+notice_start RACHI_PROBE_NOTICE=actions RACHI_PROBE_THEME="$work/theme-light.json" RACHI_PROBE_WINDOW="#e8e8e8"
+until_lines open 1
+pause 0.3
+picture notice-actions-light HEADLESS-1
+notice_stop "actions (light)"
+
+# The other two placements of `bar.notifications`. `island`: the notifications island opens into the stack
+# of what popped and goes back to the bell after its time; nothing on the face of the centre. `cards`: black
+# cards under the bar at the end side on a surface of their own, gone after their time.
+notice_start RACHI_PROBE_NOTICE=three RACHI_PROBE_NOTIFICATIONS=island
+until_lines open 1
+until_holds 50 sh -c "grep -q 'PROBE toasts 1,2,3 more 0' '$work/shell.log'"
+pause 0.5
+expect "island placement: the bell island opens into the stack" "$(island_last 'section HEADLESS-1') $(island_last 'island HEADLESS-1' | cut -d' ' -f3-6)" "section HEADLESS-1 toasts open 400x$stack_height at 152,8"
+expect "island placement: nothing on the face" "$(faces)" ""
+picture notice-island HEADLESS-1
+until_lines closed 2
+expect "island placement: back to the bell after its time" "$(island_lines open) $(island_lines closed)" "1 2"
+notice_stop "island placement"
+
+notice_start RACHI_PROBE_NOTICE=three RACHI_PROBE_NOTIFICATIONS=cards
+until_holds 50 sh -c "grep -q 'notifications: cards on HEADLESS-1' '$work/shell.log'"
+pause 0.8
+expect "cards: three cards under the bar, no island and nothing on the face" "$(grep 'PROBE toasts' "$work/shell.log" | tail -1 | sed 's/.*PROBE //') $(island_lines open) $(faces)" "toasts 1,2,3 more 0 0 "
+picture notice-cards HEADLESS-1
+until_holds 80 sh -c "grep 'PROBE toasts' '$work/shell.log' | tail -1 | grep -q 'toasts  more 0'"
+expect "cards: gone after their time" "$(grep 'PROBE toasts' "$work/shell.log" | tail -1 | sed 's/.*PROBE //')" "toasts  more 0"
+notice_stop cards
+
+notice_start RACHI_PROBE_NOTICE=urgent RACHI_PROBE_NOTIFICATIONS=cards
+until_holds 50 sh -c "grep -q 'notifications: cards on HEADLESS-1' '$work/shell.log'"
+pause 0.8
+picture notice-cards-urgent HEADLESS-1
+notice_stop "cards (urgent)"
 
 # The section "system" is the third of the end island (05.12). Its readings come from `rachi sys watch`, which
 # the real source of the shell runs only while the section is open: no such process before the island opens,
@@ -494,6 +619,10 @@ pause 0.3
 expect "centre: the third to the system, and its command runs here too" "$(section_last) $(island_lines closed) $(watching)" "system 1 1"
 picture island-centre-system HEADLESS-1
 act press 326 236
+until_section notifications
+pause 0.3
+expect "centre: the bell is quiet, so the history is a round button here" "$(section_last) $(island_lines closed)" "notifications 1"
+act press 326 290
 until_section timer
 until_holds 30 watching_is 0
 pause 0.3
@@ -513,7 +642,7 @@ expect "centre: the button in the middle asks the player to pause" "$(asked)" "m
 picture island-music-paused HEADLESS-1
 # The timer is started in its section and goes on with the island closed: the resting face of the centre
 # shows what is left, and no longer what played.
-act press 326 236
+act press 326 290
 until_section timer
 pause 0.3
 act press 866 67
@@ -713,7 +842,7 @@ until_holds 150 rects_are "$kept"
 pause 0.5
 start_input
 expect "shell.qml: every source could be made" "$(grep 'is left out' "$work/shell.log" | cut -c1-300)" ""
-expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume, music, timer, agents, system$' "$work/shell.log")" 1
+expect "shell.qml: the log names the sections" "$(grep -c 'island: the sections are controls, volume, music, timer, agents, system, notifications, alert, toasts$' "$work/shell.log")" 1
 expect "shell.qml: the bars are asked for and counted" "$(grep -c 'get_layer_surface(.*"rachi-bar"' "$work/shell.log") $(island_surfaces)" "2 0"
 act press 640 24
 until_holds 50 island_surfaces_are 1

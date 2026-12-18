@@ -290,7 +290,12 @@ TestCase {
     }
 
     function test_the_shell_registers_both_in_the_end_island() {
-        compare(sections.order, ["controls", "volume", "music", "timer", "agents", "system"])
+        compare(sections.order, ["controls", "volume", "music", "timer", "agents", "system", "notifications", "alert", "toasts"])
+        compare(sections.entries.notifications.home, "notifications")
+        compare(sections.entries.alert.home, "center")
+        verify(sections.entries.alert.hidden, "the shell opens it itself")
+        compare(sections.entries.toasts.home, "notifications")
+        verify(sections.entries.toasts.hidden)
         compare(sections.entries.controls.home, "end")
         compare(sections.entries.volume.home, "end")
         compare(sections.entries.controls.name, "Controls")
@@ -314,6 +319,11 @@ TestCase {
         compare(sections.entries.volume.name, "Звук программ")
         compare(sections.entries.music.name, "Музыка")
         compare(sections.entries.timer.name, "Таймер")
-        compare(sections.order, ["controls", "volume", "music", "timer", "agents", "system"])
+        compare(sections.order, ["controls", "volume", "music", "timer", "agents", "system", "notifications", "alert", "toasts"])
+        compare(sections.entries.notifications.home, "notifications")
+        compare(sections.entries.alert.home, "center")
+        verify(sections.entries.alert.hidden, "the shell opens it itself")
+        compare(sections.entries.toasts.home, "notifications")
+        verify(sections.entries.toasts.hidden)
     }
 }

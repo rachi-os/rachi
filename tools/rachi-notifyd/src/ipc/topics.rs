@@ -20,8 +20,23 @@ pub const DISMISS: &str = "notify.dismiss";
 pub const INVOKE_ACTION: &str = "notify.invoke_action";
 pub const SET_DND: &str = "notify.set_dnd";
 pub const CLEAR: &str = "notify.clear";
+/// The topic of the shell (T63): its state and every event are a whole [`NotifyView`].
+pub const VIEW: &str = "notify.view";
+/// Everything in the view so far counts as seen: `unread` starts again from nothing.
+pub const SEEN: &str = "notify.seen";
+pub const FORGET: &str = "notify.forget";
 
-pub const ALL: [&str; 6] = [STATE, EVENT, DISMISS, INVOKE_ACTION, SET_DND, CLEAR];
+pub const ALL: [&str; 9] = [
+    STATE,
+    EVENT,
+    DISMISS,
+    INVOKE_ACTION,
+    SET_DND,
+    CLEAR,
+    VIEW,
+    SEEN,
+    FORGET,
+];
 
 /// How many closed notifications the state carries; `history_count` says how many there are.
 pub const RECENT: usize = 50;
@@ -47,6 +62,8 @@ pub struct NotificationView {
     pub shown_at: u64,
     /// Do-not-disturb holds it: listed, but no toast.
     pub held: bool,
+    /// The same number for the same program: the colour the shell gives it.
+    pub tone: u32,
 }
 
 /// A notification that is closed.
@@ -92,6 +109,77 @@ pub enum NotifyEvent {
     Cleared {
         removed: usize,
     },
+    Forgotten {
+        id: u32,
+    },
+}
+
+/// One notification as the shell draws it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ItemView {
+    pub id: u32,
+    pub app: String,
+    pub summary: String,
+    pub body: String,
+    /// `low`, `normal` or `critical`.
+    pub urgency: String,
+    pub actions: Vec<ActionView>,
+    /// The `app-icon` hint, "" without one.
+    pub icon: String,
+    /// The same number for the same program: the colour the shell gives it.
+    pub tone: u32,
+    pub at: u64,
+    /// Still on screen; a closed one has no action to offer.
+    pub active: bool,
+}
+
+/// The notifications of one program, newest first.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct GroupView {
+    pub app: String,
+    pub items: Vec<ItemView>,
+}
+
+/// What the shell draws (T63), worked out here so the shell does no work over data: the history is
+/// the active notifications and the ones that expired while nobody answered them, newest first and
+/// grouped by program in the order of their newest; `toasts` are the active ones that pop (not held
+/// by do-not-disturb, not low), oldest first; `unread` counts the history after the last
+/// [`SEEN`], `urgent` says whether a critical one is among those.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct NotifyView {
+    pub dnd: bool,
+    pub items: Vec<ItemView>,
+    pub groups: Vec<GroupView>,
+    pub count: usize,
+    pub unread: usize,
+    pub urgent: bool,
+    pub toasts: Vec<ItemView>,
+    /// A critical one is among `toasts`: the stack stays up until it is answered.
+    pub pinned: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ForgetData {
+    pub id: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Forgot {
+    /// False when the notification is active or not in the history.
+    pub forgotten: bool,
+}
+
+/// The data of [`CLEAR`]: with `active` the notifications on screen are dismissed first.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ClearData {
+    #[serde(default)]
+    pub active: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SeenData {
+    /// The id the view counted up to.
+    pub seen: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -162,6 +250,7 @@ impl NotificationView {
             hints: serde_json::to_value(&notification.hints).unwrap_or(Value::Null),
             shown_at: notification.shown_at,
             held,
+            tone: tone_of(&notification.app),
         }
     }
 }
@@ -222,7 +311,83 @@ impl NotifyEvent {
             },
             Change::DndChanged { on } => Self::DndChanged { on: *on },
             Change::HistoryCleared { removed } => Self::Cleared { removed: *removed },
+            Change::Forgotten { id } => Self::Forgotten { id: *id },
         }
+    }
+}
+
+fn tone_of(app: &str) -> u32 {
+    app.bytes()
+        .fold(0_u32, |sum, byte| sum.wrapping_add(u32::from(byte)))
+}
+
+impl ItemView {
+    fn of(entry: &Entry) -> Self {
+        let notification = &entry.notification;
+        let icon = match notification.hints.get("app-icon") {
+            Some(rachi_notify_core::Hint::Text(text)) => text.clone(),
+            _ => String::new(),
+        };
+        Self {
+            id: notification.id,
+            app: notification.app.clone(),
+            summary: notification.summary.clone(),
+            body: notification.body.clone(),
+            urgency: urgency_name(notification.urgency).to_owned(),
+            actions: notification.actions.iter().map(ActionView::of).collect(),
+            icon,
+            tone: tone_of(&notification.app),
+            at: notification.shown_at,
+            active: entry.closed.is_none(),
+        }
+    }
+}
+
+impl NotifyView {
+    /// `seen` is the id of the newest notification the user has seen, 0 for none.
+    pub fn of(store: &rachi_notify_core::NotificationStore, seen: u32) -> Self {
+        let items: Vec<ItemView> = store
+            .history()
+            .iter()
+            .rev()
+            .filter(|entry| {
+                entry
+                    .closed
+                    .is_none_or(|closed| closed.reason == CloseReason::Expired)
+            })
+            .map(ItemView::of)
+            .collect();
+        let mut groups: Vec<GroupView> = Vec::new();
+        for item in &items {
+            match groups.iter_mut().find(|group| group.app == item.app) {
+                Some(group) => group.items.push(item.clone()),
+                None => groups.push(GroupView {
+                    app: item.app.clone(),
+                    items: vec![item.clone()],
+                }),
+            }
+        }
+        let unread: Vec<&ItemView> = items.iter().filter(|item| item.id > seen).collect();
+        let toasts: Vec<ItemView> = store
+            .toasts()
+            .filter(|entry| entry.notification.urgency != Urgency::Low)
+            .map(ItemView::of)
+            .collect();
+        Self {
+            dnd: store.dnd(),
+            count: items.len(),
+            unread: unread.len(),
+            urgent: unread.iter().any(|item| item.urgency == "critical"),
+            pinned: toasts.iter().any(|item| item.urgency == "critical"),
+            toasts,
+            groups,
+            items,
+        }
+    }
+
+    /// The newest id in the view: what [`SEEN`] counts up to.
+    pub fn newest(&self) -> u32 {
+        self.items.iter().map(|item| item.id).max().unwrap_or(0)
     }
 }
 
@@ -243,6 +408,11 @@ pub fn schemas() -> Value {
     );
     schemas.insert(SET_DND.to_owned(), output_schema::<SetDndData>());
     schemas.insert(format!("{SET_DND}.answer"), output_schema::<DndSet>());
+    schemas.insert(CLEAR.to_owned(), output_schema::<ClearData>());
     schemas.insert(format!("{CLEAR}.answer"), output_schema::<Cleared>());
+    schemas.insert(VIEW.to_owned(), output_schema::<NotifyView>());
+    schemas.insert(format!("{SEEN}.answer"), output_schema::<SeenData>());
+    schemas.insert(FORGET.to_owned(), output_schema::<ForgetData>());
+    schemas.insert(format!("{FORGET}.answer"), output_schema::<Forgot>());
     Value::Object(schemas)
 }

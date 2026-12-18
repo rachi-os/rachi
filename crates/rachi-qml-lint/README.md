@@ -25,7 +25,7 @@ The rules themselves (which import, which literal, which loop) are described onc
 
 | Group | Repository (`check_source`) | Plugin (`plugin::check_source`) |
 |---|---|---|
-| runtime boundary: `runtime-boundary`, `js-loop`, `js-function-length` (ADR-0018 p. 7) | yes; `HOST_ADAPTERS` are exempt from all three, `qml/tests/`, `qml/Rachi/Ui/testing/` and `tst_*` from the two JS rules, `LAYOUT_CONTAINERS` from `js-loop` | yes, in `.qml`, `.js` and `.mjs`; nothing is exempt, because a plugin names its own files |
+| runtime boundary: `runtime-boundary`, `js-loop`, `js-function-length` (ADR-0018 p. 7) | yes; `HOST_ADAPTERS` are exempt from all three, `qml/tests/`, `qml/Rachi/Ui/testing/`, the probes in `apps/<app>/tests/` and `tst_*` from the two JS rules, `LAYOUT_CONTAINERS` from `js-loop` | yes, in `.qml`, `.js` and `.mjs`; nothing is exempt, because a plugin names its own files |
 | imports of `Rachi.Ui` (05.2) | only files under `qml/Rachi/Ui/` | no: the rule describes that library, and the spec gives no import list for our own plugins in v1.0 |
 | literals, direction, translation (17.2, 23.2) | only files under `qml/Rachi/Ui/` | no: rules of the library |
 | accessibility (17.2) | only files under `qml/Rachi/Ui/` | no: rules of the library |

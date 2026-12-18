@@ -21,12 +21,13 @@ before the call returns.
   closed id makes a new notification.
 - `close(id, reason, now)` gives `Some(Closed)` once, `None` when not active.
 - `expire_due(now)` closes what is due with `Expired`; `next_deadline()` tells the daemon when to wake.
-- `active()`, `toasts()` (active and not held), `history()` (all entries, oldest first), `clear_history()`.
+- `active()`, `toasts()` (active and not held), `history()` (all entries, oldest first), `clear_history()`, `forget(id)` (one closed entry; `false` for an active or unknown one).
 - `set_dnd(on)` / `dnd()`.
 
 ## Expiry
 
-Low and normal with `Default` live 5 s. `Never` never expires. `Default` on critical never expires;
+Low and normal with `Default` live 5 s, unless they carry actions: then, as critical, they wait for an answer
+or a dismissal (owner, 2026-12-18: a visible button always works). `Never` never expires. `Default` on critical never expires;
 `After(ms)` is honoured for any urgency, so a sender that asks for a timeout gets it.
 
 ## Do-not-disturb

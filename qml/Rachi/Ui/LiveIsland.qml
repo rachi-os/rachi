@@ -116,6 +116,12 @@ Item {
         return central && registry.entries[wanted].below === true ? LiveIsland.Below : LiveIsland.Own
     }
 
+    // A section that is shown only when the shell opens it (a notification in the centre): it has no round
+    // button, and while it is shown no other button is offered.
+    function hidden(wanted) {
+        return has(wanted) && registry.entries[wanted].hidden === true
+    }
+
     function offers(wanted) {
         return has(wanted) && placeOf(wanted) === home
     }
@@ -346,6 +352,7 @@ Item {
         // The island goes before its buttons do.
         readonly property bool live: host !== null
         readonly property bool offered: live && host.offers(modelData) && host.groupOf(modelData) === group
+            && !host.hidden(modelData) && !host.hidden(host.section)
         readonly property bool current: live && host.section === modelData
         property bool counted: false
         property string accessibleName: live ? host.nameOf(modelData) : modelData

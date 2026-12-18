@@ -4,7 +4,7 @@ import Quickshell.Io
 // The host adapter of the shell to the settings of the bar (05.10). It runs `command` (`rachi bar show --json`)
 // once at start; the Rust side lays the user's layer over the defaults and knows where the daemons serve. This
 // file reads no file and holds no path: it keeps the look (`preset`, `density` for `bar.size`, `position`,
-// `islands`, `background`, `opacity`), the lanes `rachi bar module` arranged (`lanes`, and `monitors` for the
+// `islands`, `notifications`, `background`, `opacity`), the lanes `rachi bar module` arranged (`lanes`, and `monitors` for the
 // outputs that have an override of their own; `lanesFor(output)` is the one to draw) and the sockets of the
 // sources. Lanes that are not three lists are no lanes: the bar then keeps its own order. An answer that cannot be used (no `rachi`, a refusal) leaves the defaults of
 // 05.10 and no socket, and is said once; `answered` turns true either way, so the bar is never waited for
@@ -17,6 +17,8 @@ QtObject {
     property string density: "m"
     property string position: "top"
     property string islands: "small"
+    // `bar.notifications` (T63): "center", "island" or "cards".
+    property string notifications: "center"
     property string background: "clear"
     // Negative: the theme's own.
     property real opacity: -1
@@ -45,6 +47,7 @@ QtObject {
         host.density = found.size
         host.position = found.position
         host.islands = found.islands === "one" ? "one" : "small"
+        host.notifications = found.notifications === "island" || found.notifications === "cards" ? found.notifications : "center"
         host.background = found.background === "opaque" ? "opaque" : "clear"
         host.opacity = typeof found.opacity === "number" ? found.opacity : -1
     }

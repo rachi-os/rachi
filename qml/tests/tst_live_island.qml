@@ -64,6 +64,16 @@ TestCase {
     }
 
     QtObject {
+        id: shown
+        property var order: ["music", "timer", "alert"]
+        property var entries: ({
+            music: { name: "Music", icon: "music", home: "center", content: page },
+            timer: { name: "Timer", icon: "timer", home: "center", content: page },
+            alert: { name: "Notification", icon: "bell", home: "center", content: page, hidden: true }
+        })
+    }
+
+    QtObject {
         id: none
         property var order: []
         property var entries: ({})
@@ -123,6 +133,18 @@ TestCase {
 
     function body() {
         return Qt.rect(island.surface.x, island.surface.y, island.surface.width, island.surface.height)
+    }
+
+    function test_a_hidden_section_has_no_button_and_hides_the_others_while_shown() {
+        island.registry = shown
+        verify(island.show("music"))
+        tryVerify(() => findChild(island, "button-timer") !== null && findChild(island, "button-timer").visible)
+        verify(findChild(island, "button-alert") === null, "no round button of its own")
+        verify(island.offers("alert"))
+        island.choose("alert")
+        compare(island.section, "alert")
+        verify(findChild(island, "button-timer") === null, "no round button while it is shown")
+        verify(findChild(island, "button-music") === null)
     }
 
     function test_closed_it_is_the_rectangle_of_the_island_and_draws_nothing() {

@@ -1,5 +1,5 @@
 use rachi_notify_core::{
-    CloseReason, DEFAULT_TIMEOUT_MS, Expire, Hint, Incoming, NotificationStore, Urgency,
+    Action, CloseReason, DEFAULT_TIMEOUT_MS, Expire, Hint, Incoming, NotificationStore, Urgency,
 };
 use rachi_paths::UserPaths;
 
@@ -88,6 +88,26 @@ fn urgency_critical_never_expires_by_default() {
     assert_eq!(closed[0].reason, CloseReason::Expired);
     assert_eq!(summaries(store.active()), ["disk"]);
     assert_eq!(store.next_deadline(), None);
+}
+
+/// Owner, 2026-12-18: a visible button always works, so one with actions waits for its answer; a time
+/// the sender asked for still holds.
+#[test]
+fn one_with_actions_waits_for_its_answer_unless_the_sender_set_a_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let mut asking = incoming("asking");
+    asking.actions = vec![Action {
+        key: "open".to_owned(),
+        label: "Open".to_owned(),
+    }];
+    let mut asking_timed = asking.clone();
+    asking_timed.summary = "asking timed".to_owned();
+    asking_timed.expire = Expire::After(1_000);
+    store.notify(asking, 0).unwrap();
+    store.notify(asking_timed, 0).unwrap();
+    store.expire_due(u64::MAX).unwrap();
+    assert_eq!(summaries(store.active()), ["asking"]);
 }
 
 #[test]
@@ -212,6 +232,20 @@ fn clear_history_keeps_active() {
     store.close(one.id, CloseReason::Dismissed, 1).unwrap();
     store.clear_history().unwrap();
     assert_eq!(summaries(store.history().iter()), ["two"]);
+}
+
+#[test]
+fn forget_takes_one_closed_entry_and_keeps_it_away() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let one = store.notify(incoming("one"), 0).unwrap();
+    let two = store.notify(incoming("two"), 0).unwrap();
+    store.close(one.id, CloseReason::Expired, 1).unwrap();
+    assert!(!store.forget(two.id).unwrap(), "an active one stays");
+    assert!(store.forget(one.id).unwrap());
+    assert!(!store.forget(one.id).unwrap());
+    assert_eq!(summaries(store.history().iter()), ["two"]);
+    assert_eq!(summaries(open(&dir).history().iter()), ["two"], "saved");
 }
 
 #[test]

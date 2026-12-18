@@ -25,6 +25,31 @@ expression: document
       "title": "Cleared",
       "type": "object"
     },
+    "dismiss": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi notify dismiss` prints.",
+      "properties": {
+        "dismissed": {
+          "description": "False when it was not on screen (already closed, or no such id).",
+          "type": "boolean"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "id": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "dismissed",
+        "dry_run"
+      ],
+      "title": "Dismissed",
+      "type": "object"
+    },
     "dnd": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "description": "What `rachi notify dnd` prints.",

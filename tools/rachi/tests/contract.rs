@@ -889,6 +889,13 @@ const TABLE: &[Row] = &[
     gives("notify dnd", 0).with(&["off", "--dry-run"]),
     refuses("notify dnd", 1, "internal.error").without_daemon(),
     refuses("notify dnd", 2, "input.invalid").with(&["maybe"]),
+    gives("notify dnd", 0).with(&["toggle"]),
+    gives("notify dismiss", 0).with(&["1"]),
+    gives("notify dismiss", 0).with(&["1", "--dry-run"]),
+    refuses("notify dismiss", 1, "internal.error")
+        .with(&["1"])
+        .without_daemon(),
+    refuses("notify dismiss", 2, "input.invalid").with(&["first"]),
     gives("wm set-default", 0).with(&["niri"]),
     gives("wm set-default", 0).with(&["niri", "--dry-run"]),
     refuses("wm set-default", 2, "input.invalid").with(&["sway"]),

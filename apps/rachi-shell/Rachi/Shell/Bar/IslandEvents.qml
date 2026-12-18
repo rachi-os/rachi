@@ -8,8 +8,9 @@ import QtQml
 //
 // An event is an object: `kind`, `icon`, `title` and `detail` (or `level`, 0 to 100, with `number` as its
 // text; -1 without a level), `name` for assistive technology, `section` a press on the island opens ("" for
-// the usual one), `passing`, `alarm`. `stay` is how long one is shown; `done()` is what the end of that
-// time calls, and what a test calls with `ticking` off.
+// the usual one), `passing`, `alarm`, and `stay` when it has a time of its own (a notification: 4 s). `stay`
+// of the queue is how long the others are shown; `done()` is what the end of that time calls, and what a test
+// calls with `ticking` off. `withdraw(kind)` takes an event that no longer holds off the face or the queue.
 QtObject {
     id: events
 
@@ -38,6 +39,7 @@ QtObject {
         if (current === null || current.kind !== event.kind)
             console.info("island: the event", event.kind, "is shown")
         current = event
+        clock.interval = typeof event.stay === "number" && event.stay > 0 ? event.stay : events.stay
         if (ticking)
             clock.restart()
     }
@@ -63,6 +65,20 @@ QtObject {
             take()
     }
 
+    function withdraw(kind) {
+        const place = kinds.indexOf(kind)
+        if (place >= 0) {
+            const left = waiting.slice()
+            const named = kinds.slice()
+            left.splice(place, 1)
+            named.splice(place, 1)
+            waiting = left
+            kinds = named
+        }
+        if (current !== null && current.kind === kind)
+            done()
+    }
+
     function advance() {
         if (!held && current === null && waiting.length > 0)
             take()
@@ -85,7 +101,6 @@ QtObject {
     }
 
     property Timer clock: Timer {
-        interval: events.stay
         onTriggered: events.done()
     }
 }

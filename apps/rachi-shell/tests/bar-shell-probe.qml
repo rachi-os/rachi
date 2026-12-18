@@ -21,7 +21,7 @@ import Rachi.Ui
 // `low`: the battery falls to 15 %; `timer`: a countdown ends; `device`: the
 // headphones "Buds" with 80 % of charge are connected), all at the same moment, and a PROBE line says
 // each event the central island of an output shows and when it shows none again. The readings of the machine
-// are the one source that is real (`SystemSource`). Run by scripts/tests/bar-shell-test.sh in a headless compositor.
+// are the one source that is real (`SystemSource`). The notifications: see `notifyData`. Run by scripts/tests/bar-shell-test.sh in a headless compositor.
 ShellRoot {
     id: root
 
@@ -96,6 +96,8 @@ ShellRoot {
         property var bluetooth: root.kept("bluetooth", bluetoothData)
         property var programs: root.kept("programs", programsData)
         property var notify: root.kept("notify", notifyData)
+        property var stage: stageData
+        property var toasts: toastsData
         property var timer: root.kept("timer", timerData)
         property var system: root.kept("system", systemData)
     }
@@ -153,12 +155,155 @@ ShellRoot {
         signal joined(string name, string kind, int charge)
         function set(on) { enabled = on; console.log("PROBE asked bluetooth " + on) }
     }
-    QtObject {
+    // The notifications (T63): a list as the real source keeps it, whose commands are said and answered at
+    // once as `rachi-notifyd` would; `RACHI_PROBE_NOTICE` posts some half a second after the bars stand:
+    // `one` (a message), `actions` (one with two actions), `urgent` (a critical one with an action, under do
+    // not disturb), `low` (a quiet one), `three` (three messages in a row), `history` (one of each kind, all
+    // closed by their time, the history the section lists). `RACHI_PROBE_NOTIFICATIONS` is `bar.notifications`.
+    NotifyList {
         id: notifyData
         property bool available: true
-        property bool dnd: false
-        function set(on) { dnd = on; console.log("PROBE asked dnd " + on) }
+        // { item, held, closed }: what `rachi-notifyd` keeps, and the view it makes of it after every change.
+        property var entries: []
+        property bool quietMode: false
+        property int seenUpTo: 0
+
+        function publish() {
+            const kept = entries.filter(entry => entry.closed === "" || entry.closed === "expired").reverse()
+            const shown = kept.map(entry => Object.assign({}, entry.item, { active: entry.closed === "" }))
+            const groups = []
+            for (const item of shown) {
+                const group = groups.find(known => known.app === item.app)
+                if (group)
+                    group.items.push(item)
+                else
+                    groups.push({ app: item.app, items: [item] })
+            }
+            const unread = shown.filter(item => item.id > seenUpTo)
+            const popping = entries.filter(entry => entry.closed === "" && !entry.held && entry.item.urgency !== "low")
+            take({ dnd: quietMode, items: shown, groups: groups, count: shown.length, unread: unread.length,
+                urgent: unread.some(item => item.urgency === "critical"),
+                toasts: popping.map(entry => Object.assign({}, entry.item, { active: true })),
+                pinned: popping.some(entry => entry.item.urgency === "critical") })
+        }
+        // As the daemon: what is not critical and has no actions expires 5 s after it came.
+        function post(made, toast) {
+            entries = entries.concat([{ item: made, held: !toast, closed: "", due: made.urgency === "critical" || made.actions.length > 0 ? 0 : Date.now() + 5000 }])
+            hear({ type: "posted", notification: Object.assign({ hints: {}, shown_at: made.at }, made), replaced: false, toast: toast })
+            publish()
+        }
+        function expire() {
+            const now = Date.now()
+            for (const entry of entries.filter(entry => entry.closed === "" && entry.due > 0 && entry.due <= now))
+                close(entry.item.id, "expired")
+        }
+        property Timer clock: Timer {
+            interval: 200
+            repeat: true
+            running: true
+            onTriggered: notifyData.expire()
+        }
+        function close(id, reason) {
+            entries = entries.map(entry => entry.item.id === id && entry.closed === "" ? Object.assign({}, entry, { closed: reason }) : entry)
+            hear({ type: "closed", id: id, reason: reason, code: reason === "expired" ? 1 : 2 })
+            publish()
+        }
+        function quiet(on) {
+            quietMode = on
+            hear({ type: "dnd_changed", on: on })
+            publish()
+        }
+        onAsked: (topic, data) => {
+            if (topic === "notify.set_dnd") {
+                console.log("PROBE asked dnd " + data.on)
+                quiet(data.on)
+            } else if (topic === "notify.dismiss") {
+                console.log("PROBE asked dismiss " + data.id)
+                close(data.id, "dismissed")
+            } else if (topic === "notify.invoke_action") {
+                console.log("PROBE asked invoke " + data.id + " " + data.key)
+                close(data.id, "dismissed")
+            } else if (topic === "notify.seen") {
+                seenUpTo = entries.length > 0 ? entries[entries.length - 1].item.id : 0
+                publish()
+            } else if (topic === "notify.forget") {
+                console.log("PROBE asked forget " + data.id)
+                entries = entries.filter(entry => entry.item.id !== data.id || entry.closed === "")
+                publish()
+            } else if (topic === "notify.clear") {
+                console.log("PROBE asked clear")
+                for (const entry of entries.filter(entry => entry.closed === ""))
+                    close(entry.item.id, "dismissed")
+                entries = []
+                publish()
+            }
+        }
+        onArrived: (item, pops) => console.log("PROBE notice " + item.id + " " + item.urgency + " pops " + pops)
+        Component.onCompleted: publish()
     }
+    NotifyStage {
+        id: stageData
+        notify: notifyData
+        placement: root.placement
+        onShownChanged: console.log("PROBE stage " + (shown === null ? "none" : shown.id))
+    }
+    NotifyToasts {
+        id: toastsData
+        notify: notifyData
+        placement: root.placement
+        onDrawnChanged: console.log("PROBE toasts " + (drawn || []).map(item => item.id).join(",") + " more " + more)
+    }
+    readonly property string placement: Quickshell.env("RACHI_PROBE_NOTIFICATIONS") || "center"
+    readonly property string notice: Quickshell.env("RACHI_PROBE_NOTICE") || ""
+    readonly property var kinds: ({
+        chat: { app: "Chat", summary: "Anna", body: "At seven, bring bread and milk from the shop by the station", urgency: "normal", actions: [] },
+        update: { app: "Updates", summary: "12 packages are ready", body: "Installing takes about a minute", urgency: "normal",
+            actions: [{ key: "install", label: "Install" }, { key: "later", label: "Later" }] },
+        power: { app: "Power", summary: "7 % left", body: "Plug in the charger, or the machine sleeps in 10 minutes", urgency: "critical",
+            actions: [{ key: "saver", label: "Saver" }] },
+        agent: { app: "Agents", summary: "Claude finished", body: "Settings of the bar, 4 min", urgency: "normal", actions: [] },
+        download: { app: "Downloads", summary: "Report.pdf", body: "The download finished", urgency: "low", actions: [] }
+    })
+    property int posted: 0
+
+    function post(kind, toast) {
+        root.posted += 1
+        const made = Object.assign({ id: root.posted, icon: "", tone: root.kinds[kind].app.length, at: new Date(2026, 11, 16, 14, 30 + root.posted, 0).getTime(),
+            active: true }, root.kinds[kind])
+        notifyData.post(made, toast)
+    }
+
+    function announce() {
+        if (root.notice === "one")
+            post("chat", true)
+        else if (root.notice === "actions")
+            post("update", true)
+        else if (root.notice === "low")
+            post("download", true)
+        else if (root.notice === "urgent") {
+            notifyData.quiet(true)
+            post("power", true)
+        } else if (root.notice === "three") {
+            post("chat", true)
+            post("agent", true)
+            post("chat", true)
+        } else if (root.notice === "history") {
+            notifyData.quiet(true)
+            for (const kind of ["chat", "update", "agent", "download", "chat"])
+                post(kind, false)
+            post("power", true)
+            stageData.done()
+            for (let id = 1; id <= 5; id += 1)
+                notifyData.close(id, "expired")
+        }
+    }
+
+    Timer {
+        interval: 500
+        running: root.notice !== ""
+        onTriggered: root.announce()
+    }
+
     Component {
         id: programData
         QtObject {
@@ -236,6 +381,7 @@ ShellRoot {
             density: Quickshell.env("RACHI_PROBE_SIZE") || "m"
             position: Quickshell.env("RACHI_PROBE_POSITION") || "top"
             islands: Quickshell.env("RACHI_PROBE_ISLANDS") || "small"
+            notifications: root.placement
             lanes: Quickshell.env("RACHI_PROBE_LANES") ? JSON.parse(Quickshell.env("RACHI_PROBE_LANES")) : null
             background: Quickshell.env("RACHI_PROBE_BACKGROUND") || "clear"
             backgroundOpacity: Quickshell.env("RACHI_PROBE_OPACITY") ? Number(Quickshell.env("RACHI_PROBE_OPACITY")) : -1
@@ -247,7 +393,7 @@ ShellRoot {
 
             // `RACHI_PROBE_EVENT`: what the central island of this output shows in place of its face.
             readonly property string eventSeen: bar === null || bar.event === undefined ? "" : bar.event === null ? "none" : bar.event.kind
-            onEventSeenChanged: if (root.happening !== ",," && eventSeen !== "" && (eventSeen !== "none" || happened)) console.log("PROBE event " + connector + " " + eventSeen)
+            onEventSeenChanged: if ((root.happening !== ",," || root.notice !== "") && eventSeen !== "" && (eventSeen !== "none" || happened || root.notice !== "")) console.log("PROBE event " + connector + " " + eventSeen)
             readonly property string eventFace: bar === null || bar.event === undefined || bar.event === null ? ""
                 : bar.event.icon + "|" + bar.event.title + "|" + bar.event.detail
             onEventFaceChanged: if (eventFace !== "") console.log("PROBE event-face " + connector + " " + eventFace)

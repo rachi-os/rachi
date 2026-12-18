@@ -33,6 +33,7 @@ expression: "[preset, position]"
         ],
         "start": [
           "workspaces",
+          "notifications",
           "agentsUsage",
           "agentsReset"
         ]
@@ -42,6 +43,7 @@ expression: "[preset, position]"
         "background": "clear",
         "inset": 0.0,
         "islands": "small",
+        "notifications": "cards",
         "opacity": 0.9,
         "position": "top",
         "preset": "floating",
@@ -83,6 +85,7 @@ expression: "[preset, position]"
         ],
         "start": [
           "workspaces",
+          "notifications",
           "agentsUsage",
           "agentsReset"
         ]
@@ -92,6 +95,7 @@ expression: "[preset, position]"
         "background": "clear",
         "inset": 0.0,
         "islands": "small",
+        "notifications": "cards",
         "opacity": 0.9,
         "position": "bottom",
         "preset": "floating",

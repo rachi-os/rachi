@@ -1,37 +1,35 @@
 import QtQml
+import Rachi.Shell.Bar
 import Rachi.Shell.Ipc
 
-// The notification source of the sections: do not disturb, as `rachi-notifyd` says it (topic `notify.event`
-// on `notify.sock`, 05.1). The state of the subscription carries `dnd`; the event `dnd_changed` says every
-// change, whoever asked for it. `set(on)` asks the daemon (`notify.set_dnd`); `dnd` turns when the daemon
-// says so, not before. Nothing is polled. Not available until the daemon answered, and again when it goes.
-QtObject {
+// The notification source of the bar and the sections (T63, D-008): `rachi-notifyd` on `notify.sock` (05.1).
+// `notify.view` is what the shell draws, worked out by the daemon and sent whole after every change;
+// `notify.event` says what came and what went (`NotifyList`). The commands the list asks go to the daemon
+// as they are: `notify.dismiss`, `notify.invoke_action`, `notify.set_dnd`, `notify.seen`, `notify.forget`,
+// `notify.clear`; nothing changes here before the daemon's next view. Nothing is polled. Not available until
+// the daemon answered, and again when it goes.
+NotifyList {
     id: source
 
     property string path
-    property bool known: false
-    property bool dnd: false
     readonly property bool available: client.ready && known
-    readonly property string topic: "notify.event"
+    readonly property string topic: "notify.view"
+    readonly property string events: "notify.event"
 
-    function set(on) {
+    onAsked: (topic, data) => {
         if (client.ready)
-            client.send("notify.set_dnd", { on: on === true })
-    }
-
-    function take(state) {
-        const said = state ? state[source.topic] : undefined
-        source.known = said !== null && typeof said === "object" && typeof said.dnd === "boolean"
-        source.dnd = source.known && said.dnd
+            client.send(topic, data)
     }
 
     property IpcClient client: IpcClient {
         path: source.path
-        topics: [source.topic]
-        onStateReceived: state => source.take(state)
+        topics: [source.topic, source.events]
+        onStateReceived: state => source.take(state ? state[source.topic] : null)
         onEventReceived: (topic, data) => {
-            if (topic === source.topic && data !== null && data.type === "dnd_changed" && typeof data.on === "boolean")
-                source.dnd = data.on
+            if (topic === source.topic)
+                source.take(data)
+            else if (topic === source.events)
+                source.hear(data)
         }
         onReadyChanged: if (!ready) source.take(null)
     }

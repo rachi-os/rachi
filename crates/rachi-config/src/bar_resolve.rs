@@ -1,7 +1,8 @@
 //! The bar's user layer laid over a base (spec 05.10).
 
 use crate::bar::{
-    Background, Bar, Edit, Islands, Lane, Lanes, Look, Position, Preset, Resolved, Warning,
+    Background, Bar, Edit, Islands, Lane, Lanes, Look, Notifications, Position, Preset, Resolved,
+    Warning,
 };
 
 /// `bar.opacity` when nothing says otherwise (D-005).
@@ -12,6 +13,7 @@ const OPACITY: f64 = 0.9;
 /// ordered within its island and does not leave it; the strip and the floating bar keep the same groups.
 const ISLANDS: &[(Lane, &str, &[&str])] = &[
     (Lane::Start, "workspaces", &["workspaces"]),
+    (Lane::Start, "notifications", &["notifications"]),
     (Lane::Start, "agents", &["agentsUsage", "agentsReset"]),
     (
         Lane::Center,
@@ -219,6 +221,16 @@ fn reconciled(mut look: Look) -> (Look, Vec<Warning>) {
     if !matches!(preset, Preset::Islands) && look.islands != Islands::Small {
         warnings.push(warn("bar.islands", preset, "it has no islands"));
         look.islands = Islands::Small;
+    }
+    if !matches!(preset, Preset::Islands) && look.notifications != Notifications::Cards {
+        if look.notifications == Notifications::Island {
+            warnings.push(warn(
+                "bar.notifications",
+                preset,
+                "it has no islands, cards are used",
+            ));
+        }
+        look.notifications = Notifications::Cards;
     }
     if matches!(preset, Preset::Islands) {
         let black = "the islands are black capsules (D-007)";

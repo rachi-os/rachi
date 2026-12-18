@@ -71,10 +71,16 @@ fn is_layout_container(relative_file: &str) -> bool {
         .any(|(container, _)| *container == relative_file)
 }
 
-/// Test files are not shipped; they may hold loops and long helpers.
+/// Test files are not shipped; they may hold loops and long helpers. The probes of an app live in its
+/// `tests/` (`apps/<app>/tests/`), beside the app's own module.
 fn is_test_file(relative_file: &str) -> bool {
     let name = relative_file.rsplit('/').next().unwrap_or(relative_file);
+    let app_test = relative_file
+        .strip_prefix("apps/")
+        .and_then(|rest| rest.split_once('/'))
+        .is_some_and(|(_, inside)| inside.starts_with("tests/"));
     relative_file.starts_with("qml/tests/")
+        || app_test
         || relative_file.starts_with(TESTING_DIR)
         || name.starts_with("tst_")
 }
@@ -364,5 +370,7 @@ mod tests {
         let source = "Item { function f() { for (const a of b) {} } }";
         assert!(rules("qml/tests/tst_geometry.qml", source).is_empty());
         assert!(rules("qml/experiments/tst_x.qml", source).is_empty());
+        assert!(rules("apps/rachi-shell/tests/bar-shell-probe.qml", source).is_empty());
+        assert!(!rules("apps/rachi-shell/Rachi/Shell/tests.qml", source).is_empty());
     }
 }

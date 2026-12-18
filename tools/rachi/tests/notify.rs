@@ -1,4 +1,4 @@
-//! `rachi notify list|clear|dnd` and `rachi schema notify` through the binary, with the daemon's
+//! `rachi notify list|clear|dnd|dismiss` and `rachi schema notify` through the binary, with the daemon's
 //! requests answered on a socket from a state in memory.
 
 mod common;
@@ -90,6 +90,41 @@ fn dnd_dry_run_changes_nothing() {
         json!({"dnd": true, "changed": true, "dry_run": true})
     );
     assert_eq!(world.ok(&["list"])["dnd"], false);
+}
+
+/// For a key binding: one word that turns it over, whatever it was.
+#[test]
+fn dnd_toggle_turns_it_over() {
+    let world = World::new();
+    assert_eq!(
+        world.ok(&["dnd", "toggle"]),
+        json!({"dnd": true, "changed": true, "dry_run": false})
+    );
+    assert_eq!(world.ok(&["dnd", "toggle"])["dnd"], false);
+    assert_eq!(
+        world.ok(&["dnd", "toggle", "--dry-run"]),
+        json!({"dnd": true, "changed": true, "dry_run": true})
+    );
+    assert_eq!(world.ok(&["list"])["dnd"], false);
+}
+
+#[test]
+fn dismiss_closes_one_on_screen_and_says_whether_it_was() {
+    let world = World::new();
+    assert_eq!(
+        world.ok(&["dismiss", "1", "--dry-run"]),
+        json!({"id": 1, "dismissed": true, "dry_run": true})
+    );
+    assert_eq!(world.ok(&["list"])["active"].as_array().unwrap().len(), 1);
+    assert_eq!(
+        world.ok(&["dismiss", "1"]),
+        json!({"id": 1, "dismissed": true, "dry_run": false})
+    );
+    assert_eq!(world.ok(&["list"])["active"], json!([]));
+    assert_eq!(
+        world.ok(&["dismiss", "1"]),
+        json!({"id": 1, "dismissed": false, "dry_run": false})
+    );
 }
 
 #[test]

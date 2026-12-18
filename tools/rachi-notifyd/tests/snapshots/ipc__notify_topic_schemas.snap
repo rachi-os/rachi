@@ -3,6 +3,18 @@ source: tools/rachi-notifyd/tests/ipc.rs
 expression: "rachi_notifyd::ipc::topics::schemas()"
 ---
 {
+  "notify.clear": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "The data of [`CLEAR`]: with `active` the notifications on screen are dismissed first.",
+    "properties": {
+      "active": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "title": "ClearData",
+    "type": "object"
+  },
   "notify.clear.answer": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {
@@ -99,6 +111,12 @@ expression: "rachi_notifyd::ipc::topics::schemas()"
           "summary": {
             "type": "string"
           },
+          "tone": {
+            "description": "The same number for the same program: the colour the shell gives it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "urgency": {
             "description": "`low`, `normal` or `critical`.",
             "type": "string"
@@ -113,7 +131,8 @@ expression: "rachi_notifyd::ipc::topics::schemas()"
           "actions",
           "hints",
           "shown_at",
-          "held"
+          "held",
+          "tone"
         ],
         "type": "object"
       }
@@ -205,9 +224,56 @@ expression: "rachi_notifyd::ipc::topics::schemas()"
           "removed"
         ],
         "type": "object"
+      },
+      {
+        "properties": {
+          "id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": {
+            "const": "forgotten",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "type": "object"
       }
     ],
     "title": "NotifyEvent"
+  },
+  "notify.forget": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "id": {
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id"
+    ],
+    "title": "ForgetData",
+    "type": "object"
+  },
+  "notify.forget.answer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "forgotten": {
+        "description": "False when the notification is active or not in the history.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "forgotten"
+    ],
+    "title": "Forgot",
+    "type": "object"
   },
   "notify.invoke_action": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -240,6 +306,22 @@ expression: "rachi_notifyd::ipc::topics::schemas()"
       "invoked"
     ],
     "title": "Invoked",
+    "type": "object"
+  },
+  "notify.seen.answer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+      "seen": {
+        "description": "The id the view counted up to.",
+        "format": "uint32",
+        "minimum": 0,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "seen"
+    ],
+    "title": "SeenData",
     "type": "object"
   },
   "notify.set_dnd": {
@@ -354,6 +436,12 @@ expression: "rachi_notifyd::ipc::topics::schemas()"
           "summary": {
             "type": "string"
           },
+          "tone": {
+            "description": "The same number for the same program: the colour the shell gives it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "urgency": {
             "description": "`low`, `normal` or `critical`.",
             "type": "string"
@@ -368,7 +456,8 @@ expression: "rachi_notifyd::ipc::topics::schemas()"
           "actions",
           "hints",
           "shown_at",
-          "held"
+          "held",
+          "tone"
         ],
         "type": "object"
       }
@@ -407,6 +496,159 @@ expression: "rachi_notifyd::ipc::topics::schemas()"
       "recent"
     ],
     "title": "NotifyState",
+    "type": "object"
+  },
+  "notify.view": {
+    "$defs": {
+      "ActionView": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object"
+      },
+      "GroupView": {
+        "description": "The notifications of one program, newest first.",
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/$defs/ItemView"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "app",
+          "items"
+        ],
+        "type": "object"
+      },
+      "ItemView": {
+        "description": "One notification as the shell draws it.",
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/$defs/ActionView"
+            },
+            "type": "array"
+          },
+          "active": {
+            "description": "Still on screen; a closed one has no action to offer.",
+            "type": "boolean"
+          },
+          "app": {
+            "type": "string"
+          },
+          "at": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "body": {
+            "type": "string"
+          },
+          "icon": {
+            "description": "The `app-icon` hint, \"\" without one.",
+            "type": "string"
+          },
+          "id": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "tone": {
+            "description": "The same number for the same program: the colour the shell gives it.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "urgency": {
+            "description": "`low`, `normal` or `critical`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "app",
+          "summary",
+          "body",
+          "urgency",
+          "actions",
+          "icon",
+          "tone",
+          "at",
+          "active"
+        ],
+        "type": "object"
+      }
+    },
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "description": "What the shell draws (T63), worked out here so the shell does no work over data: the history is\nthe active notifications and the ones that expired while nobody answered them, newest first and\ngrouped by program in the order of their newest; `toasts` are the active ones that pop (not held\nby do-not-disturb, not low), oldest first; `unread` counts the history after the last\n[`SEEN`], `urgent` says whether a critical one is among those.",
+    "properties": {
+      "count": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "dnd": {
+        "type": "boolean"
+      },
+      "groups": {
+        "items": {
+          "$ref": "#/$defs/GroupView"
+        },
+        "type": "array"
+      },
+      "items": {
+        "items": {
+          "$ref": "#/$defs/ItemView"
+        },
+        "type": "array"
+      },
+      "pinned": {
+        "description": "A critical one is among `toasts`: the stack stays up until it is answered.",
+        "type": "boolean"
+      },
+      "toasts": {
+        "items": {
+          "$ref": "#/$defs/ItemView"
+        },
+        "type": "array"
+      },
+      "unread": {
+        "format": "uint",
+        "minimum": 0,
+        "type": "integer"
+      },
+      "urgent": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "dnd",
+      "items",
+      "groups",
+      "count",
+      "unread",
+      "urgent",
+      "toasts",
+      "pinned"
+    ],
+    "title": "NotifyView",
     "type": "object"
   }
 }

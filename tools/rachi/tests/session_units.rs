@@ -1,5 +1,5 @@
 //! Lint of the user units that run `rachi-notifyd` and `rachi-launcherd` (05.1) and of the files that
-//! install them. No systemd.
+//! install them, and what enables the notification daemon. No systemd.
 
 use std::fs;
 use std::path::PathBuf;
@@ -10,10 +10,12 @@ const UNITS: [(&str, &str, &str); 2] = [
     ("rachi-launcherd.service", "launcher", "rachi-launcherd"),
 ];
 
+fn repository_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
 fn repository_file(relative: &str) -> String {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(relative);
+    let path = repository_root().join(relative);
     fs::read_to_string(&path).unwrap_or_else(|cause| panic!("{}: {cause}", path.display()))
 }
 
@@ -72,6 +74,27 @@ fn the_package_installs_the_daemons_and_the_units_and_enables_neither() {
     assert!(!files.contains(".wants"));
     // No activation by the bus: the name `org.freedesktop.Notifications` is taken by the unit that runs.
     assert!(!files.contains("dbus-1/services"));
+}
+
+/// The shell draws notifications (T63), so sessions run the daemon: the installer enables it for every user
+/// and the live image has it wanted by the graphical session; the launcher daemon waits for its UI (T62).
+#[test]
+fn sessions_run_the_notification_daemon_and_not_the_launcher_daemon() {
+    let plan = repository_file("crates/install-plan/src/plan.rs");
+    let users = plan
+        .lines()
+        .find(|line| line.contains("enable_for_users"))
+        .unwrap_or_default();
+    assert!(users.contains("\"rachi-notifyd.service\""), "{users}");
+    assert!(!users.contains("rachi-launcherd"), "{users}");
+    let wanted = repository_root().join(
+        "distributions/arch/iso/rachios/airootfs/etc/systemd/user/graphical-session.target.wants",
+    );
+    let link = fs::read_link(wanted.join("rachi-notifyd.service")).unwrap();
+    assert_eq!(link.file_name().unwrap(), "rachi-notifyd.service");
+    assert!(link.is_absolute(), "{link:?}");
+    assert!(link.parent().unwrap().ends_with("systemd/user"), "{link:?}");
+    assert!(!wanted.join("rachi-launcherd.service").exists());
 }
 
 /// The scripts that build the programs of the package build these two as well.

@@ -9,12 +9,13 @@ history stay with it whichever shell is enabled, and with none (01.7, row `shell
 shell that draws them notifications are not shown, and are still kept). So the unit is the same for every
 shell and hangs on `graphical-session.target`.
 
-The package does not enable the unit (as for every unit of `rachi`), and nothing else does yet:
-`systemctl --user enable --now rachi-notifyd` starts it for one user. Until the shell draws notifications,
-a session that runs it shows none: the daemon owns the name on the bus, so no other notification daemon
-(the temporary `mako`) is started for a notification, and the shell has no toast. What it gives today is the
-history (`rachi notify list`) and do not disturb (`rachi notify dnd`, the switch in the controls of the
-shell, which is there only while the daemon answers).
+The package does not enable the unit (as for every unit of `rachi`). The shell draws notifications (M9 T63),
+so the installer enables it for every user of the system it installs (`systemctl --global enable`, the step
+`Services` of `crates/install-plan`), and the live image has it wanted by the graphical session
+(`iso/rachios/airootfs/etc/systemd/user/graphical-session.target.wants`). A session that runs it owns the name
+on the bus, so no other notification daemon (the temporary `mako`) is started for a notification. The shell
+shows the toasts, the history and do not disturb; `rachi notify list` and `rachi notify dnd` read and switch
+the same state.
 
 There is no activation file for the bus: the spec asks for none, and one would start the daemon in
 sessions that did not enable it. While another program has the name the daemon ends with a failure and the

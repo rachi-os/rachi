@@ -368,7 +368,15 @@ impl Stand {
             topic,
             requests: match service {
                 "wm" => &["wm.workspaces", "wm.focus"],
-                "notify" => &["notify.set_dnd"],
+                "notify" => &[
+                    "notify.event",
+                    "notify.set_dnd",
+                    "notify.dismiss",
+                    "notify.invoke_action",
+                    "notify.clear",
+                    "notify.seen",
+                    "notify.forget",
+                ],
                 _ => &[],
             },
             state: Mutex::new(state),
@@ -420,7 +428,11 @@ impl Service for Stand {
         reply.send(Ok(answer));
     }
 
+    /// `notify` also has the state of its events: a topic without one is not subscribed.
     fn state(&self, topic: &str) -> Option<Value> {
+        if self.service == "notify" && topic == "notify.event" {
+            return Some(json!({"dnd": false, "active": [], "history_count": 0, "recent": []}));
+        }
         (topic == self.topic).then(|| self.state.lock().unwrap().clone())
     }
 }
@@ -676,9 +688,9 @@ fn agents_source_keeps_every_account_and_limit_for_the_section() {
     assert_eq!(changed[0]["limits"][0]["used"], 0.75);
 }
 
-/// The state of `notify.event`, as `rachi-notifyd` gives it.
-fn notify_state(dnd: bool) -> Value {
-    json!({"dnd": dnd, "active": [], "history_count": 0, "recent": []})
+/// The view of `notify.view` as `rachi-notifyd` gives it, with nothing in it.
+fn notify_view(dnd: bool) -> Value {
+    json!({"dnd": dnd, "items": [], "groups": [], "count": 0, "unread": 0, "urgent": false, "toasts": []})
 }
 
 #[test]
@@ -688,7 +700,7 @@ fn notify_source_follows_the_daemon_and_asks_it_for_do_not_disturb() {
     }
     let scene = scene();
     let socket = scene.socket.with_file_name("notify.sock");
-    let stand = Stand::new("notify", "notify.event", notify_state(false));
+    let stand = Stand::new("notify", "notify.view", notify_view(false));
     stand.answer("notify.set_dnd", json!({"dnd": true, "changed": true}));
     let mut daemon = StandDaemon::start(&socket, stand);
     let variables = [
@@ -702,10 +714,10 @@ fn notify_source_follows_the_daemon_and_asks_it_for_do_not_disturb() {
         &repository_root(),
     );
 
-    // Not available until the daemon answered; then its state.
+    // Not available until the daemon answered; then its view.
     assert_eq!(probe.next_matching("notify"), "notify false false");
     assert_eq!(probe.next_matching("notify true"), "notify true false");
-    // The probe asks for do not disturb once; the source waits for the daemon to say it changed.
+    // The probe asks for do not disturb once; the source waits for the daemon's next view.
     wait_for("the daemon is asked for do not disturb", || {
         daemon.stand.asked("notify.set_dnd") == [json!({"on": true})]
     });
@@ -713,21 +725,128 @@ fn notify_source_follows_the_daemon_and_asks_it_for_do_not_disturb() {
         .publisher
         .publish("notify.event", json!({"type": "dnd_changed", "on": true}))
         .unwrap();
-    assert_eq!(probe.next_matching("notify true"), "notify true true");
-    // Another event of the daemon leaves it; a change from elsewhere is followed.
     daemon
         .publisher
-        .publish("notify.event", json!({"type": "cleared", "removed": 0}))
+        .publish("notify.view", notify_view(true))
         .unwrap();
+    assert_eq!(probe.next_matching("notify true"), "notify true true");
+    // A change from elsewhere is followed.
     daemon
         .publisher
-        .publish("notify.event", json!({"type": "dnd_changed", "on": false}))
+        .publish("notify.view", notify_view(false))
         .unwrap();
     assert_eq!(probe.next_matching("notify true"), "notify true false");
 
     // The daemon goes: nothing to switch.
     daemon.stop();
     assert_eq!(probe.next_matching("notify false"), "notify false false");
+}
+
+/// A notification as `rachi-notifyd` writes it in its events.
+fn notification(id: u64, urgency: &str, actions: Value) -> Value {
+    json!({"id": id, "app": "Mail", "summary": format!("Letter {id}"), "body": "Hello\nthere",
+        "urgency": urgency, "actions": actions, "hints": {"app-icon": "mail"}, "shown_at": 1000 + id, "held": false})
+}
+
+/// A notification as `rachi-notifyd` writes it in its view.
+fn item(id: u64, urgency: &str, active: bool, actions: Value) -> Value {
+    json!({"id": id, "app": "Mail", "summary": format!("Letter {id}"), "body": "Hello\nthere", "urgency": urgency,
+        "actions": actions, "icon": "mail", "tone": 386, "at": 1000 + id, "active": active})
+}
+
+fn view_of(items: Value, unread: usize, urgent: bool, toasts: Value) -> Value {
+    let count = items.as_array().map_or(0, Vec::len);
+    json!({"dnd": false, "items": items.clone(), "groups": [{"app": "Mail", "items": items}], "count": count,
+        "unread": unread, "urgent": urgent, "toasts": toasts})
+}
+
+#[test]
+fn notify_source_keeps_the_notifications_and_answers_them_through_the_daemon() {
+    if quickshell_missing() {
+        return;
+    }
+    let scene = scene();
+    let socket = scene.socket.with_file_name("notify.sock");
+    let open = json!([{"key": "open", "label": "Open"}]);
+    let seven = item(7, "normal", true, open.clone());
+    let five = item(5, "normal", false, json!([]));
+    let state = view_of(json!([seven, five]), 1, false, json!([seven]));
+    let stand = Stand::new("notify", "notify.view", state);
+    let mut daemon = StandDaemon::start(&socket, stand);
+    let variables = [
+        ("RACHI_PROBE_NOTIFY", socket.display().to_string()),
+        ("RACHI_PROBE_ANSWER", "7".to_owned()),
+    ];
+    let probe = Probe::start_config(
+        "sources-probe.qml",
+        &variables,
+        &scene.runtime,
+        &repository_root(),
+    );
+
+    // The view as the daemon gives it.
+    assert_eq!(
+        probe.next_matching("items 2"),
+        "items 2 first 7 unread 1 urgent false toasts 1"
+    );
+    // The probe answers 7 with its first action, closes it and opens the history; the daemon is asked.
+    wait_for(
+        "the daemon is asked to invoke, dismiss and count as seen",
+        || {
+            daemon.stand.asked("notify.invoke_action") == [json!({"id": 7, "key": "open"})]
+                && daemon.stand.asked("notify.dismiss") == [json!({"id": 7})]
+                && daemon.stand.asked("notify.seen") == [json!({})]
+        },
+    );
+    // A new critical one arrives and pops; the next view has it.
+    let nine = item(9, "critical", true, json!([]));
+    daemon
+        .publisher
+        .publish(
+            "notify.event",
+            json!({"type": "posted", "notification": notification(9, "critical", json!([])), "replaced": false, "toast": true}),
+        )
+        .unwrap();
+    assert_eq!(
+        probe.next_matching("arrived"),
+        "arrived 9 critical pops true"
+    );
+    daemon
+        .publisher
+        .publish(
+            "notify.view",
+            view_of(json!([nine, seven, five]), 1, true, json!([seven, nine])),
+        )
+        .unwrap();
+    assert_eq!(
+        probe.next_matching("items 3"),
+        "items 3 first 9 unread 1 urgent true toasts 2"
+    );
+    // The daemon says 7 went; under do not disturb a normal one arrives and does not pop.
+    daemon
+        .publisher
+        .publish(
+            "notify.event",
+            json!({"type": "closed", "id": 7, "reason": "dismissed", "code": 2}),
+        )
+        .unwrap();
+    assert_eq!(probe.next_matching("gone"), "gone 7 kept false");
+    daemon
+        .publisher
+        .publish(
+            "notify.event",
+            json!({"type": "posted", "notification": notification(10, "normal", json!([])), "replaced": false, "toast": false}),
+        )
+        .unwrap();
+    assert_eq!(
+        probe.next_matching("arrived"),
+        "arrived 10 normal pops false"
+    );
+    daemon.stop();
+    assert_eq!(
+        probe.next_matching("items 0"),
+        "items 0 first - unread 0 urgent false toasts 0"
+    );
 }
 
 #[test]

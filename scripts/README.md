@@ -105,6 +105,10 @@ switch and a level ask their source and the island stays, a round button swaps t
 away, the round buttons of the centre lead to its sections, then to its own timer, with music under the island;
 with the setting "one central island" the bar is one capsule, the zone is the same, a press where a side
 island stood opens nothing and every section is reached from the one island, in place;
+the notifications (T63) over a stand-in list: through the centre one on the face for its time, three in a row
+in order, a low one that does not pop, one with actions and a critical one under do not disturb opening the
+centre into their card (an action and the close button pressed there), the history of the bell island in both
+schemes, the bell island opening into the stack, the cards under the bar; the zone never changes;
 the section "system" runs its command only while it is open: the test counts the processes of a stand-in
 `rachi sys watch` before, while and after; the
 button in the middle of the music section asks the player, Start starts the timer, and the closed centre then shows

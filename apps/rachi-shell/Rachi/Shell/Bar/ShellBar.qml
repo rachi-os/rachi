@@ -34,6 +34,8 @@ BarPanel {
     property string density: "m"
     property string position: "top"
     property string islands: "small"
+    // `bar.notifications` (T63): "center" (the default), "island" or "cards"; see `ShellEvents`.
+    property string notifications: "center"
     property var lanes: null
     property string background: "clear"
     property real backgroundOpacity: -1
@@ -45,6 +47,7 @@ BarPanel {
     // Long enough to read: twice the least time on screen, and the time the island takes to change twice.
     readonly property ShellEvents events: ShellEvents {
         sources: bar.sources
+        placement: bar.notifications
         held: bar.islandOpen
         stay: Theme.motion.delay.hold + Theme.motion.delay.hold + Theme.motion.duration.island + Theme.motion.duration.island
     }
@@ -104,7 +107,7 @@ BarPanel {
         accessibleName: I18n.t("bar-island-center-name")
         // The open island is about as wide as this one: its face would show beside the round corners.
         veiled: bar.islandOpen
-        modules: bar.single ? [workspaces, bar.partStart, happened, media, clock, date, timer, bars, bar.partEnd,
+        modules: bar.single ? [workspaces, bell, bar.partStart, happened, media, clock, date, timer, bars, bar.partEnd,
             microphone, layout, network, volume, battery] : []
         order: bar.lanes ? bar.lanes.start.concat(["partStart", "event"], bar.lanes.center, ["partEnd"], bar.lanes.end) : null
     }
@@ -129,7 +132,24 @@ BarPanel {
                 cell: bar.square
             }
         },
-        // The place of the notification count (M9 T63): an island of its own between these two.
+        // The notifications island (T63): the bell with the count; it opens the history.
+        BarPanel.Group {
+            opens: true
+            section: "notifications"
+            home: "notifications"
+            accessibleName: I18n.t("bar-island-notify-name")
+            order: bar.lanes ? bar.lanes.start : null
+            NotifyModule {
+                id: bell
+                objectName: "notifications"
+                covered: bar.single && bar.eventful
+                barPriority: 6
+                source: bar.has ? bar.sources.notify : null
+                stack: bar.has && bar.sources.toasts ? bar.sources.toasts : null
+                textSize: bar.textSize
+                inks: bar.inks
+            }
+        },
         BarPanel.Group {
             opens: true
             section: "agents"

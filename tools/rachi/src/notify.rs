@@ -1,7 +1,7 @@
-//! `rachi notify list|clear|dnd`: what `rachi-notifyd` holds, asked over its socket (05.1).
+//! `rachi notify list|clear|dnd|dismiss`: what `rachi-notifyd` holds, asked over its socket (05.1).
 //!
-//! The daemon is the one that knows; every command needs it running. `clear` and `dnd` change
-//! it, so both take `--dry-run`: they read the state and say what they would do.
+//! The daemon is the one that knows; every command needs it running. `clear`, `dnd` and `dismiss`
+//! change it, so they take `--dry-run`: they read the state and say what they would do.
 
 use clap::{Subcommand, ValueEnum};
 use rachi_agent::{AgentError, DryRunFlag, Report, output_schema};
@@ -19,6 +19,8 @@ const SERVICE: &str = "notify";
 pub enum Switch {
     On,
     Off,
+    /// The other one than now: for a key binding.
+    Toggle,
 }
 
 #[derive(Subcommand)]
@@ -32,9 +34,16 @@ pub enum Command {
     },
     /// Show or switch do-not-disturb
     Dnd {
-        /// `on` or `off`; without it only shows
+        /// `on`, `off` or `toggle`; without it only shows
         #[arg(value_enum)]
         switch: Option<Switch>,
+        #[command(flatten)]
+        dry_run: DryRunFlag,
+    },
+    /// Close one notification on screen, as its close button does
+    Dismiss {
+        /// The id `rachi notify list` gives
+        id: u32,
         #[command(flatten)]
         dry_run: DryRunFlag,
     },
@@ -69,6 +78,11 @@ struct DaemonClosed {
 #[derive(Deserialize)]
 struct DndAnswer {
     changed: bool,
+}
+
+#[derive(Deserialize)]
+struct DismissAnswer {
+    dismissed: bool,
 }
 
 #[derive(Deserialize)]
@@ -115,6 +129,15 @@ struct Listing {
 struct Cleared {
     /// How many closed entries went (would go, under `--dry-run`).
     removed: usize,
+    dry_run: bool,
+}
+
+/// What `rachi notify dismiss` prints.
+#[derive(Serialize, JsonSchema)]
+struct Dismissed {
+    id: u32,
+    /// False when it was not on screen (already closed, or no such id).
+    dismissed: bool,
     dry_run: bool,
 }
 
@@ -191,7 +214,11 @@ fn dnd(
             dry_run,
         },
         Some(switch) => {
-            let on = matches!(switch, Switch::On);
+            let on = match switch {
+                Switch::On => true,
+                Switch::Off => false,
+                Switch::Toggle => !current,
+            };
             let changed = if dry_run {
                 current != on
             } else {
@@ -216,11 +243,36 @@ fn dnd(
     Ok(Report::ok(printed(&found)?, text))
 }
 
+fn dismiss(id: u32, dry_run: bool, environment: &Environment) -> Result<Report<Value>, AgentError> {
+    let mut daemon = reach(environment)?;
+    let dismissed = if dry_run {
+        read(&mut daemon)?.active.iter().any(|entry| entry.id == id)
+    } else {
+        daemon
+            .ask::<DismissAnswer>("notify.dismiss", json!({"id": id}))?
+            .dismissed
+    };
+    let text = match (dismissed, dry_run) {
+        (false, _) => format!("notification {id} is not on screen"),
+        (true, true) => format!("would close notification {id}"),
+        (true, false) => format!("closed notification {id}"),
+    };
+    Ok(Report::ok(
+        printed(&Dismissed {
+            id,
+            dismissed,
+            dry_run,
+        })?,
+        text,
+    ))
+}
+
 pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>, AgentError> {
     match command {
         Command::List => list(environment),
         Command::Clear { dry_run } => clear(dry_run.dry_run, environment),
         Command::Dnd { switch, dry_run } => dnd(*switch, dry_run.dry_run, environment),
+        Command::Dismiss { id, dry_run } => dismiss(*id, dry_run.dry_run, environment),
     }
 }
 
@@ -231,6 +283,7 @@ pub fn schema() -> Result<Value, AgentError> {
             "list": output_schema::<Listing>(),
             "clear": output_schema::<Cleared>(),
             "dnd": output_schema::<Dnd>(),
+            "dismiss": output_schema::<Dismissed>(),
         },
     }))
 }

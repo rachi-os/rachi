@@ -28,3 +28,12 @@ SystemSection 1.0 SystemSection.qml
 IslandEvents 1.0 IslandEvents.qml
 ShellEvents 1.0 ShellEvents.qml
 EventModule 1.0 EventModule.qml
+NotifyList 1.0 NotifyList.qml
+NotifyCard 1.0 NotifyCard.qml
+NotificationsSection 1.0 NotificationsSection.qml
+NotifyModule 1.0 NotifyModule.qml
+NotifyStage 1.0 NotifyStage.qml
+AlertSection 1.0 AlertSection.qml
+NotifyToasts 1.0 NotifyToasts.qml
+ToastsSection 1.0 ToastsSection.qml
+NotifyCardsLayer 1.0 NotifyCardsLayer.qml

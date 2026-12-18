@@ -10,6 +10,12 @@ import Rachi.Ui
 //   charging, said once when the level is crossed;
 // - `device`: a Bluetooth device became connected (`joined` of the Bluetooth source): its name, and the
 //   charge of its battery when it tells one (the mockup), else that it is connected; the icon by what it is.
+// - `notification-<id>`: a notification that pops (`notify`, the rules are `NotifyList`'s), when notifications
+//   come through the centre (`placement` "center", the default of `bar.notifications`): its summary and the
+//   first line of its text for 4 s, one at a time, never dropped as a passing event; a press opens the section
+//   "notifications". A critical one, or one with actions, is not here: it opens the central island
+//   (`NotifyStage`). One the user
+//   answered or the program took back leaves the face and the queue; one that expired is still shown.
 // A source that appears (the shell starts, a service comes back) raises nothing: its first reading is not a
 // change, so the sources are listened to only once they are `settled`.
 IslandEvents {
@@ -21,6 +27,9 @@ IslandEvents {
     readonly property var volume: live("volume")
     readonly property var battery: live("battery")
     readonly property var bluetooth: live("bluetooth")
+    readonly property var notify: live("notify")
+    property string placement: "center"
+    readonly property int noticeStay: 4000
     readonly property var deviceIcons: ({ headphones: "headphones", keyboard: "keyboard", mouse: "mouse" })
     readonly property int low: 20
     property bool settled: false
@@ -80,6 +89,27 @@ IslandEvents {
         function onJoined(name, kind, charge) {
             if (events.settled)
                 events.device(name, kind, charge)
+        }
+    }
+
+    function notice(item) {
+        const line = item.body.split("\n")[0]
+        const title = item.summary !== "" ? item.summary : item.app
+        raise({ kind: "notification-" + item.id, icon: "bell", title: title, detail: line, level: -1, number: "",
+            name: item.app + ", " + title + (line !== "" ? ", " + line : ""), section: "notifications", passing: false,
+            alarm: false, stay: noticeStay })
+    }
+
+    property Connections notices: Connections {
+        target: events.notify
+        ignoreUnknownSignals: true
+        function onArrived(item, pops) {
+            if (events.placement === "center" && pops && item.urgency !== "critical" && item.actions.length === 0)
+                events.notice(item)
+        }
+        function onGone(id, kept) {
+            if (!kept)
+                events.withdraw("notification-" + id)
         }
     }
 

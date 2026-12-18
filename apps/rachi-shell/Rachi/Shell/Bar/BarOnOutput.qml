@@ -16,6 +16,8 @@ Item {
     property string position: "top"
     // `bar.islands` (D-007): "small", or "one" for one central island.
     property string islands: "small"
+    // `bar.notifications` (T63): where a notification pops.
+    property string notifications: "center"
     // What `rachi bar module` arranged for this output (null: the decided order), `bar.background` and
     // `bar.opacity` (negative: the theme's); see `ShellBar`.
     property var lanes: null
@@ -165,6 +167,89 @@ Item {
         return wanted !== "" && place.open(lane, index, wanted)
     }
 
+    // T63, through the centre: the card of `sources.stage` opens the central island into the section "alert",
+    // unless an island the user opened is open here: then it waits until that one closes. It closes when the
+    // card ends; an island closed by the user while it showed the card ends the card (it stays in the history).
+    readonly property var stage: sources !== null && typeof sources === "object" && sources.stage ? sources.stage : null
+    readonly property var card: stage !== null ? stage.shown : null
+    readonly property bool alerting: island !== null && island.opened && island.section === "alert"
+    property bool counted: false
+
+    function count(on) {
+        if (on === place.counted || place.stage === null)
+            return
+        place.counted = on
+        place.stage.places += on ? 1 : -1
+    }
+
+    function stageCard() {
+        if (place.bar === null || place.bar.kind !== BarPanel.Islands || place.stage === null)
+            return
+        if (place.card === null) {
+            if (place.alerting)
+                place.island.shut()
+            return
+        }
+        if (place.island !== null && place.island.opened && !place.alerting)
+            return
+        place.present = place.bar.homes()
+        console.info("island: a notification opens the centre of", place.output.name)
+        place.open(BarPanel.Center, 0, "alert")
+    }
+
+    onCardChanged: Qt.callLater(place.stageCard)
+
+    // T63, placement `island`: the stack of `sources.toasts` opens the notifications island (the one island
+    // when it is the only one) into the section "toasts", unless an island the user opened is open here; it
+    // goes back to the bell when the stack is empty. An island the user closed takes the stack away.
+    // Placement `cards`: the stack is drawn on a surface of its own under the bar while it has cards.
+    readonly property var toasts: sources !== null && typeof sources === "object" && sources.toasts ? sources.toasts : null
+    readonly property bool stacked: toasts !== null && toasts.showing
+    readonly property bool stacking: island !== null && island.opened && island.section === "toasts"
+    property var cardsSurface: null
+
+    function dropCards() {
+        if (place.cardsSurface !== null)
+            place.cardsSurface.destroy()
+        place.cardsSurface = null
+    }
+
+    function drawCards() {
+        if (place.cardsSurface !== null || place.toasts.placement !== "cards")
+            return
+        console.info("notifications: cards on", place.output.name)
+        place.cardsSurface = Surfaces.island(place.output, measure.edge, cardsContent)
+    }
+
+    function openStack() {
+        if (place.island !== null && place.island.opened)
+            return
+        place.present = place.bar.homes()
+        const bell = place.bar.islandIndex(BarPanel.Start, "notifications")
+        console.info("island: notifications open the", bell >= 0 ? "notifications island" : "centre", "of", place.output.name)
+        if (bell >= 0)
+            place.open(BarPanel.Start, bell, "toasts")
+        else
+            place.open(BarPanel.Center, 0, "toasts")
+    }
+
+    function stackToasts() {
+        if (place.bar === null || place.toasts === null)
+            return
+        const cards = place.toasts.placement === "cards" || place.bar.kind !== BarPanel.Islands
+        if ((cards || !place.stacked) && place.stacking)
+            place.island.shut()
+        if (!cards || !place.stacked)
+            place.dropCards()
+        if (place.stacked && cards)
+            place.drawCards()
+        else if (place.stacked)
+            place.openStack()
+    }
+
+    onStackedChanged: Qt.callLater(place.stackToasts)
+    onAlertingChanged: place.count(place.alerting)
+
     function put() {
         if (place.request === place.placed)
             return
@@ -191,6 +276,9 @@ Item {
     onRequestChanged: place.put()
     onOutputChanged: if (place.output === null) place.drop()
     Component.onDestruction: {
+        if (place.cardsSurface !== null)
+            place.cardsSurface.destroy()
+        place.count(false)
         place.drop()
         if (place.surface !== null)
             place.surface.destroy()
@@ -220,6 +308,28 @@ Item {
         }
         function onClosed() {
             Qt.callLater(place.rest)
+            Qt.callLater(place.stageCard)
+            Qt.callLater(place.stackToasts)
+        }
+        function onSectionChanged() {
+            if (place.stage !== null && place.island.section !== "alert" && place.card !== null && place.counted)
+                place.stage.done()
+        }
+        function onOpenedChanged() {
+            if (!place.island.opened && place.island.section === "alert" && place.card !== null)
+                place.stage.done()
+            if (!place.island.opened && place.island.section === "toasts" && place.stacked)
+                place.toasts.done()
+        }
+    }
+
+    Component {
+        id: cardsContent
+
+        NotifyCardsLayer {
+            sources: place.sources
+            edge: measure.edge
+            offset: measure.thickness + Theme.space.s
         }
     }
 
@@ -259,6 +369,7 @@ Item {
             density: place.density
             position: place.position
             islands: place.islands
+            notifications: place.notifications
             lanes: place.lanes
             background: place.background
             backgroundOpacity: place.backgroundOpacity

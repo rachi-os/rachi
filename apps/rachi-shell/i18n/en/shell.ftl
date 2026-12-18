@@ -108,3 +108,17 @@ island-system-rate-megabytes = { $rate } MB/s
 island-system-none = —
 island-system-card-name = { $label }: { $value }
 island-system-empty = No readings of the machine
+# Notifications (T63): the island with the bell, its section (the history) and the card the centre opens into.
+bar-island-notify-name = Open the notifications
+bar-notify-name = Notifications, new: { $count }
+bar-notify-urgent-name = Notifications, new: { $count }, an urgent one among them
+island-notify-name = Notifications
+island-alert-name = Notification
+island-notify-close = Close the notification
+island-notify-clear = Clear all
+island-notify-count = Total: { $count }
+island-notify-empty = Nothing new
+island-notify-none = The notification service does not answer
+island-notify-more = And { $count } more
+island-notify-waiting = { $count } more waiting
+island-toasts-name = New notifications

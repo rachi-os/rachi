@@ -175,11 +175,14 @@ GeometryCase {
         compare(bar.homes(), ({ center: true }))
         compare(bar.islandHome(BarPanel.Center, 0), "center")
         compare(bar.islandHome(BarPanel.Start, 0), "")
+        compare(bar.islandIndex(BarPanel.Center, "center"), 0)
+        compare(bar.islandIndex(BarPanel.Start, "center"), -1)
         const wide = [clock.width, date.width]
         clock.width = 0
         date.width = 0
         tryCompare(bar.islandItem(BarPanel.Center, 0), "width", 0)
         compare(bar.homes(), ({}), "an island with nothing to show is not on the bar")
+        compare(bar.islandIndex(BarPanel.Center, "center"), -1)
         clock.width = wide[0]
         date.width = wide[1]
         tryVerify(() => bar.islandItem(BarPanel.Center, 0).width > 0)

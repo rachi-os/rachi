@@ -113,6 +113,17 @@ impl Daemon {
         self.shared.clear_history().map_err(failed)
     }
 
+    /// Forgets one closed notification; `false` when it is active or unknown.
+    pub fn forget(&self, id: NotificationId) -> fdo::Result<bool> {
+        self.shared.forget(id).map_err(failed)
+    }
+
+    /// The ids of the active notifications.
+    pub fn active_ids(&self) -> Vec<NotificationId> {
+        self.shared
+            .with_store(|store| store.active().map(|entry| entry.notification.id).collect())
+    }
+
     /// Reads the store, or changes it in a way nobody needs to hear of (tests), and wakes the timer.
     /// What it changes is not announced to [`Daemon::on_change`]; the methods above are.
     pub fn with_store<Output>(

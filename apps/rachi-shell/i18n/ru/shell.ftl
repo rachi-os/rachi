@@ -108,3 +108,17 @@ island-system-rate-megabytes = { $rate } МБ/с
 island-system-none = —
 island-system-card-name = { $label }: { $value }
 island-system-empty = Нет показаний системы
+# Notifications (T63): the island with the bell, its section (the history) and the card the centre opens into.
+bar-island-notify-name = Раскрыть уведомления
+bar-notify-name = Уведомления, новых: { $count }
+bar-notify-urgent-name = Уведомления, новых: { $count }, среди них срочное
+island-notify-name = Уведомления
+island-alert-name = Уведомление
+island-notify-close = Закрыть уведомление
+island-notify-clear = Очистить всё
+island-notify-count = Всего: { $count }
+island-notify-empty = Ничего нового
+island-notify-none = Служба уведомлений не отвечает
+island-notify-more = И ещё { $count }
+island-notify-waiting = В очереди ещё { $count }
+island-toasts-name = Новые уведомления

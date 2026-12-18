@@ -41,10 +41,18 @@ changes it without announcing; tests). `clock::FakeClock` moves only on
 Service `notify`; topics (`ipc::topics`, schemas snapshotted in `tests/snapshots`):
 
 - `notify.event`: a subscription gets the state first (`NotifyState`: `dnd`, `active` with a `held` flag per entry,
-  `history_count`, `recent` = the last 50 closed with reason and code), then the events (`type` = `posted`, `closed`,
-  `dnd_changed`, `cleared`), in the order of the changes (ADR-0033 rule 5).
+  `history_count`, `recent` = the last 50 closed with reason and code; every notification carries `tone`, the same
+  number for the same program), then the events (`type` = `posted`, `closed`, `dnd_changed`, `cleared`,
+  `forgotten`), in the order of the changes (ADR-0033 rule 5).
+- `notify.view` (T63): what the shell draws, worked out here so the shell does no work over data (`NotifyView`):
+  `items` (the active ones and those that expired unanswered, newest first), `groups` (by program, in the order
+  of their newest), `count`, `unread` and `urgent` (after the last `notify.seen`), `toasts` (active, not held, not
+  low; oldest first), `pinned` (a critical one is among `toasts`), `dnd`. Sent whole after every change by a thread of its own (a change listener may not read
+  the store); changes that come together may give one view. Also a read request.
 - `notify.state`: the same snapshot as a read request (for `rachi notify list`).
 - Commands: `notify.dismiss {id}` -> `{dismissed}`; `notify.invoke_action {id, key}` -> `{invoked}` (sends
-  `ActionInvoked`, closes unless `resident`); `notify.set_dnd {on}` -> `{dnd, changed}`; `notify.clear` -> `{removed}`.
+  `ActionInvoked`, closes unless `resident`); `notify.set_dnd {on}` -> `{dnd, changed}`; `notify.clear {active?}` -> `{removed}` (with `active` the ones on screen
+  are dismissed first); `notify.seen` -> `{seen}` (everything in the view counts as seen; kept only while the daemon
+  runs); `notify.forget {id}` -> `{forgotten}` (one closed notification leaves the history).
 - Plugins (`ipc::rights`, as `rachi-wmd`): the commands need `ipc:notify.dismiss` etc., the reads and every
   subscription need `ipc:notify.read`; a manifest pattern `notify.*` covers both. The gate is `rachi_plugin::ipc_gate::user_gate`.

@@ -20,6 +20,10 @@ pub enum Change {
     HistoryCleared {
         removed: usize,
     },
+    /// One closed entry was forgotten.
+    Forgotten {
+        id: u32,
+    },
 }
 
 /// Called for every change, in the order the changes happen, while the store is still locked: a

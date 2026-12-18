@@ -42,6 +42,7 @@ ShellRoot {
     BarSources {
         id: barSources
         sockets: settings.sockets
+        placement: settings.notifications
     }
 
     // D-007: the sections the islands open, over the same sources as the bar.
@@ -64,6 +65,7 @@ ShellRoot {
             density: settings.density
             position: settings.position
             islands: settings.islands
+            notifications: settings.notifications
             lanes: settings.lanesFor(modelData.name)
             background: settings.background
             backgroundOpacity: settings.opacity

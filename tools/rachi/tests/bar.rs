@@ -479,6 +479,29 @@ fn one_central_island_is_a_setting_of_the_bar() {
     assert_eq!(bar_file(&sandbox), "preset = \"fixed\"\n");
 }
 
+#[test]
+fn where_a_notification_pops_is_a_setting_of_the_bar() {
+    let sandbox = a_machine_with_a_bar();
+    let before = data(&sandbox, &["bar", "show"]);
+    assert_eq!(before["resolved"]["look"]["notifications"], "center");
+    assert_eq!(before["resolved"]["lanes"]["start"][1], "notifications");
+    for placement in ["island", "cards", "center"] {
+        let set = data(&sandbox, &["bar", "set", "notifications", placement]);
+        assert_eq!(set["resolved"]["look"]["notifications"], placement);
+        assert_eq!(set["resolved"]["warnings"], serde_json::json!([]));
+    }
+    let output = sandbox.rachi(&["bar", "set", "notifications", "corner"]);
+    assert_json_error(&output, &catalog(), "input.invalid");
+    data(&sandbox, &["bar", "set", "notifications", "island"]);
+    let fixed = data(&sandbox, &["bar", "preset", "fixed"]);
+    assert_eq!(fixed["resolved"]["look"]["notifications"], "cards");
+    assert_eq!(fixed["resolved"]["warnings"][0]["key"], "bar.notifications");
+    data(&sandbox, &["bar", "reset", "notifications"]);
+    let quiet = data(&sandbox, &["bar", "show"]);
+    assert_eq!(quiet["resolved"]["look"]["notifications"], "cards");
+    assert_eq!(quiet["resolved"]["warnings"], serde_json::json!([]));
+}
+
 fn refusal(sandbox: &Sandbox, arguments: &[&str]) -> String {
     let output = sandbox.rachi(arguments);
     assert!(!output.stdout.is_empty(), "{arguments:?}: {output:?}");
@@ -494,7 +517,7 @@ fn the_base_names_the_modules_of_the_shell() {
     let listed = data(&sandbox, &["bar", "module", "list"]);
     assert_eq!(
         lane(&listed, "start"),
-        ["workspaces", "agentsUsage", "agentsReset"]
+        ["workspaces", "notifications", "agentsUsage", "agentsReset"]
     );
     assert_eq!(
         lane(&listed, "center"),
@@ -532,12 +555,12 @@ fn a_module_moves_within_its_island_and_nowhere_else() {
             "--lane",
             "start",
             "--index",
-            "1",
+            "2",
         ],
     );
     assert_eq!(
         lane(&swapped, "start"),
-        ["workspaces", "agentsReset", "agentsUsage"]
+        ["workspaces", "notifications", "agentsReset", "agentsUsage"]
     );
     let written = bar_file(&sandbox);
 
@@ -675,7 +698,7 @@ fn show_names_every_edit_the_shell_does_not_draw() {
     );
     assert_eq!(
         shown["monitors"]["DP-1"]["start"],
-        json!(["workspaces", "agentsUsage", "agentsReset"])
+        json!(["workspaces", "notifications", "agentsUsage", "agentsReset"])
     );
 
     let plain = sandbox.rachi_plain(&["bar", "module", "list"]);

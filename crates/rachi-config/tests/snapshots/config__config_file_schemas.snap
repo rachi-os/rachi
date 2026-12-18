@@ -132,6 +132,15 @@ expression: "rachi_config::file_schemas()"
         },
         "type": "object"
       },
+      "Notifications": {
+        "description": "Where a notification pops (owner, 2026-12-18): through the central island (the default), out of the\nnotifications island, or as cards under the bar at the end side. The first two need islands.",
+        "enum": [
+          "center",
+          "island",
+          "cards"
+        ],
+        "type": "string"
+      },
       "Position": {
         "enum": [
           "top",
@@ -201,6 +210,11 @@ expression: "rachi_config::file_schemas()"
         "default": {},
         "description": "`monitor.<connector>`: an override for one monitor.",
         "type": "object"
+      },
+      "notifications": {
+        "$ref": "#/$defs/Notifications",
+        "default": "center",
+        "description": "Where a notification pops (T63)."
       },
       "opacity": {
         "default": 0.9,

@@ -8,11 +8,13 @@ use std::time::Duration;
 
 use rachi_ipc::client::Client;
 use rachi_ipc::server::{Options, Server, Stopper};
+use rachi_notify_core::CloseReason;
 use rachi_notify_core::NotificationStore;
 use rachi_notifyd::clock::FakeClock;
 use rachi_notifyd::ipc::NotifyService;
 use rachi_notifyd::ipc::topics::{
-    CLEAR, DISMISS, EVENT, INVOKE_ACTION, NotifyState, SET_DND, STATE,
+    CLEAR, DISMISS, EVENT, FORGET, INVOKE_ACTION, NotifyState, NotifyView, SEEN, SET_DND, STATE,
+    VIEW,
 };
 use rachi_notifyd::{BUS_NAME, Daemon, OBJECT_PATH};
 use rachi_paths::UserPaths;
@@ -75,22 +77,20 @@ impl World {
     }
 
     fn post(&self, summary: &str, actions: &[&str]) -> u32 {
+        self.post_from("app", summary, 1, actions)
+    }
+
+    /// From `app`, with the urgency byte (0 low, 1 normal, 2 critical); it never expires by itself.
+    fn post_from(&self, app: &str, summary: &str, urgency: u8, actions: &[&str]) -> u32 {
+        let mut hints = HashMap::<&str, Variant<'_>>::new();
+        hints.insert("urgency", Variant::U8(urgency));
         block_on(async {
             Proxy::new(&self.client, BUS_NAME, OBJECT_PATH, BUS_NAME)
                 .await
                 .unwrap()
                 .call(
                     "Notify",
-                    &(
-                        "app",
-                        0_u32,
-                        "",
-                        summary,
-                        "body",
-                        actions,
-                        HashMap::<&str, Variant<'_>>::new(),
-                        0_i32,
-                    ),
+                    &(app, 0_u32, "", summary, "body", actions, hints, 0_i32),
                 )
                 .await
                 .unwrap()
@@ -225,6 +225,94 @@ fn set_dnd_holds_new_notifications_without_a_toast() {
     assert_eq!(posted["notification"]["held"], true);
     let again = shell.request(SET_DND, json!({"on": true})).unwrap();
     assert_eq!(again, json!({"dnd": true, "changed": false}));
+}
+
+fn view_of(value: Value) -> NotifyView {
+    serde_json::from_value(value).unwrap()
+}
+
+fn ids(items: &[rachi_notifyd::ipc::topics::ItemView]) -> Vec<u32> {
+    items.iter().map(|item| item.id).collect()
+}
+
+/// The view the shell draws (T63): worked out by the daemon, published whole after every change.
+#[test]
+fn the_view_is_the_history_grouped_with_the_toasts_and_what_is_unread() {
+    let world = World::new();
+    let mut shell = world.shell();
+    let subscribed = shell.subscribe(&[VIEW]).unwrap();
+    assert_eq!(view_of(subscribed.state[VIEW].clone()).count, 0);
+
+    let chat = world.post_from("Chat", "Anna", 1, &["reply", "Reply"]);
+    let quiet = world.post_from("Downloads", "Report.pdf", 0, NO_ACTIONS);
+    let power = world.post_from("Power", "7 % left", 2, NO_ACTIONS);
+    let again = world.post_from("Chat", "Anna again", 1, NO_ACTIONS);
+    let gone = world.post_from("Chat", "Withdrawn", 1, NO_ACTIONS);
+    shell.request(DISMISS, json!({"id": gone})).unwrap();
+    world
+        .daemon
+        .with_store(|store| store.close(chat, CloseReason::Expired, 1).unwrap());
+    let view = view_of(shell.request(VIEW, json!({})).unwrap());
+    assert_eq!(
+        ids(&view.items),
+        [again, power, quiet, chat],
+        "dismissed is gone, expired stays"
+    );
+    assert!(!view.items[3].active);
+    assert_eq!(view.items[3].actions[0].key, "reply");
+    let groups: Vec<(&str, Vec<u32>)> = view
+        .groups
+        .iter()
+        .map(|group| (group.app.as_str(), ids(&group.items)))
+        .collect();
+    assert_eq!(
+        groups,
+        [
+            ("Chat", vec![again, chat]),
+            ("Power", vec![power]),
+            ("Downloads", vec![quiet])
+        ]
+    );
+    assert_eq!(ids(&view.toasts), [power, again], "low does not pop");
+    assert!(view.pinned, "a critical one holds the stack");
+    assert_eq!((view.count, view.unread, view.urgent), (4, 4, true));
+
+    let seen = shell.request(SEEN, json!({})).unwrap();
+    assert_eq!(seen, json!({"seen": again}));
+    let read = view_of(shell.request(VIEW, json!({})).unwrap());
+    assert_eq!((read.unread, read.urgent), (0, false));
+
+    assert_eq!(
+        shell.request(FORGET, json!({"id": power})).unwrap(),
+        json!({"forgotten": false}),
+        "an active one is not forgotten"
+    );
+    assert_eq!(
+        shell.request(FORGET, json!({"id": chat})).unwrap(),
+        json!({"forgotten": true})
+    );
+    let cleared = shell.request(CLEAR, json!({"active": true})).unwrap();
+    assert_eq!(cleared, json!({"removed": 4}));
+    let mut last = None;
+    while let Ok(Some(event)) = shell.next_event(Some(Duration::from_millis(500))) {
+        assert_eq!(event.topic, VIEW);
+        last = Some(view_of(event.data));
+    }
+    let last = last.expect("a view after the changes");
+    assert_eq!((last.count, last.toasts.len(), last.pinned), (0, 0, false));
+}
+
+#[test]
+fn under_do_not_disturb_only_critical_pops() {
+    let world = World::new();
+    let mut shell = world.shell();
+    shell.request(SET_DND, json!({"on": true})).unwrap();
+    world.post_from("Chat", "held", 1, NO_ACTIONS);
+    let critical = world.post_from("Power", "through", 2, NO_ACTIONS);
+    let view = view_of(shell.request(VIEW, json!({})).unwrap());
+    assert!(view.dnd);
+    assert_eq!(ids(&view.toasts), [critical]);
+    assert_eq!(view.count, 2, "the held one is in the history");
 }
 
 #[test]

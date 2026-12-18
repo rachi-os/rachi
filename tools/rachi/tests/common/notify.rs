@@ -1,4 +1,4 @@
-//! The notify service on a socket, over a state in memory: the four requests `rachi notify` makes
+//! The notify service on a socket, over a state in memory: the five requests `rachi notify` makes
 //! of `rachi-notifyd` (the daemon is a tool, which a tool does not depend on).
 
 use std::os::unix::fs::PermissionsExt;
@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 struct Memory {
     dnd: bool,
     closed: usize,
+    dismissed: bool,
 }
 
 struct Notifications(Mutex<Memory>);
@@ -34,12 +35,17 @@ impl Notifications {
                 })
             })
             .collect();
-        json!({
-            "dnd": memory.dnd,
-            "active": [{
+        let active = if memory.dismissed {
+            json!([])
+        } else {
+            json!([{
                 "id": 1, "app": "chat", "summary": "hello", "body": "text", "urgency": "critical",
                 "actions": [], "hints": {}, "shown_at": 3, "held": false,
-            }],
+            }])
+        };
+        json!({
+            "dnd": memory.dnd,
+            "active": active,
             "history_count": 1 + memory.closed,
             "recent": recent,
         })
@@ -54,6 +60,12 @@ impl Notifications {
                 let changed = memory.dnd != on;
                 memory.dnd = on;
                 Ok(json!({"dnd": on, "changed": changed}))
+            }
+            "notify.dismiss" => {
+                let mut memory = self.0.lock().unwrap();
+                let dismissed = request.data["id"] == 1 && !memory.dismissed;
+                memory.dismissed |= dismissed;
+                Ok(json!({"dismissed": dismissed}))
             }
             "notify.clear" => {
                 let mut memory = self.0.lock().unwrap();
@@ -75,6 +87,7 @@ impl Service for Notifications {
                 "notify.state",
                 "notify.event",
                 "notify.set_dnd",
+                "notify.dismiss",
                 "notify.clear",
             ]
             .map(str::to_owned)
@@ -103,7 +116,11 @@ impl World {
     pub fn with_closed(closed: usize) -> Self {
         let mut world = Self::without_daemon();
         let sockets = world.directory.path().join("rachi");
-        let service = Notifications(Mutex::new(Memory { dnd: false, closed }));
+        let service = Notifications(Mutex::new(Memory {
+            dnd: false,
+            closed,
+            dismissed: false,
+        }));
         let server = Server::bind(
             &sockets.join("notify.sock"),
             Arc::new(service),

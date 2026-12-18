@@ -132,6 +132,12 @@ Item {
         return Object.assign({}, startLane.homes(), centerLane.homes(), endLane.homes())
     }
 
+    // The index in `lane` of the island at home `home` that is on the bar, or -1.
+    function islandIndex(lane, home) {
+        const row = lane === BarPanel.Start ? startLane : lane === BarPanel.Center ? centerLane : endLane
+        return row.indexOf(home)
+    }
+
     function islandItem(lane, index) {
         const row = lane === BarPanel.Start ? startLane : lane === BarPanel.Center ? centerLane : endLane
         return row.islandAt(index)
@@ -366,6 +372,15 @@ Item {
                 inner += width > 0 ? width + lane.bar.separation : 0
             }
             return inner > 0 ? inner - lane.bar.separation : 0
+        }
+
+        function indexOf(home) {
+            for (let index = 0; index < islands.count; index++) {
+                const island = islandAt(index)
+                if (island && island.onBar && island.group.home === home)
+                    return index
+            }
+            return -1
         }
 
         function homes() {

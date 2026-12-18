@@ -527,7 +527,7 @@ pub fn plan(config: &InstallConfig, facts: &Facts) -> Result<InstallPlan, PlanEr
                 "rachi-boot-bless.service",
                 "rachi-boot-disarm.service",
             ]),
-            enable_for_users: owned(&["rachi-idle.service"]),
+            enable_for_users: owned(&["rachi-idle.service", "rachi-notifyd.service"]),
         },
         Step::Finish {
             record: record_of(config, scheme),

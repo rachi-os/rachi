@@ -88,11 +88,12 @@ pub struct Notification {
 }
 
 impl Notification {
-    /// When it expires by itself; `None` is never. Critical never expires unless the sender
-    /// asked for a time; `Never` always wins.
+    /// When it expires by itself; `None` is never. Critical, and one with actions (a visible button
+    /// always works), never expires unless the sender asked for a time; `Never` always wins.
     pub fn deadline(&self) -> Option<Timestamp> {
         let lifetime = match (self.expire, self.urgency) {
             (Expire::Never, _) | (Expire::Default, Urgency::Critical) => return None,
+            (Expire::Default, _) if !self.actions.is_empty() => return None,
             (Expire::Default, _) => DEFAULT_TIMEOUT_MS,
             (Expire::After(millis), _) => u64::from(millis),
         };

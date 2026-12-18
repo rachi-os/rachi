@@ -53,6 +53,7 @@ built into `qml/Rachi/Ui/IconSet.qml` (see the README of `crates/rachi-theme`), 
 | [D-005](decisions/D-005-bar-text-glass.md) | the bar: 13 px text, 32 px high, background at 90 % without blur |
 | [D-006](decisions/D-006-bar-layout.md) | the bar: islands by default, quiet modules, what is on it, its geometry |
 | [D-007](decisions/D-007-live-island.md) | the live island: black capsules that show events and open, its sections and sizes |
+| [D-008](decisions/D-008-notifications.md) | notifications: three placements by a setting (the centre by default), urgency, do not disturb, the history |
 
 A decision records the variants considered, the one chosen, and why. The test for what belongs here: if a decision involves schedules, infrastructure or business, it is not a design decision and belongs in the private specification repository. The specification is private for the sake of plans, not for the sake of how buttons look — these files are exactly what explains the interface to an outside contributor.
 

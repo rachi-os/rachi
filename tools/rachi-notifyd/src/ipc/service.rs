@@ -5,9 +5,16 @@
 //! the events that come meanwhile until it is sent (ADR-0033, rule 5). A change is announced while
 //! the store is locked, so the events keep the order of the changes. With no client connected the
 //! announcements go nowhere and the store keeps everything: the shell restarting loses nothing.
+//!
+//! `notify.view` is the same store as the shell draws it ([`NotifyView`]). A listener may not read
+//! the store, so every change only wakes a thread of its own, which reads the store once the change
+//! is done and publishes the whole view; changes that come together may give one view. What the
+//! user has seen (`notify.seen`) lives only as long as the daemon.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
 use rachi_agent::AgentError;
@@ -19,8 +26,8 @@ use serde_json::Value;
 use zbus::block_on;
 
 use super::topics::{
-    self, Cleared, DismissData, Dismissed, DndSet, InvokeActionData, Invoked, NotifyEvent,
-    NotifyState, SetDndData,
+    self, ClearData, Cleared, DismissData, Dismissed, DndSet, ForgetData, Forgot, InvokeActionData,
+    Invoked, NotifyEvent, NotifyState, NotifyView, SeenData, SetDndData,
 };
 use crate::daemon::Daemon;
 
@@ -28,25 +35,83 @@ use crate::daemon::Daemon;
 #[derive(Clone)]
 pub struct NotifyService {
     daemon: Arc<Daemon>,
+    seen: Arc<AtomicU32>,
+    wake: Arc<Mutex<Option<Sender<()>>>>,
 }
 
 impl NotifyService {
     pub fn new(daemon: Arc<Daemon>) -> Self {
-        Self { daemon }
+        Self {
+            daemon,
+            seen: Arc::new(AtomicU32::new(0)),
+            wake: Arc::new(Mutex::new(None)),
+        }
     }
 
-    /// Sends every change of the store, as it happens, to the subscribers of `notify.event`.
+    /// Sends every change of the store, as it happens, to the subscribers of `notify.event`, and the
+    /// view after it to those of `notify.view`.
     pub fn publish_through(&self, publisher: &Publisher) {
+        let (sender, receiver) = mpsc::channel::<()>();
+        let viewer = self.clone();
+        let views = publisher.clone();
+        let started = thread::Builder::new()
+            .name("notify-view".to_owned())
+            .spawn(move || {
+                while receiver.recv().is_ok() {
+                    while receiver.try_recv().is_ok() {}
+                    if let Ok(data) = serde_json::to_value(viewer.view_now()) {
+                        let _ = views.publish(topics::VIEW, data);
+                    }
+                }
+            });
+        if started.is_err() {
+            return;
+        }
+        *self.wake.lock().unwrap_or_else(PoisonError::into_inner) = Some(sender.clone());
         let publisher = publisher.clone();
         self.daemon.on_change(Box::new(move |change| {
             if let Ok(data) = serde_json::to_value(NotifyEvent::of(change)) {
                 let _ = publisher.publish(topics::EVENT, data);
             }
+            let _ = sender.send(());
         }));
     }
 
     fn state_now(&self) -> NotifyState {
         self.daemon.with_store(|store| NotifyState::of(store))
+    }
+
+    fn view_now(&self) -> NotifyView {
+        let seen = self.seen.load(Ordering::SeqCst);
+        self.daemon.with_store(|store| NotifyView::of(store, seen))
+    }
+
+    fn republish(&self) {
+        if let Some(sender) = self
+            .wake
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+        {
+            let _ = sender.send(());
+        }
+    }
+
+    fn see(&self) -> SeenData {
+        let seen = self.view_now().newest();
+        self.seen.fetch_max(seen, Ordering::SeqCst);
+        self.republish();
+        SeenData { seen }
+    }
+
+    fn clear(&self, data: &ClearData) -> Result<Cleared, AgentError> {
+        if data.active {
+            for id in self.daemon.active_ids() {
+                block_on(self.daemon.dismiss(id)).map_err(failed)?;
+            }
+        }
+        let removed = self.daemon.clear_history().map_err(failed)?;
+        Ok(Cleared { removed })
     }
 
     fn answer(&self, request: &Request) -> Result<Value, AgentError> {
@@ -72,8 +137,19 @@ impl NotifyService {
                 })
             }
             topics::CLEAR => {
-                let removed = self.daemon.clear_history().map_err(failed)?;
-                json(&Cleared { removed })
+                let data: ClearData = if request.data.is_null() {
+                    ClearData::default()
+                } else {
+                    data_of(request)?
+                };
+                json(&self.clear(&data)?)
+            }
+            topics::VIEW => json(&self.view_now()),
+            topics::SEEN => json(&self.see()),
+            topics::FORGET => {
+                let data: ForgetData = data_of(request)?;
+                let forgotten = self.daemon.forget(data.id).map_err(failed)?;
+                json(&Forgot { forgotten })
             }
             other => Err(
                 AgentError::invalid_input(format!("`{other}` is not a request"))
@@ -133,6 +209,7 @@ impl Service for NotifyService {
     fn state(&self, topic: &str) -> Option<Value> {
         match topic {
             topics::EVENT => json(&self.state_now()).ok(),
+            topics::VIEW => json(&self.view_now()).ok(),
             _ => None,
         }
     }

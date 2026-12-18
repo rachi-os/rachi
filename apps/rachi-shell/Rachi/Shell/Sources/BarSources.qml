@@ -47,4 +47,14 @@ QtObject {
     property var programs: make("ProgramsSource.qml")
     property var system: make("SystemSource.qml")
     property var notify: path(make("NotifySource.qml"), "notify")
+    // `bar.notifications`: where a notification pops (T63); the centre's card is one for every output.
+    property string placement: "center"
+    readonly property NotifyStage stage: NotifyStage {
+        notify: sources.notify
+        placement: sources.placement
+    }
+    readonly property NotifyToasts toasts: NotifyToasts {
+        notify: sources.notify
+        placement: sources.placement
+    }
 }

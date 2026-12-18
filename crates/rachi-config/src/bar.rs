@@ -18,6 +18,8 @@ pub struct Look {
     pub size: Size,
     /// How many islands the `islands` archetype has (D-007).
     pub islands: Islands,
+    /// Where a notification pops (T63).
+    pub notifications: Notifications,
     pub background: Background,
     pub opacity: f64,
     pub auto_hide: AutoHide,
@@ -38,6 +40,7 @@ impl Default for Look {
             position: Position::Top,
             size: Size::M,
             islands: Islands::Small,
+            notifications: Notifications::Center,
             background: Background::Clear,
             opacity: 0.9,
             auto_hide: AutoHide::Off,
@@ -130,6 +133,16 @@ pub enum Size {
 pub enum Islands {
     Small,
     One,
+}
+
+/// Where a notification pops (owner, 2026-12-18): through the central island (the default), out of the
+/// notifications island, or as cards under the bar at the end side. The first two need islands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Notifications {
+    Center,
+    Island,
+    Cards,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

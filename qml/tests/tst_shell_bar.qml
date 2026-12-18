@@ -661,7 +661,7 @@ TestCase {
     function test_only_the_islands_can_be_one(data) {
         const bar = make({ preset: data.preset, islands: "one" })
         wait(50)
-        compare(bar.startItems.length, 2, "the lanes stay")
+        compare(bar.startItems.length, 3, "the lanes stay")
         compare(bar.endItems.length, 1)
         verify(bar.shownNames.indexOf("agentsUsage ") >= 0)
         compare(module(bar, "partStart").width, 0)

@@ -161,6 +161,7 @@ fn an_unknown_key_is_exit_code_2_with_the_known_keys() {
                 "bar.edits",
                 "bar.inset",
                 "bar.islands",
+                "bar.notifications",
                 "bar.opacity",
                 "bar.position",
                 "bar.preset",

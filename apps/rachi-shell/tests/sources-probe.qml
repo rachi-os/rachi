@@ -4,7 +4,7 @@ import Rachi.Shell.Sources
 
 // Run by crates/rachi-ipc/tests/shell_adapter.rs under Quickshell (offscreen): the sources of the bar that
 // listen to a daemon, each on the socket its variable names (`RACHI_PROBE_DESKTOP`, `RACHI_PROBE_LAYOUT`,
-// `RACHI_PROBE_AGENTS`, `RACHI_PROBE_NOTIFY`; none: that source has no socket). One PROBE line per change of what a source says.
+// `RACHI_PROBE_AGENTS`, `RACHI_PROBE_NOTIFY`; none: that source has no socket), and the notifications. One PROBE line per change of what a source says.
 // `RACHI_PROBE_FOCUS` is the id of a workspace to ask the focus for once the desktop is known. Opens no window.
 ShellRoot {
     id: root
@@ -44,6 +44,33 @@ ShellRoot {
         if (sources.notify.available && root.dnd !== "" && !root.asked) {
             root.asked = true
             sources.notify.set(root.dnd === "true")
+        }
+    }
+
+    // The notifications as the daemon's view has them, and each one that came or went; `RACHI_PROBE_ANSWER` is
+    // the id of a notification to answer once with its first action, to close, and then to see the history.
+    readonly property string answer: Quickshell.env("RACHI_PROBE_ANSWER") || ""
+    property bool answered: false
+    readonly property var first: sources.notify.items.length > 0 ? sources.notify.items[0] : null
+    readonly property string items: "items " + sources.notify.count + " first " + (first !== null ? first.id : "-") + " unread "
+        + sources.notify.unread + " urgent " + sources.notify.urgent + " toasts " + sources.notify.toasts.length
+    onItemsChanged: {
+        console.log("PROBE " + items)
+        if (root.answer !== "" && !root.answered && first !== null && String(first.id) === root.answer && first.actions.length > 0) {
+            root.answered = true
+            sources.notify.invoke(first.id, first.actions[0].key)
+            sources.notify.dismiss(first.id)
+            Qt.callLater(sources.notify.seen)
+        }
+    }
+
+    Connections {
+        target: sources.notify
+        function onArrived(item, pops) {
+            console.log("PROBE arrived " + item.id + " " + item.urgency + " pops " + pops)
+        }
+        function onGone(id, kept) {
+            console.log("PROBE gone " + id + " kept " + kept)
         }
     }
 

@@ -138,7 +138,7 @@ TestCase {
         const empty = place({ output: { name: "A" }, sections: sections([]) })
         wait(0)
         verify(!empty.toggle(BarPanel.Center, 0, "music"))
-        verify(!empty.toggle(BarPanel.Start, 1, "agents"))
+        verify(!empty.toggle(BarPanel.Start, 2, "agents"))
         compare(fake.islandsAsked, 0)
         const bare = place({ output: { name: "B" } })
         wait(0)
@@ -147,7 +147,7 @@ TestCase {
         const some = place({ output: { name: "C" }, sections: sections(["agents"]) })
         wait(0)
         verify(!some.toggle(BarPanel.End, 0, "controls"))
-        verify(some.toggle(BarPanel.Start, 1, "agents"))
+        verify(some.toggle(BarPanel.Start, 2, "agents"))
         compare(fake.islandsAsked, 1)
     }
 

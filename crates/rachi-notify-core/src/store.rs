@@ -190,6 +190,20 @@ impl NotificationStore {
         self.save()
     }
 
+    /// Forgets one closed entry; `false` when `id` is active or not in the history.
+    pub fn forget(&mut self, id: NotificationId) -> Result<bool, StoreError> {
+        let Some(position) = self
+            .entries
+            .iter()
+            .position(|entry| entry.closed.is_some() && entry.notification.id == id)
+        else {
+            return Ok(false);
+        };
+        self.entries.remove(position);
+        self.save()?;
+        Ok(true)
+    }
+
     pub fn dnd(&self) -> bool {
         self.dnd
     }

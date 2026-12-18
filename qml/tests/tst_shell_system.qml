@@ -87,7 +87,7 @@ TestCase {
         compare(sections.entries.system.name, "System")
         compare(sections.entries.system.icon, "gauge")
         compare(sections.firstOf.end, "controls", "the controls stay the first of the end island")
-        compare(sections.order, ["controls", "volume", "music", "timer", "agents", "system"], "the others keep their order")
+        compare(sections.order, ["controls", "volume", "music", "timer", "agents", "system", "notifications", "alert", "toasts"], "the others keep their order")
     }
 
     function test_a_line_of_the_command_is_taken() {

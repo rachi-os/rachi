@@ -26,6 +26,7 @@ expression: document
       ],
       "start": [
         "workspaces",
+        "notifications",
         "agentsUsage",
         "agentsReset"
       ]
@@ -35,6 +36,7 @@ expression: document
       "background": "clear",
       "inset": 0.0,
       "islands": "small",
+      "notifications": "center",
       "opacity": 0.9,
       "position": "top",
       "preset": "islands",
