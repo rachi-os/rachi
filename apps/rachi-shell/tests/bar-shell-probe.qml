@@ -10,8 +10,8 @@ import Rachi.Ui
 // TEST ENTRY, not the shell: the bar of the shell on every output, as `shell.qml` places it, over sources
 // that are plain objects with fixed data (the picture of D-006), and one PROBE line per bar with what it
 // shows. The theme and the texts come through the real hosts from the two commands the script gives
-// (`RACHI_PROBE_THEME`, `RACHI_PROBE_I18N`: files to print). `RACHI_PROBE_PRESET`, `_SIZE` and `_POSITION`
-// are the settings; `RACHI_PROBE_BREAK` names sources to take away (`battery,clock`), `RACHI_PROBE_QUIET`
+// (`RACHI_PROBE_THEME`, `RACHI_PROBE_I18N`: files to print). `RACHI_PROBE_PRESET`, `_SIZE`, `_POSITION` and
+// `_ISLANDS` are the settings; `RACHI_PROBE_BREAK` names sources to take away (`battery,clock`), `RACHI_PROBE_QUIET`
 // leaves out what appears only with something to show; `RACHI_PROBE_OPEN` gives the bars the sections of
 // the shell over the fixed data, and opens and closes the central island of every output (D-007);
 // `RACHI_PROBE_ART` is the cover of what plays (a URL of a local file), `RACHI_PROBE_TIMER` starts the timer
@@ -235,8 +235,12 @@ ShellRoot {
             preset: Quickshell.env("RACHI_PROBE_PRESET") || "islands"
             density: Quickshell.env("RACHI_PROBE_SIZE") || "m"
             position: Quickshell.env("RACHI_PROBE_POSITION") || "top"
+            islands: Quickshell.env("RACHI_PROBE_ISLANDS") || "small"
 
-            onSeenChanged: if (seen !== "") console.log("PROBE bar " + seen)
+            onSeenChanged: if (seen !== "") {
+                console.log("PROBE bar " + seen)
+                console.log("PROBE homes " + connector + " " + Object.keys(bar.homes()).sort().join(","))
+            }
 
             // `RACHI_PROBE_EVENT`: what the central island of this output shows in place of its face.
             readonly property string eventSeen: bar === null || bar.event === undefined ? "" : bar.event === null ? "none" : bar.event.kind

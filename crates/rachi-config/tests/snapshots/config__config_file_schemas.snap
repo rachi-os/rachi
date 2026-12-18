@@ -103,6 +103,14 @@ expression: "rachi_config::file_schemas()"
           }
         ]
       },
+      "Islands": {
+        "description": "D-007: small islands that stand apart are the default; one central island with nothing at the\nsides is a setting. Only the `islands` archetype reads it.",
+        "enum": [
+          "small",
+          "one"
+        ],
+        "type": "string"
+      },
       "Lane": {
         "enum": [
           "start",
@@ -180,6 +188,11 @@ expression: "rachi_config::file_schemas()"
         "description": "Distance from the edge of the screen.",
         "format": "double",
         "type": "number"
+      },
+      "islands": {
+        "$ref": "#/$defs/Islands",
+        "default": "small",
+        "description": "How many islands the `islands` archetype has (D-007)."
       },
       "monitor": {
         "additionalProperties": {

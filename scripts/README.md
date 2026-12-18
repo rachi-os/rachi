@@ -88,6 +88,8 @@ plain python3, no library) and the test presses the islands, the window of a pro
 island, and Escape, on the real surfaces: the end island with its sections over fixed data (a
 switch and a level ask their source and the island stays, a round button swaps the section; with the end island taken
 away, the round buttons of the centre lead to its sections, then to its own timer, with music under the island;
+with the setting "one central island" the bar is one capsule, the zone is the same, a press where a side
+island stood opens nothing and every section is reached from the one island, in place;
 the section "system" runs its command only while it is open: the test counts the processes of a stand-in
 `rachi sys watch` before, while and after; the
 button in the middle of the music section asks the player, Start starts the timer, and the closed centre then shows

@@ -58,6 +58,21 @@ Rules every module follows (`BarEntry` is their base):
 - A module shows only a source that is an object with `available === true` and values that make sense; anything
   else (no source, a source that failed, a number that is not one) and the module has no width. An island
   without a module with width is not drawn. So one failing source hides its own module and never the bar.
+- One central island (D-007, the setting `bar.islands = "one"`; `rachi bar set islands one`, back with
+  `rachi bar reset islands`). `BarSettings` reads it with the rest of the look, once at start, so it takes
+  effect when the shell starts again; `ShellBar.islands` itself is followed at once. The shell says it in its
+  log, once per bar (`bar: a single central island on <output>`). The bar is then one
+  capsule in the middle with nothing at the sides and the same reserved zone: the workspaces, a line, the face
+  of the centre, a line, the state of the system (microphone, layout, network, volume, battery), the same
+  module objects as with small islands. A part with nothing to show has no line. The limits of the agent are
+  not on the face: they are in their section. An event stands in the capsule alone. Open, the island is the
+  only one (`LiveIsland.sole`) and offers every section: its own timer in a column at its start side, music
+  under it, and the sections at home elsewhere in a second column at its end side (controls, sound of
+  programs, agents, system). Under the open island the face is not drawn (`BarPanel.Group.veiled`): the two
+  are about as wide, and its ends would show beside the round corners. Not as the mockup: no grid of sections
+  (so "system" has a round button, which the mockup reaches through the grid), and the columns start under
+  the bar as with small islands. Only the `islands` look can be one; the others ignore the setting (`rachi bar`
+  warns).
 - An island that opens (D-007: agent limits, centre, end) is a button with an accessible name
   (`bar-island-*-name`); a press or Return/Space on it is reported by `BarPanel.islandPressed`, and
   `BarOnOutput` opens the section it names in a `Rachi.Ui.LiveIsland` on an island surface of that output, in

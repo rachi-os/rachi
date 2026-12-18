@@ -533,6 +533,123 @@ TestCase {
         compare(module(bar, "clock").textSize, bar.textSize)
     }
 
+    // D-007: one central island is a setting (`islands` "one"). The bar is then one capsule in the middle
+    // with nothing at the sides: the workspaces, the face of the centre and the state of the system, parted
+    // by two lines, as the mockup draws it. The limits of the agent are not on it: they are in their section.
+    function test_one_central_island_holds_the_whole_bar() {
+        const bar = make({ islands: "one" })
+        wait(50)
+        compare(bar.startItems.length, 0, "nothing at the sides")
+        compare(bar.endItems.length, 0)
+        compare(bar.centerItems.length, 1)
+        compare(Object.keys(bar.homes()), ["center"], "the centre is the only home on the bar")
+        compare(bar.shownNames.trim(), "workspaces media clock date bars microphone layout network volume battery")
+        verify(bar.shownNames.indexOf("agents") < 0, "the limits of the agent are not on the face")
+        const island = module(bar, "clock").parent.island
+        for (const name of ["workspaces", "media", "clock", "date", "bars", "microphone", "layout", "network", "volume", "battery"])
+            compare(module(bar, name).parent.island, island, name + " is in the one island")
+        const rect = bar.islandRect(BarPanel.Center, 0)
+        verify(Math.abs(rect.x + rect.width / 2 - bar.width / 2) <= 0.5, "in the middle of the bar, on a whole pixel")
+        compare(rect.height, 32)
+        compare(bar.islandRect(BarPanel.Start, 0), null)
+        compare(bar.islandRect(BarPanel.End, 0), null)
+        // The order of the mockup: workspaces, a line, the centre, a line, the state.
+        const left = name => module(bar, name).mapToItem(bar, 0, 0).x
+        const first = findChild(bar, "partStart")
+        const second = findChild(bar, "partEnd")
+        verify(first.width > 0 && second.width > 0)
+        verify(left("workspaces") < left("partStart"))
+        verify(left("partStart") < left("media"))
+        verify(left("clock") < left("date"))
+        verify(left("bars") < left("partEnd"))
+        verify(left("partEnd") < left("microphone"))
+        verify(left("volume") < left("battery"))
+        compare(bar.centerItems[0].home, "center")
+        compare(bar.centerItems[0].section, "music", "a press opens what the centre opens")
+        compare(bar.centerItems[0].opens, true)
+    }
+
+    // The open island lies over the closed one and is about as wide: the face under it is not drawn, or its
+    // ends would show beside the round corners of the open island.
+    function test_the_face_of_the_one_island_is_not_drawn_under_the_open_island() {
+        const bar = make({ islands: "one" })
+        wait(50)
+        const face = module(bar, "clock").parent.parent
+        compare(face.opacity, 1)
+        bar.islandOpen = true
+        compare(face.opacity, 0)
+        compare(bar.shownNames.trim(), "workspaces media clock date bars microphone layout network volume battery", "it keeps its place")
+        verify(bar.islandRect(BarPanel.Center, 0).width > 400)
+        bar.islandOpen = false
+        compare(face.opacity, 1)
+        const small = make()
+        wait(50)
+        small.islandOpen = true
+        compare(module(small, "clock").parent.parent.opacity, 1, "small islands keep their faces")
+        compare(module(small, "volume").parent.parent.opacity, 1)
+    }
+
+    function test_one_central_island_shows_an_event_alone() {
+        const bar = make({ islands: "one" })
+        const event = module(bar, "event")
+        bar.events.ticking = false
+        tryVerify(() => bar.events.settled)
+        bar.sources.volume.percent = 60
+        verify(event.width > 0)
+        for (const name of ["workspaces", "partStart", "clock", "date", "media", "bars", "partEnd", "layout", "network", "volume", "battery"])
+            compare(module(bar, name).width, 0, name + " gives its place to the event")
+        compare(bar.shownNames.trim(), "event")
+        bar.events.done()
+        compare(event.width, 0)
+        verify(module(bar, "workspaces").width > 0, "the face is back")
+        verify(module(bar, "battery").width > 0)
+        verify(module(bar, "partEnd").width > 0)
+    }
+
+    function test_a_part_without_anything_has_no_line() {
+        const bar = make({ islands: "one" })
+        for (const name of ["microphone", "layout", "network", "volume", "battery"])
+            bar.sources[name] = null
+        wait(50)
+        compare(module(bar, "partEnd").width, 0, "no state: no line before it")
+        verify(module(bar, "partStart").width > 0)
+        bar.sources.desktop = null
+        wait(50)
+        compare(module(bar, "partStart").width, 0)
+        compare(bar.shownNames.trim(), "media clock date bars")
+    }
+
+    function test_the_setting_is_followed_while_the_bar_stands() {
+        const bar = make()
+        wait(50)
+        const small = "workspaces agentsUsage agentsReset media clock date bars microphone layout network volume battery"
+        compare(bar.shownNames.trim(), small)
+        compare(Object.keys(bar.homes()).sort(), ["agents", "center", "end"])
+        bar.islands = "one"
+        wait(50)
+        compare(Object.keys(bar.homes()), ["center"])
+        compare(bar.shownNames.trim(), "workspaces media clock date bars microphone layout network volume battery")
+        bar.islands = "small"
+        wait(50)
+        compare(Object.keys(bar.homes()).sort(), ["agents", "center", "end"])
+        compare(bar.shownNames.trim(), small)
+        verify(module(bar, "volume").parent.island !== module(bar, "clock").parent.island)
+        compare(module(bar, "partStart").width, 0, "small islands have no lines")
+    }
+
+    function test_only_the_islands_can_be_one_data() {
+        return [{ tag: "fixed", preset: "fixed" }, { tag: "floating", preset: "floating" }, { tag: "unknown", preset: "rail" }]
+    }
+
+    function test_only_the_islands_can_be_one(data) {
+        const bar = make({ preset: data.preset, islands: "one" })
+        wait(50)
+        compare(bar.startItems.length, 2, "the lanes stay")
+        compare(bar.endItems.length, 1)
+        verify(bar.shownNames.indexOf("agentsUsage ") >= 0)
+        compare(module(bar, "partStart").width, 0)
+    }
+
     function test_a_narrow_output_keeps_the_height_and_hides_by_priority() {
         const bar = make({ width: 420 })
         wait(50)

@@ -522,6 +522,66 @@ expect "centre: no error of QML" "$(qml_errors)" ""
 stop_input
 stop_shell
 
+# The setting "one central island" (D-007, `bar.islands = "one"`): the bar is one capsule in the middle with
+# nothing at the sides, and the zone it reserves is the same. A press where a side island stood opens nothing.
+# A press on the island opens its own section; its own timer is at its start side, music under it, and the
+# sections that have a home elsewhere in a column at its end side: controls, sound, agents, system. Each is
+# reached in place, without the island closing. Over the dark and the light theme.
+one_case() {
+    local name=$1
+    shift
+    start_shell "$repo/apps/rachi-shell/tests/bar-shell-probe.qml" RACHI_PROBE_I18N="$work/i18n-en.json" RACHI_PROBE_OPEN=pointer \
+        RACHI_PROBE_ISLANDS=one "$@"
+    until_holds 100 rects_are "$kept"
+    until_holds 100 sh -c "[ \"\$(grep -c 'PROBE bar HEADLESS-[12] ' '$work/shell.log')\" -ge 2 ]"
+    start_input
+    pause 0.5
+    expect "$name: the zone is the one of the small islands" "$(rects)" "$kept"
+    expect "$name: one island holds the workspaces, the centre and the state" "$(last_bar HEADLESS-1)" \
+        "HEADLESS-1 top 40 1280x40 workspaces media clock date bars microphone layout network volume battery"
+    expect "$name: the centre is the only island that opens" "$(grep 'PROBE homes HEADLESS-1' "$work/shell.log" | tail -1 | sed 's/.*HEADLESS-1 //')" "center"
+    picture "$name" HEADLESS-1
+    act press 1100 24
+    act press 300 24
+    pause 0.5
+    expect "$name: a press where a side island stood opens nothing" "$(island_lines open) $(grep -c 'island: a press on the bar of HEADLESS-1' "$work/shell.log")" "0 2"
+    act press 640 24
+    until_lines open 1
+    expect "$name: a press on the island opens its own section" "$(section_last) $(island_last 'island HEADLESS-1')" "music island HEADLESS-1 open 560x190 at 359,8"
+    picture "$name-open" HEADLESS-1
+    act press 954 74
+    until_section controls
+    act press 954 128
+    until_section volume
+    act press 954 182
+    until_section agents
+    act press 954 236
+    until_section system
+    until_holds 50 watching_is 1
+    pause 0.3
+    expect "$name: the column at its end side leads to the sections of the islands that are not there" \
+        "$(grep 'PROBE section HEADLESS-1' "$work/shell.log" | sed 's/.*HEADLESS-1 //' | tr '\n' ' ')$(watching)" "music controls volume agents system 1"
+    picture "$name-system" HEADLESS-1
+    act press 326 74
+    until_section timer
+    until_holds 30 watching_is 0
+    act press 640 "$(under)"
+    until_section music
+    pause 0.3
+    expect "$name: its own timer at its start side and music under it" \
+        "$(grep 'PROBE section HEADLESS-1' "$work/shell.log" | tail -2 | sed 's/.*HEADLESS-1 //' | tr '\n' ' ')$(watching)" "timer music 0"
+    expect "$name: every section in place, the island never closed" "$(island_lines closed) $(island_last 'island HEADLESS-1')" "1 island HEADLESS-1 open 560x190 at 359,8"
+    act press 640 40
+    act escape
+    until_lines closed 2
+    expect "$name: Escape closes it and the zone is unchanged" "$(island_lines closed) $(rects)" "2 $kept"
+    expect "$name: no error of QML" "$(qml_errors)" ""
+    stop_input
+    stop_shell
+}
+one_case island-one
+one_case island-one-light RACHI_PROBE_THEME="$work/theme-light.json" RACHI_PROBE_WINDOW="#e8e8e8"
+
 # The events of the central island (D-007): the probe changes the volume and plugs the charger in at the same
 # moment (`RACHI_PROBE_EVENT`). One event at a time on the face of the centre, in the order they came, each
 # for its time, then the face is back; the zone and the other islands are what they were. Once more over the
@@ -651,6 +711,19 @@ act press 640 24
 until_holds 50 island_surfaces_are 2
 expect "shell.qml: Escape after a press inside closes it: the next press opens another" "$(island_surfaces) $(qml_errors)" "2 "
 stop_input
+stop_shell
+
+# The setting "one central island" on its way through shell.qml itself: `rachi bar show` answers
+# `islands: "one"`, and the shell says in its log that the bar of each output is one island; the zone is the
+# one of the islands at the top.
+mv "$work/bin/rachi-answers" "$work/bin/rachi"
+echo '{"resolved":{"look":{"preset":"islands","position":"top","size":"m","islands":"one"},"lanes":{},"warnings":[]},"sources":{"desktop":null,"layout":null,"agents":null,"notify":null}}' > "$work/bar.json"
+start_shell "$repo/apps/rachi-shell"
+until_holds 150 rects_are "$kept"
+pause 0.5
+expect "shell.qml: one central island when the settings say so, on each output" "$(grep -c 'bar: a single central island on HEADLESS-[12]$' "$work/shell.log") $(rects)" "2 $kept"
+expect "shell.qml: no error of QML with one island" "$(qml_errors)" ""
+picture shell-qml-one HEADLESS-1
 stop_shell
 
 if [ "$failures" -ne 0 ]; then

@@ -19,8 +19,10 @@ import QtQuick.Effects
 // the far edge of the bar;
 // a press on one shows that section in place. The centre has them at its start side, for what it offers at
 // that moment: the sections of the islands that are away first, its own below; a section of its own that
-// asks for it (`below`) has its button under the middle of the island instead. The grid of sections is not
-// built. `shapes` are the items that take input: the surface, and the column when there is one.
+// asks for it (`below`) has its button under the middle of the island instead. A central island that is the
+// only one of the bar (`sole`) has two columns: its own sections at its start side, the others at its end
+// side. The grid of sections is not built. `shapes` are the items that take input: the surface, and the
+// columns when there are any.
 Item {
     id: island
 
@@ -36,6 +38,9 @@ Item {
     // The id of this island among the islands of the bar, and the islands that are on the bar now.
     property string home: "center"
     property var present: ({})
+    // D-007, "one central island": this island is the only one of the bar. It then offers every section,
+    // and the sections that have a home elsewhere stand in a column of their own at its end side.
+    property bool sole: false
     property string accessibleName
     property bool opened: false
     property real progress: 0
@@ -44,6 +49,7 @@ Item {
     signal closed()
 
     readonly property bool central: lane === LiveIsland.Center
+    readonly property bool parted: sole && central
     readonly property bool mirrored: LayoutMirroring.enabled
     readonly property bool known: registry !== null && typeof registry === "object" && Array.isArray(registry.order)
     readonly property var order: known ? registry.order : []
@@ -68,7 +74,7 @@ Item {
     readonly property color surfaceTop: Theme.color.island.bg
     readonly property color surfaceEnd: Qt.rgba(surfaceTop.r, surfaceTop.g, surfaceTop.b,
         effects ? 1 - (1 - Theme.effects.opacity.island) * settled : 1)
-    readonly property list<Item> shapes: buttons.several ? [body, buttons, under] : [body]
+    readonly property list<Item> shapes: !buttons.several ? [body] : parted ? [body, buttons, under, beside] : [body, buttons, under]
     readonly property alias surface: body
 
     // The margin from the leading edge that puts an item of `span` at the visual place `at`: anchors mirror.
@@ -428,7 +434,7 @@ Item {
         opacity: island.settled
 
         Repeater {
-            model: island.order
+            model: island.parted ? [] : island.order
 
             SectionButton {
                 host: island
@@ -444,6 +450,33 @@ Item {
             SectionButton {
                 host: island
                 group: LiveIsland.Own
+                several: buttons.several
+                onListed: change => buttons.count += change
+            }
+        }
+    }
+
+    // The only island of the bar: the sections that have a home elsewhere, at the side its own column is not.
+    Column {
+        id: beside
+
+        readonly property real at: island.fromStart ? island.openX - Theme.component.island.buttonGap - buttons.size
+            : island.openX + island.openWidth + Theme.component.island.buttonGap
+
+        objectName: "beside"
+        anchors.left: parent.left
+        anchors.leftMargin: island.lead(at, buttons.size)
+        y: buttons.y
+        spacing: buttons.spacing
+        visible: island.opened && buttons.several && island.parted
+        opacity: island.settled
+
+        Repeater {
+            model: island.parted ? island.order : []
+
+            SectionButton {
+                host: island
+                group: LiveIsland.Away
                 several: buttons.several
                 onListed: change => buttons.count += change
             }

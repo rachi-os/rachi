@@ -22,7 +22,9 @@ Item {
     readonly property Item last: squares.count > 0 ? squares.itemAt(squares.count - 1) as Item : null
     readonly property real extent: last ? Math.max(0, last.x + (last.mine ? last.width : -gap)) : 0
     readonly property real gap: Theme.space.xxs
-    readonly property bool shown: valid && extent > 0
+    // Something else stands in the place of this module for a moment (an event of the one central island).
+    property bool covered: false
+    readonly property bool shown: valid && extent > 0 && !covered
     readonly property alias squares: squares
 
     function ask(id) {

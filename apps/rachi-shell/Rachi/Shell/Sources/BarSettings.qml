@@ -3,7 +3,7 @@ import Quickshell.Io
 
 // The host adapter of the shell to the settings of the bar (05.10). It runs `command` (`rachi bar show --json`)
 // once at start; the Rust side lays the user's layer over the defaults and knows where the daemons serve. This
-// file reads no file and holds no path: it keeps the look (`preset`, `density` for `bar.size`, `position`) and
+// file reads no file and holds no path: it keeps the look (`preset`, `density` for `bar.size`, `position`, `islands`) and
 // the sockets of the sources. An answer that cannot be used (no `rachi`, a refusal) leaves the defaults of
 // 05.10 and no socket, and is said once; `answered` turns true either way, so the bar is never waited for
 // longer than the command runs. A change of the settings while the shell runs is not followed yet (M9 T60).
@@ -14,6 +14,7 @@ QtObject {
     property string preset: "islands"
     property string density: "m"
     property string position: "top"
+    property string islands: "small"
     property var sockets: ({})
     property bool answered: false
     property string error: ""
@@ -25,6 +26,7 @@ QtObject {
         host.preset = report.resolved.look.preset
         host.density = report.resolved.look.size
         host.position = report.resolved.look.position
+        host.islands = report.resolved.look.islands === "one" ? "one" : "small"
         host.sockets = report.sources
         host.error = ""
         host.loaded()

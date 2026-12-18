@@ -30,6 +30,8 @@ Item {
         property string section
         property string home
         property string accessibleName
+        // The modules keep their places and are not drawn: something lies over this island (its open form).
+        property bool veiled: false
     }
 
     property int kind: BarPanel.Islands
@@ -298,6 +300,7 @@ Item {
             anchors.leftMargin: island.padding
             height: parent.height
             spacing: Theme.component.barPanel.gap
+            opacity: island.group !== null && island.group.veiled ? 0 : 1
 
             Repeater {
                 id: slots

@@ -1,6 +1,6 @@
 //! The bar's user layer laid over a base (spec 05.10).
 
-use crate::bar::{Bar, Edit, Lane, Lanes, Look, Position, Preset, Resolved, Warning};
+use crate::bar::{Bar, Edit, Islands, Lane, Lanes, Look, Position, Preset, Resolved, Warning};
 
 impl Lanes {
     /// The modules a bar shows at rest (05.10): workspaces, clock, network,
@@ -122,6 +122,10 @@ fn reconciled(mut look: Look) -> (Look, Vec<Warning>) {
     if single_piece && look.segment_gap != 0.0 {
         warnings.push(warn("bar.segmentGap", preset, "there are no segments"));
         look.segment_gap = 0.0;
+    }
+    if !matches!(preset, Preset::Islands) && look.islands != Islands::Small {
+        warnings.push(warn("bar.islands", preset, "it has no islands"));
+        look.islands = Islands::Small;
     }
     if matches!(preset, Preset::Rail) && matches!(look.position, Position::Top | Position::Bottom) {
         warnings.push(warn(

@@ -14,6 +14,8 @@ Item {
     property string preset: "islands"
     property string density: "m"
     property string position: "top"
+    // `bar.islands` (D-007): "small", or "one" for one central island.
+    property string islands: "small"
     // Set while what the look depends on is not known yet (the theme, the settings): nothing is asked.
     property bool hold: false
     property var surface: null
@@ -134,6 +136,7 @@ Item {
         place.island.placement = measure.edge === "bottom" ? LiveIsland.Bottom : LiveIsland.Top
         place.island.origin = place.origin(lane, index)
         place.island.present = place.present
+        place.island.sole = place.bar.single
         place.island.home = place.bar.islandHome(lane, index)
     }
 
@@ -169,6 +172,8 @@ Item {
         // the compositor's word: another layer surface that keeps a zone at the same edge moves it.
         if (place.surface !== null)
             console.info("bar: on", place.output.name, "at the", measure.edge, "edge,", measure.thickness, "thick")
+        if (place.surface !== null && measure.single)
+            console.info("bar: a single central island on", place.output.name)
     }
 
     visible: false
@@ -228,6 +233,7 @@ Item {
         preset: place.preset
         density: place.density
         position: place.position
+        islands: place.islands
     }
 
     Component {
@@ -240,6 +246,7 @@ Item {
             preset: place.preset
             density: place.density
             position: place.position
+            islands: place.islands
             islandOpen: place.island !== null && place.island.opened
         }
     }

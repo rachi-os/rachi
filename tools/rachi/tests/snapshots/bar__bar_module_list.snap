@@ -26,6 +26,7 @@ expression: document
       "autoHide": "off",
       "background": "clear",
       "inset": 0.0,
+      "islands": "small",
       "opacity": 0.9,
       "position": "top",
       "preset": "islands",

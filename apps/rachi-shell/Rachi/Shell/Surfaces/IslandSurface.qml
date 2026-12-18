@@ -38,6 +38,11 @@ PanelWindow {
         Region {
             item: surface.shapes.length > 2 ? surface.shapes[2] : null
         }
+
+        // The second column, at the other side of an island that is the only one of the bar.
+        Region {
+            item: surface.shapes.length > 3 ? surface.shapes[3] : null
+        }
     }
 
     Loader {

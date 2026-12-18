@@ -63,6 +63,7 @@ ShellRoot {
             preset: settings.preset
             density: settings.density
             position: settings.position
+            islands: settings.islands
         }
     }
 

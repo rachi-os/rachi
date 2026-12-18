@@ -12,6 +12,12 @@ import Rachi.Ui
 // and gives one at a time, which stands in place of the island's face (`event`) for `events.stay` and goes.
 // `islandOpen` is whether an island of this output is open: the host says it, and no event is shown until it
 // is closed. The fixed and the floating bar show none.
+//
+// `islands` is the setting `bar.islands` (D-007): "small", the default, is an island per group; "one" is one
+// central island with nothing at the sides (`single`), which holds the workspaces, the face of the centre
+// and the state of the system, parted by two lines. The limits of the agent are not on it: they are in
+// their section, which the island offers like every other. An event stands there alone. The modules are the
+// same objects in both; only the islands of the `islands` look can be one.
 BarPanel {
     id: bar
 
@@ -20,6 +26,8 @@ BarPanel {
     property string preset: "islands"
     property string density: "m"
     property string position: "top"
+    property string islands: "small"
+    readonly property bool single: kind === BarPanel.Islands && islands === "one"
     // The colours of the modules by role: one set for the whole bar, so another look changes it here.
     property BarInks inks: BarInks { island: bar.kind === BarPanel.Islands }
     readonly property bool has: sources !== null && typeof sources === "object"
@@ -51,7 +59,44 @@ BarPanel {
     placement: edge === "bottom" ? BarPanel.Bottom : BarPanel.Top
     accessibleName: I18n.t(edge === "bottom" ? "bar-name-bottom" : "bar-name-top")
 
-    startItems: [
+    // A line between the parts of the one central island; it has no width while its part has nothing.
+    component Part: Rectangle {
+        property bool shown: false
+        property int barPriority: 0
+
+        width: shown ? Theme.component.barPanel.border.width : 0
+        height: bar.textSize
+        visible: shown
+        color: Theme.color.island.lineStrong
+    }
+
+    readonly property Item partStart: Part {
+        objectName: "partStart"
+        barPriority: 9
+        shown: bar.single && !bar.eventful && workspaces.width > 0
+    }
+    readonly property Item partEnd: Part {
+        objectName: "partEnd"
+        barPriority: 8
+        shown: bar.single && !bar.eventful && microphone.width + layout.width + network.width + volume.width + battery.width > 0
+    }
+    // The one central island: every module of the face in one group, in the order of the mockup.
+    readonly property BarPanel.Group whole: BarPanel.Group {
+        opens: true
+        section: centre.section
+        home: "center"
+        accessibleName: I18n.t("bar-island-center-name")
+        // The open island is about as wide as this one: its face would show beside the round corners.
+        veiled: bar.islandOpen
+        modules: bar.single ? [workspaces, bar.partStart, happened, media, clock, date, timer, bars, bar.partEnd,
+            microphone, layout, network, volume, battery] : []
+    }
+
+    startItems: single ? [] : smallStart
+    centerItems: single ? [whole] : smallCenter
+    endItems: single ? [] : smallEnd
+
+    readonly property list<Item> smallStart: [
         BarPanel.Group {
             tight: true
             WorkspacesModule {
@@ -60,6 +105,7 @@ BarPanel {
                 barPriority: 9
                 source: bar.has ? bar.sources.desktop : null
                 output: bar.output
+                covered: bar.single && bar.eventful
                 textSize: bar.textSize
                 inks: bar.inks
                 cell: bar.square
@@ -91,8 +137,9 @@ BarPanel {
             }
         }
     ]
-    centerItems: [
+    readonly property list<Item> smallCenter: [
         BarPanel.Group {
+            id: centre
             opens: true
             // What goes on is what a press opens: the timer when only it does; on an event, what it is about.
             section: bar.eventful && bar.event.section !== "" ? bar.event.section : timer.shown && !media.shown ? "timer" : "music"
@@ -155,7 +202,7 @@ BarPanel {
             }
         }
     ]
-    endItems: [
+    readonly property list<Item> smallEnd: [
         BarPanel.Group {
             opens: true
             section: "controls"
@@ -164,6 +211,7 @@ BarPanel {
             MicrophoneModule {
                 id: microphone
                 objectName: "microphone"
+                covered: bar.single && bar.eventful
                 barPriority: 9
                 source: bar.has ? bar.sources.microphone : null
                 textSize: bar.textSize
@@ -172,6 +220,7 @@ BarPanel {
             LayoutModule {
                 id: layout
                 objectName: "layout"
+                covered: bar.single && bar.eventful
                 barPriority: 5
                 source: bar.has ? bar.sources.layout : null
                 textSize: bar.textSize
@@ -180,6 +229,7 @@ BarPanel {
             NetworkModule {
                 id: network
                 objectName: "network"
+                covered: bar.single && bar.eventful
                 barPriority: 7
                 source: bar.has ? bar.sources.network : null
                 textSize: bar.textSize
@@ -188,6 +238,7 @@ BarPanel {
             VolumeModule {
                 id: volume
                 objectName: "volume"
+                covered: bar.single && bar.eventful
                 barPriority: 7
                 source: bar.has ? bar.sources.volume : null
                 textSize: bar.textSize
@@ -196,6 +247,7 @@ BarPanel {
             BatteryModule {
                 id: battery
                 objectName: "battery"
+                covered: bar.single && bar.eventful
                 barPriority: 8
                 source: bar.has ? bar.sources.battery : null
                 textSize: bar.textSize

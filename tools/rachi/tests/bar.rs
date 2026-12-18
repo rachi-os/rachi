@@ -410,3 +410,25 @@ fn the_last_override_of_a_monitor_takes_its_tables_with_it() {
     data(&sandbox, &["bar", "reset", "--monitor", "DP-1"]);
     assert_eq!(bar_file(&sandbox), "");
 }
+
+#[test]
+fn one_central_island_is_a_setting_of_the_bar() {
+    let sandbox = a_machine_with_a_bar();
+    let before = data(&sandbox, &["bar", "show"]);
+    assert_eq!(before["resolved"]["look"]["islands"], "small");
+    let set = data(&sandbox, &["bar", "set", "islands", "one"]);
+    assert_eq!(set["resolved"]["look"]["islands"], "one");
+    assert_eq!(set["resolved"]["warnings"], serde_json::json!([]));
+    assert_eq!(bar_file(&sandbox), "islands = \"one\"\n");
+    assert_eq!(
+        data(&sandbox, &["bar", "show"])["resolved"]["look"]["islands"],
+        "one"
+    );
+    let output = sandbox.rachi(&["bar", "set", "islands", "two"]);
+    assert_json_error(&output, &catalog(), "input.invalid");
+    let fixed = data(&sandbox, &["bar", "preset", "fixed"]);
+    assert_eq!(fixed["resolved"]["look"]["islands"], "small");
+    assert_eq!(fixed["resolved"]["warnings"][0]["key"], "bar.islands");
+    data(&sandbox, &["bar", "reset", "islands"]);
+    assert_eq!(bar_file(&sandbox), "preset = \"fixed\"\n");
+}

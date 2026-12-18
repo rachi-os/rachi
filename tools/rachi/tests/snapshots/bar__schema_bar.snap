@@ -103,6 +103,14 @@ expression: document
           }
         ]
       },
+      "Islands": {
+        "description": "D-007: small islands that stand apart are the default; one central island with nothing at the\nsides is a setting. Only the `islands` archetype reads it.",
+        "enum": [
+          "small",
+          "one"
+        ],
+        "type": "string"
+      },
       "Lane": {
         "enum": [
           "start",
@@ -180,6 +188,11 @@ expression: document
         "description": "Distance from the edge of the screen.",
         "format": "double",
         "type": "number"
+      },
+      "islands": {
+        "$ref": "#/$defs/Islands",
+        "default": "small",
+        "description": "How many islands the `islands` archetype has (D-007)."
       },
       "monitor": {
         "additionalProperties": {
@@ -287,6 +300,14 @@ expression: document
         ],
         "type": "object"
       },
+      "Islands": {
+        "description": "D-007: small islands that stand apart are the default; one central island with nothing at the\nsides is a setting. Only the `islands` archetype reads it.",
+        "enum": [
+          "small",
+          "one"
+        ],
+        "type": "string"
+      },
       "Lanes": {
         "description": "The modules of the three lanes, in the order on the screen.",
         "properties": {
@@ -352,6 +373,11 @@ expression: document
             "description": "Distance from the edge of the screen.",
             "format": "double",
             "type": "number"
+          },
+          "islands": {
+            "$ref": "#/$defs/Islands",
+            "default": "small",
+            "description": "How many islands the `islands` archetype has (D-007)."
           },
           "opacity": {
             "default": 0.9,
@@ -535,6 +561,14 @@ expression: document
         ],
         "type": "string"
       },
+      "Islands": {
+        "description": "D-007: small islands that stand apart are the default; one central island with nothing at the\nsides is a setting. Only the `islands` archetype reads it.",
+        "enum": [
+          "small",
+          "one"
+        ],
+        "type": "string"
+      },
       "Lanes": {
         "description": "The modules of the three lanes, in the order on the screen.",
         "properties": {
@@ -580,6 +614,11 @@ expression: document
             "description": "Distance from the edge of the screen.",
             "format": "double",
             "type": "number"
+          },
+          "islands": {
+            "$ref": "#/$defs/Islands",
+            "default": "small",
+            "description": "How many islands the `islands` archetype has (D-007)."
           },
           "opacity": {
             "default": 0.9,
@@ -717,6 +756,14 @@ expression: document
         ],
         "type": "string"
       },
+      "Islands": {
+        "description": "D-007: small islands that stand apart are the default; one central island with nothing at the\nsides is a setting. Only the `islands` archetype reads it.",
+        "enum": [
+          "small",
+          "one"
+        ],
+        "type": "string"
+      },
       "Lanes": {
         "description": "The modules of the three lanes, in the order on the screen.",
         "properties": {
@@ -762,6 +809,11 @@ expression: document
             "description": "Distance from the edge of the screen.",
             "format": "double",
             "type": "number"
+          },
+          "islands": {
+            "$ref": "#/$defs/Islands",
+            "default": "small",
+            "description": "How many islands the `islands` archetype has (D-007)."
           },
           "opacity": {
             "default": 0.9,

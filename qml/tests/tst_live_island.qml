@@ -96,6 +96,7 @@ TestCase {
         runner.width = 1920
         island.registry = seven
         island.home = "center"
+        island.sole = false
         island.present = ({ center: true, end: true, agents: true, notifications: true })
         island.lane = LiveIsland.Center
         island.placement = LiveIsland.Top
@@ -400,6 +401,56 @@ TestCase {
         island.present = ({ center: true, end: true, agents: true, notifications: true })
         tryCompare(column, "count", 2)
         compare(shown(), ["music", "timer"])
+    }
+
+    // D-007, the setting "one central island": the island is the only one of the bar (`sole`), so it offers
+    // every section. Its own stay at its start side and under it; the sections that have a home elsewhere
+    // stand in a column at its end side, in the order of the registry.
+    function test_alone_on_the_bar_the_centre_has_the_other_sections_at_its_end_side() {
+        const column = findChild(island, "buttons")
+        const beside = findChild(island, "beside")
+        const under = findChild(island, "under")
+        const at = name => findChild(island, "button-" + name).mapToItem(island, 0, 0)
+        const shown = () => island.order.filter(id => findChild(island, "button-" + id) !== null && findChild(island, "button-" + id).visible)
+        island.sole = true
+        island.present = ({ center: true })
+        verify(island.show("music"))
+        compare(shown(), ["controls", "volume", "music", "notifications", "timer", "system", "agents"], "none is out of reach")
+        compare(column.count, 7)
+        tryCompare(beside, "height", 4 * 54 + 44)
+        compare(at("timer").x, island.surface.x - 12 - 44, "its own at the start side")
+        compare(at("timer").y, 8 + 32 + 12)
+        compare(at("controls").x, island.surface.x + island.surface.width + 12, "the others at the end side")
+        compare(at("controls").y, 8 + 32 + 12)
+        compare(at("volume").y - at("controls").y, 54)
+        compare(at("notifications").y - at("volume").y, 54)
+        compare(at("system").y - at("notifications").y, 54)
+        compare(at("agents").y - at("system").y, 54)
+        compare(at("agents").x, at("controls").x)
+        compare(at("music").x, island.surface.x + (island.surface.width - 44) / 2, "music stays under the middle")
+        compare(island.shapes.length, 4, "the second column takes input too")
+        compare(island.shapes[1], column)
+        compare(island.shapes[2], under)
+        compare(island.shapes[3], beside)
+        mouseClick(findChild(island, "button-system"))
+        compare(island.section, "system")
+        verify(island.opened)
+        verify(findChild(island, "button-system").current)
+        mouseClick(findChild(island, "button-timer"))
+        compare(island.section, "timer")
+        root.mirrored = true
+        compare(at("controls").x, island.surface.x - 12 - 44, "mirrored, the sides swap")
+        compare(at("timer").x, island.surface.x + island.surface.width + 12)
+        root.mirrored = false
+        island.shut()
+        // Not alone: everything is as before, in one column.
+        island.sole = false
+        island.present = ({ center: true, agents: true, notifications: true })
+        verify(island.show("controls"))
+        compare(shown(), ["controls", "volume", "music", "timer", "system"])
+        compare(at("controls").x, island.surface.x - 12 - 44)
+        compare(island.shapes.length, 3)
+        verify(!beside.visible)
     }
 
     function test_the_edge_of_a_round_button_holds_contrast() {

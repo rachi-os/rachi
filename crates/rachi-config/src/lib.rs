@@ -26,8 +26,8 @@ use serde_json::Value as Json;
 use toml::{Table, Value};
 
 pub use bar::{
-    AutoHide, Background, Bar, Edit, Lane, Lanes, Look, MonitorBar, Position, Preset, Resolved,
-    Size, Warning,
+    AutoHide, Background, Bar, Edit, Islands, Lane, Lanes, Look, MonitorBar, Position, Preset,
+    Resolved, Size, Warning,
 };
 pub use power::{IdleTimeouts, Power};
 pub use snapshots::{HomeMode, Snapboot, Snapshots};

@@ -16,6 +16,8 @@ pub struct Look {
     pub preset: Preset,
     pub position: Position,
     pub size: Size,
+    /// How many islands the `islands` archetype has (D-007).
+    pub islands: Islands,
     pub background: Background,
     pub opacity: f64,
     pub auto_hide: AutoHide,
@@ -35,6 +37,7 @@ impl Default for Look {
             preset: Preset::Islands,
             position: Position::Top,
             size: Size::M,
+            islands: Islands::Small,
             background: Background::Clear,
             opacity: 0.9,
             auto_hide: AutoHide::Off,
@@ -118,6 +121,15 @@ pub enum Size {
     S,
     M,
     L,
+}
+
+/// D-007: small islands that stand apart are the default; one central island with nothing at the
+/// sides is a setting. Only the `islands` archetype reads it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Islands {
+    Small,
+    One,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

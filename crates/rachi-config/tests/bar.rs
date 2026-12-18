@@ -3,7 +3,7 @@
 use std::fs;
 
 use proptest::prelude::*;
-use rachi_config::{Bar, Config, Edit, Lane, Lanes, Position, Preset};
+use rachi_config::{Bar, Config, Edit, Islands, Lane, Lanes, Position, Preset};
 use tempfile::TempDir;
 
 fn lane_strategy() -> impl Strategy<Value = Lane> {
@@ -160,4 +160,33 @@ fn a_file_with_a_wrong_name_of_a_preset_is_refused() {
     let sandbox = TempDir::new().unwrap();
     let config = Config::at(sandbox.path().join("user"), sandbox.path().join("system"));
     assert!(config.set("bar.preset", "tiled", false).is_err());
+}
+
+fn parsed(text: &str) -> Result<Bar, toml::de::Error> {
+    text.parse::<toml::Table>().unwrap().try_into()
+}
+
+#[test]
+fn small_islands_are_the_default_and_one_island_is_a_setting() {
+    let base = Lanes::standard();
+    let bar = Bar::default();
+    assert_eq!(bar.look.islands, Islands::Small);
+    assert_eq!(bar.resolve(&base, None).look.islands, Islands::Small);
+    let one = parsed("islands = \"one\"\n").unwrap();
+    let resolved = one.resolve(&base, None);
+    assert_eq!(resolved.look.islands, Islands::One);
+    assert!(resolved.warnings.is_empty());
+    assert!(parsed("islands = \"two\"\n").is_err());
+}
+
+#[test]
+fn one_island_is_ignored_where_there_are_no_islands() {
+    let base = Lanes::standard();
+    for preset in ["fixed", "floating"] {
+        let bar = parsed(&format!("preset = \"{preset}\"\nislands = \"one\"\n")).unwrap();
+        let resolved = bar.resolve(&base, None);
+        assert_eq!(resolved.look.islands, Islands::Small, "{preset}");
+        assert_eq!(resolved.warnings.len(), 1, "{preset}");
+        assert_eq!(resolved.warnings[0].key, "bar.islands");
+    }
 }
