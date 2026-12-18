@@ -392,6 +392,11 @@ fn hyprland_is_the_default(sandbox: &Sandbox) {
     sandbox.put("etc/rachi/greeter.toml", "wm = \"hyprland\"\n");
 }
 
+fn a_wm_toml_that_sets_super_q_and_hyprland(sandbox: &Sandbox) {
+    sandbox.put_in_home(".config/rachi/wm.toml", "[bind.\"Super+Q\"]\noff = true\n");
+    hyprland_is_the_default(sandbox);
+}
+
 fn a_module_is_installed(sandbox: &Sandbox) {
     sandbox.put(
         "usr/share/rachi/modules/pkg/flatpak.toml",
@@ -927,6 +932,44 @@ const TABLE: &[Row] = &[
     refuses("wm generate", 2, "input.invalid").with(&["everything"]),
     refuses("wm generate", 4, "config.invalid").on(a_wm_toml_nobody_can_parse),
     refuses("wm generate", 6, "module.deferred").on(hyprland_is_the_default),
+    gives("keys list", 0),
+    refuses("keys list", 2, "input.invalid").with(&["everything"]),
+    refuses("keys list", 4, "config.invalid").on(a_wm_toml_nobody_can_parse),
+    gives("keys conflicts", 0),
+    refuses("keys conflicts", 2, "input.invalid").with(&["everything"]),
+    refuses("keys conflicts", 4, "config.invalid").on(a_wm_toml_nobody_can_parse),
+    gives("keys set", 0).with(&["Super+F5", "--action", "window.close"]),
+    gives("keys set", 0).with(&["Super+F5", "--action", "window.close", "--dry-run"]),
+    refuses("keys set", 1, "internal.error")
+        .with(&["Super+F5", "--action", "window.close"])
+        .without_home(),
+    refuses("keys set", 2, "input.invalid").with(&["Mod+F5", "--action", "window.close"]),
+    refuses("keys set", 2, "input.invalid").with(&["Super+F5"]),
+    refuses("keys set", 4, "config.invalid")
+        .with(&["Super+F5", "--action", "window.close"])
+        .on(a_wm_toml_nobody_can_parse),
+    refuses("keys set", 6, "module.deferred")
+        .with(&["Super+F5", "--action", "window.close"])
+        .on(hyprland_is_the_default),
+    gives("keys unset", 0).with(&["Super+Q"]),
+    refuses("keys unset", 2, "input.invalid").with(&["Mod+Q"]),
+    refuses("keys unset", 1, "internal.error")
+        .with(&["Super+Q"])
+        .without_home(),
+    refuses("keys unset", 4, "config.invalid")
+        .with(&["Super+Q"])
+        .on(a_wm_toml_nobody_can_parse),
+    refuses("keys unset", 6, "module.deferred")
+        .with(&["Super+Q"])
+        .on(hyprland_is_the_default),
+    gives("keys reset", 0),
+    gives("keys reset", 0).with(&["Super+Q", "--dry-run"]),
+    refuses("keys reset", 2, "input.invalid").with(&["Mod+Q"]),
+    refuses("keys reset", 1, "internal.error").without_home(),
+    refuses("keys reset", 4, "config.invalid").on(a_wm_toml_nobody_can_parse),
+    refuses("keys reset", 6, "module.deferred")
+        .with(&["Super+Q"])
+        .on(a_wm_toml_that_sets_super_q_and_hyprland),
     gives("bar preset", 0)
         .with(&["floating"])
         .on(a_shell_with_a_bar),

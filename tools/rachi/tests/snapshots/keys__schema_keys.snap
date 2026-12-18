@@ -1,0 +1,519 @@
+---
+source: tools/rachi/tests/keys.rs
+expression: document
+---
+{
+  "commands": {
+    "conflicts": {
+      "$defs": {
+        "Conflict": {
+          "properties": {
+            "chord": {
+              "type": "string"
+            },
+            "default": {
+              "description": "What the default bind did.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "$ref": "#/$defs/Kind"
+            },
+            "now": {
+              "description": "What the chord does now; none when it is off.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "chord",
+            "kind"
+          ],
+          "type": "object"
+        },
+        "Kind": {
+          "oneOf": [
+            {
+              "const": "replaces_default",
+              "description": "The user's bind stands where a default one was.",
+              "type": "string"
+            },
+            {
+              "const": "turns_off_default",
+              "description": "The user turned a default bind off.",
+              "type": "string"
+            },
+            {
+              "const": "compositor",
+              "description": "The chord is one the compositor keeps for itself.",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi keys conflicts` prints.",
+      "properties": {
+        "conflicts": {
+          "items": {
+            "$ref": "#/$defs/Conflict"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "conflicts"
+      ],
+      "title": "Conflicts",
+      "type": "object"
+    },
+    "list": {
+      "$defs": {
+        "Action": {
+          "description": "The closed list of actions a bind can run (spec 08.2). The names move to\nthe action registry unchanged.",
+          "enum": [
+            "keys.show",
+            "session.quit",
+            "screenshot.area",
+            "window.close",
+            "window.fullscreen",
+            "window.maximize",
+            "window.float",
+            "window.tabbed",
+            "focus.left",
+            "focus.right",
+            "focus.up",
+            "focus.down",
+            "window.move-left",
+            "window.move-right",
+            "window.move-up",
+            "window.move-down",
+            "window.consume-or-expel-left",
+            "window.consume-or-expel-right",
+            "window.width",
+            "window.height",
+            "monitor.focus-next",
+            "monitor.focus-previous",
+            "window.to-monitor-left",
+            "window.to-monitor-right",
+            "window.to-monitor-up",
+            "window.to-monitor-down",
+            "workspace.to-monitor-left",
+            "workspace.to-monitor-right",
+            "workspace.to-monitor-up",
+            "workspace.to-monitor-down",
+            "workspace.focus",
+            "window.to-workspace",
+            "window.send-to-workspace",
+            "workspace.next",
+            "workspace.previous",
+            "workspace.last"
+          ],
+          "type": "string"
+        },
+        "Arg": {
+          "anyOf": [
+            {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "The `arg` of an action."
+        },
+        "Entry": {
+          "description": "One bind as the session has it.",
+          "properties": {
+            "action": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Action"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "arg": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Arg"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "chord": {
+              "description": "The canonical chord.",
+              "type": "string"
+            },
+            "command": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "cooldown_ms": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "layer": {
+              "$ref": "#/$defs/Layer",
+              "description": "`user` when the user's file sets it, else `default`."
+            },
+            "locked": {
+              "type": "boolean"
+            },
+            "off": {
+              "description": "The user turned a default bind off; the rest says what it was.",
+              "type": "boolean"
+            },
+            "repeat": {
+              "type": "boolean"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "chord",
+            "layer",
+            "off",
+            "command",
+            "repeat",
+            "locked"
+          ],
+          "type": "object"
+        },
+        "Layer": {
+          "enum": [
+            "default",
+            "user"
+          ],
+          "type": "string"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi keys list` prints.",
+      "properties": {
+        "binds": {
+          "items": {
+            "$ref": "#/$defs/Entry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "binds"
+      ],
+      "title": "Listing",
+      "type": "object"
+    },
+    "reset": {
+      "$defs": {
+        "Change": {
+          "description": "One key whose value a `set` or a `reset` changes.",
+          "properties": {
+            "after": true,
+            "before": true,
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "before",
+            "after"
+          ],
+          "type": "object"
+        },
+        "Generated": {
+          "description": "One generated file.",
+          "properties": {
+            "changed": {
+              "description": "Whether its text differs from what was there.",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "The file's name inside the compositor's configuration directory.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "changed"
+          ],
+          "type": "object"
+        },
+        "Generation": {
+          "description": "What `rachi wm generate` prints.",
+          "properties": {
+            "directory_name": {
+              "description": "The compositor's directory under the user's configuration home.",
+              "type": "string"
+            },
+            "dry_run": {
+              "type": "boolean"
+            },
+            "files": {
+              "items": {
+                "$ref": "#/$defs/Generated"
+              },
+              "type": "array"
+            },
+            "wm": {
+              "description": "The compositor the files are for.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "wm",
+            "directory_name",
+            "files",
+            "dry_run"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `set`, `unset` and `reset` print.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "type": "array"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Generation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The compositor's files made after the write; none when nothing changed or with `--dry-run`."
+        }
+      },
+      "required": [
+        "dry_run",
+        "changes"
+      ],
+      "title": "Written",
+      "type": "object"
+    },
+    "set": {
+      "$defs": {
+        "Change": {
+          "description": "One key whose value a `set` or a `reset` changes.",
+          "properties": {
+            "after": true,
+            "before": true,
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "before",
+            "after"
+          ],
+          "type": "object"
+        },
+        "Generated": {
+          "description": "One generated file.",
+          "properties": {
+            "changed": {
+              "description": "Whether its text differs from what was there.",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "The file's name inside the compositor's configuration directory.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "changed"
+          ],
+          "type": "object"
+        },
+        "Generation": {
+          "description": "What `rachi wm generate` prints.",
+          "properties": {
+            "directory_name": {
+              "description": "The compositor's directory under the user's configuration home.",
+              "type": "string"
+            },
+            "dry_run": {
+              "type": "boolean"
+            },
+            "files": {
+              "items": {
+                "$ref": "#/$defs/Generated"
+              },
+              "type": "array"
+            },
+            "wm": {
+              "description": "The compositor the files are for.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "wm",
+            "directory_name",
+            "files",
+            "dry_run"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `set`, `unset` and `reset` print.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "type": "array"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Generation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The compositor's files made after the write; none when nothing changed or with `--dry-run`."
+        }
+      },
+      "required": [
+        "dry_run",
+        "changes"
+      ],
+      "title": "Written",
+      "type": "object"
+    },
+    "unset": {
+      "$defs": {
+        "Change": {
+          "description": "One key whose value a `set` or a `reset` changes.",
+          "properties": {
+            "after": true,
+            "before": true,
+            "key": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "before",
+            "after"
+          ],
+          "type": "object"
+        },
+        "Generated": {
+          "description": "One generated file.",
+          "properties": {
+            "changed": {
+              "description": "Whether its text differs from what was there.",
+              "type": "boolean"
+            },
+            "name": {
+              "description": "The file's name inside the compositor's configuration directory.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "changed"
+          ],
+          "type": "object"
+        },
+        "Generation": {
+          "description": "What `rachi wm generate` prints.",
+          "properties": {
+            "directory_name": {
+              "description": "The compositor's directory under the user's configuration home.",
+              "type": "string"
+            },
+            "dry_run": {
+              "type": "boolean"
+            },
+            "files": {
+              "items": {
+                "$ref": "#/$defs/Generated"
+              },
+              "type": "array"
+            },
+            "wm": {
+              "description": "The compositor the files are for.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "wm",
+            "directory_name",
+            "files",
+            "dry_run"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `set`, `unset` and `reset` print.",
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/Change"
+          },
+          "type": "array"
+        },
+        "dry_run": {
+          "type": "boolean"
+        },
+        "generation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Generation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The compositor's files made after the write; none when nothing changed or with `--dry-run`."
+        }
+      },
+      "required": [
+        "dry_run",
+        "changes"
+      ],
+      "title": "Written",
+      "type": "object"
+    }
+  }
+}

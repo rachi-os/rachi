@@ -8,6 +8,7 @@ mod doctor;
 mod errors;
 mod i18n;
 mod kbd;
+mod keys;
 mod layout;
 mod locale;
 mod lock;
@@ -194,6 +195,11 @@ enum Command {
         #[command(subcommand)]
         command: kbd::Command,
     },
+    /// The key binds of the session: list, set, unset, reset, conflicts
+    Keys {
+        #[command(subcommand)]
+        command: keys::Command,
+    },
     /// The compositors: which are installed, which starts the session, what each can do
     Wm {
         #[command(subcommand)]
@@ -287,6 +293,7 @@ enum SchemaName {
     Osd,
     Input,
     Kbd,
+    Keys,
     Ui,
     Bar,
     Sys,
@@ -318,6 +325,7 @@ fn schema(name: SchemaName) -> Result<Report<Value>, AgentError> {
         SchemaName::Osd => Ok(rachi_osd_core::topics::schemas()),
         SchemaName::Input => Ok(rachi_input_core::schema()),
         SchemaName::Kbd => kbd::schema(),
+        SchemaName::Keys => keys::schema(),
         SchemaName::Ui => ui::schema(),
         SchemaName::Bar => bar::schema(),
         SchemaName::Sys => sys::schema(),
@@ -345,6 +353,7 @@ fn main() -> ExitCode {
         Command::Module { command } => emit(module::run(command, &environment), json),
         Command::Layout { command } => emit(layout::run(command, &environment), json),
         Command::Kbd { command } => emit(kbd::run(command, &environment), json),
+        Command::Keys { command } => emit(keys::run(command, &environment), json),
         Command::Wm { command } => emit(wm::run(command, &environment), json),
         Command::Summon(arguments) => emit(summon::run(arguments, &environment), json),
         Command::Lock(arguments) => emit(lock::run(arguments, &environment), json),

@@ -41,6 +41,23 @@ pub struct Generation {
     dry_run: bool,
 }
 
+impl Generation {
+    fn text(&self) -> String {
+        self.files
+            .iter()
+            .map(|file| {
+                let verdict = match (file.changed, self.dry_run) {
+                    (false, _) => "unchanged",
+                    (true, true) => "would be written",
+                    (true, false) => "written",
+                };
+                format!("{}/{}: {verdict}", self.directory_name, file.name)
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
 fn unreadable(file: &str, message: String) -> AgentError {
     rachi_config::invalid(&[Issue {
         layer: Layer::User,
@@ -72,11 +89,12 @@ fn as_finding(error: AgentError) -> AgentError {
     unreadable(file, error.message().to_owned())
 }
 
-pub fn run(
+/// Makes the files of the session's compositor and writes the ones whose text differs.
+pub(crate) fn produce(
     defaults: bool,
     dry_run: bool,
     environment: &Environment,
-) -> Result<Report<Value>, AgentError> {
+) -> Result<Generation, AgentError> {
     let id = resolve(&default_wm(environment)?)?;
     let adapter = adapter(id).ok_or_else(|| {
         AgentError::invalid_input(format!("wm.{id} has no adapter in this version"))
@@ -110,23 +128,20 @@ pub fn run(
             changed,
         });
     }
-    let text = files
-        .iter()
-        .map(|file| {
-            let verdict = match (file.changed, dry_run) {
-                (false, _) => "unchanged",
-                (true, true) => "would be written",
-                (true, false) => "written",
-            };
-            format!("{}/{}: {verdict}", adapter.config_dir, file.name)
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    let generation = Generation {
+    Ok(Generation {
         wm: id.to_owned(),
         directory_name: adapter.config_dir.to_owned(),
         files,
         dry_run,
-    };
+    })
+}
+
+pub fn run(
+    defaults: bool,
+    dry_run: bool,
+    environment: &Environment,
+) -> Result<Report<Value>, AgentError> {
+    let generation = produce(defaults, dry_run, environment)?;
+    let text = generation.text();
     Ok(Report::ok(printed(&generation)?, text))
 }

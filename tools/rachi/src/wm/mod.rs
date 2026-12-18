@@ -7,7 +7,7 @@
 //! guard of `rachi-tx`.
 
 mod compositors;
-mod generate;
+pub(crate) mod generate;
 mod greeter;
 
 use clap::Subcommand;
@@ -109,7 +109,7 @@ struct Chosen {
     dry_run: bool,
 }
 
-fn printed(data: &impl Serialize) -> Result<Value, AgentError> {
+pub(crate) fn printed(data: &impl Serialize) -> Result<Value, AgentError> {
     serde_json::to_value(data).map_err(AgentError::internal)
 }
 
@@ -118,7 +118,7 @@ fn greeter(environment: &Environment) -> Result<Greeter, AgentError> {
     Greeter::read(&mut *host, &environment.system.greeter_toml())
 }
 
-fn default_wm(environment: &Environment) -> Result<String, AgentError> {
+pub(crate) fn default_wm(environment: &Environment) -> Result<String, AgentError> {
     Ok(greeter(environment)?
         .wm()
         .unwrap_or(FALLBACK)
