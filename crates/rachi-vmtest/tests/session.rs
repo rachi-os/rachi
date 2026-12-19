@@ -220,14 +220,20 @@ fn wait_for_processes(agent: &mut Agent, pattern: &str, present: bool, what: &st
 /// Ends the session the way its user does (niri quits, `niri-session` stops
 /// the session's targets) and has greetd start the live session again.
 fn new_session(agent: &mut Agent, session: &Session) -> Session {
-    let (code, said) = in_session(
+    // niri may exit before it answers, so `niri msg` can fail with an EOF on
+    // a quit that worked; the proof is niri ending.
+    let (_, said) = in_session(
         agent,
         session,
         "niri msg action quit --skip-confirmation",
         LIMIT,
     );
-    assert_eq!(code, Some(0), "niri did not take the quit:\n{said}");
-    wait_for_processes(agent, "-x niri", false, "niri did not end");
+    wait_for_processes(
+        agent,
+        "-x niri",
+        false,
+        &format!("niri did not end after the quit ({})", said.trim()),
+    );
     wait_for_processes(agent, "-f niri-session", false, "niri-session did not end");
     // greetd runs its initial session once per start, and only without its
     // run file; the old socket must not be taken for the new compositor's.
