@@ -31,6 +31,9 @@ struct State {
     installed: BTreeMap<String, String>,
     explicit: BTreeSet<String>,
     enabled: BTreeSet<String>,
+    modules: BTreeSet<String>,
+    modules_on: BTreeSet<String>,
+    global_units_on: BTreeSet<String>,
     owners: BTreeMap<String, (u32, u32)>,
     refused: BTreeSet<String>,
     cut: Vec<String>,
@@ -100,6 +103,44 @@ impl Arch {
                     Some(target) => Output::ok(target.to_vec()),
                     None => Output::failed(1, ""),
                 }),
+                ["rachi", "module", "list", "--json"] => {
+                    let modules: Vec<serde_json::Value> = inner
+                        .modules
+                        .iter()
+                        .map(|address| {
+                            serde_json::json!({
+                                "address": address,
+                                "enabled": inner.modules_on.contains(address),
+                            })
+                        })
+                        .collect();
+                    Some(Output::ok(
+                        serde_json::json!({ "modules": modules }).to_string(),
+                    ))
+                }
+                ["rachi", "module", "enable", address] => {
+                    inner.modules_on.insert((*address).to_owned());
+                    Some(Output::ok(""))
+                }
+                ["rachi", "module", "disable", address] => {
+                    inner.modules_on.remove(*address);
+                    Some(Output::ok(""))
+                }
+                ["systemctl", "--global", "is-enabled", unit] => {
+                    Some(if inner.global_units_on.contains(*unit) {
+                        Output::ok("enabled\n")
+                    } else {
+                        Output::failed(1, "disabled")
+                    })
+                }
+                ["systemctl", "--global", "enable", unit] => {
+                    inner.global_units_on.insert((*unit).to_owned());
+                    Some(Output::ok(""))
+                }
+                ["systemctl", "--global", "disable", unit] => {
+                    inner.global_units_on.remove(*unit);
+                    Some(Output::ok(""))
+                }
                 ["systemctl", "is-enabled", unit] => Some(if inner.enabled.contains(*unit) {
                     Output::ok("enabled\n")
                 } else {
@@ -175,6 +216,33 @@ impl Arch {
             .lines()
             .map(str::to_owned)
             .collect()
+    }
+
+    /// A module the machine has; it starts off.
+    pub fn with_module(self, address: &str) -> Self {
+        self.state.borrow_mut().modules.insert(address.to_owned());
+        self
+    }
+
+    pub fn turn_module_on(&self, address: &str) {
+        let mut inner = self.state.borrow_mut();
+        inner.modules.insert(address.to_owned());
+        inner.modules_on.insert(address.to_owned());
+    }
+
+    pub fn module_on(&self, address: &str) -> bool {
+        self.state.borrow().modules_on.contains(address)
+    }
+
+    pub fn turn_global_unit_on(&self, unit: &str) {
+        self.state
+            .borrow_mut()
+            .global_units_on
+            .insert(unit.to_owned());
+    }
+
+    pub fn global_unit_on(&self, unit: &str) -> bool {
+        self.state.borrow().global_units_on.contains(unit)
     }
 
     pub fn enabled(&self, unit: &str) -> bool {

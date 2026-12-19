@@ -17,7 +17,8 @@ use crate::record::Record;
 use crate::step_packages::ApplyOptions;
 use crate::step_run::StepRun;
 use crate::{
-    step_defaults, step_install_toml, step_packages, step_services, step_session, takeover,
+    step_defaults, step_install_toml, step_modules, step_packages, step_services, step_session,
+    step_user_units, takeover,
 };
 
 const FINAL_STEP: &str = "write_install_toml";
@@ -68,6 +69,8 @@ pub fn apply(
             AdoptStep::AddSession => step_session::run(host, &run),
             AdoptStep::LayDefaults { files } => step_defaults::run(host, &run, files),
             AdoptStep::EnableServices { units } => step_services::run(host, &run, units),
+            AdoptStep::EnableModules { modules } => step_modules::run(host, &run, modules),
+            AdoptStep::EnableUserUnits { units } => step_user_units::run(host, &run, units),
             AdoptStep::WriteInstallToml => step_install_toml::run(host, &run),
             AdoptStep::KeepTheirLoaderEntry { loader } => {
                 takeover::keep_their_loader_entry(host, &run, *loader)

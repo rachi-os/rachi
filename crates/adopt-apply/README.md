@@ -67,6 +67,8 @@ stays, the error is `ApplyError::Step { step, record, cause }`.
 | `add_session` | checks that `usr/share/wayland-sessions/niri.desktop` (what the `niri` package installs) is there; if so it lays nothing and records nothing. Otherwise it lays our own `rachi.desktop` (`Exec=niri-session`) | the own file only: `progress {"laid_file": {path, existed: false}}` and an `existed: false` entry in `files/index.json` |
 | `lay_defaults` | spec 08: for every user (uid 1000..60000) with a home, `~/.config/rachi/defaults` links to `/usr/share/rachi/defaults` (made with `ln`, given to the user). A path that is already there is the user's and stays. System files of the plan that the packages laid and that were not there before are noted. Checks first that every copy the record promises is there | `progress {"defaults_link": {user, link, target, uid, gid}}` per link; `laid_file` per new system file (also `existed: false` in the index) |
 | `enable_services` | `systemctl enable <unit>` for the units that `systemctl is-enabled` says are not | `progress {"enabled_service": unit}` per unit: undo disables these |
+| `enable_modules` | `rachi module enable <module>` for the modules that `rachi module list --json` (one call, read before the first change) does not show as enabled | `progress {"enabled_module": module}` per module: undo turns these off |
+| `enable_user_units` | `systemctl --global enable <unit>` for the units that `systemctl --global is-enabled` says are not (the session user units, for every user) | `progress {"enabled_user_unit": unit}` per unit: undo disables these |
 | `write_install_toml` | `/etc/rachi/install.toml` with `schema = 1` and `mode = "adopted"`; a file that is already there is copied into the record first (`Record::keep_extra`) | `progress {"written_file": {path, existed}}` |
 | `keep_their_loader_entry` | reads the firmware's boot menu (`efibootmgr`) and writes the order and the entries to `boot-order.json` in the record; nothing of theirs is edited | nothing to undo; the file is what undo restores from |
 | `install_limine` | refuses when `limine.conf` or our loader file is already on the boot partition; copies the package's `BOOTX64.EFI` to `EFI/rachi/limine/`, writes `limine.conf` at the root of the boot partition (the usual entry and the last good entry), creates a firmware entry `RachiOS` with `efibootmgr --create-only` (not in the boot order). The boot partition is the mount in the step (`/boot` as often as `/efi`); disk and partition come from `findmnt` and `lsblk` | `written_file {existed: false, made_directories}` per file; `boot_entry {label}` before the entry is created |
@@ -102,6 +104,8 @@ never made. Running it again after a cut finishes the job.
 | `progress` detail | Reversal |
 |---|---|
 | `enabled_service` | `systemctl disable` when `is-enabled` says it is on |
+| `enabled_module` | `rachi module disable` when `rachi module list --json` shows it enabled |
+| `enabled_user_unit` | `systemctl --global disable` when `systemctl --global is-enabled` says it is on |
 | `defaults_link` | the link is removed while `readlink` still gives our target; another target stays (reported in `left`); the directories made for it (`made_directories`) are removed while empty, innermost first |
 | `laid_file` / `written_file {existed: false}` | the file is removed when present; for `written_file`, the directories made for it (`made_directories`) are removed while empty |
 | `written_file {existed: true}` | restored from `files/` (bytes, mode, `chown`) |

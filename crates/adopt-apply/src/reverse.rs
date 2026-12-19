@@ -16,6 +16,8 @@ use crate::journal::StepState;
 use crate::names::INSTALL_PACKAGES;
 use crate::packages::PackagesBefore;
 use crate::record::Record;
+use crate::step_modules::enabled_modules;
+use crate::step_user_units;
 use crate::takeover;
 use crate::verify::file_differences;
 
@@ -44,6 +46,8 @@ impl Machine<'_> {
             Change::LaidFile { path } => remove_file(host, path, "file laid by the run"),
             Change::DefaultsLink(link) => remove_link(host, link),
             Change::EnabledService(unit) => disable(host, unit),
+            Change::EnabledModule(module) => disable_module(host, module),
+            Change::EnabledUserUnit(unit) => disable_user_unit(host, unit),
             Change::BootEntry => takeover::reverse::delete_entries(host, self.record),
             Change::BootOrder => takeover::reverse::restore_order(host, self.record),
             Change::WrittenFile { path, existed, .. } if *existed => {
@@ -179,6 +183,27 @@ fn disable(host: &mut dyn Host, unit: &str) -> Result<Outcome> {
     let argv = ["systemctl", "disable", unit];
     host.run(&argv, None)?.checked(&argv)?;
     Ok(Outcome::Reversed(format!("disabled {unit}")))
+}
+
+fn disable_module(host: &mut dyn Host, module: &str) -> Result<Outcome> {
+    if !enabled_modules(host)?
+        .iter()
+        .any(|enabled| enabled == module)
+    {
+        return Ok(Outcome::Nothing);
+    }
+    let argv = ["rachi", "module", "disable", module];
+    host.run(&argv, None)?.checked(&argv)?;
+    Ok(Outcome::Reversed(format!("disabled the module {module}")))
+}
+
+fn disable_user_unit(host: &mut dyn Host, unit: &str) -> Result<Outcome> {
+    if !step_user_units::is_enabled(host, unit)? {
+        return Ok(Outcome::Nothing);
+    }
+    let argv = ["systemctl", "--global", "disable", unit];
+    host.run(&argv, None)?.checked(&argv)?;
+    Ok(Outcome::Reversed(format!("disabled {unit} for users")))
 }
 
 /// One call with the packages the run added that are still installed and

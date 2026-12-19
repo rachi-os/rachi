@@ -48,6 +48,8 @@ pub(crate) enum Change {
     },
     DefaultsLink(LinkMade),
     EnabledService(String),
+    EnabledModule(String),
+    EnabledUserUnit(String),
     WrittenFile {
         path: String,
         existed: bool,
@@ -88,6 +90,14 @@ impl Change {
         }
         if let Some(value) = field("enabled_service") {
             return serde_json::from_value(value).ok().map(Self::EnabledService);
+        }
+        if let Some(value) = field("enabled_module") {
+            return serde_json::from_value(value).ok().map(Self::EnabledModule);
+        }
+        if let Some(value) = field("enabled_user_unit") {
+            return serde_json::from_value(value)
+                .ok()
+                .map(Self::EnabledUserUnit);
         }
         if field("boot_entry").is_some() {
             return Some(Self::BootEntry);
@@ -131,6 +141,8 @@ mod tests {
         let lines = [
             json!({ "added_packages": ["rachi"] }),
             json!({ "enabled_service": "a.service" }),
+            json!({ "enabled_module": "shell.rachi" }),
+            json!({ "enabled_user_unit": "a.service" }),
             json!({ "laid_file": { "path": "/x", "existed": false } }),
             json!({ "written_file": { "path": "/y", "existed": true } }),
             json!({ "defaults_link": {
