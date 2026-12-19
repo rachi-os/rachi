@@ -19,4 +19,4 @@ RestrictRealtime=yes
 SystemCallArchitectures=native
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=rachi-session.target

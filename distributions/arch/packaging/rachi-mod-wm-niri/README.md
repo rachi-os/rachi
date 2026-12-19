@@ -12,6 +12,7 @@ session configuration of niri (spec 08.1), under the same licence.
 | `/usr/share/rachi/defaults/niri/config.template.kdl`, `meta.toml` | the defaults layer of niri, from [dotfiles/apps/niri](../../../../dotfiles/README.md): the template of the user's `config.kdl` (there is no hand-written base, ADR-0068) |
 | `/usr/lib/rachi/rachi-niri-config` | the program that lays the configuration into a home, a few lines of `sh` |
 | `/usr/lib/systemd/user/rachi-niri-config.service` | the user unit that runs it, linked into `niri.service.wants/` |
+| `/usr/lib/systemd/user/niri.service.wants/rachi-session.target` | the link to the session target of the `rachi` package: only a session of niri pulls our units in (ADR-0069) |
 
 ## The session configuration
 

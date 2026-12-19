@@ -15,7 +15,7 @@ fn the_unit_restarts_on_failure_and_follows_the_session() {
     assert_eq!(setting(&text, "Restart"), ["on-failure"]);
     assert_eq!(setting(&text, "PartOf"), ["graphical-session.target"]);
     assert_eq!(setting(&text, "After"), ["graphical-session.target"]);
-    assert_eq!(setting(&text, "WantedBy"), ["graphical-session.target"]);
+    assert_eq!(setting(&text, "WantedBy"), ["rachi-session.target"]);
     assert_eq!(setting(&text, "Type"), ["simple"]);
 }
 

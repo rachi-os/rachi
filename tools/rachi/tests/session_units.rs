@@ -39,7 +39,7 @@ fn each_unit_runs_its_daemon_and_follows_the_session() {
         assert_eq!(setting(&text, "Type"), ["simple"], "{name}");
         assert_eq!(setting(&text, "Restart"), ["on-failure"], "{name}");
         assert_eq!(setting(&text, "PartOf"), ["graphical-session.target"]);
-        assert_eq!(setting(&text, "WantedBy"), ["graphical-session.target"]);
+        assert_eq!(setting(&text, "WantedBy"), ["rachi-session.target"]);
     }
 }
 
@@ -77,7 +77,7 @@ fn the_package_installs_the_daemons_and_the_units_and_enables_neither() {
 }
 
 /// The shell draws notifications (T63), so sessions run the daemon: the installer enables it for every user
-/// and the live image has it wanted by the graphical session; the launcher daemon waits for its UI (T62).
+/// and the live image has it wanted by our session; the launcher daemon waits for its UI (T62).
 #[test]
 fn sessions_run_the_notification_daemon_and_not_the_launcher_daemon() {
     let plan = repository_file("crates/install-plan/src/plan.rs");
@@ -88,7 +88,7 @@ fn sessions_run_the_notification_daemon_and_not_the_launcher_daemon() {
     assert!(users.contains("\"rachi-notifyd.service\""), "{users}");
     assert!(!users.contains("rachi-launcherd"), "{users}");
     let wanted = repository_root().join(
-        "distributions/arch/iso/rachios/airootfs/etc/systemd/user/graphical-session.target.wants",
+        "distributions/arch/iso/rachios/airootfs/etc/systemd/user/rachi-session.target.wants",
     );
     let link = fs::read_link(wanted.join("rachi-notifyd.service")).unwrap();
     assert_eq!(link.file_name().unwrap(), "rachi-notifyd.service");

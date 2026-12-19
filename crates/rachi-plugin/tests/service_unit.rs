@@ -50,7 +50,7 @@ fn template_runs_the_lookup_not_a_path_and_starts_nothing_by_itself() {
         setting("Service", "ExecStart"),
         ["/usr/bin/rachi plugin run-service %i"]
     );
-    assert_eq!(setting("Install", "WantedBy"), ["graphical-session.target"]);
+    assert_eq!(setting("Install", "WantedBy"), ["rachi-session.target"]);
     assert_eq!(setting("Service", "Type"), ["simple"]);
     for key in ["PartOf", "After"] {
         assert_eq!(setting("Unit", key), ["graphical-session.target"]);

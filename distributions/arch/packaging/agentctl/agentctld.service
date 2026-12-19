@@ -16,4 +16,4 @@ KillMode=process
 NoNewPrivileges=yes
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=rachi-session.target

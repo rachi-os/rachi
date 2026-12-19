@@ -10,8 +10,9 @@
 //!    set-environment` in a unit it is ordered after (`After=`).
 //! 3. In a session that does not pull the target, no unit of ours starts.
 //!
-//! The units are laid by hand under `/etc/systemd/user` (T94b ships the real
-//! target and the unit of the variable; the scenario then uses those).
+//! The target, the unit of the variable and the link of the compositor are
+//! the packaged ones (`rachi` and `rachi-mod-wm-niri`); only the probe, the
+//! rival and its drop-in are laid by hand under `/etc/systemd/user`.
 //!
 //! What upstream `niri-session` does around them (read from
 //! `resources/niri-session` and `resources/niri.service` of niri, tag v26.04
@@ -53,33 +54,12 @@ const RIVAL: &str = "session-rival.service";
 const UNITS: [&str; 4] = [TARGET, ENVIRONMENT_UNIT, PROBE, RIVAL];
 const MARK: &str = "RACHI_SESSION=1";
 
-/// The system-wide user units, below the root of the guest.
+/// The user units the scenario lays, below the root of the guest.
 const SYSTEM_UNITS: &str = "etc/systemd/user";
-/// The link the package of the wm module will lay (T94b), in [`SYSTEM_UNITS`].
+/// The user units of the packages, below the root of the guest.
+const PACKAGED_UNITS: &str = "usr/lib/systemd/user";
+/// The link the package of the wm module lays, in [`PACKAGED_UNITS`].
 const COMPOSITOR_LINK: &str = "niri.service.wants/rachi-session.target";
-
-const TARGET_FILE: &str = "\
-[Unit]
-Description=The session of RachiOS (laid by session_units_stay_in_our_session)
-BindsTo=graphical-session.target
-After=graphical-session.target
-";
-
-const ENVIRONMENT_FILE: &str = "\
-[Unit]
-Description=RACHI_SESSION in the user manager while rachi-session.target is active
-PartOf=rachi-session.target
-Before=graphical-session.target
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/bin/systemctl --user set-environment RACHI_SESSION=1
-ExecStop=/usr/bin/systemctl --user unset-environment RACHI_SESSION
-
-[Install]
-WantedBy=rachi-session.target
-";
 
 const PROBE_FILE: &str = "\
 [Unit]
@@ -252,12 +232,10 @@ fn new_session(agent: &mut Agent, session: &Session) -> Session {
     next
 }
 
-/// Lays the target, the unit of the variable, the probe and the rival with
-/// its drop-in, as the packages and `adopt` will (T94b, T94f).
+/// Lays the probe, wanted by the packaged target, and the rival with its
+/// drop-in, as `adopt` will (T94f).
 fn lay_units(agent: &mut Agent) {
     let files = [
-        (TARGET, TARGET_FILE),
-        (ENVIRONMENT_UNIT, ENVIRONMENT_FILE),
         (PROBE, PROBE_FILE),
         (RIVAL, RIVAL_FILE),
         (
@@ -278,11 +256,9 @@ fn lay_units(agent: &mut Agent) {
         agent,
         &format!(
             "set -e; cd /{SYSTEM_UNITS}; \
-             mkdir -p {TARGET}.wants graphical-session.target.wants niri.service.wants; \
-             ln -sf ../{ENVIRONMENT_UNIT} {TARGET}.wants/{ENVIRONMENT_UNIT}; \
+             mkdir -p {TARGET}.wants graphical-session.target.wants; \
              ln -sf ../{PROBE} {TARGET}.wants/{PROBE}; \
-             ln -sf ../{RIVAL} graphical-session.target.wants/{RIVAL}; \
-             ln -sf ../{TARGET} {COMPOSITOR_LINK}"
+             ln -sf ../{RIVAL} graphical-session.target.wants/{RIVAL}"
         ),
         LIMIT,
     );
@@ -422,7 +398,7 @@ fn session_units_stay_in_our_session() {
     assert_eq!(code, Some(0), "the mask was not removed:\n{said}");
     let (code, said) = shell(
         &mut agent,
-        &format!("rm -f /{SYSTEM_UNITS}/{COMPOSITOR_LINK}"),
+        &format!("rm -f /{PACKAGED_UNITS}/{COMPOSITOR_LINK}"),
         LIMIT,
     );
     assert_eq!(code, Some(0), "the link was not removed:\n{said}");

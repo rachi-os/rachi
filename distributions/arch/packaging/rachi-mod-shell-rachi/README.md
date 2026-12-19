@@ -41,7 +41,7 @@ for every user); on the live image and an adopted system a user takes them:
 1. `rachi module enable shell.rachi` as root puts the module into the system's list. It starts no service
    (no `rachi module` command does).
 2. `systemctl --user enable --now rachi-shell.service` as the user starts the shell in the running session and with
-   every next one (`WantedBy=graphical-session.target`).
+   every next one (`WantedBy=rachi-session.target`, which the compositor of the session pulls in).
 
 Whether `rachi module enable` itself should bring the second step with it is not decided: the specification says
 only that the module is enabled by `rachi module enable`. The unit runs `quickshell --no-duplicate -p /usr/share/rachi/shell` with

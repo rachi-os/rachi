@@ -72,6 +72,16 @@ to = "/usr/lib/systemd/user/rachi-pkgd.service"
 mode = "644"
 
 [[file]]
+from = "packaging/rachi/rachi-session.target"
+to = "/usr/lib/systemd/user/rachi-session.target"
+mode = "644"
+
+[[file]]
+from = "packaging/rachi/rachi-session-env.service"
+to = "/usr/lib/systemd/user/rachi-session-env.service"
+mode = "644"
+
+[[file]]
 from = "packaging/agentctl/agentctld.service"
 to = "/usr/lib/systemd/user/agentctld.service"
 mode = "644"

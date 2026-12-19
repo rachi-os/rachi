@@ -1,0 +1,9 @@
+[Unit]
+Description=The session of RachiOS: our units of the graphical session
+Documentation=https://github.com/rachi-os/rachi
+# Only the session of our compositor pulls this target in: the package of its module links it into the
+# compositor's service (niri.service.wants). A session of another desktop never starts it, so none of the
+# units that hang on it starts there. A user masks it (`~/.config/systemd/user/rachi-session.target` to
+# /dev/null) to leave our session without removing a package.
+BindsTo=graphical-session.target
+After=graphical-session.target

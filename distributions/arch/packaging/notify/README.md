@@ -7,12 +7,12 @@
 The daemon belongs to the base, not to a shell module: the server of `org.freedesktop.Notifications` and the
 history stay with it whichever shell is enabled, and with none (01.7, row `shell.notifications_ui`: without a
 shell that draws them notifications are not shown, and are still kept). So the unit is the same for every
-shell and hangs on `graphical-session.target`.
+shell and hangs on `rachi-session.target` (wanted by it, `PartOf`/`After` `graphical-session.target`), so only a session of our compositor starts it.
 
 The package does not enable the unit (as for every unit of `rachi`). The shell draws notifications (M9 T63),
 so the installer enables it for every user of the system it installs (`systemctl --global enable`, the step
-`Services` of `crates/install-plan`), and the live image has it wanted by the graphical session
-(`iso/rachios/airootfs/etc/systemd/user/graphical-session.target.wants`). A session that runs it owns the name
+`Services` of `crates/install-plan`), and the live image has it wanted by the session target
+(`iso/rachios/airootfs/etc/systemd/user/rachi-session.target.wants`). A session that runs it owns the name
 on the bus, so no other notification daemon is started for a notification (the image and the installer ship none). The shell
 shows the toasts, the history and do not disturb; `rachi notify list` and `rachi notify dnd` read and switch
 the same state.

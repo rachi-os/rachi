@@ -1,0 +1,16 @@
+[Unit]
+Description=RACHI_SESSION in the user manager while rachi-session.target is active
+Documentation=https://github.com/rachi-os/rachi
+# The units of another desktop that adopt holds off in our session carry
+# `ConditionEnvironment=!RACHI_SESSION` and `After=` this unit, so they see the variable of our session only.
+PartOf=rachi-session.target
+Before=graphical-session.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/systemctl --user set-environment RACHI_SESSION=1
+ExecStop=/usr/bin/systemctl --user unset-environment RACHI_SESSION
+
+[Install]
+WantedBy=rachi-session.target

@@ -13,6 +13,12 @@ package and the VM scenarios use the same ones. A new program or file is a new t
 `agentctl` is an own Cargo workspace (`apps/agentctl`): built by its manifest, with `CARGO_TARGET_DIR` the same as the
 rest, and it needs `cmake` and a C compiler (see [agentctl](../agentctl/README.md)).
 
+`rachi-session.target` and `rachi-session-env.service` (user units) are the session of RachiOS: the units of ours that belong
+to a graphical session (`rachi-shell`, `rachi-notifyd`, `rachi-idle`, `rachi-launcherd`, `agentctld`, `rachi-plugin@`)
+hang on that target and not on `graphical-session.target`. The package of a compositor module links the target into
+the compositor's service (`rachi-mod-wm-niri`: `niri.service.wants/`), so a session of another desktop starts none of
+them. While the target is active `rachi-session-env.service` keeps `RACHI_SESSION=1` in the user manager.
+
 Units are not enabled by the package: the installer does that, for a machine that has the package and
 was not set up by it must not start counting its starts.
 

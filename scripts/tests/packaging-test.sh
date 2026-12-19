@@ -82,6 +82,37 @@ for package in rachi rachi-mod-wm-niri rachi-mod-shell-rachi; do
         test -f "distributions/arch/packaging/$package/PKGBUILD" -a -f "distributions/arch/packaging/$package/README.md"
 done
 
+# Our session units live in rachi-session.target (ADR-0069), which only the session of our compositor pulls in.
+session_dir=distributions/arch/packaging/rachi
+session_target="$session_dir/rachi-session.target"
+session_env="$session_dir/rachi-session-env.service"
+expect "the session target exists" test -s "$session_target"
+expect "the session target is bound to and ordered after the graphical session" \
+    bash -c "grep -qxF 'BindsTo=graphical-session.target' $session_target && grep -qxF 'After=graphical-session.target' $session_target"
+expect "the unit of the variable sets and unsets RACHI_SESSION and hangs on the target" \
+    bash -c "grep -qxF 'ExecStart=/usr/bin/systemctl --user set-environment RACHI_SESSION=1' $session_env \
+        && grep -qxF 'ExecStop=/usr/bin/systemctl --user unset-environment RACHI_SESSION' $session_env \
+        && grep -qxF 'PartOf=rachi-session.target' $session_env && grep -qxF 'Before=graphical-session.target' $session_env \
+        && grep -qxF 'WantedBy=rachi-session.target' $session_env"
+for file in rachi-session.target rachi-session-env.service; do
+    expect "the rachi package installs $file as a user unit" \
+        grep -qF "to = \"/usr/lib/systemd/user/$file\"" "$rachi_files"
+done
+expect "the niri package links rachi-session.target into niri.service.wants" \
+    grep -qF 'ln -s ../rachi-session.target "$pkgdir/usr/lib/systemd/user/niri.service.wants/rachi-session.target"' "$niri_package"
+expect "the live image wants the notifier in the session target" \
+    test -L distributions/arch/iso/rachios/airootfs/etc/systemd/user/rachi-session.target.wants/rachi-notifyd.service
+expect "the live image has nothing left in graphical-session.target.wants" \
+    test ! -e distributions/arch/iso/rachios/airootfs/etc/systemd/user/graphical-session.target.wants
+for unit in rachi-mod-shell-rachi/rachi-shell notify/rachi-notifyd lock/rachi-idle launcher/rachi-launcherd \
+    agentctl/agentctld plugin/rachi-plugin@; do
+    expect "$unit.service hangs on rachi-session.target" \
+        grep -qxF 'WantedBy=rachi-session.target' "distributions/arch/packaging/$unit.service"
+done
+expect "no unit of ours names graphical-session.target in [Install]" \
+    bash -c "! awk '/^\[Install\]/ { in_install = 1; next } /^\[/ { in_install = 0 } in_install' \
+        distributions/arch/packaging/*/*.service distributions/arch/packaging/rachi/*.target | grep -q graphical-session.target"
+
 # The shell package: the configuration of apps/rachi-shell beside its manifest, and no program.
 shell_package=distributions/arch/packaging/rachi-mod-shell-rachi/PKGBUILD
 shell_source=apps/rachi-shell
@@ -102,8 +133,8 @@ expect "the unit runs Quickshell with the packaged configuration" \
     grep -qxF 'ExecStart=/usr/bin/quickshell --no-duplicate -p /usr/share/rachi/shell' "$shell_unit"
 expect "the unit tells Qt where the modules beside the entry are" \
     grep -qxF 'Environment=QML_IMPORT_PATH=/usr/share/rachi/shell' "$shell_unit"
-expect "the unit belongs to the graphical session" \
-    bash -c "grep -qxF 'PartOf=graphical-session.target' $shell_unit && grep -qxF 'WantedBy=graphical-session.target' $shell_unit"
+expect "the unit belongs to the graphical session and hangs on our session target" \
+    bash -c "grep -qxF 'PartOf=graphical-session.target' $shell_unit && grep -qxF 'WantedBy=rachi-session.target' $shell_unit"
 expect "the shell package enables nothing" \
     bash -c "! grep -q -e 'install=' -e 'systemctl' -e '\.wants' -e 'ln -s' $shell_package"
 expect "rachi does not ship the shell manifest or the shell" \

@@ -29,4 +29,5 @@ package() {
     install -D -m 644 "$unit/rachi-niri-config.service" "$pkgdir/usr/lib/systemd/user/rachi-niri-config.service"
     install -d "$pkgdir/usr/lib/systemd/user/niri.service.wants"
     ln -s ../rachi-niri-config.service "$pkgdir/usr/lib/systemd/user/niri.service.wants/rachi-niri-config.service"
+    ln -s ../rachi-session.target "$pkgdir/usr/lib/systemd/user/niri.service.wants/rachi-session.target"
 }

@@ -6,7 +6,7 @@ to `/usr/lib/systemd/user/` with the `rachi` package, and the program to `/usr/b
 
 The daemon belongs to the base, not to a shell module: search and ranking stay with it whichever shell is
 enabled (01.7, row `shell.launcher_ui`: without that capability the window of the launcher is hidden; the
-daemon is not part of it). So the unit is the same for every shell and hangs on `graphical-session.target`.
+daemon is not part of it). So the unit is the same for every shell and hangs on `rachi-session.target`.
 
 The package does not enable the unit (as for every unit of `rachi`), and nothing else does yet:
 `systemctl --user enable --now rachi-launcherd` starts it for one user. Nothing shows its rows yet: the

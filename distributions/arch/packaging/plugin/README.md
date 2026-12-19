@@ -9,7 +9,7 @@ The instance name is the plugin id and the unit name is the identity the privile
 `rachi plugin install`**: `rachi plugin enable <id>` does `systemctl --user enable --now rachi-plugin@<id>.service`
 (after the checks, before the id is recorded), `rachi plugin disable <id>` does `disable --now`. A plugin
 without a service (`services` empty) gets no instance. The `[Install]` section only makes the enabled instance
-start with `graphical-session.target`; it does not need a shell, so a service-only plugin runs when the kind
+start with `rachi-session.target`; it does not need a shell, so a service-only plugin runs when the kind
 `shell` has no implementation (05.3).
 
 `ExecStart` is `rachi plugin run-service %i`, never a path from a manifest. The command finds the plugin by its
