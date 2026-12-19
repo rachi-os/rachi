@@ -58,6 +58,9 @@ for firmware in ${VMTEST_FIRMWARES-uefi bios}; do
         # What the image carries for the shell and the lock, asked of the live system itself, and the
         # contract of the kind `shell`, with shell.rachi enabled and in the state without a shell.
         VMTEST_FIRMWARE=uefi vmtest_run shell --ignored --nocapture "${@:3}"
+        # Our units of the session stay in our session: the target, its mask, the variable that holds
+        # off the units of another desktop (ADR-0069).
+        VMTEST_FIRMWARE=uefi vmtest_run session --ignored --nocapture "${@:3}"
         # The lock screen: locked whatever dies, opened by the right password only, closed for
         # minutes after wrong ones, and with nothing for another program of the user to send a
         # password to.

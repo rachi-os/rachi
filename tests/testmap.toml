@@ -139,3 +139,9 @@ tests = ["task:scripts"]
 [[map]]
 paths = ["crates/install-plan/**", "crates/install-jobs/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/rachi-mod-wm-niri/**", "distributions/arch/packaging/modules/shell/**", "dotfiles/apps/niri/**"]
 tests = ["vm:install_first_login"]
+
+# Our units of the session live in rachi-session.target and the units of another desktop are held off
+# in our session (ADR-0069): the user units of the live image and of our packages, and the scenario's script.
+[[map]]
+paths = ["distributions/arch/iso/rachios/airootfs/etc/systemd/user/**", "distributions/arch/packaging/rachi/**", "distributions/arch/packaging/rachi-mod-wm-niri/**", "scripts/vmtest-live.sh"]
+tests = ["vm:session_units_stay_in_our_session"]
