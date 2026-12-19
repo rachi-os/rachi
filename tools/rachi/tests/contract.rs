@@ -14,6 +14,7 @@ use common::daemon::World;
 use common::layout::World as LayoutWorld;
 use common::lock::World as LockWorld;
 use common::notify::World as NotifyWorld;
+use common::notify_bus::World as NotifyBusWorld;
 use common::server::{Reply, Server};
 use common::wm::World as WmWorld;
 use common::{ROOT_UID, Sandbox, USER_UID, catalog, clone_of_fixture};
@@ -168,6 +169,14 @@ impl Row {
             let mut with_json = arguments[1..].to_vec();
             with_json.push("--json");
             return LockWorld::new().rachi(&with_json);
+        }
+        if arguments.starts_with(&["notify", "send"]) {
+            let world = if self.daemon {
+                NotifyBusWorld::with_capabilities(&["actions", "body"])
+            } else {
+                NotifyBusWorld::without_server()
+            };
+            return world.rachi(&arguments[2..]);
         }
         if arguments[0] == "notify" {
             let world = if self.daemon {
@@ -913,6 +922,12 @@ const TABLE: &[Row] = &[
     gives("notify dismiss", 0).with(&["--all", "--dry-run"]),
     refuses("notify dismiss", 2, "input.invalid").with(&["--last", "--all"]),
     refuses("notify dismiss", 2, "input.invalid"),
+    gives("notify send", 0).with(&["Hello", "a body"]),
+    gives("notify send", 0).with(&["Hello", "--dry-run"]),
+    refuses("notify send", 2, "input.invalid").with(&["Hello", "--value", "101"]),
+    refuses("notify send", 6, "notify.no_server")
+        .with(&["Hello"])
+        .without_daemon(),
     gives("wm set-default", 0).with(&["niri"]),
     gives("wm set-default", 0).with(&["niri", "--dry-run"]),
     refuses("wm set-default", 2, "input.invalid").with(&["sway"]),

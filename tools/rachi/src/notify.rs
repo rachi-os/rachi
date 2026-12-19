@@ -1,4 +1,4 @@
-//! `rachi notify list|clear|dnd|dismiss`: what `rachi-notifyd` holds, asked over its socket (05.1).
+//! `rachi notify list|clear|dnd|dismiss|send`: what `rachi-notifyd` holds, asked over its socket (05.1).
 //!
 //! The daemon is the one that knows; every command needs it running. `clear`, `dnd` and `dismiss`
 //! change it, so they take `--dry-run`: they read the state and say what they would do.
@@ -11,6 +11,9 @@ use serde_json::{Value, json};
 
 use crate::Environment;
 use crate::daemon::Connection;
+
+pub mod errors;
+mod send;
 
 const PROGRAM: &str = "rachi-notifyd";
 const SERVICE: &str = "notify";
@@ -54,6 +57,8 @@ pub enum Command {
         #[command(flatten)]
         dry_run: DryRunFlag,
     },
+    /// Send a notification to the session's notification server, as any program does
+    Send(send::Arguments),
 }
 
 /// What `notify.state` answers, as far as the commands read it.
@@ -351,6 +356,7 @@ pub fn run(command: &Command, environment: &Environment) -> Result<Report<Value>
         Command::Dismiss {
             id, all, dry_run, ..
         } => dismiss_target(*id, *all, dry_run.dry_run, environment),
+        Command::Send(arguments) => send::run(arguments, environment),
     }
 }
 
@@ -363,6 +369,7 @@ pub fn schema() -> Result<Value, AgentError> {
             "dnd": output_schema::<Dnd>(),
             "dismiss": output_schema::<Dismissed>(),
             "dismiss_all": output_schema::<DismissedAll>(),
+            "send": send::schema(),
         },
     }))
 }

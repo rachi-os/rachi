@@ -10,6 +10,7 @@ pub mod idle;
 pub mod layout;
 pub mod lock;
 pub mod notify;
+pub mod notify_bus;
 pub mod plugin;
 pub mod quickshell;
 pub mod wm;
@@ -19,6 +20,9 @@ pub mod server;
 
 #[path = "../../src/adopt/errors.rs"]
 mod adopt_errors;
+
+#[path = "../../src/notify/errors.rs"]
+mod notify_errors;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -223,6 +227,7 @@ pub fn catalog() -> ErrorCatalog {
         .with(adopt_errors::ALL)
         .with(rachi_wallpaper::ERRORS)
         .with(rachi_lock_core::errors::ALL)
+        .with(notify_errors::ALL)
 }
 
 /// A copy of the fixture repository of `rachi-wallpaper`, which a `rachi wallpaper` command reads.

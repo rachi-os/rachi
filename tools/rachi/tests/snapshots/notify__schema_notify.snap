@@ -204,6 +204,107 @@ expression: document
       ],
       "title": "Listing",
       "type": "object"
+    },
+    "send": {
+      "$defs": {
+        "Outgoing": {
+          "description": "What the call carries, in the form `--dry-run` prints.",
+          "properties": {
+            "actions": {
+              "description": "`key`, `label` pairs, flat, as `Notify` takes them.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "app": {
+              "type": "string"
+            },
+            "body": {
+              "description": "As it goes on the wire: escaped when the server named `body-markup`.",
+              "type": "string"
+            },
+            "expire_timeout": {
+              "description": "Milliseconds; -1 the server's default, 0 never.",
+              "format": "int32",
+              "type": "integer"
+            },
+            "hints": {
+              "additionalProperties": true,
+              "description": "Name to value; a boolean, a number or a string.",
+              "type": "object"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "replaces_id": {
+              "description": "0 when it is a new notification.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "summary": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "app",
+            "replaces_id",
+            "icon",
+            "summary",
+            "body",
+            "actions",
+            "hints",
+            "expire_timeout"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "description": "What `rachi notify send` prints.",
+      "properties": {
+        "dry_run": {
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The id the server gave; null under `--dry-run`.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "ignored": {
+          "description": "What the server does not support and so will not show: `actions`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "replaced": {
+          "description": "The server kept the id asked for with `--replace`.",
+          "type": "boolean"
+        },
+        "would_send": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Outgoing"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The call that would be made; only under `--dry-run`."
+        }
+      },
+      "required": [
+        "replaced",
+        "ignored",
+        "dry_run"
+      ],
+      "title": "Sent",
+      "type": "object"
     }
   }
 }

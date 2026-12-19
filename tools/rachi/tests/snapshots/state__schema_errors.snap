@@ -484,6 +484,18 @@ expression: schema
       "summary": "The network or the remote service could not be reached; trying again later may help"
     },
     {
+      "code": 6,
+      "details": [
+        {
+          "description": "Why the bus gave no server, not localised",
+          "name": "reason",
+          "required": false
+        }
+      ],
+      "id": "notify.no_server",
+      "summary": "No notification server is on the session bus, so there is nobody to show the notification"
+    },
+    {
       "code": 4,
       "details": [
         {
