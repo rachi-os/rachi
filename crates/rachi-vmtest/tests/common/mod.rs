@@ -6,6 +6,7 @@
 #![allow(dead_code)]
 
 pub mod files;
+pub mod layers;
 pub mod lockscreen;
 pub mod plugins;
 pub mod reply;

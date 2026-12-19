@@ -52,12 +52,14 @@ FIRMWARES = {
     "wm": ("uefi",),
 }
 # Scenarios that also run on a firmware outside FIRMWARES.
-EXTRA = [("install", "install_hibernate_resume", "bios")]
+EXTRA = [("install", "install_hibernate_resume", "bios"), ("install", "install_first_login", "bios")]
 # (file, scenario, firmware or "*") -> why it is not run.
 LEFT_OUT = {
     ("core", "tx_rollback_other_kernel", "*"): "VMTEST_OTHER_KERNEL names no second kernel package",
     ("core", "tx_rollback_secure_boot", "bios"): "BIOS has no Secure Boot",
     ("core", "bios_loader_refuses_a_damaged_side_file", "uefi"): "it is about the BIOS boot loader",
+    # The shortest shard installs on BIOS; install_erase_uefi covers the installation on UEFI.
+    ("install", "install_first_login", "uefi"): "the first login does not depend on the firmware: it runs once, on BIOS",
 }
 
 BIOS = {"VMTEST_FIRMWARE": "bios"}
@@ -96,8 +98,9 @@ SHARDS = [
     ("live", LIVE_BIOS, ["live_boots_rachios", "install_erase_bios", "install_resume_bios_initramfs"]),
     ("live", INSTALLS_ONLY, ["install_secure_boot", "install_luks", "install_resume_after_failure"]),
     # The shortest shard (3.8 and 4.3 min in runs 50237530656 and 50233269311) also runs the notifications
-    # end to end, one machine with a session: both session shards on UEFI took 13.5-14.5 min.
-    ("live", LIVE_UEFI_INSTALLS_ON_BIOS, ["notifications_end_to_end", "install_hibernate_resume"]),
+    # end to end, one machine with a session: both session shards on UEFI took 13.5-14.5 min. The first
+    # login of an installed system is one more installation with a session, here for the same reason.
+    ("live", LIVE_UEFI_INSTALLS_ON_BIOS, ["notifications_end_to_end", "install_hibernate_resume", "install_first_login"]),
     # One shard since the lock screen took a runner (8.0 and 6.9 min as two in run 49477529016,
     # with the same setup in each): 20 is all a wave has.
     ("pkg", {}, ["pkg_pacman_tx", "polkit_pkg_denied", "pkg_sync_idempotent", "pkg_backend_crash_mid_install", "pkg_reboot_guard", "pkg_module_disabled_sync", "module_enable_tx", "pkg_all_backends"]),

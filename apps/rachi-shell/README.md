@@ -393,4 +393,8 @@ without a list to edit, so only QML and `qmldir` files belong under `Rachi/` (`s
 checks). The same package carries what the shell imports and reads: `Rachi.Ui` (`qml/Rachi/Ui`, to
 `/usr/share/rachi/shell/Rachi/Ui/`) and the base theme (`/usr/share/rachi/theme/`, built by `rachi theme build`
 while the package is made), and the catalogs of `i18n/` (to `/usr/share/rachi/i18n/`, after `rachi i18n check`). `tests/` and this README are not shipped. Run as `quickshell -p /usr/share/rachi/shell` by the
-package's unit `rachi-shell.service`, which nothing enables yet (and the module `shell.rachi` is not enabled).
+package's unit `rachi-shell.service`. The installer turns the shell on in the system it installs: its `services`
+step runs `rachi module enable shell.rachi` there and enables the unit for every user (`systemctl --global enable`),
+so the first session starts it ([install-plan](../../crates/install-plan/README.md), VM scenario `install_first_login`).
+The live image and `rachi adopt` enable neither: the live session is the state without a shell until a user
+turns it on.

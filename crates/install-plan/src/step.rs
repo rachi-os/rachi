@@ -231,6 +231,9 @@ pub enum Step {
     Persist,
     Browser,
     Services {
+        /// Modules put into the system's list (`rachi module enable` in the new system), before
+        /// any unit: a module's unit is enabled below, and the module is what says it may run.
+        enable_modules: Vec<String>,
         enable: Vec<String>,
         /// Units of the session, enabled for every user. Only here, not in the packages: the live
         /// image has the same packages, and its user has no password to open a locked screen with.

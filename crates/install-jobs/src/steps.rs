@@ -446,10 +446,12 @@ impl Job for StepJob {
             }
             Step::Session { .. } => "set up the login screen and the session".to_owned(),
             Step::Services {
+                enable_modules,
                 enable,
                 enable_for_users,
             } => format!(
-                "enable the services: {}; for every user: {}",
+                "enable the modules: {}; the services: {}; for every user: {}",
+                enable_modules.join(", "),
                 enable.join(", "),
                 enable_for_users.join(", ")
             ),
@@ -802,9 +804,14 @@ impl Job for StepJob {
                     .write(&paths.greeter_config(), text.as_bytes(), 0o644)
             }
             Step::Services {
+                enable_modules,
                 enable,
                 enable_for_users,
             } => {
+                for module in enable_modules {
+                    let argv = ["rachi", "module", "enable", module.as_str()];
+                    context.system.run_in(context.target, &argv, None)?;
+                }
                 for (command, units) in [
                     (&["systemctl", "enable"][..], enable),
                     (&["systemctl", "--global", "enable"][..], enable_for_users),
@@ -1381,5 +1388,54 @@ mod tests {
         assert_eq!(steps[0].check(&mut context), Ok(false));
         assert!(steps[0].run(&mut context).is_err());
         assert!(fake.transcript().is_empty());
+    }
+
+    #[test]
+    fn services_enable_the_modules_first_then_the_units_of_the_system_and_of_every_user() {
+        let step = StepJob {
+            step: Step::Services {
+                enable_modules: vec!["shell.rachi".to_owned()],
+                enable: vec!["greetd.service".to_owned()],
+                enable_for_users: vec!["rachi-shell.service".to_owned()],
+            },
+        };
+        let mut fake = Fake::new(FirmwareKind::Uefi, 8 << 30);
+        assert!(!done(&step, &mut fake));
+        carry_out(&step, &mut fake).unwrap();
+        assert_eq!(
+            fake.transcript()[..3],
+            [
+                "chroot /mnt: rachi module enable shell.rachi".to_owned(),
+                "chroot /mnt: systemctl enable greetd.service".to_owned(),
+                "chroot /mnt: systemctl --global enable rachi-shell.service".to_owned(),
+            ]
+        );
+        assert!(done(&step, &mut fake));
+        assert_eq!(
+            step.describe(),
+            "enable the modules: shell.rachi; the services: greetd.service; \
+             for every user: rachi-shell.service"
+        );
+    }
+
+    #[test]
+    fn a_module_that_is_refused_stops_the_step_before_any_unit_is_enabled() {
+        let step = StepJob {
+            step: Step::Services {
+                enable_modules: vec!["shell.rachi".to_owned()],
+                enable: vec!["greetd.service".to_owned()],
+                enable_for_users: vec!["rachi-shell.service".to_owned()],
+            },
+        };
+        let mut fake = Fake::new(FirmwareKind::Uefi, 8 << 30);
+        fake.fail_on("chroot /mnt: rachi module enable");
+        assert!(carry_out(&step, &mut fake).is_err());
+        assert!(!done(&step, &mut fake));
+        assert!(
+            !fake
+                .transcript()
+                .iter()
+                .any(|line| line.contains("systemctl"))
+        );
     }
 }

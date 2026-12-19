@@ -371,6 +371,9 @@ expression: bios_plan(&bios_facts())
     {
       "id": "services",
       "params": {
+        "enable_modules": [
+          "shell.rachi"
+        ],
         "enable": [
           "NetworkManager.service",
           "greetd.service",
@@ -381,7 +384,8 @@ expression: bios_plan(&bios_facts())
         ],
         "enable_for_users": [
           "rachi-idle.service",
-          "rachi-notifyd.service"
+          "rachi-notifyd.service",
+          "rachi-shell.service"
         ]
       }
     },

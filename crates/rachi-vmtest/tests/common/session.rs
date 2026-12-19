@@ -1,6 +1,7 @@
-//! The graphical session of the live image: niri of the user `live`, started
-//! by greetd with `niri-session`; the user's service manager, and the shell
-//! turned on the way a user does it.
+//! The graphical session: niri of a user, started by greetd with
+//! `niri-session` (the user `live` of the live image, or the user of an
+//! installed system); the user's service manager, and the shell turned on the
+//! way a user does it.
 
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -17,6 +18,7 @@ const COMMAND_LIMIT: Duration = Duration::from_secs(60);
 
 /// What the session of the user holds that a program in it needs.
 pub struct Session {
+    pub user: String,
     pub runtime_dir: String,
     pub niri_socket: String,
     pub wayland_display: String,
@@ -27,8 +29,9 @@ impl Session {
     /// session's environment; more `NAME=value` pairs may follow it.
     pub fn as_user(&self) -> String {
         format!(
-            "sudo -u {SESSION_USER} env XDG_RUNTIME_DIR={runtime} NIRI_SOCKET={socket} \
+            "sudo -u {user} env XDG_RUNTIME_DIR={runtime} NIRI_SOCKET={socket} \
              WAYLAND_DISPLAY={display}",
+            user = self.user,
             runtime = self.runtime_dir,
             socket = self.niri_socket,
             display = self.wayland_display,
@@ -38,8 +41,9 @@ impl Session {
     /// The start of a command that talks to the user's own service manager.
     pub fn as_user_of_the_manager(&self) -> String {
         format!(
-            "sudo -u {SESSION_USER} env XDG_RUNTIME_DIR={runtime} \
+            "sudo -u {user} env XDG_RUNTIME_DIR={runtime} \
              DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus",
+            user = self.user,
             runtime = self.runtime_dir,
         )
     }
@@ -56,15 +60,20 @@ pub fn in_session(
     shell(agent, &script, limit)
 }
 
-/// Waits until niri of the user answers on its socket and has an output, and
-/// returns what a client needs to reach it.
+/// Waits until niri of the live image's user answers on its socket and has an
+/// output, and returns what a client needs to reach it.
 pub fn wait_for_session(agent: &mut Agent) -> Session {
+    wait_for_session_of(agent, SESSION_USER)
+}
+
+/// The same, for the session of `user`.
+pub fn wait_for_session_of(agent: &mut Agent, user: &str) -> Session {
     let started = Instant::now();
     loop {
         let found = ask(
             agent,
             &format!(
-                "dir=/run/user/$(id -u {SESSION_USER}); cd \"$dir\" 2>/dev/null || exit 0; \
+                "dir=/run/user/$(id -u {user}); cd \"$dir\" 2>/dev/null || exit 0; \
                  socket=$(ls niri*.sock 2>/dev/null | head -n 1); \
                  display=$(ls 2>/dev/null | grep -E '^wayland-[0-9]+$' | head -n 1); \
                  [ -n \"$socket\" ] && [ -n \"$display\" ] && echo \"$dir $socket $display\"; exit 0"
@@ -73,6 +82,7 @@ pub fn wait_for_session(agent: &mut Agent) -> Session {
         let parts: Vec<&str> = found.split(' ').collect();
         if let [runtime_dir, socket, display] = parts[..] {
             let session = Session {
+                user: user.to_owned(),
                 niri_socket: format!("{runtime_dir}/{socket}"),
                 wayland_display: display.to_owned(),
                 runtime_dir: runtime_dir.to_owned(),
@@ -85,7 +95,7 @@ pub fn wait_for_session(agent: &mut Agent) -> Session {
         }
         assert!(
             started.elapsed() < SESSION_LIMIT,
-            "the niri session of {SESSION_USER} was not up within {SESSION_LIMIT:?}"
+            "the niri session of {user} was not up within {SESSION_LIMIT:?}"
         );
         sleep(Duration::from_secs(2));
     }

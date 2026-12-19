@@ -28,22 +28,23 @@ them, and a missing or broken catalog never stops it (a text is then shown as it
 it then moves to a package of its own. `depends=(rachi quickshell)`: `quickshell`
 brings Qt 6 (`qt6-declarative`, `qt6-wayland`, `qt6-svg`).
 
-`scripts/build-package.sh` makes it together with `rachi` and `rachi-mod-wm-niri`. The live image installs it; the
-installer does not put it on a disk yet. Installing it starts nothing: the module is **not enabled** anywhere and
-the package does not enable the unit. The state without a shell (`none`) is just that: `shell.rachi` never enabled
-and `rachi-shell.service` never started.
+`scripts/build-package.sh` makes it together with `rachi` and `rachi-mod-wm-niri`. Installing it starts nothing: the
+package neither enables the module nor the unit. The state without a shell (`none`) is just that: `shell.rachi` never
+enabled and `rachi-shell.service` never started; the live image and an adopted system are in it.
 
 ## Turning the shell on
 
-Two steps today, and neither is done for the user yet:
+Two steps. The installer takes both for the system it installs (its `services` step: the first as
+`rachi module enable shell.rachi` in the new system, the second as `systemctl --global enable rachi-shell.service`
+for every user); on the live image and an adopted system a user takes them:
 
 1. `rachi module enable shell.rachi` as root puts the module into the system's list. It starts no service
    (no `rachi module` command does).
 2. `systemctl --user enable --now rachi-shell.service` as the user starts the shell in the running session and with
    every next one (`WantedBy=graphical-session.target`).
 
-How the first step should bring the second with it is not decided: the specification says only that the module is
-enabled by `rachi module enable`. The unit runs `quickshell --no-duplicate -p /usr/share/rachi/shell` with
+Whether `rachi module enable` itself should bring the second step with it is not decided: the specification says
+only that the module is enabled by `rachi module enable`. The unit runs `quickshell --no-duplicate -p /usr/share/rachi/shell` with
 `QML_IMPORT_PATH=/usr/share/rachi/shell` (the modules `Rachi.Shell.*` lie beside the entry, and Qt looks for a module
 in its import path), restarts after a failure and stops with the session (`PartOf=graphical-session.target`). It
 needs `WAYLAND_DISPLAY` in the environment of the user manager; `niri-session` puts it there.
@@ -55,7 +56,8 @@ The manifest declares one capability, `shell.lock`: a shell module without it is
 
 `scripts/tests/packaging-test.sh` checks the package's lines and what `apps/rachi-shell` would put in it; the VM
 scenario `shell_packages_present` checks the installed files on the live image, `shell_none_boots_to_session` the
-state without a shell and `shell_rachi_boots_to_session` the two steps above.
+state without a shell, `shell_rachi_boots_to_session` the two steps above and `install_first_login` the shell of an
+installed system coming up at the first login.
 
 ## Where it is installed
 

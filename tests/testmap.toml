@@ -133,3 +133,9 @@ tests = ["vm:shell_none_session_lock_idle", "vm:shell_rachi_session_lock_idle", 
 [[map]]
 paths = ["distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/rachi-mod-wm-niri/**", "distributions/arch/packaging/rachi/**", "distributions/arch/packaging/files.toml", "distributions/arch/iso/rachios/packages.x86_64", "scripts/build-package.sh", "scripts/iso-build.sh", "apps/rachi-shell/**", ".github/workflows/iso.yml"]
 tests = ["task:scripts"]
+
+# The first login of an installed system: what the installer puts in and enables (the modules of the
+# compositor and of the shell, the shell's unit for every user) comes up in the user's session.
+[[map]]
+paths = ["crates/install-plan/**", "crates/install-jobs/**", "distributions/arch/packaging/rachi-mod-shell-rachi/**", "distributions/arch/packaging/rachi-mod-wm-niri/**", "distributions/arch/packaging/modules/shell/**", "dotfiles/apps/niri/**"]
+tests = ["vm:install_first_login"]

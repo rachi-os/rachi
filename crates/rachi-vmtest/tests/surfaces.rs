@@ -85,6 +85,10 @@ use rachi_vmtest::{Agent, ShellKind, vmtest};
 use serde_json::Value;
 
 use common::files::put;
+use common::layers::{
+    BAR_NAMESPACE, compositor_outputs, session_json, shell_surfaces, surfaces_of,
+    wait_for_a_surface_on_each, wait_until,
+};
 use common::plugins::{
     PROGRAM_DIRECTORY, install_and_enable, package, start_wmd, unit_of, user_json,
 };
@@ -94,10 +98,6 @@ use common::session::{
 use common::{Scenario, ask, live_machine_of, power_off, required_path, shell};
 
 const LIMIT: Duration = Duration::from_secs(60);
-/// The namespace of the layer surfaces of `apps/rachi-shell/shell.qml`.
-const SHELL_NAMESPACE: &str = "rachi-shell";
-/// The namespace of a bar (`Rachi.Shell.Surfaces`, `BarSurface`).
-const BAR_NAMESPACE: &str = "rachi-bar";
 /// The zone the default bar keeps free: `islands` of size `m`, 32 px and the margin of 8 (D-006).
 const BAR_ZONE: f64 = 40.0;
 /// The class of the windows the zone of the bar is measured on, before the number of the output.
@@ -151,78 +151,6 @@ const PLUGIN_PROGRAM: &str = "run";
 const WATCHED: Duration = Duration::from_secs(5);
 /// `rachi-wmd` and the bridge it starts: no package has them yet.
 const WM_PROGRAMS: [&str; 2] = ["rachi-wmd", "rachi-niri-bridge"];
-
-fn session_json(agent: &mut Agent, session: &Session, command: &str) -> Value {
-    let script = format!("{} {command} 2>/dev/null", session.as_user());
-    let (code, said) = shell(agent, &script, LIMIT);
-    assert_eq!(code, Some(0), "`{command}` failed:\n{said}");
-    serde_json::from_str(&said)
-        .unwrap_or_else(|cause| panic!("`{command}` printed no JSON ({cause}):\n{said}"))
-}
-
-/// The outputs the compositor draws on, by name.
-fn compositor_outputs(agent: &mut Agent, session: &Session) -> BTreeSet<String> {
-    let outputs = session_json(agent, session, "niri msg --json outputs");
-    let outputs = outputs.as_object().expect("niri answers with a map");
-    outputs
-        .iter()
-        .filter(|(_, output)| !output["logical"].is_null())
-        .map(|(name, _)| name.clone())
-        .collect()
-}
-
-/// The output of every layer surface of `namespace`, one entry per surface.
-fn surfaces_of(agent: &mut Agent, session: &Session, namespace: &str) -> Vec<String> {
-    let layers = session_json(agent, session, "niri msg --json layers");
-    let mut outputs: Vec<String> = layers
-        .as_array()
-        .expect("niri answers with a list")
-        .iter()
-        .filter(|layer| layer["namespace"] == namespace)
-        .map(|layer| layer["output"].as_str().unwrap_or_default().to_owned())
-        .collect();
-    outputs.sort();
-    outputs
-}
-
-/// The output of every surface of the shell, one entry per surface: the
-/// background surfaces first, then the bars.
-fn shell_surfaces(agent: &mut Agent, session: &Session) -> (Vec<String>, Vec<String>) {
-    (
-        surfaces_of(agent, session, SHELL_NAMESPACE),
-        surfaces_of(agent, session, BAR_NAMESPACE),
-    )
-}
-
-/// Waits until `seen` holds and returns what it saw; panics with `what` and the last answer.
-fn wait_until<T: std::fmt::Debug>(
-    what: &str,
-    mut look: impl FnMut() -> T,
-    seen: impl Fn(&T) -> bool,
-) -> T {
-    let started = Instant::now();
-    loop {
-        let found = look();
-        if seen(&found) {
-            return found;
-        }
-        assert!(
-            started.elapsed() < LIMIT,
-            "{what}: not within {LIMIT:?}; last seen: {found:?}"
-        );
-        sleep(Duration::from_millis(500));
-    }
-}
-
-/// Waits until the shell has exactly one surface and one bar on each of `outputs` and none elsewhere.
-fn wait_for_a_surface_on_each(agent: &mut Agent, session: &Session, outputs: &BTreeSet<String>) {
-    let expected: Vec<String> = outputs.iter().cloned().collect();
-    wait_until(
-        &format!("one surface of the shell and one bar on each of {expected:?}"),
-        || shell_surfaces(agent, session),
-        |(surfaces, bars)| *surfaces == expected && *bars == expected,
-    );
-}
 
 /// For a whole [`WATCHED`] no output has a surface of a shell.
 fn assert_no_shell_surface(agent: &mut Agent, session: &Session) {

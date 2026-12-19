@@ -335,6 +335,9 @@ expression: "plan(&config(), &facts()).unwrap()"
     {
       "id": "services",
       "params": {
+        "enable_modules": [
+          "shell.rachi"
+        ],
         "enable": [
           "NetworkManager.service",
           "greetd.service",
@@ -345,7 +348,8 @@ expression: "plan(&config(), &facts()).unwrap()"
         ],
         "enable_for_users": [
           "rachi-idle.service",
-          "rachi-notifyd.service"
+          "rachi-notifyd.service",
+          "rachi-shell.service"
         ]
       }
     },

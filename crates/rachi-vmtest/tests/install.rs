@@ -15,6 +15,8 @@ use rachi_vmtest::disk_prompt::{self, Answer, PROMPT};
 use rachi_vmtest::{Agent, FirmwareKind};
 use serde_json::Value;
 
+use common::layers::{compositor_outputs, wait_for_a_surface_on_each};
+use common::session::{SHELL_UNIT, enabled_shells, user_manager, wait_for_session_of};
 use common::{
     INSTALL_LIMIT, INSTALLED_ROOT, QUESTIONS, Scenario, USER, agent_of, ask, console_tail,
     firmware, firmware_flag, in_installed_root, install_command, live_machine, live_machine_of,
@@ -414,6 +416,87 @@ fn install_erase_uefi() {
         "niri did not stay up"
     );
     assert_idle_daemon(&mut agent);
+
+    let failed = ask(&mut agent, "systemctl --failed --no-legend");
+    println!("== failed units\n{failed}");
+    assert!(failed.is_empty(), "failed units:\n{failed}");
+    power_off(&mut scenario, agent);
+}
+
+/// The packages of the desktop that the first login needs: the compositor's module and the shell's.
+const DESKTOP_MODULE_PACKAGES: &str = "rachi-mod-wm-niri rachi-mod-shell-rachi";
+
+/// The first login of an installed system: the user's session comes up with what the installer put
+/// in and enabled. The configuration of niri is laid into the home (the template and the generated
+/// binds), the module `shell.rachi` is in the system's list, the installer enabled its unit for every
+/// user, so the shell runs and has its surface and its bar on every output, as in `shell_smoke`.
+#[test]
+#[ignore = "needs a test image, QEMU and OVMF: the iso workflow runs it"]
+fn install_first_login() {
+    let (mut scenario, mut live) = live_machine_of("first_login", |spec| {
+        // The compositor needs a 3D card to draw the shell's surfaces on.
+        spec.accelerated_3d = true;
+    });
+    let (code, report) = shell(
+        &mut live,
+        &install_command(scenario.vm.as_ref()),
+        INSTALL_LIMIT,
+    );
+    println!("{report}");
+    assert_eq!(code, Some(0), "the installation failed");
+
+    plant_agent(&mut live);
+    reboot_to_prompt(&mut scenario, live);
+    unlock(scenario.vm.as_mut(), QUESTIONS);
+    let mut agent = agent_of(scenario.vm.as_mut(), "the installed system");
+    let session = wait_for_session_of(&mut agent, USER);
+
+    let (code, packages) = shell(
+        &mut agent,
+        &format!("pacman -Q {DESKTOP_MODULE_PACKAGES} 2>&1"),
+        Duration::from_secs(30),
+    );
+    println!("== packages\n{packages}");
+    assert_eq!(code, Some(0), "a module package is missing:\n{packages}");
+
+    let (code, configuration) = shell(
+        &mut agent,
+        &format!(
+            "home=\"$(getent passwd {USER} | cut -d: -f6)\"; \
+             [ -s \"$home/.config/niri/config.kdl\" ] \
+             && [ -s \"$home/.config/niri/rachi-wm.kdl\" ] \
+             && grep -c 'Mod+Return' \"$home/.config/niri/rachi-wm.kdl\" 2>&1"
+        ),
+        Duration::from_secs(30),
+    );
+    assert_eq!(
+        code,
+        Some(0),
+        "the home has no niri configuration or no generated binds with Mod+Return:\n{configuration}"
+    );
+
+    assert_eq!(
+        enabled_shells(&mut agent),
+        ["shell.rachi"],
+        "the installer did not enable the shell module"
+    );
+    let started = Instant::now();
+    loop {
+        let (_, state) = user_manager(&mut agent, &session, &format!("is-active {SHELL_UNIT}"));
+        if state.trim() == "active" {
+            break;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(60),
+            "{SHELL_UNIT} does not run in the session ({}):\n{}",
+            state.trim(),
+            user_manager(&mut agent, &session, &format!("status {SHELL_UNIT}")).1
+        );
+        sleep(Duration::from_secs(2));
+    }
+    let outputs = compositor_outputs(&mut agent, &session);
+    println!("== outputs: {outputs:?}");
+    wait_for_a_surface_on_each(&mut agent, &session, &outputs);
 
     let failed = ask(&mut agent, "systemctl --failed --no-legend");
     println!("== failed units\n{failed}");

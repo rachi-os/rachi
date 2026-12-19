@@ -14,6 +14,7 @@ parameters.
 | `hardware_packages(hardware)` | the packages the `hwdrivers` step installs: microcode of the processor's maker, the Vulkan driver of an Intel or AMD adapter; nothing yet for NVIDIA |
 | `swapfile_bytes(memory)` | the size of the file hibernation writes to: the memory, in whole mebibytes |
 | `target_packages(compositors, scheme)`, `repository_packages` | what goes on every machine that starts this way (the base list, each chosen compositor with its module package `rachi-mod-wm-<compositor>`, the shell module `rachi-mod-shell-rachi` (the installer has no shell question: the shell is the one implementation of its kind), the session set), and the packages of every way of starting plus what any hardware may ask for: the live medium's repository is built from the second |
+| the `services` step | the modules put into the system's list first (`enable_modules`: `shell.rachi`, ADR-0042, as `rachi module enable` in the new system), then the system's units, then the units of the session enabled for every user (`enable_for_users`: the idle daemon, `rachi-notifyd`, `rachi-shell.service`), so an installed desktop starts with its shell |
 | `InstallPlan`, `Step` | the list and its entries; serialisable, so a plan can be shown, stored and compared. `InstallPlan::scheme` says which firmware it was made for |
 
 ## UEFI and BIOS

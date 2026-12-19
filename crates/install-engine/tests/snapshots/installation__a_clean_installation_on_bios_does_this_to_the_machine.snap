@@ -61,9 +61,10 @@ write /mnt/etc/conf.d/snapper mode=644 bytes=23
 chroot /mnt: chmod 750 /.snapshots
 chroot /mnt: snapper --no-dbus -c root create --description fresh installation
 write /mnt/var/lib/rachi/install/steps/snapper mode=644 bytes=743
+chroot /mnt: rachi module enable shell.rachi
 chroot /mnt: systemctl enable NetworkManager.service greetd.service fstrim.timer rachi-boot-check.service rachi-boot-bless.service rachi-boot-disarm.service
-chroot /mnt: systemctl --global enable rachi-idle.service rachi-notifyd.service
-write /mnt/var/lib/rachi/install/steps/services mode=644 bytes=244
+chroot /mnt: systemctl --global enable rachi-idle.service rachi-notifyd.service rachi-shell.service
+write /mnt/var/lib/rachi/install/steps/services mode=644 bytes=299
 write /mnt/etc/rachi/install.toml mode=644 bytes=505
 umount /mnt/var/lib/containers
 umount /mnt/.snapshots

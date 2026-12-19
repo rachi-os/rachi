@@ -121,6 +121,11 @@ const CAPABILITY_PACKAGES: &[(&str, Cap)] =
 /// the installer has no question about it, so every desktop gets its module.
 const SHELL_MODULE_PACKAGE: &str = "rachi-mod-shell-rachi";
 
+/// The module of that package (ADR-0042: `rachi module enable shell.<id>`) and the unit that runs
+/// it in the session. The installer enables both, so an installed desktop starts with its shell.
+const SHELL_MODULE: &str = "shell.rachi";
+const SHELL_UNIT: &str = "rachi-shell.service";
+
 /// What the shell module runs on. It comes from the distribution, not from our
 /// repository, so it is named here to reach the offline repository of the medium.
 const SHELL_RUNTIME_PACKAGE: &str = "quickshell";
@@ -525,6 +530,7 @@ pub fn plan(config: &InstallConfig, facts: &Facts) -> Result<InstallPlan, PlanEr
         Step::Persist,
         Step::Browser,
         Step::Services {
+            enable_modules: owned(&[SHELL_MODULE]),
             enable: owned(&[
                 "NetworkManager.service",
                 "greetd.service",
@@ -533,7 +539,7 @@ pub fn plan(config: &InstallConfig, facts: &Facts) -> Result<InstallPlan, PlanEr
                 "rachi-boot-bless.service",
                 "rachi-boot-disarm.service",
             ]),
-            enable_for_users: owned(&["rachi-idle.service", "rachi-notifyd.service"]),
+            enable_for_users: owned(&["rachi-idle.service", "rachi-notifyd.service", SHELL_UNIT]),
         },
         Step::Finish {
             record: record_of(config, scheme),
@@ -1265,6 +1271,25 @@ admin = true
             everything
                 .iter()
                 .any(|name| name == "rachi-mod-shell-rachi")
+        );
+    }
+
+    #[test]
+    fn the_shell_module_and_its_unit_are_enabled_for_every_user() {
+        let planned = plan(&config(), &facts()).unwrap();
+        let Some(Step::Services {
+            enable_modules,
+            enable_for_users,
+            ..
+        }) = planned.jobs.iter().find(|step| step.id() == "services")
+        else {
+            panic!("the plan has no services step");
+        };
+        assert_eq!(enable_modules, &["shell.rachi".to_owned()]);
+        assert!(
+            enable_for_users
+                .iter()
+                .any(|unit| unit == "rachi-shell.service")
         );
     }
 
