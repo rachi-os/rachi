@@ -53,6 +53,7 @@ impl Daemon {
         let (shared, connection) = (Arc::clone(&self.shared), self.connection.clone());
         self.timer = Some(thread::spawn(move || {
             while !shared.is_stopped() {
+                let _ = shared.flush_due();
                 let _ = block_on(tick(&connection, &shared));
                 shared.sleep_until_due();
             }

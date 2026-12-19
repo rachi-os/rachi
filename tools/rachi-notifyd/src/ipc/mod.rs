@@ -3,6 +3,7 @@
 
 pub mod rights;
 pub mod service;
+pub mod throttle;
 pub mod topics;
 
 pub use service::NotifyService;

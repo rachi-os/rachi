@@ -13,6 +13,12 @@ pub type Timestamp = u64;
 /// How long a toast of low or normal urgency stays when the sender says «server decides» (-1).
 pub const DEFAULT_TIMEOUT_MS: u64 = 5_000;
 
+/// The hint a sender puts its progress in (0 to 100).
+pub const VALUE_HINT: &str = "value";
+
+/// The progress at which the work is done.
+pub const PROGRESS_DONE: u8 = 100;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Urgency {
@@ -88,17 +94,32 @@ pub struct Notification {
 }
 
 impl Notification {
+    /// The `value` hint as a progress, 0 to 100; `None` without an integer one.
+    pub fn progress(&self) -> Option<u8> {
+        match self.hints.get(VALUE_HINT) {
+            Some(Hint::Int(number)) => Some(clamp_progress(*number)),
+            _ => None,
+        }
+    }
+
     /// When it expires by itself; `None` is never. Critical, and one with actions (a visible button
     /// always works), never expires unless the sender asked for a time; `Never` always wins.
     pub fn deadline(&self) -> Option<Timestamp> {
         let lifetime = match (self.expire, self.urgency) {
             (Expire::Never, _) | (Expire::Default, Urgency::Critical) => return None,
             (Expire::Default, _) if !self.actions.is_empty() => return None,
+            (Expire::Default, _) if self.progress().is_some_and(|value| value < PROGRESS_DONE) => {
+                return None;
+            }
             (Expire::Default, _) => DEFAULT_TIMEOUT_MS,
             (Expire::After(millis), _) => u64::from(millis),
         };
         Some(self.shown_at.saturating_add(lifetime))
     }
+}
+
+pub(crate) fn clamp_progress(number: i64) -> u8 {
+    u8::try_from(number.clamp(0, i64::from(PROGRESS_DONE))).unwrap_or(PROGRESS_DONE)
 }
 
 /// Why a notification left the active list; the codes are those of `NotificationClosed`.

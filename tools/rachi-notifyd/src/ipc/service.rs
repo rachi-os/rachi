@@ -8,14 +8,17 @@
 //!
 //! `notify.view` is the same store as the shell draws it ([`NotifyView`]). A listener may not read
 //! the store, so every change only wakes a thread of its own, which reads the store once the change
-//! is done and publishes the whole view; changes that come together may give one view. What the
-//! user has seen (`notify.seen`) lives only as long as the daemon.
+//! is done and publishes the whole view; changes that come together may give one view, and never
+//! more than one in 100 ms ([`throttle`](super::throttle)): a view that has to wait is worked out
+//! after the wait, so it carries the newest state. What the user has seen (`notify.seen`) lives
+//! only as long as the daemon.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
+use std::time::Instant;
 
 use rachi_agent::AgentError;
 use rachi_ipc::server::{Publisher, Reply, Request, Service};
@@ -25,6 +28,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use zbus::block_on;
 
+use super::throttle::Throttle;
 use super::topics::{
     self, ClearData, Cleared, DismissData, Dismissed, DndSet, ForgetData, Forgot, InvokeActionData,
     Invoked, NotifyEvent, NotifyState, NotifyView, SeenData, SetDndData,
@@ -57,8 +61,11 @@ impl NotifyService {
         let started = thread::Builder::new()
             .name("notify-view".to_owned())
             .spawn(move || {
+                let mut throttle = Throttle::default();
                 while receiver.recv().is_ok() {
+                    thread::sleep(throttle.wait_at(Instant::now()));
                     while receiver.try_recv().is_ok() {}
+                    throttle.sent_at(Instant::now());
                     if let Ok(data) = serde_json::to_value(viewer.view_now()) {
                         let _ = views.publish(topics::VIEW, data);
                     }

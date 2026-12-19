@@ -1,5 +1,6 @@
 use rachi_notify_core::{
     Action, CloseReason, DEFAULT_TIMEOUT_MS, Expire, Hint, Incoming, NotificationStore, Urgency,
+    WRITE_DELAY_MS,
 };
 use rachi_paths::UserPaths;
 
@@ -297,4 +298,219 @@ fn critical_bypasses_dnd() {
     assert_eq!(summaries(store.toasts()), ["disk is full"]);
     assert_eq!(store.history().len(), 2);
     assert!(!store.history()[0].held);
+}
+
+fn with_value(summary: &str, value: Hint) -> Incoming {
+    let mut message = incoming(summary);
+    message.hints.insert("value".to_owned(), value);
+    message
+}
+
+fn stored_value(store: &NotificationStore) -> Option<u8> {
+    store
+        .active()
+        .next()
+        .and_then(|entry| entry.notification.progress())
+}
+
+#[test]
+fn value_is_clamped_to_zero_to_one_hundred_and_a_non_integer_is_dropped() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    for (given, wanted) in [(-5, 0), (0, 0), (62, 62), (100, 100), (250, 100)] {
+        store
+            .notify(with_value("job", Hint::Int(given)), 0)
+            .unwrap();
+        let entry = store.history().last().unwrap();
+        assert_eq!(entry.notification.progress(), Some(wanted));
+        assert_eq!(
+            entry.notification.hints.get("value"),
+            Some(&Hint::Int(i64::from(wanted)))
+        );
+    }
+    for odd in [Hint::Text("half".to_owned()), Hint::Bool(true)] {
+        store.notify(with_value("job", odd), 0).unwrap();
+        let entry = store.history().last().unwrap();
+        assert_eq!(entry.notification.progress(), None);
+        assert!(!entry.notification.hints.contains_key("value"));
+    }
+}
+
+#[test]
+fn a_progress_replacement_keeps_the_time_and_does_not_toast_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let first = store.notify(with_value("job", Hint::Int(10)), 100).unwrap();
+    assert!(first.toast);
+    let mut again = with_value("job", Hint::Int(40));
+    again.replaces_id = Some(first.id);
+    let posted = store.notify(again, 900).unwrap();
+    assert!(posted.replaced);
+    assert!(!posted.toast);
+    let entry = store.active().next().unwrap();
+    assert_eq!(entry.notification.shown_at, 100);
+    assert_eq!(stored_value(&store), Some(40));
+}
+
+#[test]
+fn a_replacement_that_gains_or_loses_value_toasts_as_before() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let plain = store.notify(incoming("job"), 0).unwrap();
+    let mut with = with_value("job", Hint::Int(10));
+    with.replaces_id = Some(plain.id);
+    assert!(store.notify(with, 500).unwrap().toast);
+    assert_eq!(store.active().next().unwrap().notification.shown_at, 500);
+    let mut without = incoming("job");
+    without.replaces_id = Some(plain.id);
+    assert!(store.notify(without, 900).unwrap().toast);
+    assert_eq!(store.active().next().unwrap().notification.shown_at, 900);
+}
+
+#[test]
+fn a_progress_replacement_in_do_not_disturb_stays_as_it_was() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    store.set_dnd(true).unwrap();
+    let first = store.notify(with_value("job", Hint::Int(1)), 0).unwrap();
+    store.set_dnd(false).unwrap();
+    let mut again = with_value("job", Hint::Int(2));
+    again.replaces_id = Some(first.id);
+    assert!(!store.notify(again, 10).unwrap().toast);
+    assert!(store.toasts().next().is_none());
+}
+
+#[test]
+fn a_default_timeout_waits_until_the_value_reaches_one_hundred() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let first = store.notify(with_value("job", Hint::Int(99)), 0).unwrap();
+    assert_eq!(store.next_deadline(), None);
+    assert!(store.expire_due(60_000).unwrap().is_empty());
+    let mut done = with_value("job", Hint::Int(100));
+    done.replaces_id = Some(first.id);
+    store.notify(done, 70_000).unwrap();
+    assert_eq!(store.next_deadline(), Some(70_000 + DEFAULT_TIMEOUT_MS));
+    assert!(
+        store
+            .expire_due(70_000 + DEFAULT_TIMEOUT_MS - 1)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        store.expire_due(70_000 + DEFAULT_TIMEOUT_MS).unwrap().len(),
+        1
+    );
+}
+
+#[test]
+fn an_explicit_time_is_kept_below_one_hundred() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let mut message = with_value("job", Hint::Int(5));
+    message.expire = Expire::After(2_000);
+    store.notify(message, 0).unwrap();
+    assert_eq!(store.next_deadline(), Some(2_000));
+}
+
+fn value_on_disk(dir: &tempfile::TempDir) -> Option<u8> {
+    open(dir)
+        .history()
+        .last()
+        .and_then(|entry| entry.notification.progress())
+}
+
+fn summary_on_disk(dir: &tempfile::TempDir) -> String {
+    open(dir)
+        .history()
+        .last()
+        .unwrap()
+        .notification
+        .summary
+        .clone()
+}
+
+fn step_of(id: u32, value: i64) -> Incoming {
+    let mut message = with_value("job", Hint::Int(value));
+    message.replaces_id = Some(id);
+    message
+}
+
+#[test]
+fn a_hundred_value_replacements_in_a_second_write_the_file_twice_at_most() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let first = store.notify(with_value("job", Hint::Int(0)), 0).unwrap();
+    assert_eq!(value_on_disk(&dir), Some(0));
+    for value in 1..=99 {
+        store
+            .notify(step_of(first.id, value), value as u64 * 10)
+            .unwrap();
+    }
+    assert_eq!(stored_value(&store), Some(99));
+    assert_eq!(
+        value_on_disk(&dir),
+        Some(0),
+        "nothing was written in between"
+    );
+    assert_eq!(store.write_due_at(), Some(10 + WRITE_DELAY_MS));
+    assert!(!store.flush_due(10 + WRITE_DELAY_MS - 1).unwrap());
+    assert_eq!(value_on_disk(&dir), Some(0));
+    assert!(store.flush_due(10 + WRITE_DELAY_MS).unwrap());
+    assert_eq!(
+        value_on_disk(&dir),
+        Some(99),
+        "the last value is in the file"
+    );
+    assert_eq!(store.write_due_at(), None);
+    assert!(
+        !store.flush_due(u64::MAX).unwrap(),
+        "a clean store writes nothing"
+    );
+}
+
+#[test]
+fn flush_writes_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let first = store.notify(with_value("job", Hint::Int(0)), 0).unwrap();
+    store.notify(step_of(first.id, 70), 5).unwrap();
+    assert_eq!(value_on_disk(&dir), Some(0));
+    assert!(store.flush().unwrap());
+    assert_eq!(value_on_disk(&dir), Some(70));
+    assert!(!store.flush().unwrap());
+}
+
+#[test]
+fn a_change_of_anything_else_writes_at_once_with_the_pending_value() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let first = store.notify(with_value("job", Hint::Int(0)), 0).unwrap();
+    store.notify(step_of(first.id, 30), 5).unwrap();
+    let mut retitled = with_value("job, renamed", Hint::Int(31));
+    retitled.replaces_id = Some(first.id);
+    store.notify(retitled, 6).unwrap();
+    assert_eq!(summary_on_disk(&dir), "job, renamed");
+    assert_eq!(value_on_disk(&dir), Some(31));
+    assert_eq!(store.write_due_at(), None);
+}
+
+#[test]
+fn reaching_one_hundred_writes_at_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let first = store.notify(with_value("job", Hint::Int(0)), 0).unwrap();
+    store.notify(step_of(first.id, 100), 5).unwrap();
+    assert_eq!(value_on_disk(&dir), Some(100));
+}
+
+#[test]
+fn closing_writes_what_was_waiting() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = open(&dir);
+    let first = store.notify(with_value("job", Hint::Int(0)), 0).unwrap();
+    store.notify(step_of(first.id, 40), 5).unwrap();
+    store.close(first.id, CloseReason::Dismissed, 6).unwrap();
+    assert_eq!(value_on_disk(&dir), Some(40));
+    assert_eq!(store.write_due_at(), None);
 }

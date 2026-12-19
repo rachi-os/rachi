@@ -131,6 +131,8 @@ pub struct ItemView {
     pub at: u64,
     /// Still on screen; a closed one has no action to offer.
     pub active: bool,
+    /// The `value` hint, 0 to 100; null for a notification without progress.
+    pub progress: Option<u8>,
 }
 
 /// The notifications of one program, newest first.
@@ -339,6 +341,7 @@ impl ItemView {
             tone: tone_of(&notification.app),
             at: notification.shown_at,
             active: entry.closed.is_none(),
+            progress: notification.progress(),
         }
     }
 }
@@ -415,4 +418,66 @@ pub fn schemas() -> Value {
     schemas.insert(FORGET.to_owned(), output_schema::<ForgetData>());
     schemas.insert(format!("{FORGET}.answer"), output_schema::<Forgot>());
     Value::Object(schemas)
+}
+
+#[cfg(test)]
+mod tests {
+    use rachi_notify_core::{
+        Expire, Hint, Incoming, NotificationStore, PROGRESS_DONE, Urgency, VALUE_HINT,
+    };
+    use rachi_paths::UserPaths;
+
+    use super::NotifyView;
+
+    fn step(replaces_id: Option<u32>, value: Option<i64>) -> Incoming {
+        let mut hints = rachi_notify_core::Hints::new();
+        if let Some(number) = value {
+            hints.insert(VALUE_HINT.to_owned(), Hint::Int(number));
+        }
+        Incoming {
+            replaces_id,
+            app: "copy".to_owned(),
+            summary: "Copying".to_owned(),
+            body: String::new(),
+            urgency: Urgency::Normal,
+            actions: Vec::new(),
+            expire: Expire::Default,
+            hints,
+        }
+    }
+
+    fn store(home: &tempfile::TempDir) -> NotificationStore {
+        let root = home.path().to_owned();
+        let paths =
+            UserPaths::from_lookup(|name| (name == "HOME").then(|| root.clone().into_os_string()))
+                .unwrap();
+        NotificationStore::open(paths.notify_history_file(), 10).unwrap()
+    }
+
+    #[test]
+    fn the_item_carries_the_progress_or_null() {
+        let home = tempfile::tempdir().unwrap();
+        let mut store = store(&home);
+        store.notify(step(None, Some(62)), 0).unwrap();
+        store.notify(step(None, None), 0).unwrap();
+        store.notify(step(None, Some(900)), 0).unwrap();
+        let view = NotifyView::of(&store, 0);
+        let progress: Vec<Option<u8>> = view.items.iter().map(|item| item.progress).collect();
+        assert_eq!(progress, [Some(PROGRESS_DONE), None, Some(62)]);
+        let json = serde_json::to_value(&view.items[1]).unwrap();
+        assert!(json["progress"].is_null());
+    }
+
+    #[test]
+    fn a_progress_step_does_not_become_unread_again() {
+        let home = tempfile::tempdir().unwrap();
+        let mut store = store(&home);
+        let first = store.notify(step(None, Some(10)), 0).unwrap();
+        let seen = NotifyView::of(&store, 0).newest();
+        store.notify(step(Some(first.id), Some(50)), 100).unwrap();
+        let view = NotifyView::of(&store, seen);
+        assert_eq!(view.unread, 0);
+        assert_eq!(view.items[0].progress, Some(50));
+        assert_eq!(view.items[0].at, 0);
+    }
 }

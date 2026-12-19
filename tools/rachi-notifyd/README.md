@@ -17,6 +17,8 @@ Capabilities are exactly what is done: `actions`, `body` (plain text, no markup)
 - `Notify`: `replaces_id` 0 is «none»; the `urgency` hint (byte 0 low, 1 normal, 2 critical; absent or other is
   normal); flat `actions` become key/label pairs (an odd last item is dropped); `expire_timeout` through
   `Expire::from_wire`; bool/integer/string hints are kept (the app icon as `app-icon`), other kinds are not.
+- `value` (progress, 0–100): see `rachi-notify-core`; a replacement that only steps it does not pop up again. The timer
+  thread writes the waiting steps to the history file within 1 s, and the daemon writes them when it stops.
 - `CloseNotification` closes with reason 3. An id that is not active is not an error and sends no signal.
 - Expiry: reason 1, sent when the deadline of `rachi-notify-core` passes.
 
@@ -48,7 +50,7 @@ Service `notify`; topics (`ipc::topics`, schemas snapshotted in `tests/snapshots
   `items` (the active ones and those that expired unanswered, newest first), `groups` (by program, in the order
   of their newest), `count`, `unread` and `urgent` (after the last `notify.seen`), `toasts` (active, not held, not
   low; oldest first), `pinned` (a critical one is among `toasts`), `dnd`. Sent whole after every change by a thread of its own (a change listener may not read
-  the store); changes that come together may give one view. Also a read request.
+  the store); changes that come together may give one view, and no more than one is sent in 100 ms (`ipc::throttle`): one that has to wait is worked out after the wait, so it always carries the newest state. Every item has `progress` (0–100 or null). Also a read request.
 - `notify.state`: the same snapshot as a read request (for `rachi notify list`).
 - Commands: `notify.dismiss {id}` -> `{dismissed}`; `notify.invoke_action {id, key}` -> `{invoked}` (sends
   `ActionInvoked`, closes unless `resident`); `notify.set_dnd {on}` -> `{dnd, changed}`; `notify.clear {active?}` -> `{removed}` (with `active` the ones on screen

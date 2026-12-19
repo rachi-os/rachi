@@ -10,6 +10,6 @@ mod store;
 
 pub use model::{
     Action, CloseReason, Closed, ClosedAt, DEFAULT_TIMEOUT_MS, Entry, Expire, Hint, Hints,
-    Incoming, Notification, NotificationId, Posted, Timestamp, Urgency,
+    Incoming, Notification, NotificationId, PROGRESS_DONE, Posted, Timestamp, Urgency, VALUE_HINT,
 };
-pub use store::{DEFAULT_HISTORY_BOUND, NotificationStore, StoreError};
+pub use store::{DEFAULT_HISTORY_BOUND, NotificationStore, StoreError, WRITE_DELAY_MS};

@@ -567,6 +567,16 @@ expression: "rachi_notifyd::ipc::topics::schemas()"
             "minimum": 0,
             "type": "integer"
           },
+          "progress": {
+            "description": "The `value` hint, 0 to 100; null for a notification without progress.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "summary": {
             "type": "string"
           },

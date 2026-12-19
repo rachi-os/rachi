@@ -96,6 +96,31 @@ impl World {
                 .unwrap()
         })
     }
+
+    fn step_progress(&self, replaces_id: u32, value: i32) -> u32 {
+        let mut hints = HashMap::<&str, Variant<'_>>::new();
+        hints.insert("value", Variant::I32(value));
+        block_on(async {
+            Proxy::new(&self.client, BUS_NAME, OBJECT_PATH, BUS_NAME)
+                .await
+                .unwrap()
+                .call(
+                    "Notify",
+                    &(
+                        "copy",
+                        replaces_id,
+                        "",
+                        "Copying",
+                        "",
+                        NO_ACTIONS,
+                        hints,
+                        0_i32,
+                    ),
+                )
+                .await
+                .unwrap()
+        })
+    }
 }
 
 impl Drop for World {
@@ -300,6 +325,31 @@ fn the_view_is_the_history_grouped_with_the_toasts_and_what_is_unread() {
     }
     let last = last.expect("a view after the changes");
     assert_eq!((last.count, last.toasts.len(), last.pinned), (0, 0, false));
+}
+
+#[test]
+fn steps_of_a_progress_give_few_views_and_the_last_is_the_newest() {
+    let world = World::new();
+    let mut shell = world.shell();
+    shell.subscribe(&[VIEW]).unwrap();
+    let started = std::time::Instant::now();
+    let id = world.step_progress(0, 0);
+    for value in 1..=60 {
+        world.step_progress(id, value);
+    }
+    let elapsed = started.elapsed();
+    let mut views = Vec::new();
+    while let Ok(Some(event)) = shell.next_event(Some(Duration::from_millis(600))) {
+        views.push(view_of(event.data));
+    }
+    let allowed = elapsed.as_millis() / 100 + 2;
+    assert!(
+        (views.len() as u128) <= allowed,
+        "{} views in {elapsed:?}",
+        views.len()
+    );
+    let last = views.last().expect("a view");
+    assert_eq!(last.items[0].progress, Some(60));
 }
 
 #[test]

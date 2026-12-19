@@ -5,14 +5,18 @@ use std::io;
 use std::path::PathBuf;
 
 use crate::model::{
-    CloseReason, Closed, ClosedAt, Entry, Incoming, Notification, NotificationId, Posted,
-    Timestamp, Urgency,
+    CloseReason, Closed, ClosedAt, Entry, Hint, Incoming, Notification, NotificationId,
+    PROGRESS_DONE, Posted, Timestamp, Urgency, VALUE_HINT, clamp_progress,
 };
 use crate::persist::{self, LoadError, SCHEMA_VERSION, Snapshot};
 
 /// Entries kept, active and closed together. A notification is under a kilobyte, so the file stays
 /// near 200 KB, which is cheap to rewrite whole on every change, and it holds weeks of ordinary use.
 pub const DEFAULT_HISTORY_BOUND: usize = 200;
+
+/// The longest a change of only the progress waits before it is written. A sender may step the
+/// value many times a second and the file is rewritten whole, so such steps are written together.
+pub const WRITE_DELAY_MS: u64 = 1_000;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -50,8 +54,44 @@ impl From<LoadError> for StoreError {
     }
 }
 
+/// A `value` that is not an integer is dropped, an integer is brought to 0–100.
+fn normalize_progress(hints: &mut crate::model::Hints) {
+    match hints.get(VALUE_HINT) {
+        Some(Hint::Int(number)) => {
+            let clamped = clamp_progress(*number);
+            hints.insert(VALUE_HINT.to_owned(), Hint::Int(i64::from(clamped)));
+        }
+        Some(_) => {
+            hints.remove(VALUE_HINT);
+        }
+        None => {}
+    }
+}
+
+/// The replacement is one more step of the same progress: it had a value and has one, and it does not
+/// bring the work to done (that one starts the time of the default expiry).
+fn continues_progress(before: &Entry, after: &Entry) -> bool {
+    match (
+        before.notification.progress(),
+        after.notification.progress(),
+    ) {
+        (Some(was), Some(now)) => !(now == PROGRESS_DONE && was != PROGRESS_DONE),
+        _ => false,
+    }
+}
+
+fn differs_only_in_progress(before: &Entry, after: &Entry) -> bool {
+    let mut before = before.clone();
+    let mut after = after.clone();
+    before.notification.hints.remove(VALUE_HINT);
+    after.notification.hints.remove(VALUE_HINT);
+    before == after
+}
+
 /// Entries are in arrival order; a replacement keeps its place. Every change is written to the file
-/// before the call returns.
+/// before the call returns, except a replacement that changes only the progress: that one waits for
+/// [`NotificationStore::flush_due`] or [`NotificationStore::flush`], and the next write of anything
+/// else takes it along.
 #[derive(Debug)]
 pub struct NotificationStore {
     path: PathBuf,
@@ -59,6 +99,8 @@ pub struct NotificationStore {
     next_id: NotificationId,
     dnd: bool,
     entries: Vec<Entry>,
+    /// Since when the file lacks a change of the progress.
+    unsaved_since: Option<Timestamp>,
 }
 
 impl NotificationStore {
@@ -72,6 +114,7 @@ impl NotificationStore {
             next_id: 1,
             dnd: false,
             entries: Vec::new(),
+            unsaved_since: None,
         };
         if let Some(snapshot) = persist::load(&store.path)? {
             store.next_id = snapshot.next_id.max(1);
@@ -88,6 +131,8 @@ impl NotificationStore {
             None => self.take_id(),
         };
         let incoming_urgency = incoming.urgency;
+        let mut hints = incoming.hints;
+        normalize_progress(&mut hints);
         let entry = Entry {
             notification: Notification {
                 id,
@@ -97,21 +142,36 @@ impl NotificationStore {
                 urgency: incoming.urgency,
                 actions: incoming.actions,
                 expire: incoming.expire,
-                hints: incoming.hints,
+                hints,
                 shown_at: now,
             },
             held: self.dnd && incoming_urgency != Urgency::Critical,
             closed: None,
         };
-        let toast = !entry.held;
+        let mut entry = entry;
+        let mut progress_only = false;
+        let mut toast = !entry.held;
         match replace_at {
-            Some(position) => self.entries[position] = entry,
+            Some(position) => {
+                if continues_progress(&self.entries[position], &entry) {
+                    let before = &self.entries[position];
+                    entry.notification.shown_at = before.notification.shown_at;
+                    entry.held = before.held;
+                    toast = false;
+                    progress_only = differs_only_in_progress(before, &entry);
+                }
+                self.entries[position] = entry;
+            }
             None => {
                 self.entries.push(entry);
                 self.trim();
             }
         }
-        self.save()?;
+        if progress_only {
+            self.unsaved_since.get_or_insert(now);
+        } else {
+            self.save()?;
+        }
         Ok(Posted {
             id,
             replaced: replace_at.is_some(),
@@ -204,6 +264,29 @@ impl NotificationStore {
         Ok(true)
     }
 
+    /// When the file must be written for the progress it lacks; `None` when it lacks nothing.
+    pub fn write_due_at(&self) -> Option<Timestamp> {
+        self.unsaved_since
+            .map(|since| since.saturating_add(WRITE_DELAY_MS))
+    }
+
+    /// Writes the waiting progress if it has waited [`WRITE_DELAY_MS`]; says whether it wrote.
+    pub fn flush_due(&mut self, now: Timestamp) -> Result<bool, StoreError> {
+        match self.write_due_at() {
+            Some(due) if due <= now => self.flush(),
+            _ => Ok(false),
+        }
+    }
+
+    /// Writes the waiting progress at once (before the daemon stops); says whether it wrote.
+    pub fn flush(&mut self) -> Result<bool, StoreError> {
+        if self.unsaved_since.is_none() {
+            return Ok(false);
+        }
+        self.save()?;
+        Ok(true)
+    }
+
     pub fn dnd(&self) -> bool {
         self.dnd
     }
@@ -238,13 +321,15 @@ impl NotificationStore {
         }
     }
 
-    fn save(&self) -> Result<(), StoreError> {
+    fn save(&mut self) -> Result<(), StoreError> {
         let snapshot = Snapshot {
             schema_version: SCHEMA_VERSION,
             next_id: self.next_id,
             dnd: self.dnd,
             entries: self.entries.clone(),
         };
-        persist::save(&self.path, &snapshot).map_err(StoreError::Io)
+        persist::save(&self.path, &snapshot).map_err(StoreError::Io)?;
+        self.unsaved_since = None;
+        Ok(())
     }
 }
