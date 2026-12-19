@@ -120,7 +120,6 @@ expression: "plan(&config(), &facts()).unwrap()"
           "greetd",
           "greetd-tuigreet",
           "fuzzel",
-          "mako",
           "swaybg",
           "swaylock",
           "alacritty",

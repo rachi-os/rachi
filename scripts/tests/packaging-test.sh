@@ -182,8 +182,12 @@ for package in quickshell qt6-declarative qt6-wayland qt6-svg pam \
     expect "the live image has $package" grep -qxF "$package" "$image_packages"
 done
 # The stand-ins stay until what replaces each of them is accepted.
-for package in fuzzel mako swaybg swaylock; do
+for package in fuzzel swaybg swaylock; do
     expect "the live image keeps the temporary $package" grep -qxF "$package" "$image_packages"
+done
+# Notifications are taken by rachi-notifyd alone: no list installs the temporary daemon.
+for list in "$image_packages" distributions/arch/adopt/packages.txt crates/install-plan/src/plan.rs; do
+    expect "$list names no mako" bash -c "! grep -qw mako $list"
 done
 # A session without `shell.bar` has no bar (spec 01.7): no list brings a bar of another project.
 for list in "$image_packages" distributions/arch/adopt/packages.txt crates/install-plan/src/plan.rs; do

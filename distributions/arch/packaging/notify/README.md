@@ -13,7 +13,7 @@ The package does not enable the unit (as for every unit of `rachi`). The shell d
 so the installer enables it for every user of the system it installs (`systemctl --global enable`, the step
 `Services` of `crates/install-plan`), and the live image has it wanted by the graphical session
 (`iso/rachios/airootfs/etc/systemd/user/graphical-session.target.wants`). A session that runs it owns the name
-on the bus, so no other notification daemon (the temporary `mako`) is started for a notification. The shell
+on the bus, so no other notification daemon is started for a notification (the image and the installer ship none). The shell
 shows the toasts, the history and do not disturb; `rachi notify list` and `rachi notify dnd` read and switch
 the same state.
 

@@ -453,6 +453,11 @@ fn session_daemons_run(agent: &mut Agent, session: &Session, kind: ShellKind) {
         server.contains("rachi-notifyd"),
         "another program has the name: {server}"
     );
+    let other_daemons = as_user(agent, session, "pgrep -x 'mako|dunst|swaync' || true");
+    assert!(
+        other_daemons.trim().is_empty(),
+        "another notification daemon runs: {other_daemons}"
+    );
     let sent = as_user(
         agent,
         session,

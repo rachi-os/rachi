@@ -136,7 +136,6 @@ const SESSION_PACKAGES: &[&str] = &[
     "greetd",
     "greetd-tuigreet",
     "fuzzel",
-    "mako",
     "swaybg",
     "swaylock",
     "alacritty",

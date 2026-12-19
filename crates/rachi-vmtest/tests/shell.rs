@@ -47,7 +47,7 @@ const FONT_PACKAGES: [&str; 5] = [
 /// The packages of `scripts/build-package.sh`.
 const OWN_PACKAGES: [&str; 3] = ["rachi", "rachi-mod-wm-niri", "rachi-mod-shell-rachi"];
 /// The stand-ins that stay until what replaces each one is accepted.
-const TEMPORARY_PACKAGES: [&str; 4] = ["fuzzel", "mako", "swaybg", "swaylock"];
+const TEMPORARY_PACKAGES: [&str; 3] = ["fuzzel", "swaybg", "swaylock"];
 
 /// The families of `design/tokens/typography.json`, fallbacks included.
 const FONT_FAMILIES: [&str; 6] = [

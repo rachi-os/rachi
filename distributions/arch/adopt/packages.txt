@@ -8,7 +8,6 @@ rachi-mod-wm-niri
 rachi-mod-shell-rachi
 xwayland-satellite
 fuzzel
-mako
 swaybg
 swaylock
 alacritty

@@ -118,7 +118,6 @@ expression: bios_plan(&bios_facts())
           "greetd",
           "greetd-tuigreet",
           "fuzzel",
-          "mako",
           "swaybg",
           "swaylock",
           "alacritty",
