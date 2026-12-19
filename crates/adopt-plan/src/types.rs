@@ -91,6 +91,14 @@ pub enum AdoptStep {
     EnableServices {
         units: Vec<String>,
     },
+    /// Modules enabled with `rachi module enable`, as the installer does.
+    EnableModules {
+        modules: Vec<String>,
+    },
+    /// User units of our session, enabled for every user.
+    EnableUserUnits {
+        units: Vec<String>,
+    },
     /// The last step: `mode = "adopted"`. Until it is written the machine is
     /// not RachiOS, and an interrupted run leaves no half-adopted record.
     WriteInstallToml,
@@ -125,6 +133,10 @@ pub enum AdoptPlan {
         files_to_replace: Vec<String>,
         /// Paths below a user's home that are set aside when they exist.
         user_configs_to_move: Vec<String>,
+        /// Modules enabled with `rachi module enable`.
+        modules_to_enable: Vec<String>,
+        /// User units of our session enabled for every user.
+        user_units_to_enable: Vec<String>,
         snapshot: SnapshotKind,
         bootloader: BootDecision,
         guarantees: Vec<Guarantee>,

@@ -1,5 +1,6 @@
 ---
 source: tools/rachi/tests/adopt.rs
+assertion_line: 82
 expression: schema
 ---
 {
@@ -114,6 +115,46 @@ expression: schema
               "properties": {
                 "step": {
                   "const": "enable_services",
+                  "type": "string"
+                },
+                "units": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "step",
+                "units"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "Modules enabled with `rachi module enable`, as the installer does.",
+              "properties": {
+                "modules": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "step": {
+                  "const": "enable_modules",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "step",
+                "modules"
+              ],
+              "type": "object"
+            },
+            {
+              "description": "User units of our session, enabled for every user.",
+              "properties": {
+                "step": {
+                  "const": "enable_user_units",
                   "type": "string"
                 },
                 "units": {
@@ -403,6 +444,13 @@ expression: schema
               },
               "type": "array"
             },
+            "modules_to_enable": {
+              "description": "Modules enabled with `rachi module enable`.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
             "outcome": {
               "const": "plan",
               "type": "string"
@@ -428,6 +476,13 @@ expression: schema
                 "type": "string"
               },
               "type": "array"
+            },
+            "user_units_to_enable": {
+              "description": "User units of our session enabled for every user.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           "required": [
@@ -435,6 +490,8 @@ expression: schema
             "packages_to_add",
             "files_to_replace",
             "user_configs_to_move",
+            "modules_to_enable",
+            "user_units_to_enable",
             "snapshot",
             "bootloader",
             "guarantees",

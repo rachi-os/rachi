@@ -44,6 +44,8 @@ fn step_line(step: &AdoptStep) -> String {
         AdoptStep::AddSession => "add our session beside the existing ones".to_owned(),
         AdoptStep::LayDefaults { files } => format!("lay {} file(s)", files.len()),
         AdoptStep::EnableServices { units } => format!("enable {}", listed(units)),
+        AdoptStep::EnableModules { modules } => format!("enable module {}", listed(modules)),
+        AdoptStep::EnableUserUnits { units } => format!("enable for users {}", listed(units)),
         AdoptStep::WriteInstallToml => "write install.toml with mode = adopted".to_owned(),
         AdoptStep::KeepTheirLoaderEntry { loader } => {
             format!("keep their boot loader ({loader:?}) as a fallback entry")
@@ -72,6 +74,8 @@ pub fn plan(plan: &AdoptPlan) -> String {
         packages_to_add,
         files_to_replace,
         user_configs_to_move,
+        modules_to_enable,
+        user_units_to_enable,
         snapshot,
         bootloader,
         guarantees,
@@ -88,6 +92,8 @@ pub fn plan(plan: &AdoptPlan) -> String {
             "user configuration to set aside: {}",
             listed(user_configs_to_move)
         ),
+        format!("modules to enable: {}", listed(modules_to_enable)),
+        format!("user units to enable: {}", listed(user_units_to_enable)),
         format!("snapshot: {}", snapshot_line(*snapshot)),
         format!("boot loader: {}", bootloader_line(bootloader)),
         "steps:".to_owned(),

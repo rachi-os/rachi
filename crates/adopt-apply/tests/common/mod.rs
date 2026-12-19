@@ -46,6 +46,8 @@ pub fn plan_with(snapshot: SnapshotKind) -> AdoptPlan {
         packages_to_add: vec!["niri".to_owned()],
         files_to_replace: vec![replaced_present(), replaced_absent()],
         user_configs_to_move: vec![".config/niri".to_owned(), ".config/quickshell".to_owned()],
+        modules_to_enable: Vec::new(),
+        user_units_to_enable: Vec::new(),
         snapshot,
         bootloader: BootDecision::KeepTheirs {
             reason: "a test".to_owned(),
@@ -103,6 +105,8 @@ pub fn full_plan_with(snapshot_kind: SnapshotKind) -> AdoptPlan {
         packages_to_add: vec!["rachi".to_owned(), "swaybg".to_owned()],
         files_to_replace,
         user_configs_to_move,
+        modules_to_enable: Vec::new(),
+        user_units_to_enable: Vec::new(),
         snapshot,
         bootloader: BootDecision::KeepTheirs {
             reason: "a test".to_owned(),
@@ -145,6 +149,8 @@ pub fn takeover_plan() -> AdoptPlan {
         packages_to_add,
         files_to_replace,
         user_configs_to_move,
+        modules_to_enable: Vec::new(),
+        user_units_to_enable: Vec::new(),
         snapshot,
         bootloader: BootDecision::Takeover,
         guarantees,

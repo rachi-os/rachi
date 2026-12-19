@@ -14,6 +14,7 @@ here can be tested without a disk.
 | `minimum_disk_bytes` | the smallest disk that layout fits on |
 | `DiskLayout::number_mounted_at` | the partition number of a mount point, so nothing else counts partitions |
 | `to_sfdisk`, `from_sfdisk` | the partition table as an `sfdisk` script, and back |
+| `SHELL_MODULE`, `SESSION_USER_UNITS` | the shell module and the user units of our session that every desktop gets enabled; the installer and `rachi adopt` plan the same list |
 
 `Mode::Adopted` (`mode = "adopted"`) is the record of a system `rachi adopt` took over in place. The installer never
 produces it, and `validate` rejects an answer file that names it.

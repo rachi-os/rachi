@@ -26,6 +26,8 @@ pub fn plan(facts: &AdoptFacts, wanted: &AdoptWanted) -> AdoptPlan {
         packages_to_add,
         files_to_replace,
         user_configs_to_move: wanted.user_configs.clone(),
+        modules_to_enable: wanted.modules.clone(),
+        user_units_to_enable: wanted.user_units.clone(),
         snapshot,
         guarantees: table(facts, &bootloader),
         bootloader,
@@ -155,6 +157,12 @@ fn steps(
     });
     steps.push(AdoptStep::EnableServices {
         units: wanted.services.clone(),
+    });
+    steps.push(AdoptStep::EnableModules {
+        modules: wanted.modules.clone(),
+    });
+    steps.push(AdoptStep::EnableUserUnits {
+        units: wanted.user_units.clone(),
     });
     steps.extend(takeover_steps(bootloader, facts));
     steps.push(AdoptStep::WriteInstallToml);

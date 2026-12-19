@@ -1,5 +1,6 @@
 //! What adopt wants to put on a machine, apart from what the machine is.
 
+use install_model::{SESSION_USER_UNITS, SHELL_MODULE};
 use rachi_paths::SystemPaths;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -32,6 +33,10 @@ pub struct AdoptWanted {
     pub system_files: Vec<String>,
     pub user_configs: Vec<String>,
     pub services: Vec<String>,
+    /// Modules to enable (`rachi module enable`), like the installer does.
+    pub modules: Vec<String>,
+    /// User units enabled for every user, the same list the installer enables.
+    pub user_units: Vec<String>,
     /// Whether this build can apply the bootloader takeover. When it cannot,
     /// the plan keeps their loader whatever the boot partition allows, and
     /// says so.
@@ -50,6 +55,8 @@ impl AdoptWanted {
                 .collect(),
             user_configs: owned(USER_CONFIGS),
             services: owned(SERVICES),
+            modules: owned(&[SHELL_MODULE]),
+            user_units: owned(SESSION_USER_UNITS),
             bootloader_takeover: true,
         }
     }

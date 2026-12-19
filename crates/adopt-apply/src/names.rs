@@ -16,6 +16,8 @@ pub(crate) fn step_name(step: &AdoptStep) -> &'static str {
         AdoptStep::AddSession => "add_session",
         AdoptStep::LayDefaults { .. } => "lay_defaults",
         AdoptStep::EnableServices { .. } => "enable_services",
+        AdoptStep::EnableModules { .. } => "enable_modules",
+        AdoptStep::EnableUserUnits { .. } => "enable_user_units",
         AdoptStep::WriteInstallToml => "write_install_toml",
         AdoptStep::KeepTheirLoaderEntry { .. } => "keep_their_loader_entry",
         AdoptStep::InstallLimine { .. } => "install_limine",

@@ -7,6 +7,7 @@
 mod config;
 mod issue;
 mod layout;
+mod session;
 mod validate;
 
 pub use config::{
@@ -18,4 +19,5 @@ pub use layout::{
     Content, DiskLayout, ESP_MINIMUM, LayoutError, MIB, Op, PartKind, Partition, erase_layout,
     minimum_disk_bytes,
 };
+pub use session::{SESSION_USER_UNITS, SHELL_MODULE};
 pub use validate::{Modules, validate};

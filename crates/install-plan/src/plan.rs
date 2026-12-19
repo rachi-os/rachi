@@ -1,7 +1,9 @@
 use std::fmt;
 
 use hwprobe::Hardware;
-use install_model::{Firmware, InstallConfig, LayoutError, erase_layout};
+use install_model::{
+    Firmware, InstallConfig, LayoutError, SESSION_USER_UNITS, SHELL_MODULE, erase_layout,
+};
 use rachi_boot::{BootImage, BootLayout, BootScheme, limine};
 use rachi_caps::{Cap, CapSet, boot};
 
@@ -120,11 +122,6 @@ const CAPABILITY_PACKAGES: &[(&str, Cap)] =
 /// The shell is the only implementation of the `shell` kind before v1.0 and
 /// the installer has no question about it, so every desktop gets its module.
 const SHELL_MODULE_PACKAGE: &str = "rachi-mod-shell-rachi";
-
-/// The module of that package (ADR-0042: `rachi module enable shell.<id>`) and the unit that runs
-/// it in the session. The installer enables both, so an installed desktop starts with its shell.
-const SHELL_MODULE: &str = "shell.rachi";
-const SHELL_UNIT: &str = "rachi-shell.service";
 
 /// What the shell module runs on. It comes from the distribution, not from our
 /// repository, so it is named here to reach the offline repository of the medium.
@@ -538,7 +535,7 @@ pub fn plan(config: &InstallConfig, facts: &Facts) -> Result<InstallPlan, PlanEr
                 "rachi-boot-bless.service",
                 "rachi-boot-disarm.service",
             ]),
-            enable_for_users: owned(&["rachi-idle.service", "rachi-notifyd.service", SHELL_UNIT]),
+            enable_for_users: owned(SESSION_USER_UNITS),
         },
         Step::Finish {
             record: record_of(config, scheme),

@@ -81,9 +81,15 @@ fn the_package_installs_the_daemons_and_the_units_and_enables_neither() {
 #[test]
 fn sessions_run_the_notification_daemon_and_not_the_launcher_daemon() {
     let plan = repository_file("crates/install-plan/src/plan.rs");
-    let users = plan
-        .lines()
-        .find(|line| line.contains("enable_for_users"))
+    assert!(
+        plan.contains("enable_for_users: owned(SESSION_USER_UNITS)"),
+        "the installer enables the shared list of session units"
+    );
+    let session = repository_file("crates/install-model/src/session.rs");
+    let users = session
+        .split_once("SESSION_USER_UNITS: &[&str] = &[")
+        .and_then(|(_, rest)| rest.split_once("];"))
+        .map(|(list, _)| list)
         .unwrap_or_default();
     assert!(users.contains("\"rachi-notifyd.service\""), "{users}");
     assert!(!users.contains("rachi-launcherd"), "{users}");
